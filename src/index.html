@@ -4360,11 +4360,14 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
             infoProdTempo = cekProduksiDanTempoCustomer(semuaItem);
         }
 
+        const idCustOv = o.idcustomer || o.idCustomer;
+        const ovFilter = typeof window.getOverrideFilterExtra === 'function' ? window.getOverrideFilterExtra(idCustOv) : {};
+
         // 1. FILTER STATUS PRODUKSI
         let passProduksi = true;
         if (f.prodOpen || f.prodClose || f.prodReady || f.prodBlmReady) {
             passProduksi = false;
-            const st = infoProdTempo.statusProduksi;
+            const st = ovFilter.statusProduksi || infoProdTempo.statusProduksi;
             if (f.prodOpen && st === "OPEN_PO") passProduksi = true;
             if (f.prodClose && (st === "CLOSE_PO" || st === "READY")) passProduksi = true;
             if (f.prodReady && st === "READY") passProduksi = true;
@@ -4418,15 +4421,22 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
             if (f.eksLain && isLain) passEks = true;
         }
 
-        // 4. FILTER WILAYAH & ALAMAT
-        let passAlamat = true;
+       // 4. FILTER WILAYAH & ALAMAT
+       let passAlamat = true;
         if (f.jawa || f.luarJawa || f.luarNegeri || f.sdhAlamat || f.noAlamat) {
             passAlamat = false;
             const isAlamatLN = deteksiAlamatLuarNegeri(o.alamat);
-            const isLuarNegeri = deteksiApakahLuarNegeri(o.alamat, o.telepon || o.telp);
-            const isNoAlamat = !isAlamatLN && cekApakahBelumAdaAlamat(o.alamat);
-            const isJawa = (!isLuarNegeri && !isNoAlamat) ? deteksiApakahPulauJawa(o.alamat) : false;
-            const isLuarJawa = (!isLuarNegeri && !isNoAlamat && !isJawa);
+            let isNoAlamat = !isAlamatLN && cekApakahBelumAdaAlamat(o.alamat);
+            if (ovFilter.statusAlamat === 'LENGKAP') isNoAlamat = false;
+            else if (ovFilter.statusAlamat === 'KOSONG') isNoAlamat = true;
+
+            let isLuarNegeri = deteksiApakahLuarNegeri(o.alamat, o.telepon || o.telp);
+            let isJawa = (!isLuarNegeri && !isNoAlamat) ? deteksiApakahPulauJawa(o.alamat) : false;
+            let isLuarJawa = (!isLuarNegeri && !isNoAlamat && !isJawa);
+
+            if (ovFilter.wilayah === 'JAWA') { isJawa = true; isLuarJawa = false; isLuarNegeri = false; }
+            else if (ovFilter.wilayah === 'LUAR_JAWA') { isJawa = false; isLuarJawa = true; isLuarNegeri = false; }
+            else if (ovFilter.wilayah === 'LUAR_NEGERI') { isJawa = false; isLuarJawa = false; isLuarNegeri = true; }
 
             if (f.sdhAlamat && !isNoAlamat) passAlamat = true;
             if (f.noAlamat && isNoAlamat) passAlamat = true;
@@ -5496,12 +5506,24 @@ async function handleOrderSubmit(e) {
         }
     }
 
+    const normGabung = (v) => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const mapItemsGabung = new Map();
+
     document.querySelectorAll('.order-row').forEach(row => {
         const input = row.querySelector('.row-input');
         const qty = Number(row.querySelector('.row-qty').value);
         
         if(input.dataset.meta && qty > 0) {
             const meta = JSON.parse(input.dataset.meta);
+            const kunciItem = `${normGabung(meta.pusat)}|${normGabung(meta.sarimbit)}|${normGabung(meta.barang)}|${normGabung(meta.varian)}|${normGabung(meta.size)}|${Number(meta.harga) || 0}`;
+
+            if (mapItemsGabung.has(kunciItem)) {
+                const itemAda = mapItemsGabung.get(kunciItem);
+                itemAda.jumlah += qty;
+                itemAda.total = (Number(itemAda.harga) || 0) * itemAda.jumlah;
+                return;
+            }
+
             const tglDipilihInput = document.getElementById('o-tanggal-order')?.value;
             let tanggalBarang = waktuSekarang;
             if (tglDipilihInput && /^\d{4}-\d{2}-\d{2}$/.test(tglDipilihInput)) {
@@ -5512,7 +5534,7 @@ async function handleOrderSubmit(e) {
                 tanggalBarang = document.getElementById('o-tanggal-asli').value || waktuSekarang;
             }
 
-            items.push({
+            mapItemsGabung.set(kunciItem, {
                 idcustomer: idToSave, customer: customer, telepon: telepon, alamat: alamat, toko: toko,
                 pusat: meta.pusat, sarimbit: meta.sarimbit, barang: meta.barang, varian: meta.varian, 
                 size: meta.size, harga: meta.harga, berat: meta.berat, jumlah: qty, 
@@ -5524,10 +5546,12 @@ async function handleOrderSubmit(e) {
                 diskonTipe: document.getElementById('o-tipe-diskon').value,
                 diskonNilai: Number(document.getElementById('o-nilai-diskon').value) || 0,
                 tanggal: tanggalBarang,
-                riwayat_pembayaran: daftarBayar // MENYIMPAN ARRAY JSON KE DATABASE
+                riwayat_pembayaran: daftarBayar
             });
         }
     });
+
+    mapItemsGabung.forEach(it => items.push(it));
 
     if (items.length === 0) {
         btnSave.disabled = false;
@@ -5632,6 +5656,8 @@ async function handleOrderSubmit(e) {
         if(field === 'cicilan3') { fieldLabel = "Pelunasan"; nilaiBersih = Number(nilai) || 0; }
         if(field === 'ongkir') { fieldLabel = "Biaya Ongkir"; nilaiBersih = Number(nilai) || 0; }
         if(field === 'ekspedisi') { fieldLabel = "Kurir Ekspedisi"; }
+        if(field === 'alamat') { fieldLabel = "Alamat Pengiriman"; }
+        if(field === 'resi') { fieldLabel = "Nomor Resi"; }
 
         // =========================================================================
         // LOGIKA AUDIT TRAIL: Tarik data lama sebelum diubah untuk dicatat di log
@@ -5642,7 +5668,7 @@ async function handleOrderSubmit(e) {
 
         // Fungsi kecil untuk memformat tampilan uang di log agar rapi (Rp ...)
         const formatNilai = (val) => {
-            if (field === 'ekspedisi') return val || "Kosong";
+            if (['ekspedisi', 'alamat', 'resi', 'telepon', 'customer', 'toko', 'asal_order'].includes(field)) return val || "Kosong";
             return `Rp ${Number(val || 0).toLocaleString('id-ID')}`;
         };
 
@@ -5688,9 +5714,23 @@ async function handleOrderSubmit(e) {
     function hapusSatuItem(idCustomer, sarimbit, barang, varian, size) {
         if(!confirm(`Hapus item ${sarimbit} - ${barang} (${varian}/${size}) dari orderan ini?`)) return;
         showToast("Menghapus...");
-        const targetRow = orderData.find(o => (o.idcustomer || o.idCustomer) === idCustomer && o.sarimbit === sarimbit && o.barang === barang && o.varian === varian && o.size === size);
+        const targetRow = orderData.find(o =>
+            String(o.idcustomer || o.idCustomer) === String(idCustomer) &&
+            String(o.sarimbit || '') === String(sarimbit || '') &&
+            String(o.barang || '') === String(barang || '') &&
+            String(o.varian || '') === String(varian || '') &&
+            String(o.size || '') === String(size || '')
+        );
         if(targetRow && targetRow.id) {
-            window.DatabaseAPI.hapusSatuBaris(targetRow.id, () => { showToast("Berhasil dihapus!"); loadAllData(); });
+            const namaCustHapus = (targetRow.customer || "Tanpa Nama").toUpperCase();
+            const qtyHapus = Number(targetRow.jumlah) || 1;
+            window.DatabaseAPI.hapusSatuBaris(targetRow.id, () => {
+                showToast("✅ Item berhasil dihapus!");
+                if (typeof catatLog === 'function') {
+                    catatLog('DELETE', 'ORDER', `Menghapus 1 item (${qtyHapus}x ${sarimbit} - ${barang} ${varian}/${size}) pada Customer: ${namaCustHapus} [ID: ${idCustomer}]`);
+                }
+                loadAllData();
+            });
         }
     }
 
@@ -6541,6 +6581,10 @@ async function handleOrderSubmit(e) {
                         
                         <button onclick="hapusSatuCustomer('${c.idCustomer}')" title="Hapus Permanen" class="w-full py-1.5 px-2 bg-gradient-to-br from-rose-50 to-rose-100 text-rose-500 rounded-full hover:from-rose-500 hover:to-rose-600 hover:text-white shadow-md shadow-rose-500/20 hover:shadow-lg hover:shadow-rose-600/40 hover:-translate-y-0.5 hover:border-transparent transition-all duration-300 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
                             <i class="fa-solid fa-trash-can text-[11px] group-hover:scale-110 transition-transform"></i> <span class="text-[9px] font-black uppercase tracking-widest mt-0.5">Hapus</span>
+                        </button>
+
+                        <button type="button" onclick="bukaModalDetailInvoice('${c.idCustomer}')" title="Lihat Detail & Kategori Invoice" class="w-full py-1.5 px-2 bg-gradient-to-br from-indigo-50 to-violet-100 text-indigo-600 rounded-full hover:from-indigo-500 hover:to-violet-600 hover:text-white shadow-md shadow-indigo-500/20 hover:shadow-lg hover:shadow-indigo-600/40 hover:-translate-y-0.5 hover:border-transparent transition-all duration-300 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
+                            <i class="fa-solid fa-eye text-[11px] group-hover:scale-110 transition-transform"></i> <span class="text-[9px] font-black uppercase tracking-widest mt-0.5">Detail</span>
                         </button>
                     </div>
                 </td>
@@ -10125,17 +10169,56 @@ function pilihProdukModal(metaString) {
             if(typeof window.updateLiveStruk === 'function') window.updateLiveStruk();
         };
     
-        // 3. OVERRIDE: Memilih Barang di Pop-up dan Memasukkannya ke Struk
+        // 3. OVERRIDE: Memilih Barang di Pop-up (Otomatis Gabung Qty Jika Barang Sama Persis)
         window.pilihProdukModal = function(metaString) {
             if (!window.rowAktifPencarian) return;
             
             const metaData = JSON.parse(decodeURIComponent(metaString));
+            const formatRupiah = (n) => "Rp " + Number(n || 0).toLocaleString('id-ID');
+            const normK = (v) => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            const kunciBaru = `${normK(metaData.pusat)}|${normK(metaData.sarimbit)}|${normK(metaData.barang)}|${normK(metaData.varian)}|${normK(metaData.size)}|${Number(metaData.harga) || 0}`;
+
+            // Cek apakah sudah ada baris lain dengan barang yang sama persis
+            let barisKembar = null;
+            document.querySelectorAll('#order-items-list .order-row').forEach(row => {
+                if (row === window.rowAktifPencarian) return;
+                const inp = row.querySelector('.row-input');
+                if (inp && inp.dataset.meta) {
+                    try {
+                        const mAda = JSON.parse(inp.dataset.meta);
+                        const kunciAda = `${normK(mAda.pusat)}|${normK(mAda.sarimbit)}|${normK(mAda.barang)}|${normK(mAda.varian)}|${normK(mAda.size)}|${Number(mAda.harga) || 0}`;
+                        if (kunciAda === kunciBaru) barisKembar = row;
+                    } catch(e) {}
+                }
+            });
+
+            if (barisKembar) {
+                const qtyLama = parseInt(barisKembar.querySelector('.row-qty').value) || 1;
+                const qtyTambahan = parseInt(window.rowAktifPencarian.querySelector('.row-qty').value) || 1;
+                const qtyTotal = qtyLama + qtyTambahan;
+
+                barisKembar.querySelector('.row-qty').value = qtyTotal;
+                barisKembar.querySelector('.row-subtotal').innerText = formatRupiah((Number(metaData.harga) || 0) * qtyTotal);
+
+                // Hapus baris kedua agar tetap 1 baris dengan Qty tergabung
+                window.rowAktifPencarian.remove();
+                window.rowAktifPencarian = null;
+
+                barisKembar.classList.add('ring-2', 'ring-emerald-400', 'bg-emerald-50/40');
+                setTimeout(() => barisKembar.classList.remove('ring-2', 'ring-emerald-400', 'bg-emerald-50/40'), 1400);
+
+                document.getElementById('modalPencarian').classList.add('hidden');
+                if (typeof showToast === 'function') showToast(`✅ Item sama digabung jadi ${qtyTotal} Pcs!`);
+                if (typeof window.updateLiveStruk === 'function') window.updateLiveStruk();
+                return;
+            }
+
             const textDisplay = window.rowAktifPencarian.querySelector('.teks-produk-terpilih');
             const inputHidden = window.rowAktifPencarian.querySelector('.row-input');
             const qtyInput = window.rowAktifPencarian.querySelector('.row-qty');
             
             inputHidden.value = `${metaData.pusat} - ${metaData.sarimbit} - ${metaData.barang} (${metaData.varian}/${metaData.size})`;
-            inputHidden.dataset.meta = JSON.stringify(metaData); // Menyimpan memori kuat
+            inputHidden.dataset.meta = JSON.stringify(metaData);
             
             if (textDisplay) {
                 textDisplay.textContent = `${metaData.sarimbit} - ${metaData.barang} (${metaData.varian}/${metaData.size})`;
@@ -10144,13 +10227,11 @@ function pilihProdukModal(metaString) {
             }
             
             const qty = parseInt(qtyInput.value) || 1;
-            const formatRupiah = (n) => "Rp " + Number(n || 0).toLocaleString('id-ID');
             window.rowAktifPencarian.querySelector('.row-subtotal').innerText = formatRupiah(metaData.harga * qty);
             
             document.getElementById('modalPencarian').classList.add('hidden');
             if(typeof window.updateLiveStruk === 'function') window.updateLiveStruk();
         };
-    
         // 4. OVERRIDE: Membuat Sistem Kalkulasi Live Struk Menjadi Kebal Error
         window.updateLiveStruk = function() {
             const formatRupiah = (n) => "Rp " + Number(n || 0).toLocaleString('id-ID');
@@ -11091,12 +11172,19 @@ function pilihProdukModal(metaString) {
         sekarang.setHours(0,0,0,0);
 
         return Object.values(groups).map(g => {
+            const ov = typeof window.getOverrideFilterExtra === 'function' ? window.getOverrideFilterExtra(g.idCustomer) : {};
             const isAlamatLN = typeof deteksiAlamatLuarNegeri === 'function' ? deteksiAlamatLuarNegeri(g.alamat) : false;
-            const isLuarNegeri = typeof deteksiApakahLuarNegeri === 'function' ? deteksiApakahLuarNegeri(g.alamat, g.telp) : false;
-            const isNoAlamat = !isAlamatLN && (typeof cekApakahBelumAdaAlamat === 'function' ? cekApakahBelumAdaAlamat(g.alamat) : (g.alamat === "-" || g.alamat === ""));
-            const isJawa = (!isLuarNegeri && !isNoAlamat && typeof deteksiApakahPulauJawa === 'function') ? deteksiApakahPulauJawa(g.alamat) : false;
-            const isLuarJawa = (!isLuarNegeri && !isNoAlamat && !isJawa);
+            let isNoAlamat = !isAlamatLN && (typeof cekApakahBelumAdaAlamat === 'function' ? cekApakahBelumAdaAlamat(g.alamat) : (g.alamat === "-" || g.alamat === ""));
+            if (ov.statusAlamat === 'LENGKAP') isNoAlamat = false;
+            else if (ov.statusAlamat === 'KOSONG') isNoAlamat = true;
 
+            let isLuarNegeri = typeof deteksiApakahLuarNegeri === 'function' ? deteksiApakahLuarNegeri(g.alamat, g.telp) : false;
+            let isJawa = (!isLuarNegeri && !isNoAlamat && typeof deteksiApakahPulauJawa === 'function') ? deteksiApakahPulauJawa(g.alamat) : false;
+            let isLuarJawa = (!isLuarNegeri && !isNoAlamat && !isJawa);
+
+            if (ov.wilayah === 'JAWA') { isJawa = true; isLuarJawa = false; isLuarNegeri = false; }
+            else if (ov.wilayah === 'LUAR_JAWA') { isJawa = false; isLuarJawa = true; isLuarNegeri = false; }
+            else if (ov.wilayah === 'LUAR_NEGERI') { isJawa = false; isLuarJawa = false; isLuarNegeri = true; }
             const eksUpper = String(g.ekspedisi || "").trim().toUpperCase();
             let kategoriEkspedisi = "LAINNYA";
             if (eksUpper.includes("JNE")) kategoriEkspedisi = "JNE";
@@ -11140,7 +11228,7 @@ function pilihProdukModal(metaString) {
                     }
                 });
             }
-
+            if (ov.statusProduksi) statusProduksi = ov.statusProduksi;
             return {
                 ...g,
                 daftarSarimbit: Array.from(g.sarimbitSet).join(', '),
@@ -12491,6 +12579,321 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
             }
         });
     })();
+</script>
+<!-- ========================================================================= -->
+<!-- MODAL DETAIL INVOICE (MINIMALIS, FONT TIPIS, BACA SAJA)                  -->
+<!-- ========================================================================= -->
+<div id="modalDetailInvoice" onclick="if(event.target === this) tutupModalDetailInvoice()" class="hidden fixed inset-0 z-[125] bg-slate-900/35 flex items-end md:items-center justify-center p-0 md:p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+    <div id="modalDetailInvoiceContent" style="font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Plus Jakarta Sans', sans-serif;" class="ios-glass rounded-t-[2.5rem] md:rounded-[2.5rem] w-full max-w-3xl shadow-[0_25px_70px_rgba(0,0,0,0.18)] border border-white/80 flex flex-col max-h-[90vh] md:max-h-[86vh] overflow-hidden transform translate-y-10 md:translate-y-4 scale-95 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] antialiased">
+        
+        <!-- HEADER KACA TRANSPARAN (Hanya Nama Customer yang Besar & Tebal) -->
+        <div class="px-5 py-4 md:px-6 md:py-5 bg-transparent border-b border-white/60 flex justify-between items-center shrink-0">
+            <div class="flex items-center gap-3.5 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-white/70 text-slate-600 border border-white flex items-center justify-center shadow-sm shrink-0">
+                    <i class="fa-regular fa-eye text-sm"></i>
+                </div>
+                <div class="min-w-0">
+                    <h3 id="det-inv-judul" class="font-bold text-xl md:text-2xl text-slate-800 tracking-tight truncate leading-tight">DETAIL INVOICE</h3>
+                    <p id="det-inv-subjudul" class="text-[11px] font-light text-slate-500 tracking-wide truncate mt-0.5">-</p>
+                </div>
+            </div>
+            <button type="button" onclick="tutupModalDetailInvoice()" class="w-9 h-9 rounded-full bg-white/60 hover:bg-white text-slate-500 hover:text-slate-800 flex items-center justify-center border border-white/80 shadow-sm active:scale-95 transition-all shrink-0">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+
+        <!-- BODY KONTEN LENGKAP (MONOKROM & FONT TIPIS) -->
+        <div id="det-inv-body" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 custom-scrollbar bg-transparent">
+            <!-- Diisi otomatis oleh bukaModalDetailInvoice() -->
+        </div>
+
+        <!-- FOOTER KAPSUL -->
+        <div class="px-5 py-4 bg-transparent border-t border-white/60 flex justify-end shrink-0">
+            <button type="button" onclick="tutupModalDetailInvoice()" class="w-full md:w-auto md:px-12 py-2.5 bg-slate-800/90 hover:bg-slate-800 text-white rounded-full font-normal text-xs uppercase tracking-widest shadow-sm active:scale-95 transition-all border border-slate-700/50">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // =========================================================================
+    // MESIN POP-UP DETAIL INVOICE (MINIMALIS, FONT TIPIS, BACA SAJA)
+    // =========================================================================
+    window.getOverrideFilterExtra = function(idCustomer) {
+        if (!idCustomer) return {};
+        try {
+            const all = JSON.parse(localStorage.getItem('OverrideFilterExtraCustomer')) || {};
+            return all[String(idCustomer)] || {};
+        } catch (e) { return {}; }
+    };
+
+    window.tutupModalDetailInvoice = function() {
+        const modal = document.getElementById('modalDetailInvoice');
+        const content = document.getElementById('modalDetailInvoiceContent');
+        if (!modal || !content) return;
+        modal.classList.remove('opacity-100', 'pointer-events-auto');
+        modal.classList.add('opacity-0', 'pointer-events-none');
+        content.classList.remove('translate-y-0', 'scale-100');
+        content.classList.add('translate-y-10', 'md:translate-y-4', 'scale-95');
+        setTimeout(() => modal.classList.add('hidden'), 280);
+    };
+
+    window.renderIsiModalDetailInvoice = function(idCustomer) {
+        const items = (typeof orderData !== 'undefined' ? orderData : []).filter(
+            o => String(o.idcustomer || o.idCustomer) === String(idCustomer)
+        );
+        if (items.length === 0) return;
+
+        const head = items[0];
+        const namaCust = (head.customer || 'TANPA NAMA').toUpperCase();
+        const telpCust = head.telepon || head.telp || '-';
+        const alamatCust = head.alamat || '-';
+        const tokoCust = head.toko || '-';
+        const sumberCust = head.asal_order || 'Tidak Diketahui';
+        const tglOrderStr = typeof formatTanggalLengkapIndo === 'function'
+            ? formatTanggalLengkapIndo(head.tanggal, idCustomer)
+            : (head.tanggal || '-');
+
+        // 1. Hitung rincian barang, berat, diskon, tagihan
+        let totalPcs = 0;
+        let totalBelanja = 0;
+        let totalBeratGram = 0;
+        let adaGramNol = false;
+
+        const rowsBarangHTML = items.map((it) => {
+            const qty = Number(it.jumlah) || 0;
+            const harga = Number(it.harga) || 0;
+            const sub = qty * harga;
+            let gram = Number(it.berat || it.Berat || 0);
+            if (gram === 0 && typeof dapatkanBeratLive === 'function') {
+                gram = dapatkanBeratLive(it.sarimbit, it.barang, it.varian, it.size) || 0;
+            }
+            if (gram === 0) adaGramNol = true;
+            totalPcs += qty;
+            totalBelanja += sub;
+            totalBeratGram += gram * qty;
+
+            return `
+            <div class="flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-2xl bg-white/80 border border-slate-200/60">
+                <div class="min-w-0 flex-1">
+                    <div class="text-xs font-normal text-slate-800 leading-snug">
+                        <span class="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-normal mr-1.5">${qty}x</span>
+                        ${escapeHTML(it.sarimbit || '-')} - ${escapeHTML(it.barang || '-')}
+                    </div>
+                    <div class="text-[10.5px] font-light text-slate-500 mt-1 flex flex-wrap items-center gap-1.5">
+                        <span class="uppercase">${escapeHTML(it.varian || '-')}</span>
+                        <span class="text-slate-300">•</span>
+                        <span class="uppercase">SZ: ${escapeHTML(it.size || '-')}</span>
+                        <span class="text-slate-300">•</span>
+                        <span class="${gram === 0 ? 'text-slate-600' : 'text-slate-400'}">${gram} gr/pcs</span>
+                    </div>
+                </div>
+                <div class="text-right shrink-0">
+                    <div class="text-xs font-normal text-slate-800 tabular-nums">${formatRp(sub)}</div>
+                    <div class="text-[10px] font-light text-slate-400 tabular-nums">@ ${formatRp(harga)}</div>
+                </div>
+            </div>`;
+        }).join('');
+
+        const dTipe = head.diskonTipe || 'none';
+        const dNilai = Number(head.diskonNilai) || 0;
+        const totalDiskon = dTipe === 'persen' ? (totalBelanja * dNilai) / 100 : (dTipe === 'angka' ? dNilai : 0);
+        const ongkir = Number(head.ongkir) || 0;
+        const tagihanBarang = Math.max(0, totalBelanja - totalDiskon);
+        const grandTotal = tagihanBarang + ongkir;
+        const beratFormatted = totalBeratGram >= 1000 ? (totalBeratGram / 1000).toFixed(2) + ' kg' : totalBeratGram + ' gr';
+
+        // 2. Data pembayaran
+        const riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(head) : [];
+        const totalBayar = riwayat.reduce((s, b) => s + (Number(b.nominal) || 0), 0);
+        const sisaTagihan = grandTotal - totalBayar;
+        const isLunas = sisaTagihan <= 0 && grandTotal > 0;
+
+        const listBayarHTML = riwayat.length > 0
+            ? riwayat.map((b, i) => `
+                <div class="flex items-center justify-between px-4 py-2.5 rounded-full bg-white/80 border border-slate-200/60 text-xs">
+                    <span class="font-normal text-slate-600">${i === 0 ? 'DP Awal' : `Pembayaran ${i + 1}`} <span class="text-[10.5px] font-light text-slate-400 ml-1">(${escapeHTML(b.tgl || '-')})</span></span>
+                    <span class="font-normal text-slate-800 tabular-nums">${formatRp(b.nominal)}</span>
+                </div>`).join('')
+            : `<div class="text-center py-3 text-xs font-light text-slate-500 bg-white/70 rounded-2xl border border-slate-200/60">Belum ada pembayaran masuk</div>`;
+
+        // 3. Deteksi kategori Filter Extra aktif (monokrom & bersih)
+        const infoProd = typeof cekProduksiDanTempoCustomer === 'function'
+            ? cekProduksiDanTempoCustomer(items)
+            : { statusProduksi: 'OPEN_PO', isC1Lewat: false, isLunasLewat: false };
+        const statusProdFinal = infoProd.statusProduksi;
+
+        const eksRaw = String(head.ekspedisi || '').trim();
+        const eksUpper = eksRaw.toUpperCase();
+        let labelEks = 'Lainnya / Kosong';
+        if (eksUpper.includes('JNE')) labelEks = 'JNE';
+        else if (eksUpper.includes('JNT') || eksUpper.includes('J&T')) labelEks = 'JNT';
+        else if (eksUpper.includes('POS')) labelEks = 'POS';
+        else if (eksUpper.includes('LION')) labelEks = 'LION';
+        else if (eksUpper.includes('AMBIL')) labelEks = 'Ambil Sendiri';
+
+        const isAlamatLN = typeof deteksiAlamatLuarNegeri === 'function' ? deteksiAlamatLuarNegeri(alamatCust) : false;
+        const isNoAlamat = !isAlamatLN && (typeof cekApakahBelumAdaAlamat === 'function' ? cekApakahBelumAdaAlamat(alamatCust) : false);
+        const isLuarNegeri = typeof deteksiApakahLuarNegeri === 'function' ? deteksiApakahLuarNegeri(alamatCust, telpCust) : false;
+        const isJawa = (!isLuarNegeri && !isNoAlamat && typeof deteksiApakahPulauJawa === 'function') ? deteksiApakahPulauJawa(alamatCust) : false;
+        const isLuarJawa = (!isLuarNegeri && !isNoAlamat && !isJawa);
+
+        const chips = [];
+        const addChip = (teks) => chips.push(`<span class="px-3 py-1 rounded-full text-[11px] font-normal text-slate-600 bg-white/85 border border-slate-200/80">${teks}</span>`);
+
+        if (statusProdFinal === 'OPEN_PO') { addChip('Open PO'); addChip('Belum Ready'); }
+        else if (statusProdFinal === 'CLOSE_PO') { addChip('Close PO'); addChip('Belum Ready'); }
+        else if (statusProdFinal === 'READY') { addChip('Close PO'); addChip('Ready'); }
+
+        if (totalBayar === 0) addChip('Belum Bayar');
+        if (totalBayar < grandTotal) addChip('Belum Lunas');
+        if (totalBayar === 0 && infoProd.isC1Lewat) addChip('Belum Bayar (Tempo)');
+        if (totalBayar < grandTotal && infoProd.isLunasLewat) addChip('Belum Lunas (Tempo)');
+        if (ongkir === 0) addChip('Belum Ongkir');
+        else addChip('Sudah Ongkir');
+        if (tagihanBarang > 0 && ongkir > 0 && totalBayar >= grandTotal) addChip('Lunas + Ongkir');
+        if (tagihanBarang > 0 && totalBayar >= tagihanBarang && (ongkir === 0 || totalBayar < grandTotal)) addChip('Lunas Belum Ongkir');
+
+        addChip(`Kurir: ${labelEks}`);
+
+        if (isLuarNegeri) addChip('Luar Negeri');
+        else if (isJawa) addChip('Pulau Jawa');
+        else if (isLuarJawa) addChip('Luar Jawa');
+
+        addChip(isNoAlamat ? 'Belum Ada Alamat' : 'Alamat Lengkap');
+        if (adaGramNol) addChip('Gramasi 0 gr');
+
+        document.getElementById('det-inv-judul').innerText = namaCust;
+        document.getElementById('det-inv-subjudul').innerText = `${idCustomer} • ${tglOrderStr}`;
+
+        document.getElementById('det-inv-body').innerHTML = `
+            <!-- 1. DATA CUSTOMER (Toko & Sumber dalam Grid Tabel Sejajar) -->
+            <div class="bg-white/65 backdrop-blur-md p-4 rounded-3xl border border-white/80 shadow-sm space-y-2.5">
+                <div class="flex items-center justify-between border-b border-slate-200/60 pb-2">
+                    <h4 class="text-[11px] font-normal text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-[10px]"><i class="fa-regular fa-user"></i></span> Data Customer
+                    </h4>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div class="bg-white/80 px-3.5 py-2.5 rounded-2xl border border-slate-200/60">
+                        <span class="text-[9.5px] font-light text-slate-400 uppercase tracking-wider block">Nomor WhatsApp</span>
+                        <div class="font-normal text-slate-700 mt-0.5 inline-flex items-center gap-1.5">
+                            <i class="fa-brands fa-whatsapp text-slate-400"></i> ${escapeHTML(telpCust)}
+                        </div>
+                    </div>
+                    <div class="bg-white/80 px-3.5 py-2.5 rounded-2xl border border-slate-200/60">
+                        <span class="text-[9.5px] font-light text-slate-400 uppercase tracking-wider block">Tanggal Order</span>
+                        <div class="font-normal text-slate-700 mt-0.5">${escapeHTML(tglOrderStr)}</div>
+                    </div>
+                    <div class="bg-white/80 px-3.5 py-2.5 rounded-2xl border border-slate-200/60">
+                        <span class="text-[9.5px] font-light text-slate-400 uppercase tracking-wider block">Nama Toko</span>
+                        <div class="font-normal text-slate-700 mt-0.5 uppercase">${escapeHTML(tokoCust)}</div>
+                    </div>
+                    <div class="bg-white/80 px-3.5 py-2.5 rounded-2xl border border-slate-200/60">
+                        <span class="text-[9.5px] font-light text-slate-400 uppercase tracking-wider block">Sumber Orderan</span>
+                        <div class="font-normal text-slate-700 mt-0.5">${escapeHTML(sumberCust)}</div>
+                    </div>
+                </div>
+                <div class="bg-white/80 px-3.5 py-2.5 rounded-2xl border border-slate-200/60 text-xs">
+                    <span class="text-[9.5px] font-light text-slate-400 uppercase tracking-wider block mb-0.5">Alamat Pengiriman</span>
+                    <div class="font-normal text-slate-700 leading-relaxed">${escapeHTML(alamatCust)}</div>
+                </div>
+            </div>
+
+            <!-- 2. DATA ORDERAN -->
+            <div class="bg-white/65 backdrop-blur-md p-4 rounded-3xl border border-white/80 shadow-sm space-y-2.5">
+                <div class="flex items-center justify-between border-b border-slate-200/60 pb-2">
+                    <h4 class="text-[11px] font-normal text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-[10px]"><i class="fa-solid fa-bag-shopping"></i></span> Data Orderan
+                    </h4>
+                    <span class="px-3 py-0.5 rounded-full bg-white/85 border border-slate-200/80 text-slate-600 text-[10.5px] font-normal">${totalPcs} Pcs • ${beratFormatted}</span>
+                </div>
+                <div class="space-y-1.5 max-h-52 overflow-y-auto custom-scrollbar pr-0.5">
+                    ${rowsBarangHTML}
+                </div>
+                <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/60 text-center">
+                    <div class="bg-white/80 p-2.5 rounded-2xl border border-slate-200/60">
+                        <span class="text-[9.5px] font-light text-slate-400 uppercase tracking-wider block">Subtotal</span>
+                        <span class="text-xs font-normal text-slate-700 tabular-nums">${formatRp(totalBelanja)}</span>
+                    </div>
+                    <div class="bg-white/80 p-2.5 rounded-2xl border border-slate-200/60">
+                        <span class="text-[9.5px] font-light text-slate-400 uppercase tracking-wider block">Diskon</span>
+                        <span class="text-xs font-normal text-slate-700 tabular-nums">- ${formatRp(totalDiskon)}</span>
+                    </div>
+                    <div class="bg-white/95 p-2.5 rounded-2xl border border-slate-300/70">
+                        <span class="text-[9.5px] font-light text-slate-500 uppercase tracking-wider block">Grand Total</span>
+                        <span class="text-xs font-normal text-slate-900 tabular-nums">${formatRp(grandTotal)}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. DATA PEMBAYARAN -->
+            <div class="bg-white/65 backdrop-blur-md p-4 rounded-3xl border border-white/80 shadow-sm space-y-2.5">
+                <div class="flex items-center justify-between border-b border-slate-200/60 pb-2">
+                    <h4 class="text-[11px] font-normal text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-[10px]"><i class="fa-solid fa-wallet"></i></span> Data Pembayaran
+                    </h4>
+                    <span class="text-[10.5px] font-light text-slate-500">${riwayat.length} Transaksi</span>
+                </div>
+                <div class="space-y-1.5">${listBayarHTML}</div>
+                <div class="flex items-center justify-between px-4 py-2.5 rounded-full bg-white/90 border border-slate-200/80 text-slate-700">
+                    <span class="text-[11px] font-normal tracking-wide">${isLunas ? 'Status: Lunas' : 'Sisa Tagihan'} <span class="text-slate-400 font-light ml-1">(Masuk: ${formatRp(totalBayar)})</span></span>
+                    <span class="text-sm font-normal text-slate-900 tabular-nums">${isLunas ? 'Rp 0' : formatRp(sisaTagihan)}</span>
+                </div>
+            </div>
+
+            <!-- 4. DATA EKSPEDISI & ONGKIR -->
+            <div class="bg-white/65 backdrop-blur-md p-4 rounded-3xl border border-white/80 shadow-sm space-y-2.5">
+                <div class="flex items-center justify-between border-b border-slate-200/60 pb-2">
+                    <h4 class="text-[11px] font-normal text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-[10px]"><i class="fa-solid fa-truck-fast"></i></span> Ekspedisi & Ongkir
+                    </h4>
+                    <span class="text-[10.5px] font-light text-slate-500">Berat: ${beratFormatted}</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-white/80 p-2.5 rounded-2xl border border-slate-200/60">
+                        <span class="text-[9.5px] font-light text-slate-400 uppercase tracking-wider block">Kurir</span>
+                        <span class="text-xs font-normal text-slate-700">${escapeHTML(eksRaw || 'Belum Pilih')}</span>
+                    </div>
+                    <div class="bg-white/80 p-2.5 rounded-2xl border border-slate-200/60">
+                        <span class="text-[9.5px] font-light text-slate-400 uppercase tracking-wider block">Biaya Ongkir</span>
+                        <span class="text-xs font-normal text-slate-700 tabular-nums">${formatRp(ongkir)}</span>
+                    </div>
+                    <div class="bg-white/80 p-2.5 rounded-2xl border border-slate-200/60">
+                        <span class="text-[9.5px] font-light text-slate-400 uppercase tracking-wider block">No. Resi</span>
+                        <span class="text-xs font-normal text-slate-700 truncate block">${escapeHTML(head.resi || '-')}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. KATEGORI FILTER EXTRA (BACA SAJA) -->
+            <div class="bg-white/65 backdrop-blur-md p-4 rounded-3xl border border-white/80 shadow-sm space-y-2.5">
+                <div class="flex items-center justify-between border-b border-slate-200/60 pb-2">
+                    <h4 class="text-[11px] font-normal text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-[10px]"><i class="fa-solid fa-sliders"></i></span> Kategori Filter Extra
+                    </h4>
+                </div>
+                <div class="flex flex-wrap gap-1.5">${chips.join('')}</div>
+            </div>
+        `;
+    };
+
+    window.bukaModalDetailInvoice = function(idCustomer) {
+        window.renderIsiModalDetailInvoice(idCustomer);
+
+        const modal = document.getElementById('modalDetailInvoice');
+        const content = document.getElementById('modalDetailInvoiceContent');
+        if (!modal || !content) return;
+
+        modal.classList.remove('hidden');
+        requestAnimationFrame(() => {
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            modal.classList.add('opacity-100', 'pointer-events-auto');
+            content.classList.remove('translate-y-10', 'md:translate-y-4', 'scale-95');
+            content.classList.add('translate-y-0', 'scale-100');
+        });
+    };
 </script>
 </body>
 </html>
