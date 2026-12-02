@@ -1,0 +1,44 @@
+/* GAYA KHUSUS RINCIAN CUSTOMER UNTUK APK ANDROID & ?mode=android */
+body.is-android-apk #page-slip {
+    overflow-x: hidden !important;
+}
+
+body.is-android-apk #page-slip .overflow-x-auto:has(#tbody-slip) {
+    display: none !important;
+}
+
+body.is-android-apk #wadah-slip-android {
+    display: flex !important;
+    flex-direction: column;
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+/* Patuh aturan Kelola Akses & Mode Baca Saja */
+body.aks-no-edit-order #modalDetailAndroidSlip .btn-and-edit {
+    display: none !important;
+}
+
+body.aks-no-hapus-data #modalDetailAndroidSlip .btn-and-hapus,
+body.aks-no-hapus-data #modalDetailAndroidSlip .btn-and-hapus-item {
+    display: none !important;
+}
+
+body.aks-no-unduh #modalDetailAndroidSlip .btn-and-unduh {
+    display: none !important;
+}
+
+body.aks-no-kelola-keuangan #wadah-slip-android input.input-and-ongkir,
+body.aks-no-kelola-keuangan #wadah-slip-android button.btn-and-bayar,
+body.aks-no-kelola-keuangan #modalDetailAndroidSlip select.select-and-kurir {
+    pointer-events: none !important;
+    opacity: 0.5 !important;
+}
+
+body.aks-mode-baca #wadah-slip-android [onclick*="hubungiWA"],
+body.aks-mode-baca #modalDetailAndroidSlip [onclick*="hubungiWA"] {
+    pointer-events: none !important;
+    cursor: default !important;
+    text-decoration: none !important;
+    opacity: 0.85;
+}

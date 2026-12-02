@@ -152,6 +152,52 @@
 </div>
 
     <!-- TOAST NOTIFICATION -->
+    
+    <!-- MODAL KONFIRMASI HASIL SCAN BARCODE (TERPISAH RESI & NAMA CUSTOMER) -->
+    <div id="modalKonfirmasiResiBatch" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[80] hidden items-center justify-center px-4">
+        <div class="bg-white/95 backdrop-blur-2xl w-full max-w-sm rounded-[2rem] p-5 shadow-2xl border border-white space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-barcode"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-black text-sm text-slate-800 leading-tight">Konfirmasi Data Resi</h4>
+                        <span id="status-scan-barcode-badge" class="text-[10px] font-bold text-emerald-600">Barcode terbaca</span>
+                    </div>
+                </div>
+                <button type="button" onclick="tutupModalKonfirmasiResi()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-xs active:scale-95">
+                    <i class="fa-solid fa-xmark font-bold"></i>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/70">
+                <img id="preview-scan-resi-img" src="" alt="Preview Resi" class="w-14 h-14 rounded-xl object-cover border border-white shadow-sm shrink-0 bg-slate-200">
+                <div class="text-[10.5px] text-slate-500 font-semibold leading-snug">
+                    Pastikan <b>Nomor Resi</b> sudah sesuai sebelum disimpan ke keranjang.
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="text-[10px] font-black text-indigo-600 uppercase tracking-wider ml-2 mb-1 block">Nomor Resi (Otomatis / Manual)</label>
+                    <input type="text" id="input-batch-no-resi" autocomplete="off" placeholder="Ketik atau cek nomor resi..." class="w-full h-11 px-4 rounded-full bg-white border border-indigo-200 focus:border-indigo-500 text-xs font-black text-slate-800 tracking-wider uppercase outline-none shadow-sm">
+                </div>
+                <div>
+                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 mb-1 block">Nama Customer / Keterangan (Opsional)</label>
+                    <input type="text" id="input-batch-nama-cust" autocomplete="off" placeholder="Ketik nama customer (opsional)..." class="w-full h-11 px-4 rounded-full bg-white border border-slate-200 focus:border-indigo-500 text-xs font-bold text-slate-700 outline-none shadow-sm">
+                </div>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+                <button type="button" onclick="tutupModalKonfirmasiResi()" class="flex-1 h-11 rounded-full bg-slate-100 text-slate-600 font-bold text-xs active:scale-95">Batal</button>
+                <button type="button" onclick="simpanItemResiKeBatch()" class="flex-[1.6] h-11 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-check"></i> Simpan Resi
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div id="toastContainer" class="fixed bottom-8 left-1/2 transform -translate-x-1/2 z-[70] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
 
     <script>
@@ -679,23 +725,109 @@
             return text;
         }
 
+        window.__pendingScanResi = null;
+
+        function tutupModalKonfirmasiResi() {
+            const m = document.getElementById('modalKonfirmasiResiBatch');
+            if (m) {
+                m.classList.add('hidden');
+                m.classList.remove('flex');
+            }
+            if (window.__pendingScanResi && window.__pendingScanResi.previewUrl) {
+                URL.revokeObjectURL(window.__pendingScanResi.previewUrl);
+            }
+            window.__pendingScanResi = null;
+        }
+
+        function simpanItemResiKeBatch() {
+            const pending = window.__pendingScanResi;
+            if (!pending) return;
+
+            const noResi = (document.getElementById('input-batch-no-resi')?.value || '').trim().toUpperCase();
+            const namaCust = (document.getElementById('input-batch-nama-cust')?.value || '').trim();
+
+            if (!noResi && !namaCust) {
+                showToast("⚠️ Isi minimal Nomor Resi atau Nama Customer!", "error");
+                return;
+            }
+
+            batchResiList.push({
+                id: Date.now(),
+                file: pending.file,
+                noResi: noResi,
+                namaCust: namaCust,
+                previewUrl: pending.previewUrl
+            });
+
+            window.__pendingScanResi = null;
+            const m = document.getElementById('modalKonfirmasiResiBatch');
+            if (m) {
+                m.classList.add('hidden');
+                m.classList.remove('flex');
+            }
+
+            showToast(noResi ? `✅ Resi ${noResi} masuk keranjang!` : "✅ Foto masuk keranjang!", "success");
+            renderBatchList();
+        }
+
         async function prosesTambahResiBatch(inputEl) {
             const file = inputEl.files[0];
-            if(!file) return;
+            if (!file) return;
             inputEl.value = "";
 
             showToast("🔍 Memindai barcode...", "loading");
-            let hasilScan = await advancedScanKuat(file);
-            let promptMsg = hasilScan ? `✅ Terbaca: ${hasilScan}\n\nKetik/Edit Nama Customer (Opsional):` : `⚠️ Barcode gagal dibaca otomatis.\n\nSilakan ketik NOMOR RESI manual:`;
-            let userInput = prompt(promptMsg, hasilScan);
-            if(userInput === null) return; 
+            let hasilScan = "";
+            try {
+                hasilScan = (await advancedScanKuat(file) || "").trim().toUpperCase();
+            } catch (e) {
+                hasilScan = "";
+            }
 
-            batchResiList.push({ id: Date.now(), file: file, teks: userInput, previewUrl: URL.createObjectURL(file) });
-            showToast("✅ Berhasil masuk keranjang!", "success");
+            const previewUrl = URL.createObjectURL(file);
+            window.__pendingScanResi = { file, previewUrl, hasilScan };
+
+            const modal = document.getElementById('modalKonfirmasiResiBatch');
+            const imgEl = document.getElementById('preview-scan-resi-img');
+            const badgeEl = document.getElementById('status-scan-barcode-badge');
+            const inpResi = document.getElementById('input-batch-no-resi');
+            const inpNama = document.getElementById('input-batch-nama-cust');
+
+            if (imgEl) imgEl.src = previewUrl;
+            if (inpResi) inpResi.value = hasilScan;
+            if (inpNama) inpNama.value = "";
+            if (badgeEl) {
+                if (hasilScan) {
+                    badgeEl.innerText = "✅ Barcode terbaca otomatis";
+                    badgeEl.className = "text-[10px] font-bold text-emerald-600";
+                } else {
+                    badgeEl.innerText = "⚠️ Barcode tidak terbaca — ketik manual";
+                    badgeEl.className = "text-[10px] font-bold text-amber-600";
+                }
+            }
+
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => {
+                    if (hasilScan && inpNama) inpNama.focus();
+                    else if (inpResi) inpResi.focus();
+                }, 100);
+            }
+        }
+
+        function editResiDariBatch(id) {
+            const item = batchResiList.find(b => b.id === id);
+            if (!item) return;
+            const resiBaru = prompt("Edit Nomor Resi:", item.noResi || "");
+            if (resiBaru !== null) item.noResi = resiBaru.trim().toUpperCase();
+            const namaBaru = prompt("Edit Nama Customer (Opsional):", item.namaCust || "");
+            if (namaBaru !== null) item.namaCust = namaBaru.trim();
             renderBatchList();
         }
 
         function hapusDariBatch(id) {
+            const item = batchResiList.find(b => b.id === id);
+            if (item && item.previewUrl) URL.revokeObjectURL(item.previewUrl);
             batchResiList = batchResiList.filter(b => b.id !== id);
             renderBatchList();
         }
@@ -706,9 +838,9 @@
             const countBtn = document.getElementById('countBatchBtn');
 
             container.innerHTML = "";
-            countBtn.innerText = batchResiList.length;
+            if (countBtn) countBtn.innerText = batchResiList.length;
 
-            if(batchResiList.length > 0) {
+            if (batchResiList.length > 0) {
                 badge.innerText = batchResiList.length;
                 badge.classList.remove('hidden');
             } else {
@@ -718,22 +850,28 @@
             }
 
             batchResiList.forEach(item => {
+                const resiTampil = item.noResi ? item.noResi : 'Tanpa Nomor Resi';
+                const custTampil = item.namaCust ? `Customer: ${item.namaCust}` : 'Customer: -';
                 container.innerHTML += `
-                    <div class="bg-white/40 backdrop-blur-lg p-2.5 rounded-full border border-white/60 flex gap-3 items-center shadow-[0_4px_15px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_15px_rgba(0,0,0,0.08)] transition-all">
-                        <img src="${item.previewUrl}" class="w-12 h-12 object-cover rounded-full border-2 border-white shadow-sm shrink-0">
-                        <div class="flex-1 overflow-hidden pl-1">
-                            <p class="text-[8px] text-slate-500 font-black mb-0.5 uppercase tracking-widest">Keterangan / Resi:</p>
-                            <p class="text-[11px] font-black text-slate-800 leading-tight truncate tracking-tight">${item.teks || 'Tanpa Keterangan'}</p>
+                    <div class="bg-white/80 backdrop-blur-lg p-2.5 rounded-3xl border border-white/80 flex gap-2.5 items-center shadow-[0_4px_15px_rgba(0,0,0,0.04)] transition-all">
+                        <img src="${item.previewUrl}" class="w-12 h-12 object-cover rounded-2xl border-2 border-white shadow-sm shrink-0">
+                        <div class="flex-1 min-w-0 pl-0.5">
+                            <p class="text-[8px] text-indigo-500 font-black uppercase tracking-widest">No. Resi:</p>
+                            <p class="text-[11.5px] font-black ${item.noResi ? 'text-slate-900' : 'text-rose-500'} leading-tight truncate tracking-wide">${resiTampil}</p>
+                            <p class="text-[10px] font-bold text-slate-500 truncate mt-0.5">${custTampil}</p>
                         </div>
-                        <button onclick="hapusDariBatch(${item.id})" class="w-10 h-10 bg-gradient-to-br from-rose-50 to-rose-100 text-rose-500 rounded-full flex items-center justify-center hover:from-rose-500 hover:to-rose-600 hover:text-white active:scale-90 transition-all shrink-0 shadow-[0_2px_10px_rgba(244,63,94,0.15)] border border-white group">
-                            <i class="fa-solid fa-trash-can text-[11px] group-hover:scale-110 transition-transform"></i>
+                        <button type="button" onclick="editResiDariBatch(${item.id})" title="Edit Resi/Nama" class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center active:scale-90 transition-all shrink-0 border border-indigo-100">
+                            <i class="fa-solid fa-pen text-[10px]"></i>
+                        </button>
+                        <button type="button" onclick="hapusDariBatch(${item.id})" title="Hapus" class="w-9 h-9 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center active:scale-90 transition-all shrink-0 border border-rose-100">
+                            <i class="fa-solid fa-trash-can text-[10px]"></i>
                         </button>
                     </div>`;
             });
         }
 
         async function kirimSemuaResiBatch() {
-            if(batchResiList.length === 0) return;
+            if (batchResiList.length === 0) return;
 
             const btnKirim = document.getElementById('btnKirimBatch');
             btnKirim.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Sedang Mengirim...`;
@@ -741,16 +879,25 @@
 
             const TELEGRAM_BOT_TOKEN = "8997671589:AAFYx7JwYpOW2T5xRfg7RoTAyHR5Q5FJXfE";
             const TELEGRAM_CHAT_ID = "-1004332448220";
+            const escMd = (s) => String(s || '').replace(/[_*`\[\]]/g, '');
 
             let sukses = 0;
-            for(let i = 0; i < batchResiList.length; i++) {
+            for (let i = 0; i < batchResiList.length; i++) {
                 const item = batchResiList[i];
-                showToast(`⏳ Mengirim ${i+1} dari ${batchResiList.length}...`, "loading");
+                showToast(`⏳ Mengirim ${i + 1} dari ${batchResiList.length}...`, "loading");
                 const fotoDikompres = await kompresFotoKilat(item.file);
-                let teksInfo = item.teks;
-                if(teksInfo && /^[A-Z0-9]+$/.test(teksInfo)) teksInfo = `\`${teksInfo}\``;
 
-                const caption = `📦 *RESI MARKETPLACE (Batch)*\n\n👤 *Keterangan:* ${teksInfo || '-'}\n⏰ *Waktu:* ${new Date().toLocaleString('id-ID')}`;
+                const resiClean = String(item.noResi || '').replace(/`/g, '').trim();
+                const custClean = escMd(item.namaCust || '').trim();
+
+                const caption = [
+                    `📦 *RESI MARKETPLACE (Batch)*`,
+                    ``,
+                    `🏷️ *No. Resi:* ${resiClean ? '`' + resiClean + '`' : '-'}`,
+                    `👤 *Customer:* ${custClean || '-'}`,
+                    `⏰ *Waktu:* ${new Date().toLocaleString('id-ID')}`
+                ].join('\n');
+
                 const formData = new FormData();
                 formData.append("chat_id", TELEGRAM_CHAT_ID);
                 formData.append("photo", fotoDikompres, "resi.jpg");
@@ -759,8 +906,8 @@
 
                 try {
                     const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, { method: "POST", body: formData });
-                    if(res.ok) sukses++;
-                } catch(e) {
+                    if (res.ok) sukses++;
+                } catch (e) {
                     console.log("Gagal kirim item batch", e);
                 }
             }
@@ -768,6 +915,7 @@
             btnKirim.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Semua (<span id="countBatchBtn">0</span>)`;
             btnKirim.classList.remove('opacity-70', 'pointer-events-none');
             showToast(`✅ Selesai! ${sukses} dari ${batchResiList.length} resi terkirim ke Grup Private.`, "success");
+            batchResiList.forEach(b => { if (b.previewUrl) URL.revokeObjectURL(b.previewUrl); });
             batchResiList = [];
             renderBatchList();
             tutupPanelBatch();
