@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json">
   <script>
     if ("serviceWorker" in navigator) {
-      if (window.__TAURI__ || window.__TAURI_INTERNALS__) {
+      if (window.__TAURI__ || window.__TAURI_INTERNALS__ || location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
         Promise.all([
           navigator.serviceWorker.getRegistrations().then(r => Promise.all(r.map(x => x.unregister()))),
           "caches" in window ? caches.keys().then(k => Promise.all(k.map(c => caches.delete(c)))) : Promise.resolve()
@@ -1750,6 +1750,34 @@
     </div>
 
     <!-- Daftar Kartu Pengaturan Per Karyawan -->
+    <div id="panel-pertama-masuk-akses" class="bg-white/85 backdrop-blur-md rounded-[1.8rem] border border-white shadow-[0_6px_24px_rgba(0,0,0,0.04)] overflow-hidden">
+      <div class="px-4 py-3 md:px-5 md:py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-7 h-7 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center text-[11px] shrink-0"><i class="fa-solid fa-clock-rotate-left"></i></span>
+          <div class="min-w-0">
+            <h3 class="text-xs md:text-sm font-black text-slate-800 tracking-tight truncate">Data Pertama Kali Masuk</h3>
+            <p class="text-[9.5px] font-semibold text-slate-400 truncate">Riwayat login perdana tiap ID & perangkat</p>
+          </div>
+        </div>
+        <span id="badge-sudah-masuk-akses" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9.5px] font-black shrink-0 tabular-nums">0 Masuk</span>
+      </div>
+      <div class="overflow-x-auto max-h-64 overflow-y-auto custom-scrollbar">
+        <table style="font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;" class="w-full text-left border-collapse antialiased">
+          <thead>
+            <tr class="bg-slate-50/90 text-slate-500 text-[9px] uppercase tracking-wider font-semibold border-b border-slate-200/70">
+              <th class="px-3 py-2 w-8 text-center">No</th>
+              <th class="px-3 py-2">Nama</th>
+              <th class="px-3 py-2">ID Akses</th>
+              <th class="px-3 py-2">Perangkat</th>
+              <th class="px-3 py-2 text-right">Pertama Kali Masuk</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-pertama-masuk-akses" class="divide-y divide-slate-100 text-[11px] md:text-xs">
+            <tr><td colspan="5" class="py-6 text-center text-slate-400 font-bold text-xs">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
     <div id="wadah-list-kelola-akses" class="space-y-4">
         <div class="py-16 text-center text-slate-400 font-bold text-sm">Memuat daftar ID akses...</div>
     </div>
@@ -13134,6 +13162,25 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
         }
     };
 
+    function deteksiInfoPerangkatAkses() {
+        const ua = (navigator.userAgent || '').toLowerCase();
+        if (ua.includes('android')) return 'Android';
+        if (/iphone|ipad|ipod/.test(ua)) return 'iOS';
+        if (ua.includes('windows')) return 'Windows';
+        if (ua.includes('mac os') || ua.includes('macintosh')) return 'MacBook';
+        return 'Perangkat Web';
+    }
+
+    function formatWaktuAksesIndo(isoStr) {
+        if (!isoStr) return '';
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return '';
+        const hari = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][d.getDay()];
+        const bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'][d.getMonth()];
+        const jam = String(d.getHours()).padStart(2, '0');
+        const mnt = String(d.getMinutes()).padStart(2, '0');
+        return hari + ', ' + d.getDate() + ' ' + bln + ' ' + d.getFullYear() + ' • ' + jam + ':' + mnt;
+    }
     function dapatkanMachineUID() {
         let uid = localStorage.getItem('sarimbit_machine_uid');
         if (!uid) {
@@ -13377,7 +13424,7 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
                     const bindRes = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}&device_uid=is.null`, {
                         method: 'PATCH',
                         headers: headerAksesSupabase({ 'Prefer': 'return=representation' }),
-                        body: JSON.stringify({ device_uid: uidLokal, last_seen: new Date().toISOString(), updated_at: new Date().toISOString() })
+                        body: JSON.stringify({ device_uid: uidLokal, device_info: deteksiInfoPerangkatAkses(), first_login_at: row.first_login_at || new Date().toISOString(), last_seen: new Date().toISOString(), updated_at: new Date().toISOString() })
                     });
                     const bound = bindRes.ok ? await bindRes.json() : [];
                     if (!bound || bound.length === 0) {
@@ -13392,7 +13439,7 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
             fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
                 method: 'PATCH',
                 headers: headerAksesSupabase(),
-                body: JSON.stringify({ last_seen: new Date().toISOString() })
+                body: JSON.stringify(!row.first_login_at ? { first_login_at: new Date().toISOString(), device_info: row.device_info || deteksiInfoPerangkatAkses(), last_seen: new Date().toISOString() } : { last_seen: new Date().toISOString(), ...(row.device_info ? {} : { device_info: deteksiInfoPerangkatAkses() }) })
             }).catch(() => {});
 
             const profilFinal = {
@@ -13537,6 +13584,36 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
             document.getElementById('stat-aks-total').innerText = list.length;
             document.getElementById('stat-aks-terikat').innerText = list.filter(x => !!x.device_uid).length;
             document.getElementById('stat-aks-aktif').innerText = list.filter(x => x.aktif !== false).length;
+            const tbodyMasuk = document.getElementById('tbody-pertama-masuk-akses');
+            const badgeMasuk = document.getElementById('badge-sudah-masuk-akses');
+            const jumlahSudahMasuk = list.filter(x => !!(x.first_login_at || x.last_seen)).length;
+            if (badgeMasuk) badgeMasuk.innerText = jumlahSudahMasuk + ' / ' + list.length + ' Masuk';
+            if (tbodyMasuk) {
+                const urutMasuk = [...list].sort((a, b) => {
+                    const ta = (a.first_login_at || a.last_seen) ? new Date(a.first_login_at || a.last_seen).getTime() : 0;
+                    const tb = (b.first_login_at || b.last_seen) ? new Date(b.first_login_at || b.last_seen).getTime() : 0;
+                    if (ta && !tb) return -1;
+                    if (!ta && tb) return 1;
+                    if (ta !== tb) return tb - ta;
+                    return String(a.nama || '').localeCompare(String(b.nama || ''));
+                });
+                tbodyMasuk.innerHTML = urutMasuk.map((u, idx) => {
+                    const waktuPertama = formatWaktuAksesIndo(u.first_login_at || u.last_seen);
+                    const infoDev = u.device_info
+                        ? (u.device_info + (u.device_uid ? ' • ' + String(u.device_uid).slice(-5) : ''))
+                        : (u.device_uid ? ('Terikat (' + String(u.device_uid).slice(-5) + ')') : (u.role === 'owner' && waktuPertama ? 'Multi Perangkat' : '-'));
+                    const badgeWaktu = waktuPertama
+                        ? '<span class="text-[10.5px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full tabular-nums">' + waktuPertama + '</span>'
+                        : '<span class="text-[10px] font-semibold text-slate-400">Belum masuk</span>';
+                    return '<tr class="hover:bg-slate-50/80 transition-colors">'
+                        + '<td class="px-3 py-2 text-center text-slate-400 font-medium tabular-nums">' + (idx + 1) + '</td>'
+                        + '<td class="px-3 py-2 font-bold text-slate-800 whitespace-nowrap">' + escapeHTML(u.nama || '-') + '</td>'
+                        + '<td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-black tracking-wider">' + escapeHTML(u.kode_akses || '-') + '</span></td>'
+                        + '<td class="px-3 py-2 text-[10.5px] font-semibold text-slate-600 whitespace-nowrap">' + escapeHTML(infoDev) + '</td>'
+                        + '<td class="px-3 py-2 text-right whitespace-nowrap">' + badgeWaktu + '</td>'
+                        + '</tr>';
+                }).join('');
+            }
 
             if (list.length === 0) {
                 wadah.innerHTML = `<div class="py-12 text-center text-slate-400 font-bold text-sm">Belum ada ID karyawan. Klik "+ Tambah ID & Nama".</div>`;
@@ -13678,7 +13755,7 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
             const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
                 method: 'PATCH',
                 headers: headerAksesSupabase(),
-                body: JSON.stringify({ device_uid: null, updated_at: new Date().toISOString() })
+                body: JSON.stringify({ device_uid: null, device_info: null, first_login_at: null, updated_at: new Date().toISOString() })
             });
             if (!res.ok) throw new Error();
             if (typeof showToast === 'function') showToast(`🔓 Perangkat untuk ${nama} berhasil dilepas!`);

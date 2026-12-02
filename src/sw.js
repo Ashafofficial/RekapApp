@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sarimbit-pro-cache-v4'; // Versi dinaikkan agar cache lama otomatis dihapus
+const CACHE_NAME = 'sarimbit-pro-cache-v1796208611753'; // Versi dinaikkan agar cache lama otomatis dihapus
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
