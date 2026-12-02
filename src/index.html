@@ -487,13 +487,17 @@
 
     <div class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest px-5 md:px-6 mt-4 md:mt-6 mb-1 md:mb-2">Lainnya</div>
 
-    <!-- MENU DASHBOARD ANALITIK (KHUSUS MUNCUL DI ANDROID) -->
-    <button onclick="pindahHalaman('dashboard.html')" style="display: none;" class="android-only-menu hidden nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-dashboard">
+    <!-- MENU DASHBOARD ANALITIK (AKTIF DI WINDOWS & ANDROID SESUAI IZIN ID) -->
+    <button onclick="pindahHalaman('dashboard.html')" class="hidden nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-dashboard">
         <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-teal-200 to-emerald-300 border-[1.5px] border-white shadow-sm text-emerald-800 flex items-center justify-center transition-all duration-300 drop-shadow-[0_2px_4px_rgba(16,185,129,0.3)] group-hover:scale-110"><i class="fa-solid fa-chart-line text-[10px] md:text-xs"></i></div>
         <span class="tracking-wide">Dashboard</span>
     </button>
 
-    <button onclick="pindahHalaman('pembukuan.html')" class="nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent">
+        <button onclick="pindahHalaman('logistik.html')" id="nav-logistik" class="hidden nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-cyan-200 to-sky-300 border-[1.5px] border-white shadow-sm text-sky-800 flex items-center justify-center transition-all duration-300 drop-shadow-[0_2px_4px_rgba(14,165,233,0.3)] group-hover:scale-110"><i class="fa-solid fa-truck-fast text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Logistik</span>
+    </button>
+    <button onclick="pindahHalaman('pembukuan.html')" id="nav-pembukuan" class="nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent">
         <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-orange-200 to-orange-300 border-[1.5px] border-white shadow-sm text-orange-700 flex items-center justify-center transition-all duration-300 drop-shadow-[0_2px_4px_rgba(249,115,22,0.3)] group-hover:scale-110"><i class="fa-solid fa-chart-pie text-[10px] md:text-xs"></i></div>
         <span class="tracking-wide">Pembukuan</span>
     </button>
@@ -513,9 +517,13 @@
         <span class="tracking-wide">Log Aktivitas</span>
     </button>
 
-    <button onclick="switchTab('pengaturan')" class="nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-pengaturan">
+        <button onclick="switchTab('pengaturan')" class="nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-pengaturan">
         <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-gray-200 to-slate-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-slate-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(71,85,105,0.3)] group-hover:scale-110"><i class="fa-solid fa-gear text-[10px] md:text-xs"></i></div>
         <span class="tracking-wide">Pengaturan</span>
+    </button>
+    <button onclick="switchTab('kelolaakses')" class="hidden nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-kelolaakses">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-sky-200 to-indigo-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-indigo-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(79,70,229,0.3)] group-hover:scale-110"><i class="fa-solid fa-user-shield text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Kelola Akses</span>
     </button>
         <!-- WIDGET KAPASITAS SERVER -->
         <div class="px-5 mt-8 mb-2">
@@ -1551,11 +1559,29 @@
         </div>
     </div>
    </div>
-   <!-- HALAMAN: PENGATURAN -->
+      <!-- HALAMAN: PENGATURAN -->
    <div id="page-pengaturan" class="page space-y-6 max-w-4xl mx-auto w-full pb-10">
     <div class="mb-4">
         <h2 class="text-3xl font-black tracking-tight text-slate-800">Sistem & Pengaturan</h2>
     </div>
+   <!-- KARTU STATUS ID AKSES & TOMBOL GANTI ID -->
+   <div class="bg-white/85 backdrop-blur-2xl p-5 md:p-6 rounded-[2rem] border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex items-center gap-3.5 min-w-0">
+        <div id="ikon-box-akses-pengaturan" class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center text-lg shrink-0 shadow-inner">
+            <i class="fa-solid fa-id-badge"></i>
+        </div>
+        <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+                <span id="pengaturan-nama-akses" class="text-base font-black text-slate-800 truncate">MODE BACA SAJA</span>
+                <span id="pengaturan-badge-status" class="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-100 text-rose-600 border border-rose-200">Baca Saja</span>
+            </div>
+            <p id="pengaturan-detail-akses" class="text-[11px] font-bold text-slate-500 mt-0.5 truncate">Belum login dengan ID terdaftar</p>
+        </div>
+    </div>
+    <button type="button" onclick="bukaModalGantiIDAkses()" class="w-full sm:w-auto px-5 h-11 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white rounded-full font-black text-[11px] uppercase tracking-wider shadow-md shadow-indigo-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 shrink-0">
+        <i class="fa-solid fa-key"></i> Ganti ID Akses
+    </button>
+</div>
 
     <div class="bg-white/80 backdrop-blur-2xl p-8 md:p-10 rounded-[2.5rem] border border-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative z-10">
       <form onsubmit="handleSettingsSubmit(event)" class="space-y-8">
@@ -1688,6 +1714,46 @@
       </div>
     </div>
   </div>
+
+
+   <!-- HALAMAN: KELOLA AKSES TIM (KHUSUS OWNER) -->
+   <div id="page-kelolaakses" class="page space-y-5 max-w-6xl mx-auto w-full pb-24 md:pb-10">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-200 pb-4 gap-3">
+        <div>
+            <div class="flex items-center gap-2.5 flex-wrap"><button id="btn-kembali-kelola-akses" type="button" onclick="switchTab(cekIzinMenu('order')?'order':'slip')" class="h-9 px-3.5 bg-white hover:bg-slate-100 text-slate-600 rounded-full font-black text-[10.5px] uppercase tracking-wider border border-slate-200 shadow-sm active:scale-95 transition-all flex items-center gap-1.5 shrink-0"><i class="fa-solid fa-arrow-left"></i> Kembali</button><h2 class="text-2xl md:text-3xl font-black tracking-tight text-slate-800">Kelola Akses Tim</h2></div>
+            <p class="text-xs text-slate-500 font-medium mt-1">Atur izin menu, tombol aksi, kunci perangkat (1 ID = 1 perangkat), dan tambah ID baru.</p>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button type="button" onclick="renderKelolaAkses(true)" class="flex-1 sm:flex-none h-10 px-4 bg-white text-slate-600 rounded-full font-black text-[10.5px] uppercase tracking-wider border border-slate-200 shadow-sm hover:bg-blue-50 hover:text-blue-600 transition-all active:scale-95 flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-rotate"></i> Sinkron
+            </button>
+            <button type="button" onclick="bukaModalTambahAkses()" class="flex-[1.4] sm:flex-none h-10 px-5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white rounded-full font-black text-[10.5px] uppercase tracking-wider shadow-md shadow-indigo-500/30 transition-all active:scale-95 flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-user-plus"></i> Tambah ID & Nama
+            </button>
+        </div>
+    </div>
+
+    <!-- Ringkasan Status Karyawan -->
+    <div id="ringkasan-kelola-akses" class="grid grid-cols-3 gap-2.5 md:gap-4">
+        <div class="ios-glass p-3.5 rounded-2xl border border-white/80 text-center">
+            <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Total ID</span>
+            <span id="stat-aks-total" class="text-xl md:text-2xl font-black text-slate-800 tabular-nums">0</span>
+        </div>
+        <div class="ios-glass p-3.5 rounded-2xl border border-white/80 text-center">
+            <span class="text-[9px] font-black text-emerald-500 uppercase tracking-widest block">Terikat Perangkat</span>
+            <span id="stat-aks-terikat" class="text-xl md:text-2xl font-black text-emerald-600 tabular-nums">0</span>
+        </div>
+        <div class="ios-glass p-3.5 rounded-2xl border border-white/80 text-center">
+            <span class="text-[9px] font-black text-indigo-500 uppercase tracking-widest block">Status Aktif</span>
+            <span id="stat-aks-aktif" class="text-xl md:text-2xl font-black text-indigo-600 tabular-nums">0</span>
+        </div>
+    </div>
+
+    <!-- Daftar Kartu Pengaturan Per Karyawan -->
+    <div id="wadah-list-kelola-akses" class="space-y-4">
+        <div class="py-16 text-center text-slate-400 font-bold text-sm">Memuat daftar ID akses...</div>
+    </div>
+   </div>
 </main> 
 </div> 
 
@@ -1940,20 +2006,74 @@
     </div>
 </div>
 
-<!-- MODAL REGISTRASI NAMA PERANGKAT (TAMPIL SEKALI SAAT BARU BUKA) -->
-<div id="modalNamaPerangkat" class="hidden fixed inset-0 z-[99999] bg-slate-900/80 backdrop-blur-xl flex items-center justify-center px-4 transition-opacity">
-    <div class="bg-white rounded-[2rem] w-full max-w-md shadow-2xl overflow-hidden border border-white/40 shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-8 text-center animate-fade-in-up">
-        <div class="w-20 h-20 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center text-4xl mx-auto mb-5 shadow-inner border border-blue-100">
-            <i class="fa-solid fa-laptop-medical"></i>
-        </div>
-        <h3 class="font-black text-2xl text-slate-800 tracking-tight mb-2">Nama Perangkat</h3>
-        <p class="text-[11px] font-bold text-slate-500 mb-6 leading-relaxed">Sistem mendeteksi Anda baru pertama kali membuka aplikasi ini. Siapa yang menggunakan perangkat ini? (Contoh: Admin Ayu, Laptop Bos, dll).</p>
-        
-        <input type="text" id="inputNamaPerangkat" placeholder="Ketik nama Anda di sini..." class="w-full h-14 bg-slate-50 border border-slate-200 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/20 rounded-xl px-5 text-sm font-black text-slate-700 outline-none text-center transition-all mb-4 uppercase placeholder:font-semibold placeholder:text-slate-300">
-        
-        <button onclick="simpanNamaPerangkat()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white h-14 rounded-xl font-black uppercase tracking-widest hover:from-blue-700 hover:to-indigo-700 active:scale-95 transition-all shadow-[0_6px_20px_rgba(37,99,235,0.4)] flex items-center justify-center gap-2">
-            <i class="fa-solid fa-check"></i> Simpan Nama
+<!-- MODAL VERIFIKASI ID AKSES (KETIK MANUAL - 1 ID = 1 PERANGKAT) -->
+<div id="modalNamaPerangkat" class="hidden fixed inset-0 z-[99999] bg-slate-900/65 backdrop-blur-md flex items-center justify-center px-4 transition-opacity">
+    <div class="ios-glass bg-white/90 rounded-[2.2rem] w-full max-w-md shadow-[0_25px_60px_rgba(0,0,0,0.35)] border border-white/80 p-7 text-center animate-fade-in-up relative">
+        <button type="button" id="btn-tutup-modal-akses" onclick="tutupModalVerifikasiAkses()" class="hidden absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-all">
+            <i class="fa-solid fa-xmark text-xs font-bold"></i>
         </button>
+
+        <div class="w-16 h-16 bg-gradient-to-br from-indigo-500 to-blue-600 text-white rounded-full flex items-center justify-center text-2xl mx-auto mb-4 shadow-lg shadow-indigo-500/30">
+            <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <h3 class="font-black text-xl text-slate-800 tracking-tight mb-1.5">ID Akses Perangkat</h3>
+        <p class="text-[11px] font-semibold text-slate-500 mb-5 leading-relaxed">Ketik manual ID akses Anda. Setiap ID hanya dapat dipakai di 1 perangkat. Jika salah atau belum terdaftar, aplikasi masuk ke <b>Mode Baca Saja</b>.</p>
+        
+        <input type="text" id="inputNamaPerangkat" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();simpanNamaPerangkat();}" placeholder="Ketik ID Akses di sini..." class="w-full h-12 bg-white border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 rounded-full px-5 text-sm font-black text-slate-800 outline-none text-center transition-all mb-2.5 uppercase tracking-widest placeholder:font-medium placeholder:tracking-normal placeholder:text-slate-400">
+        
+        <div id="pesan-error-akses" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2 mb-3 text-center"></div>
+
+        <div class="flex flex-col gap-2 mt-2">
+            <button type="button" id="btn-submit-id-akses" onclick="simpanNamaPerangkat()" class="w-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white h-12 rounded-full font-black text-xs uppercase tracking-widest hover:from-indigo-700 hover:to-blue-700 active:scale-95 transition-all shadow-md shadow-indigo-500/30 flex items-center justify-center gap-2">
+                <i class="fa-solid fa-check"></i> Verifikasi & Masuk
+            </button>
+            <button type="button" onclick="masukModeBacaSajaManual()" class="w-full bg-white/80 hover:bg-slate-100 text-slate-500 h-10 rounded-full font-bold text-[11px] border border-slate-200/80 active:scale-95 transition-all">
+                Lanjut Mode Baca Saja
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH ID & NAMA BARU (KHUSUS OWNER DI KELOLA AKSES) -->
+<div id="modalTambahAkses" onclick="if(event.target === this) tutupModalTambahAkses()" class="hidden fixed inset-0 z-[140] bg-slate-900/45 flex items-center justify-center px-4">
+    <div class="ios-glass bg-white/92 rounded-[2rem] w-full max-w-md shadow-2xl border border-white/80 p-6 animate-fade-in-up">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200/70">
+            <h3 class="font-black text-base text-slate-800 flex items-center gap-2">
+                <span class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs"><i class="fa-solid fa-user-plus"></i></span>
+                Tambah ID & Nama Baru
+            </h3>
+            <button type="button" onclick="tutupModalTambahAkses()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center text-xs">
+                <i class="fa-solid fa-xmark font-bold"></i>
+            </button>
+        </div>
+
+        <form onsubmit="simpanTambahIDAkses(event)" class="space-y-3.5">
+            <div>
+                <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 mb-1 block">ID Akses (Diketik Manual Saat Login)</label>
+                <input type="text" id="tmb-kode-akses" required autocomplete="off" placeholder="Contoh: HMRBUDI" class="w-full h-11 px-4 rounded-full bg-white border border-slate-200 text-sm font-black uppercase tracking-wider text-slate-800 outline-none focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 mb-1 block">Nama (Tampil di Log Aktivitas)</label>
+                <input type="text" id="tmb-nama-akses" required autocomplete="off" placeholder="Contoh: Budi" class="w-full h-11 px-4 rounded-full bg-white border border-slate-200 text-sm font-bold text-slate-800 outline-none focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 mb-1 block">Jabatan</label>
+                <input type="text" id="tmb-jabatan-akses" autocomplete="off" placeholder="Contoh: Staf Sales & Marketing" class="w-full h-11 px-4 rounded-full bg-white border border-slate-200 text-sm font-semibold text-slate-700 outline-none focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 mb-1 block">Preset Izin Awal (Bisa Diubah Kapan Saja)</label>
+                <select id="tmb-preset-akses" class="w-full h-11 px-4 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500 cursor-pointer">
+                    <option value="baca">Mode Baca Saja (Aman)</option>
+                    <option value="warehouse">Warehouse (Tanpa Input Order, Edit & Hapus)</option>
+                    <option value="sales">Sales & Marketing (Tanpa Dashboard & Arsip)</option>
+                    <option value="penuh">Akses Penuh (Tanpa Dashboard)</option>
+                </select>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button type="button" onclick="tutupModalTambahAkses()" class="flex-1 h-11 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs">Batal</button>
+                <button type="submit" id="btn-simpan-tmb-akses" class="flex-[1.6] h-11 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all">Simpan ID Baru</button>
+            </div>
+        </form>
     </div>
 </div>
   <!-- MODAL FILTER LANJUTAN SLIP (SAMSUNG ONE UI x iOS GLASS) -->
@@ -4752,6 +4872,10 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
         periksaSinyal();
         showToast("📶 Sinyal terputus. Data otomatis diamankan di memori lokal."); 
     });
+
+    /* SYNC_ULANG_HAK_AKSES */
+    setTimeout(() => { if (typeof window.terapkanHakAksesKeUI === 'function') window.terapkanHakAksesKeUI(); }, 350);
+    window.addEventListener('resize', () => { if (typeof window.terapkanHakAksesKeUI === 'function') window.terapkanHakAksesKeUI(); });
 
     window.addEventListener('online', () => { 
         periksaSinyal();
@@ -12894,6 +13018,801 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
             content.classList.add('translate-y-0', 'scale-100');
         });
     };
+</script>
+<style>
+    /* KUNCI OTOMATIS TOMBOL & INPUT SESUAI IZIN ID AKSES */
+    /* KUNCI_MENU_OWNER_DAN_PENGATURAN */
+    body:not(.aks-is-owner) #nav-kelolaakses,
+    body:not(.aks-is-owner) #page-kelolaakses { display: none !important; }
+    #nav-pengaturan { display: flex !important; }
+    body.aks-hide-dashboard #nav-dashboard { display: none !important; }
+    body.aks-hide-order #nav-order { display: none !important; }
+       body.aks-hide-logistik #nav-logistik { display: none !important; }
+    body.aks-no-simpan-order #wadah-simpan-pesanan { display: none !important; }
+    body.aks-no-simpan-order #form-order input,
+    body.aks-no-simpan-order #form-order textarea,
+    body.aks-no-simpan-order #form-order button { pointer-events: none !important; opacity: 0.6; }
+
+    body.aks-no-edit-order #tbody-slip button[onclick^="editOrderan"] { display: none !important; }
+
+    body.aks-no-hapus-data #tbody-slip button[onclick^="hapusSatuCustomer"],
+    body.aks-no-hapus-data #tbody-slip button[onclick^="hapusSatuItem"],
+    body.aks-no-hapus-data #btn-delete-sarimbit { display: none !important; }
+
+    body.aks-no-kelola-keuangan #tbody-slip input[id^="slip-ongkir-"],
+    body.aks-no-kelola-keuangan #tbody-slip select[id^="slip-eks-"],
+    body.aks-no-kelola-keuangan #tbody-slip button[onclick^="bukaModalRiwayatSlip"] { pointer-events: none !important; opacity: 0.5 !important; }
+    body.aks-no-kelola-keuangan #modalRiwayatSlip #btn-tambah-riwayat-modal,
+    body.aks-no-kelola-keuangan #modalRiwayatSlip input { pointer-events: none !important; opacity: 0.6; }
+
+    body.aks-no-kelola-master #page-master form button[type="submit"],
+    body.aks-no-kelola-master #page-master form input,
+    body.aks-no-kelola-master #page-master button[onclick*="import-excel"],
+    body.aks-no-kelola-master #tbody-master button[onclick^="editMaster"] { display: none !important; }
+
+    /* KUNCI_SETOR_DAN_WA_BACA_SAJA */
+    body.aks-no-setor-rekap #btn-setor-semua,
+    body.aks-no-setor-rekap #page-rekap .tooltip-kaca:has(#btn-setor-semua),
+    body.aks-no-setor-rekap #page-rekap button[onclick="bukaModalCeklis()"],
+    body.aks-no-setor-rekap #page-rekap .tooltip-kaca:has(button[onclick="bukaModalCeklis()"]) { display: none !important; }
+    body.aks-no-setor-rekap #tbody-rekap input { pointer-events: none !important; opacity: 0.6 !important; background-color: #f1f5f9 !important; cursor: not-allowed !important; user-select: none !important; }
+    body.aks-mode-baca #tbody-slip [onclick*="hubungiWA"] { pointer-events: none !important; cursor: default !important; opacity: 0.8; text-decoration: none !important; }
+    body.aks-mode-baca #tbody-slip [onclick*="hubungiWA"] span { text-decoration: none !important; }
+    body.aks-no-setor-rekap #btn-setor-semua,
+    body.aks-no-setor-rekap #page-rekap button[onclick="bukaModalCeklis()"] { display: none !important; }
+    body.aks-no-setor-rekap #tbody-rekap input[id^="rekap-disetor-"] { pointer-events: none !important; opacity: 0.5; }
+
+    body.aks-no-unduh #dropdown-export-container,
+    body.aks-no-unduh #wadah-dropdown-unduh-rekap,
+    body.aks-no-unduh #tbody-slip button[onclick^="printOneSlip"],
+    body.aks-no-unduh #tbody-slip button[onclick^="printPdfNota"],
+    body.aks-no-unduh #page-master button[onclick="downloadMasterTemplate()"],
+    body.aks-no-unduh #page-master button[onclick="exportMasterFilteredExcel()"],
+    body.aks-no-unduh #page-dashboardsumber button[onclick="toggleModalUnduh(true)"],
+    body.aks-no-unduh #modalStatistikProgress button[onclick="unduhRekapStatistikExcel()"],
+    body.aks-no-unduh #modalStatistikSumber button[onclick="unduhRekapStatistikSumberExcel()"] { display: none !important; }
+
+    body.aks-no-arsip #page-slip button[onclick="arsipPerSarimbit()"] { display: none !important; }
+</style>
+
+<script>
+// =========================================================================
+// MESIN KONTROL AKSES PERANGKAT (1 ID = 1 PERANGKAT + KELOLA AKSES OWNER)
+// =========================================================================
+(function() {
+    const DAFTAR_MENU_AKSES = [
+        { key: 'order', label: 'Input Order', navId: 'nav-order' },
+        { key: 'master', label: 'Master Barang', navId: 'nav-master' },
+        { key: 'rekap', label: 'Rekap Barang', navId: 'nav-rekap' },
+        { key: 'slip', label: 'Rincian Customer', navId: 'nav-slip' },
+        { key: 'dashboard', label: 'Dashboard', navId: 'nav-dashboard' },
+        { key: 'logistik', label: 'Logistik', navId: 'nav-logistik' },
+        { key: 'pembukuan', label: 'Pembukuan', navId: 'nav-pembukuan' },
+        { key: 'datadouble', label: 'Audit Data Ganda', navId: 'nav-datadouble' },
+        { key: 'dashboardsumber', label: 'Sumber', navId: 'nav-dashboardsumber' },
+        { key: 'notif', label: 'Log Aktivitas', navId: 'nav-notif' },
+        { key: 'pengaturan', label: 'Pengaturan', navId: 'nav-pengaturan' }
+    ];
+
+    const DAFTAR_AKSI_AKSES = [
+        { key: 'simpan_order', label: 'Input / Simpan Order', cls: 'aks-no-simpan-order' },
+        { key: 'edit_order', label: 'Edit Order', cls: 'aks-no-edit-order' },
+        { key: 'hapus_data', label: 'Hapus Data', cls: 'aks-no-hapus-data' },
+        { key: 'kelola_keuangan', label: 'Ongkir, Kurir & Bayar', cls: 'aks-no-kelola-keuangan' },
+        { key: 'kelola_master', label: 'Kelola Master', cls: 'aks-no-kelola-master' },
+        { key: 'setor_rekap', label: 'Setor & Ceklis', cls: 'aks-no-setor-rekap' },
+        { key: 'unduh', label: 'Unduh & Cetak', cls: 'aks-no-unduh' },
+        { key: 'arsip', label: 'Arsip Sarimbit', cls: 'aks-no-arsip' }
+    ];
+
+    const PROFIL_BACA_SAJA = {
+        kode_akses: '',
+        nama: 'TAMU (BACA SAJA)',
+        jabatan: 'Mode Baca Saja',
+        role: 'readonly',
+        aktif: false,
+        izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: false, datadouble: false, dashboardsumber: true, notif: false, pengaturan: true },
+        izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: false, kelola_master: false, setor_rekap: false, unduh: false, arsip: false }
+    };
+
+    const PRESET_TAMBAH = {
+        baca: {
+            izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: false, datadouble: false, dashboardsumber: true, notif: false, pengaturan: true },
+            izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: false, kelola_master: false, setor_rekap: false, unduh: false, arsip: false }
+        },
+        warehouse: {
+            izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: true, pembukuan: true, datadouble: true, dashboardsumber: true, notif: true, pengaturan: true },
+            izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: true, kelola_master: true, setor_rekap: true, unduh: true, arsip: false }
+        },
+        sales: {
+            izin_menu: { order: true, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: true, datadouble: true, dashboardsumber: true, notif: true, pengaturan: true },
+            izin_aksi: { simpan_order: true, edit_order: true, hapus_data: false, kelola_keuangan: true, kelola_master: false, setor_rekap: false, unduh: true, arsip: false }
+        },
+        penuh: {
+            izin_menu: { order: true, master: true, rekap: true, slip: true, dashboard: false, logistik: true, pembukuan: true, datadouble: true, dashboardsumber: true, notif: true, pengaturan: true },
+            izin_aksi: { simpan_order: true, edit_order: true, hapus_data: true, kelola_keuangan: true, kelola_master: true, setor_rekap: true, unduh: true, arsip: true }
+        }
+    };
+
+    function dapatkanMachineUID() {
+        let uid = localStorage.getItem('sarimbit_machine_uid');
+        if (!uid) {
+            uid = 'DEV-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+            localStorage.setItem('sarimbit_machine_uid', uid);
+        }
+        return uid;
+    }
+
+    function headerAksesSupabase(extra = {}) {
+        return {
+            "apikey": SUPABASE_KEY,
+            "Authorization": `Bearer ${SUPABASE_KEY}`,
+            "Content-Type": "application/json",
+            "x-sacha-token": typeof tokenPerangkat !== 'undefined' ? tokenPerangkat : '',
+            ...extra
+        };
+    }
+
+    window.aksesAktif = JSON.parse(localStorage.getItem('sarimbit_akses_cache') || 'null') || PROFIL_BACA_SAJA;
+
+    window.cekIzinMenu = function(menuKey) {
+        if (menuKey === 'pengaturan') return true;
+        const a = window.aksesAktif || PROFIL_BACA_SAJA;
+        const isOwn = String(a.role || '').trim().toLowerCase() === 'owner' && a.aktif === true && Boolean(a.kode_akses);
+        if (menuKey === 'kelolaakses') return isOwn;
+        if (isOwn) return true;
+        return Boolean(a.izin_menu && a.izin_menu[menuKey]);
+    };
+
+    window.cekIzinAksi = function(aksiKey) {
+        const a = window.aksesAktif || PROFIL_BACA_SAJA;
+        const isOwn = String(a.role || '').trim().toLowerCase() === 'owner' && a.aktif === true && Boolean(a.kode_akses);
+        if (isOwn) return true;
+        return Boolean(a.izin_aksi && a.izin_aksi[aksiKey]);
+    };
+
+    /* GUARD_SETOR_DAN_WA_V2 */
+    window.isModeBacaSaja = function() {
+        const a = window.aksesAktif || PROFIL_BACA_SAJA;
+        const isOwn = String(a.role || '').trim().toLowerCase() === 'owner' && a.aktif === true && Boolean(a.kode_akses);
+        if (isOwn) return false;
+        if (!a.kode_akses || a.aktif !== true || a.role === 'readonly') return true;
+        const aksi = a.izin_aksi || {};
+        return !Object.values(aksi).some(v => v === true);
+    };
+
+    // Kunci paksa input "SUDAH DISETOR" di laci Rekap (mouse & keyboard) jika izin setor_rekap OFF
+    ['focusin', 'keydown', 'beforeinput', 'change'].forEach(ev => {
+        document.addEventListener(ev, (e) => {
+            if (e.target && e.target.closest && e.target.closest('#tbody-rekap') && e.target.tagName === 'INPUT') {
+                if (!window.cekIzinAksi('setor_rekap')) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    e.target.blur();
+                }
+            }
+        }, true);
+    });
+
+    // Kunci paksa klik Nomor WA di Rincian Customer saat Mode Baca Saja
+    document.addEventListener('click', (e) => {
+        const elWa = e.target && e.target.closest ? e.target.closest('[onclick*="hubungiWA"]') : null;
+        if (elWa && window.isModeBacaSaja()) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (typeof showToast === 'function') showToast('⛔ Klik WhatsApp tidak tersedia pada Mode Baca Saja.');
+        }
+    }, true);
+
+    window.terapkanHakAksesKeUI = function() {
+        const a = window.aksesAktif || PROFIL_BACA_SAJA;
+        const isOwner = String(a.role || '').trim().toLowerCase() === 'owner' && a.aktif === true && Boolean(a.kode_akses);
+        document.body.classList.toggle('aks-is-owner', isOwner);
+        document.body.classList.toggle('aks-hide-dashboard', !window.cekIzinMenu('dashboard'));
+        document.body.classList.toggle('aks-hide-order', !window.cekIzinMenu('order'));
+           document.body.classList.toggle('aks-hide-logistik', !window.cekIzinMenu('logistik'));
+
+        // 1. Tampilkan / sembunyikan menu sidebar (Pengaturan selalu tampil, Kelola Akses khusus Owner)
+        DAFTAR_MENU_AKSES.forEach(m => {
+            const btn = document.getElementById(m.navId);
+            if (!btn) return;
+            const boleh = m.key === 'pengaturan' ? true : window.cekIzinMenu(m.key);
+            btn.classList.toggle('hidden', !boleh);
+            btn.style.setProperty('display', boleh ? 'flex' : 'none', 'important');
+        });
+
+        const navPengaturan = document.getElementById('nav-pengaturan');
+        if (navPengaturan) {
+            navPengaturan.classList.remove('hidden');
+            navPengaturan.style.setProperty('display', 'flex', 'important');
+        }
+
+        const navKelola = document.getElementById('nav-kelolaakses');
+        if (navKelola) {
+            navKelola.classList.toggle('hidden', !isOwner);
+            navKelola.style.setProperty('display', isOwner ? 'flex' : 'none', 'important');
+        }
+
+        const pageKelola = document.getElementById('page-kelolaakses');
+        if (pageKelola && !isOwner) {
+            pageKelola.classList.remove('active');
+            pageKelola.style.setProperty('display', 'none', 'important');
+        } else if (pageKelola && isOwner) {
+            pageKelola.style.removeProperty('display');
+        }
+
+        // 2. Pasang kelas CSS pembatas tombol & input
+        DAFTAR_AKSI_AKSES.forEach(ak => {
+            const boleh = window.cekIzinAksi(ak.key);
+            document.body.classList.toggle(ak.cls, !boleh);
+        });
+        document.body.classList.toggle('aks-mode-baca', window.isModeBacaSaja());
+        [].forEach(() => {
+        });
+
+        // 3. Perbarui kartu info ID di menu Pengaturan
+        const elNama = document.getElementById('pengaturan-nama-akses');
+        const elBadge = document.getElementById('pengaturan-badge-status');
+        const elDetail = document.getElementById('pengaturan-detail-akses');
+        const elIkon = document.getElementById('ikon-box-akses-pengaturan');
+
+        if (elNama) elNama.innerText = a.kode_akses ? `${a.nama} (${a.kode_akses})` : 'MODE BACA SAJA';
+        if (elDetail) elDetail.innerText = a.kode_akses
+            ? `${a.jabatan || 'Karyawan'} • ID Perangkat: ${dapatkanMachineUID().slice(-6)}`
+            : 'ID belum diverifikasi atau tidak cocok — hanya tampilan baca saja';
+        if (elBadge) {
+            if (isOwner) {
+                elBadge.innerText = 'OWNER';
+                elBadge.className = 'px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-indigo-100 text-indigo-700 border border-indigo-200';
+                if (elIkon) elIkon.className = 'w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 border border-indigo-200 flex items-center justify-center text-lg shrink-0 shadow-inner';
+            } else if (a.kode_akses && a.aktif) {
+                elBadge.innerText = 'AKTIF';
+                elBadge.className = 'px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-700 border border-emerald-200';
+                if (elIkon) elIkon.className = 'w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center text-lg shrink-0 shadow-inner';
+            } else {
+                elBadge.innerText = 'BACA SAJA';
+                elBadge.className = 'px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-100 text-rose-600 border border-rose-200';
+                if (elIkon) elIkon.className = 'w-12 h-12 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center text-lg shrink-0 shadow-inner';
+            }
+        }
+
+        // 4. Jika halaman yang sedang dibuka tidak diizinkan, pindahkan otomatis ke tab pertama yang diizinkan
+        const pageAktif = document.querySelector('.page.active');
+        if (pageAktif) {
+            const tabAktif = pageAktif.id.replace('page-', '');
+            if (!window.cekIzinMenu(tabAktif)) {
+                const prioritas = ['slip', 'rekap', 'master', 'dashboardsumber', 'pengaturan'];
+                const tujuan = prioritas.find(t => window.cekIzinMenu(t)) || 'pengaturan';
+                if (typeof window.switchTab === 'function') window.switchTab(tujuan);
+            }
+        }
+    };
+
+    function simpanSesiAkses(profil) {
+        window.aksesAktif = profil;
+        localStorage.setItem('sarimbit_akses_cache', JSON.stringify(profil));
+        localStorage.setItem('sarimbit_akses_kode', profil.kode_akses || '');
+        localStorage.setItem('sarimbit_device_id', (profil.nama || 'TAMU (BACA SAJA)').toUpperCase());
+        window.terapkanHakAksesKeUI();
+    }
+
+    function tampilkanPesanModalAkses(teks) {
+        const box = document.getElementById('pesan-error-akses');
+        if (!box) return;
+        if (!teks) { box.classList.add('hidden'); box.innerText = ''; }
+        else { box.classList.remove('hidden'); box.innerText = teks; }
+    }
+
+    window.bukaModalGantiIDAkses = function() {
+        const modal = document.getElementById('modalNamaPerangkat');
+        const input = document.getElementById('inputNamaPerangkat');
+        const btnTutup = document.getElementById('btn-tutup-modal-akses');
+        tampilkanPesanModalAkses('');
+        if (input) input.value = '';
+        if (btnTutup) btnTutup.classList.remove('hidden');
+        if (modal) modal.classList.remove('hidden');
+        setTimeout(() => input?.focus(), 100);
+    };
+
+    window.tutupModalVerifikasiAkses = function() {
+        document.getElementById('modalNamaPerangkat')?.classList.add('hidden');
+    };
+
+    window.masukModeBacaSajaManual = function() {
+        simpanSesiAkses(PROFIL_BACA_SAJA);
+        window.tutupModalVerifikasiAkses();
+        if (typeof showToast === 'function') showToast('👁️ Masuk dalam Mode Baca Saja.');
+    };
+
+    window.verifikasiIDAkses = async function(kodeInput, isManualLogin = false) {
+        const kode = String(kodeInput || '').trim().toUpperCase();
+        if (!kode) {
+            simpanSesiAkses(PROFIL_BACA_SAJA);
+            return { ok: false, pesan: 'Harap ketik ID akses Anda terlebih dahulu.' };
+        }
+
+        if (!navigator.onLine || typeof SUPABASE_URL === 'undefined') {
+            const cache = JSON.parse(localStorage.getItem('sarimbit_akses_cache') || 'null');
+            if (cache && cache.kode_akses === kode) {
+                simpanSesiAkses(cache);
+                return { ok: true, offline: true };
+            }
+            return { ok: false, pesan: 'Butuh koneksi internet untuk memverifikasi ID baru pertama kali.' };
+        }
+
+        try {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}&select=*`, {
+                headers: headerAksesSupabase()
+            });
+            if (!res.ok) return { ok: false, pesan: 'Tabel akses_perangkat belum siap di Supabase.' };
+            const rows = await res.json();
+
+            if (!Array.isArray(rows) || rows.length === 0) {
+                simpanSesiAkses(PROFIL_BACA_SAJA);
+                return { ok: false, pesan: `ID "${kode}" tidak terdaftar. Aplikasi masuk ke Mode Baca Saja.` };
+            }
+
+            const row = rows[0];
+            if (row.aktif === false) {
+                simpanSesiAkses(PROFIL_BACA_SAJA);
+                return { ok: false, pesan: `ID "${kode}" sedang dinonaktifkan oleh Owner. Masuk ke Mode Baca Saja.` };
+            }
+
+            const uidLokal = dapatkanMachineUID();
+            const isOwner = row.role === 'owner';
+
+            // Kunci 1 ID = 1 Perangkat (khusus non-owner)
+            if (!isOwner) {
+                if (row.device_uid && row.device_uid !== uidLokal) {
+                    simpanSesiAkses(PROFIL_BACA_SAJA);
+                    return { ok: false, pesan: `ID "${kode}" sedang aktif di perangkat lain. Hubungi Owner untuk melepas perangkat lama.` };
+                }
+                if (!row.device_uid && !isManualLogin) {
+                    // Perangkat lama yang sudah dilepas oleh Owner -> otomatis turun ke Mode Baca Saja
+                    simpanSesiAkses(PROFIL_BACA_SAJA);
+                    return { ok: false, pesan: `Ikatan perangkat untuk "${row.nama}" telah dilepas oleh Owner.` };
+                }
+                if (!row.device_uid && isManualLogin) {
+                    // Ikat perangkat baru ini ke ID tersebut di Supabase
+                    const bindRes = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}&device_uid=is.null`, {
+                        method: 'PATCH',
+                        headers: headerAksesSupabase({ 'Prefer': 'return=representation' }),
+                        body: JSON.stringify({ device_uid: uidLokal, last_seen: new Date().toISOString(), updated_at: new Date().toISOString() })
+                    });
+                    const bound = bindRes.ok ? await bindRes.json() : [];
+                    if (!bound || bound.length === 0) {
+                        simpanSesiAkses(PROFIL_BACA_SAJA);
+                        return { ok: false, pesan: `ID "${kode}" baru saja dipakai perangkat lain.` };
+                    }
+                    row.device_uid = uidLokal;
+                }
+            }
+
+            // Catat waktu terakhir aktif secara senyap
+            fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
+                method: 'PATCH',
+                headers: headerAksesSupabase(),
+                body: JSON.stringify({ last_seen: new Date().toISOString() })
+            }).catch(() => {});
+
+            const profilFinal = {
+                kode_akses: row.kode_akses,
+                nama: row.nama || row.kode_akses,
+                jabatan: row.jabatan || '',
+                role: row.role || 'staff',
+                aktif: row.aktif !== false,
+                izin_menu: row.izin_menu || PROFIL_BACA_SAJA.izin_menu,
+                izin_aksi: row.izin_aksi || PROFIL_BACA_SAJA.izin_aksi
+            };
+            simpanSesiAkses(profilFinal);
+            return { ok: true, profil: profilFinal };
+        } catch (err) {
+            return { ok: false, pesan: 'Gagal terhubung ke server verifikasi.' };
+        }
+    };
+
+    // OVERRIDE fungsi lama simpanNamaPerangkat() agar langsung pakai sistem ID Akses
+    window.simpanNamaPerangkat = async function() {
+        const inputEl = document.getElementById('inputNamaPerangkat');
+        const btn = document.getElementById('btn-submit-id-akses');
+        if (!inputEl) return;
+
+        const val = inputEl.value.trim().toUpperCase();
+        if (!val) {
+            tampilkanPesanModalAkses('Silakan ketik ID akses Anda terlebih dahulu.');
+            return;
+        }
+
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memeriksa...'; }
+        tampilkanPesanModalAkses('');
+
+        const hasil = await window.verifikasiIDAkses(val, true);
+
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Verifikasi & Masuk'; }
+
+        if (hasil.ok) {
+            window.tutupModalVerifikasiAkses();
+            if (typeof showToast === 'function') showToast(`✅ Selamat datang, ${hasil.profil ? hasil.profil.nama : val}!`);
+        } else {
+            tampilkanPesanModalAkses(hasil.pesan);
+            if (typeof showToast === 'function') showToast('⚠️ ' + hasil.pesan);
+        }
+    };
+
+    // =========================================================================
+    // MENU KELOLA AKSES TIM (KHUSUS OWNER)
+    // =========================================================================
+    window.bukaModalTambahAkses = function() {
+        if (!window.cekIzinMenu('kelolaakses')) return;
+        document.getElementById('tmb-kode-akses').value = '';
+        document.getElementById('tmb-nama-akses').value = '';
+        document.getElementById('tmb-jabatan-akses').value = '';
+        document.getElementById('tmb-preset-akses').value = 'baca';
+        document.getElementById('modalTambahAkses').classList.remove('hidden');
+        setTimeout(() => document.getElementById('tmb-kode-akses')?.focus(), 80);
+    };
+
+    window.tutupModalTambahAkses = function() {
+        document.getElementById('modalTambahAkses')?.classList.add('hidden');
+    };
+
+    window.simpanTambahIDAkses = async function(e) {
+        e.preventDefault();
+        if (!window.cekIzinMenu('kelolaakses')) return;
+
+        const kode = document.getElementById('tmb-kode-akses').value.trim().toUpperCase().replace(/\s+/g, '');
+        const nama = document.getElementById('tmb-nama-akses').value.trim();
+        const jabatan = document.getElementById('tmb-jabatan-akses').value.trim() || 'Staff';
+        const presetKey = document.getElementById('tmb-preset-akses').value;
+        const preset = PRESET_TAMBAH[presetKey] || PRESET_TAMBAH.baca;
+
+        if (!kode || !nama) return showToast('⚠️ ID Akses dan Nama wajib diisi!');
+        if (!navigator.onLine) return showToast('⚠️ Harus online untuk menambah ID baru.');
+
+        const btn = document.getElementById('btn-simpan-tmb-akses');
+        if (btn) { btn.disabled = true; btn.innerText = 'Menyimpan...'; }
+
+        try {
+            const payload = {
+                kode_akses: kode,
+                nama: nama,
+                jabatan: jabatan,
+                role: 'staff',
+                aktif: true,
+                device_uid: null,
+                izin_menu: preset.izin_menu,
+                izin_aksi: preset.izin_aksi,
+                updated_at: new Date().toISOString()
+            };
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat`, {
+                method: 'POST',
+                headers: headerAksesSupabase(),
+                body: JSON.stringify([payload])
+            });
+            if (!res.ok) {
+                const errTxt = await res.text();
+                if (errTxt.includes('duplicate') || res.status === 409) {
+                    showToast(`⚠️ ID "${kode}" sudah ada! Gunakan ID lain.`);
+                } else {
+                    showToast('❌ Gagal menambah ID baru.');
+                }
+            } else {
+                showToast(`✅ ID "${kode}" (${nama}) berhasil ditambahkan!`);
+                window.tutupModalTambahAkses();
+                window.renderKelolaAkses(true);
+            }
+        } catch (err) {
+            showToast('❌ Gagal terhubung ke Supabase.');
+        } finally {
+            if (btn) { btn.disabled = false; btn.innerText = 'Simpan ID Baru'; }
+        }
+    };
+
+    window.renderKelolaAkses = async function(tampilNotif = false) {
+        if (!window.cekIzinMenu('kelolaakses')) return;
+        const wadah = document.getElementById('wadah-list-kelola-akses');
+        if (!wadah) return;
+
+        if (!navigator.onLine) {
+            wadah.innerHTML = `<div class="py-12 text-center text-rose-500 font-bold text-xs">Anda sedang offline. Sambungkan internet untuk mengelola akses tim.</div>`;
+            return;
+        }
+
+        wadah.innerHTML = `<div class="py-16 text-center text-slate-400 font-bold animate-pulse"><i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3 block text-indigo-500"></i>Memuat data akses dari Supabase...</div>`;
+
+        try {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?select=*&order=role.asc,nama.asc`, {
+                headers: headerAksesSupabase()
+            });
+            if (!res.ok) throw new Error('Gagal ambil data');
+            const list = await res.json();
+
+            // Urutkan Owner di paling atas, sisanya abjad nama
+            list.sort((a, b) => {
+                if (a.role === 'owner' && b.role !== 'owner') return -1;
+                if (b.role === 'owner' && a.role !== 'owner') return 1;
+                return String(a.nama || '').localeCompare(String(b.nama || ''));
+            });
+
+            document.getElementById('stat-aks-total').innerText = list.length;
+            document.getElementById('stat-aks-terikat').innerText = list.filter(x => !!x.device_uid).length;
+            document.getElementById('stat-aks-aktif').innerText = list.filter(x => x.aktif !== false).length;
+
+            if (list.length === 0) {
+                wadah.innerHTML = `<div class="py-12 text-center text-slate-400 font-bold text-sm">Belum ada ID karyawan. Klik "+ Tambah ID & Nama".</div>`;
+                return;
+            }
+
+            wadah.innerHTML = list.map(u => {
+                const isOwn = u.role === 'owner';
+                const idSafe = String(u.kode_akses).replace(/[^a-zA-Z0-9_-]/g, '');
+                const kodeEnc = encodeURIComponent(u.kode_akses).replace(/'/g, '%27');
+                const menuObj = u.izin_menu || {};
+                const aksiObj = u.izin_aksi || {};
+                const statusPerangkat = u.device_uid
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[9.5px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200"><i class="fa-solid fa-mobile-screen-button mr-1"></i>Terikat (${String(u.device_uid).slice(-5)})</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 text-slate-500 border border-slate-200">Belum Dipakai</span>`;
+
+                const menuChips = DAFTAR_MENU_AKSES.map(m => {
+                    const checked = (isOwn || menuObj[m.key] === true || m.key === 'pengaturan') ? 'checked' : '';
+                    const dis = (isOwn || m.key === 'pengaturan') ? 'disabled' : '';
+                    return `
+                    <label class="${dis ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}">
+                        <input type="checkbox" data-menu="${m.key}" ${checked} ${dis} class="peer sr-only">
+                        <div class="h-8 px-2.5 rounded-full border border-slate-200 bg-white text-slate-500 text-[10.5px] font-bold flex items-center justify-center text-center transition-all peer-checked:bg-gradient-to-r peer-checked:from-indigo-600 peer-checked:to-blue-500 peer-checked:text-white peer-checked:border-transparent peer-checked:shadow-sm select-none">
+                            ${m.label}
+                        </div>
+                    </label>`;
+                }).join('');
+
+                const aksiChips = DAFTAR_AKSI_AKSES.map(ak => {
+                    const checked = (isOwn || aksiObj[ak.key] === true) ? 'checked' : '';
+                    const dis = isOwn ? 'disabled' : '';
+                    return `
+                    <label class="${dis ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'}">
+                        <input type="checkbox" data-aksi="${ak.key}" ${checked} ${dis} class="peer sr-only">
+                        <div class="h-8 px-2.5 rounded-full border border-slate-200 bg-white text-slate-500 text-[10.5px] font-bold flex items-center justify-center text-center transition-all peer-checked:bg-gradient-to-r peer-checked:from-emerald-600 peer-checked:to-teal-500 peer-checked:text-white peer-checked:border-transparent peer-checked:shadow-sm select-none">
+                            ${ak.label}
+                        </div>
+                    </label>`;
+                }).join('');
+
+                return `
+                <div id="card-akses-${idSafe}" class="bg-white/85 backdrop-blur-md p-4 md:p-5 rounded-[1.8rem] border border-white shadow-[0_6px_24px_rgba(0,0,0,0.04)] space-y-4">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-full ${isOwn ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'} flex items-center justify-center font-black text-sm shrink-0">
+                                ${(u.nama || '?').charAt(0).toUpperCase()}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-black text-sm md:text-base text-slate-800">${escapeHTML(u.nama)}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200 tracking-wider">${escapeHTML(u.kode_akses)}</span>
+                                    ${isOwn ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-800 uppercase">Owner</span>' : ''}
+                                </div>
+                                <div class="flex items-center gap-2 flex-wrap mt-1">
+                                    <span class="text-[11px] font-semibold text-slate-500">${escapeHTML(u.jabatan || '-')}</span>
+                                    <span class="text-slate-300">•</span>
+                                    ${statusPerangkat}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-wrap">
+                            ${(!isOwn && u.device_uid) ? `
+                                <button type="button" onclick="lepasPerangkatAkses('${kodeEnc}', '${escapeHTML(u.nama)}')" class="h-8 px-3 rounded-full bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-200 hover:border-transparent text-[10px] font-black transition-all active:scale-95 flex items-center gap-1">
+                                    <i class="fa-solid fa-link-slash"></i> Lepas Perangkat
+                                </button>` : ''}
+                            ${!isOwn ? `
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 px-3 h-8 rounded-full border border-slate-200">
+                                    <input type="checkbox" data-aktif="1" ${u.aktif !== false ? 'checked' : ''} class="accent-emerald-600 w-3.5 h-3.5 cursor-pointer">
+                                    <span class="text-[10px] font-black text-slate-600 uppercase">Aktif</span>
+                                </label>
+                                <button type="button" onclick="hapusIDAkses('${kodeEnc}', '${escapeHTML(u.nama)}')" title="Hapus ID" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-200 hover:border-transparent flex items-center justify-center text-xs transition-all active:scale-95">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>` : ''}
+                        </div>
+                    </div>
+
+                    ${!isOwn ? `
+                    <div class="space-y-3">
+                        <div>
+                            <div class="text-[9.5px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Izin Menu yang Bisa Diakses</div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5">${menuChips}</div>
+                        </div>
+                        <div>
+                            <div class="text-[9.5px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Izin Tombol & Aksi</div>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">${aksiChips}</div>
+                        </div>
+                        <div class="flex justify-end pt-1">
+                            <button type="button" onclick="simpanIzinKaryawan('${kodeEnc}', '${idSafe}')" class="px-5 h-9 rounded-full bg-slate-800 hover:bg-indigo-600 text-white font-black text-[10.5px] uppercase tracking-wider shadow-sm active:scale-95 transition-all flex items-center gap-1.5">
+                                <i class="fa-solid fa-floppy-disk"></i> Simpan Izin
+                            </button>
+                        </div>
+                    </div>` : `<div class="text-[11px] font-semibold text-indigo-600 bg-indigo-50/70 px-4 py-2.5 rounded-2xl border border-indigo-100"><i class="fa-solid fa-crown mr-1.5"></i> Akun Owner memiliki akses penuh ke seluruh menu (termasuk Dashboard Windows & Android) serta Kelola Akses Tim.</div>`}
+                </div>`;
+            }).join('');
+
+            if (tampilNotif && typeof showToast === 'function') showToast('🔄 Daftar akses tersinkronisasi.');
+        } catch (err) {
+            wadah.innerHTML = `<div class="py-12 text-center text-rose-500 font-bold text-xs">Gagal memuat tabel akses_perangkat. Pastikan perintah SQL Supabase sudah dijalankan.</div>`;
+        }
+    };
+
+    window.simpanIzinKaryawan = async function(kodeEnc, idSafe) {
+        if (!window.cekIzinMenu('kelolaakses')) return;
+        const kode = decodeURIComponent(kodeEnc);
+        const card = document.getElementById(`card-akses-${idSafe}`);
+        if (!card) return;
+
+        const izin_menu = {};
+        card.querySelectorAll('input[data-menu]').forEach(cb => { izin_menu[cb.dataset.menu] = cb.checked; });
+        izin_menu.pengaturan = true;
+
+        const izin_aksi = {};
+        card.querySelectorAll('input[data-aksi]').forEach(cb => { izin_aksi[cb.dataset.aksi] = cb.checked; });
+
+        const cbAktif = card.querySelector('input[data-aktif]');
+        const aktif = cbAktif ? cbAktif.checked : true;
+
+        try {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
+                method: 'PATCH',
+                headers: headerAksesSupabase(),
+                body: JSON.stringify({ izin_menu, izin_aksi, aktif, updated_at: new Date().toISOString() })
+            });
+            if (!res.ok) throw new Error();
+            if (typeof showToast === 'function') showToast(`✅ Izin untuk ${kode} berhasil disimpan!`);
+            window.renderKelolaAkses(false);
+        } catch (e) {
+            if (typeof showToast === 'function') showToast('❌ Gagal menyimpan izin.');
+        }
+    };
+
+    window.lepasPerangkatAkses = async function(kodeEnc, nama) {
+        if (!window.cekIzinMenu('kelolaakses')) return;
+        const kode = decodeURIComponent(kodeEnc);
+        if (!confirm(`Lepas ikatan perangkat untuk ${nama} (${kode})?\nPerangkat lama akan otomatis masuk Mode Baca Saja, dan ID ini bisa dipakai di perangkat baru.`)) return;
+
+        try {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
+                method: 'PATCH',
+                headers: headerAksesSupabase(),
+                body: JSON.stringify({ device_uid: null, updated_at: new Date().toISOString() })
+            });
+            if (!res.ok) throw new Error();
+            if (typeof showToast === 'function') showToast(`🔓 Perangkat untuk ${nama} berhasil dilepas!`);
+            window.renderKelolaAkses(false);
+        } catch (e) {
+            if (typeof showToast === 'function') showToast('❌ Gagal melepas perangkat.');
+        }
+    };
+
+    window.hapusIDAkses = async function(kodeEnc, nama) {
+        if (!window.cekIzinMenu('kelolaakses')) return;
+        const kode = decodeURIComponent(kodeEnc);
+        if (!confirm(`Hapus permanen ID "${kode}" (${nama})?`)) return;
+
+        try {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
+                method: 'DELETE',
+                headers: headerAksesSupabase()
+            });
+            if (!res.ok) throw new Error();
+            if (typeof showToast === 'function') showToast(`🗑️ ID ${kode} berhasil dihapus.`);
+            window.renderKelolaAkses(false);
+        } catch (e) {
+            if (typeof showToast === 'function') showToast('❌ Gagal menghapus ID.');
+        }
+    };
+
+    // =========================================================================
+    // PENJAGAAN FUNGSI (SWITCH TAB, NAVIGASI HALAMAN, & AKSI)
+    // =========================================================================
+    function pasangPenjagaFungsi() {
+        const bungkusAksi = (namaFn, izinKey, pesanTolak) => {
+            const asli = window[namaFn];
+            if (typeof asli !== 'function' || asli.__guardAkses) return;
+            const baru = function(...args) {
+                if (!window.cekIzinAksi(izinKey)) {
+                    if (typeof showToast === 'function') showToast(pesanTolak);
+                    return;
+                }
+                return asli.apply(this, args);
+            };
+            baru.__guardAkses = true;
+            window[namaFn] = baru;
+        };
+
+        bungkusAksi('handleOrderSubmit', 'simpan_order', '⛔ ID Anda tidak memiliki izin input/simpan pesanan.');
+        bungkusAksi('editOrderan', 'edit_order', '⛔ ID Anda tidak memiliki izin mengedit pesanan.');
+        bungkusAksi('hapusSatuCustomer', 'hapus_data', '⛔ ID Anda tidak memiliki izin menghapus data.');
+        bungkusAksi('hapusSatuItem', 'hapus_data', '⛔ ID Anda tidak memiliki izin menghapus item.');
+        bungkusAksi('hapusSarimbitTerpilih', 'hapus_data', '⛔ ID Anda tidak memiliki izin menghapus koleksi.');
+        bungkusAksi('updateDataDirect', 'kelola_keuangan', '⛔ ID Anda tidak memiliki izin mengubah ongkir/kurir.');
+        bungkusAksi('simpanPembayaranSlip', 'kelola_keuangan', '⛔ ID Anda tidak memiliki izin mengubah pembayaran.');
+        bungkusAksi('handleMasterSubmit', 'kelola_master', '⛔ ID Anda tidak memiliki izin mengubah Master Barang.');
+        bungkusAksi('importMasterExcel', 'kelola_master', '⛔ ID Anda tidak memiliki izin impor Master Barang.');
+        bungkusAksi('setorSemuaFilter', 'setor_rekap', '⛔ ID Anda tidak memiliki izin setor barang.');
+        bungkusAksi('bukaModalCeklis', 'setor_rekap', '⛔ ID Anda tidak memiliki izin ceklis pabrik.');
+        const asliHubungiWA = window.hubungiWA;
+        if (typeof asliHubungiWA === 'function' && !asliHubungiWA.__guardAkses) {
+            const baruWA = function(...args) {
+                if (window.isModeBacaSaja()) {
+                    if (typeof showToast === 'function') showToast('⛔ Klik WhatsApp tidak tersedia pada Mode Baca Saja.');
+                    return;
+                }
+                return asliHubungiWA.apply(this, args);
+            };
+            baruWA.__guardAkses = true;
+            window.hubungiWA = baruWA;
+        }
+        bungkusAksi('simpanSetoranLokal', 'setor_rekap', '⛔ ID Anda tidak memiliki izin mengubah setoran.');
+        bungkusAksi('arsipPerSarimbit', 'arsip', '⛔ ID Anda tidak memiliki izin mengarsipkan data.');
+
+        const asliSwitch = window.switchTab;
+        if (typeof asliSwitch === 'function' && !asliSwitch.__guardAkses) {
+            const baruSwitch = function(t, opsi) {
+                if (!window.cekIzinMenu(t)) {
+                    if (typeof showToast === 'function') showToast('⛔ Menu ini tidak tersedia untuk ID akses Anda.');
+                    return;
+                }
+                const hasil = asliSwitch.call(this, t, opsi);
+                if (t === 'kelolaakses') setTimeout(() => window.renderKelolaAkses(false), 80);
+                return hasil;
+            };
+            baruSwitch.__guardAkses = true;
+            window.switchTab = baruSwitch;
+        }
+
+        const asliPindah = window.pindahHalaman;
+        if (typeof asliPindah === 'function' && !asliPindah.__guardAkses) {
+            const petaUrl = { 'dashboard.html': 'dashboard', 'logistik.html': 'logistik', 'pembukuan.html': 'pembukuan', 'datadouble.html': 'datadouble' };
+            const baruPindah = function(url) {
+                const key = petaUrl[url];
+                if (key && !window.cekIzinMenu(key)) {
+                    if (typeof showToast === 'function') showToast('⛔ Halaman ini tidak tersedia untuk ID akses Anda.');
+                    return;
+                }
+                return asliPindah.call(this, url);
+            };
+            baruPindah.__guardAkses = true;
+            window.pindahHalaman = baruPindah;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        /* GUARD_MAIN_KELOLA_AKSES */
+        const _m = document.querySelector("main"), _p = document.getElementById("page-kelolaakses");
+        if (_m && _p && _p.parentElement !== _m) _m.appendChild(_p);
+        pasangPenjagaFungsi();
+        window.terapkanHakAksesKeUI();
+
+        const kodeTersimpan = localStorage.getItem('sarimbit_akses_kode');
+        if (!kodeTersimpan) {
+            // Baru pertama kali buka dengan sistem ID Akses -> tampilkan kotak ketik manual
+            simpanSesiAkses(PROFIL_BACA_SAJA);
+            const btnTutup = document.getElementById('btn-tutup-modal-akses');
+            if (btnTutup) btnTutup.classList.add('hidden');
+            setTimeout(() => {
+                document.getElementById('modalNamaPerangkat')?.classList.remove('hidden');
+                document.getElementById('inputNamaPerangkat')?.focus();
+            }, 400);
+        } else {
+            // Verifikasi diam-diam ke Supabase untuk mengambil perubahan izin terbaru dari Owner
+            const res = await window.verifikasiIDAkses(kodeTersimpan, false);
+            if (!res.ok && !res.offline && typeof showToast === 'function') {
+                showToast('⚠️ ' + res.pesan);
+            }
+        }
+    });
+
+    // Verifikasi ulang otomatis saat internet baru menyala kembali
+    window.addEventListener('online', () => {
+        const kode = localStorage.getItem('sarimbit_akses_kode');
+        if (kode) window.verifikasiIDAkses(kode, false);
+    });
+})();
 </script>
 </body>
 </html>

@@ -4,6 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Panel Logistik - Sarimbit Pro</title>
+
+    <script>
+        // PENJAGA IZIN AKSES HALAMAN LOGISTIK (OWNER ATAU ID YANG DIIZINKAN DI KELOLA AKSES)
+        (function() {
+            try {
+                const raw = localStorage.getItem('sarimbit_akses_cache');
+                const akses = raw ? JSON.parse(raw) : null;
+                const isOwner = akses && String(akses.role || '').trim().toLowerCase() === 'owner' && akses.aktif === true && Boolean(akses.kode_akses);
+                const bolehLogistik = isOwner || Boolean(akses && akses.aktif === true && akses.kode_akses && akses.izin_menu && akses.izin_menu.logistik === true);
+                if (!bolehLogistik) {
+                    alert('⛔ ID Anda tidak memiliki izin untuk mengakses halaman Logistik.');
+                    window.location.replace('index.html');
+                }
+            } catch (e) {
+                window.location.replace('index.html');
+            }
+        })();
+    </script>
     
     <link class="revisi-manifest" rel="manifest" href="manifest_logistik.json?v=8">
     <link rel="icon" type="image/png" href="LOGISTIK.PNG">
@@ -19,7 +37,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-    <script src="database.js?v=15"></script>
+    <script src="database.js?v=16"></script>
     
     <!-- 4. PANGGIL SCANNER -->
     <script src="https://unpkg.com/@zxing/library@latest"></script>
@@ -27,14 +45,12 @@
     <style>
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: #f1f5f9; /* Solid Slate 100 - Clean & Crisp */
+            background-color: #f1f5f9;
             min-height: 100vh;
             padding-bottom: 90px;
             -webkit-tap-highlight-color: transparent;
         }
         ::-webkit-scrollbar { width: 0px; background: transparent; }
-        
-        /* Input khusus tanpa panah naik-turun */
         input[type="number"]::-webkit-outer-spin-button,
         input[type="number"]::-webkit-inner-spin-button {
             -webkit-appearance: none;
@@ -46,25 +62,28 @@
 
    <!-- HEADER GAYA SAMSUNG ONE UI (Compact / Hemat Ruang & Responsif Layar Kecil) -->
    <header class="sticky top-0 z-40 bg-white/70 backdrop-blur-2xl shadow-[0_4px_30px_rgba(0,0,0,0.05)] border-b border-white rounded-b-[2rem] w-full">
-    <!-- REVISI: Penambahan w-full agar tidak membuat layar HP lama zoom-out -->
-    <div class="w-full max-w-md mx-auto px-4 pb-4 pt-1.5">
-        <div class="flex items-center justify-between mb-3 w-full">
-            <h1 class="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-800 to-indigo-900 tracking-tight flex items-center gap-2.5 truncate">
-                <div class="w-9 h-9 shrink-0 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center shadow-[0_4px_12px_rgba(99,102,241,0.3)]">
-                    <i class="fa-solid fa-box-open text-[13px]"></i>
-                </div>
-                Logistik
-            </h1>
-            <div class="flex gap-2.5 shrink-0">
+    <div class="w-full max-w-md mx-auto px-4 pb-4 pt-2.5">
+        <div class="flex items-center justify-between mb-3 w-full gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <button type="button" onclick="window.location.href='index.html'" title="Kembali ke Menu Utama" class="w-9 h-9 shrink-0 rounded-full bg-white text-slate-600 flex items-center justify-center hover:bg-slate-100 hover:text-indigo-600 transition-all active:scale-95 border border-slate-200/80 shadow-sm cursor-pointer">
+                    <i class="fa-solid fa-arrow-left text-xs"></i>
+                </button>
+                <h1 class="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-800 to-indigo-900 tracking-tight flex items-center gap-2 truncate">
+                    <div class="w-9 h-9 shrink-0 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center shadow-[0_4px_12px_rgba(99,102,241,0.3)]">
+                        <i class="fa-solid fa-box-open text-[13px]"></i>
+                    </div>
+                    Logistik
+                </h1>
+            </div>
+            <div class="flex gap-2 shrink-0">
                 <div class="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-50 to-indigo-100 text-indigo-600 flex items-center justify-center hover:from-indigo-100 hover:to-indigo-200 hover:text-indigo-700 transition-all active:scale-95 border border-white shadow-sm cursor-pointer group" onclick="ambilDataSupabase()" title="Refresh Data">
                     <i class="fa-solid fa-rotate-right group-hover:rotate-180 transition-transform duration-500 text-xs"></i>
                 </div>
             </div>
         </div>
 
-        <!-- BARIS FILTER DISATUKAN (Sejajar Kiri-Kanan) Efek Kaca Timbul -->
+        <!-- BARIS FILTER DISATUKAN -->
         <div class="flex gap-2 w-full">
-            <!-- Kotak Pencarian (Lebih Elastis) -->
             <div class="relative flex-1 group min-w-0">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none z-10">
                     <i class="fa-solid fa-search text-slate-400 group-focus-within:text-blue-500 transition-colors text-xs"></i>
@@ -73,15 +92,14 @@
                     class="w-full pl-8 pr-3 h-11 bg-slate-50 border border-slate-200/60 hover:bg-slate-100 rounded-full text-xs font-bold text-slate-700 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-100 transition-all shadow-sm">
             </div>
             
-           <!-- Kotak Dropdown Sarimbit (Dipersempit Untuk HP) -->
-           <div class="relative w-[115px] md:w-[130px] shrink-0 group">
-            <select id="filterSarimbit" class="w-full pl-3 pr-6 h-11 bg-slate-50 border border-slate-200/60 hover:bg-slate-100 rounded-full text-[10px] md:text-[11px] font-bold text-slate-700 appearance-none focus:outline-none focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-100 transition-all shadow-sm cursor-pointer relative z-10 text-center">
-                <option value="">Sarimbit</option>
-            </select>
-            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none z-20">
-                <i class="fa-solid fa-chevron-down text-slate-400 group-focus-within:text-blue-500 transition-colors text-[9px]"></i>
+            <div class="relative w-[115px] md:w-[130px] shrink-0 group">
+                <select id="filterSarimbit" class="w-full pl-3 pr-6 h-11 bg-slate-50 border border-slate-200/60 hover:bg-slate-100 rounded-full text-[10px] md:text-[11px] font-bold text-slate-700 appearance-none focus:outline-none focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-100 transition-all shadow-sm cursor-pointer relative z-10 text-center">
+                    <option value="">Sarimbit</option>
+                </select>
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none z-20">
+                    <i class="fa-solid fa-chevron-down text-slate-400 group-focus-within:text-blue-500 transition-colors text-[9px]"></i>
+                </div>
             </div>
-        </div>
         </div>
     </div>
 </header>
@@ -107,10 +125,8 @@
 
    <!-- MODAL KERANJANG BATCH (KACA iOS x KAPSUL SAMSUNG) -->
    <div id="modalBatch" class="fixed inset-0 bg-slate-900/50 z-[60] hidden flex-col justify-end transition-opacity opacity-0 pointer-events-none" style="transition: all 0.3s ease;">
-    <!-- REVISI: Bg White diturunkan dari 70 ke 30 agar sangat tembus pandang -->
     <div class="bg-white/30 backdrop-blur-2xl w-full max-w-md mx-auto h-[85vh] rounded-t-[2.5rem] flex flex-col shadow-[0_-20px_50px_rgba(0,0,0,0.2)] transform translate-y-full transition-transform duration-300 border-t border-white/50" id="modalBatchContent">
         
-        <!-- Header Kaca -->
         <div class="p-5 border-b border-white/30 flex justify-between items-center bg-white/20 rounded-t-[2.5rem] shrink-0 relative z-10 shadow-[0_4px_15px_rgba(0,0,0,0.02)]">
             <h3 class="font-black text-slate-800 text-base flex items-center gap-2.5 tracking-tight">
                 <div class="w-8 h-8 bg-gradient-to-br from-indigo-500 to-blue-600 text-white rounded-full flex items-center justify-center shadow-md"><i class="fa-solid fa-layer-group text-[13px]"></i></div>
@@ -121,12 +137,8 @@
             </button>
         </div>
         
-        <!-- Body Transparan -->
-        <div id="listBatchResi" class="flex-1 overflow-y-auto p-4 space-y-3 bg-transparent custom-scrollbar">
-            <!-- List Resi Masuk Sini -->
-        </div>
+        <div id="listBatchResi" class="flex-1 overflow-y-auto p-4 space-y-3 bg-transparent custom-scrollbar"></div>
         
-        <!-- Footer Kaca & Tombol Kapsul -->
         <div class="p-5 border-t border-white/30 bg-white/20 space-y-3.5 shadow-[0_-10px_20px_rgba(0,0,0,0.02)] relative z-10 shrink-0">
             <label class="w-full py-4 bg-gradient-to-br from-indigo-50 to-blue-100 text-indigo-700 font-black rounded-full flex items-center justify-center gap-2 border border-white/80 active:scale-95 transition-all cursor-pointer text-[13px] shadow-[0_4px_12px_rgba(79,70,229,0.15)] hover:shadow-[0_6px_15px_rgba(79,70,229,0.25)] hover:from-indigo-100 hover:to-blue-200 group uppercase tracking-widest">
                 <i class="fa-solid fa-camera text-indigo-500 text-[15px] group-hover:scale-110 transition-transform"></i> Scan / Tambah Foto Baru
@@ -147,13 +159,8 @@
         let groupedOrders = []; 
         let searchQuery = "";
         let filterValue = "";
-        
-        // STATE UNTUK KERANJANG RESI
         let batchResiList = [];
 
-        // =======================================================
-        // MESIN KOMPRESOR FOTO (SUPER CEPAT)
-        // =======================================================
         async function kompresFotoKilat(file) {
             return new Promise((resolve) => {
                 const reader = new FileReader();
@@ -185,11 +192,8 @@
                 };
             });
         }
-// =======================================================
-        // PENARIK DATA LANGSUNG KE SUPABASE (MODE PINTAR)
-        // =======================================================
+
         function ambilDataSupabase(isSenyap = false) {
-            // Hanya munculkan loading toast jika bukan tarikan background (senyap)
             if(!isSenyap) showToast("⏳ Mensinkronkan pesanan terbaru...", "loading");
             
             if (typeof window.DatabaseAPI !== 'undefined') {
@@ -218,7 +222,6 @@
                                 dataMentah.forEach(order => {
                                     const kunciAkurat = `${bersihkanStr(order.sarimbit)}|${bersihkanStr(order.barang)}|${bersihkanStr(order.varian)}|${bersihkanStr(order.size)}`;
                                     const kunciKasar = `${bersihkanStr(order.sarimbit)}|${bersihkanStr(order.barang)}`;
-                                    
                                     let beratKetemu = mapBerat.get(kunciAkurat);
                                     if (beratKetemu === undefined) beratKetemu = mapBerat.get(kunciKasar);
                                     order.berat = beratKetemu !== undefined ? beratKetemu : (Number(order.berat) || 0);
@@ -231,9 +234,7 @@
                                 return !statusBawaanArsip && !statusTerarsipDiBuku;
                             });
                             
-                            // Hitung jumlah data sebelum diproses untuk mendeteksi pesanan baru
                             const jumlahAntreanLama = groupedOrders.length;
-                            
                             prosesDataAwal();
                             populateFilterDropdown();
                             
@@ -249,13 +250,11 @@
                                 document.getElementById('filterSarimbit').value = filterValue;
                             }
 
-                            // Hanya me-render ulang jika sedang tidak ada pop-up (kamera/batch) terbuka agar ketikan user tidak hilang
                             const modalBatchTerbuka = !document.getElementById('modalBatch').classList.contains('hidden');
                             if(!modalBatchTerbuka) {
                                 renderCards();
                             }
                             
-                            // Logika Notifikasi Pintar
                             if (!isSenyap) {
                                 showToast(`✅ Data Terupdate! Ditemukan ${groupedOrders.length} antrean paket.`, "success");
                             } else if (groupedOrders.length > jumlahAntreanLama && !modalBatchTerbuka) {
@@ -267,7 +266,7 @@
                             if(!isSenyap) showToast("❌ Kesalahan saat memproses data!", "error");
                         }
                     },
-                    (err) => {
+                    () => {
                         if(!isSenyap) showToast("❌ Gagal terhubung ke Database!", "error");
                     }
                 );
@@ -297,8 +296,6 @@
                     };
                 }
                 groups[idUnik].items.push(o);
-                
-                // Pastikan yang teratas adalah yang waktu update/belinya paling akhir
                 const tglItem = new Date(o.tanggal || o.created_at || o.updated_at || 0).getTime();
                 if (tglItem > groups[idUnik].tanggalTerbaru) {
                     groups[idUnik].tanggalTerbaru = tglItem;
@@ -306,7 +303,7 @@
             });
 
             groupedOrders = Object.values(groups);
-            groupedOrders.sort((a, b) => b.tanggalTerbaru - a.tanggalTerbaru); // Sortir: Terbaru di atas
+            groupedOrders.sort((a, b) => b.tanggalTerbaru - a.tanggalTerbaru);
         }
 
         function populateFilterDropdown() {
@@ -317,9 +314,6 @@
             [...uniqueSarimbits].sort().forEach(s => { const option = document.createElement('option'); option.value = s; option.textContent = s; select.appendChild(option); });
         }
 
-     // =======================================================
-        // RENDER KARTU GAYA SAMSUNG ONE UI (COMPACT & SOLID)
-        // =======================================================
         function renderCards() {
             const container = document.getElementById('cardsContainer');
             container.innerHTML = ''; 
@@ -331,7 +325,6 @@
             if (search !== "" || filter !== "") {
                 hasilFilter = groupedOrders.filter(group => {
                     const cocokNama = search === "" || group.teksPencarian.includes(search);
-                    // KUNCI PERBAIKAN: Gunakan trik .trim().toLowerCase() agar kebal terhadap salah spasi atau huruf besar/kecil dari database
                     const cocokFilter = filter === "" || group.items.some(i => (i.sarimbit || "").trim().toLowerCase() === filter.trim().toLowerCase());
                     return cocokNama && cocokFilter;
                 });
@@ -340,28 +333,20 @@
             if (hasilFilter.length === 0) {
                 container.innerHTML = `<div class="text-center py-16 bg-white rounded-[2rem] border border-slate-200 shadow-sm"><i class="fa-solid fa-box-open text-5xl mb-4 text-slate-300"></i><p class="text-sm font-bold text-slate-500">Pesanan tidak ditemukan.</p></div>`;
                 const halContainer = document.getElementById('pagination-logistik');
-                if (halContainer) halContainer.innerHTML = ''; // Sembunyikan halaman jika kosong
+                if (halContainer) halContainer.innerHTML = '';
                 return;
             }
 
-            // =======================================================
-            // SISTEM PAGINASI (HALAMAN)
-            // =======================================================
             if (typeof window.currentPageLogistik === 'undefined') window.currentPageLogistik = 1;
-            const itemsPerPage = 30; // SETTING: 30 Invoice per halaman
-            
+            const itemsPerPage = 30;
             const totalData = hasilFilter.length;
             const totalPages = Math.ceil(totalData / itemsPerPage);
             
-            // Pengaman agar halaman tidak melebihi batas jika di-filter
             if (window.currentPageLogistik > totalPages) window.currentPageLogistik = totalPages;
             if (window.currentPageLogistik < 1) window.currentPageLogistik = 1;
 
-            // Potong array data sesuai halaman yang sedang aktif
             const startIndex = (window.currentPageLogistik - 1) * itemsPerPage;
-            const endIndex = startIndex + itemsPerPage;
-            const dataDitampilkan = hasilFilter.slice(startIndex, endIndex);
-
+            const dataDitampilkan = hasilFilter.slice(startIndex, startIndex + itemsPerPage);
             const fragment = document.createDocumentFragment();
 
             dataDitampilkan.forEach(group => {
@@ -386,18 +371,17 @@
                     const varian = item.varian || item.warna || "-";
                     const ukuran = item.size || item.ukuran || "-";
 
-                  // BAGIAN 1: RINCIAN PESANAN (SUPER SLIM)
-                  itemHtml += `
+                    itemHtml += `
                         <div class="flex justify-between items-center py-1.5 border-b border-slate-100/60 last:border-0">
                             <div class="flex-1 pr-2 leading-tight">
                                 <span class="font-black text-indigo-600 text-[9px] mr-1 bg-indigo-50 border border-indigo-100 px-1 py-0.5 rounded leading-none">${qty}x</span> 
                                 <span class="text-slate-800 font-bold text-[10px] leading-tight">${namaBarang}</span>
-                                <div class="text-[8px] font-bold text-slate-500 mt-0.5 flex items-center gap-1">
+                                <div class="text-[8px] font-bold text-slaflex items-center gap-1">
                                     <span class="bg-slate-50 border border-slate-200/60 px-1 py-0.5 rounded text-slate-600 leading-none">${varian}</span> 
                                     <span class="bg-slate-50 border border-slate-200/60 px-1 py-0.5 rounded text-slate-600 leading-none">SZ: ${ukuran}</span>
                                 </div>
                             </div>
-                              <div class="text-[8px] font-black text-slate-500 whitespace-nowrap bg-slate-50 border border-slate-200/60 px-1.5 py-0.5 rounded shadow-sm">${beratAsli * qty}g</div>
+                            <div class="text-[8px] font-black text-slate-500 whitespace-nowrap bg-slate-50 border border-slate-200/60 px-1.5 py-0.5 rounded shadow-sm">${beratAsli * qty}g</div>
                         </div>`;
                 });
 
@@ -411,10 +395,8 @@
                 const card = document.createElement('div');
                 card.className = "bg-white/95 backdrop-blur-md rounded-[1.2rem] shadow-[0_4px_15px_rgba(0,0,0,0.04)] border border-white overflow-hidden relative mb-3 transition-all"; 
                 card.innerHTML = `
-                    <!-- Badge Ekspedisi Gradasi (Super Slim) -->
                     <div class="absolute top-0 right-0 bg-gradient-to-r ${warnaEks} text-white text-[8px] font-black px-2.5 py-1 rounded-bl-xl uppercase tracking-widest shadow-sm z-10">${ekspedisi}</div>
                     
-                    <!-- Info Customer (Super Slim) -->
                     <div class="p-3 pb-1.5">
                         <h2 class="text-[11px] font-black text-slate-900 leading-tight mb-1 pr-12"><i class="fa-solid fa-circle-user text-indigo-500 mr-1"></i>${namaCustomer}</h2>
                         <div class="flex flex-wrap gap-1.5 mb-1.5">
@@ -425,7 +407,6 @@
                         <p class="text-[9px] font-semibold text-slate-600 leading-snug bg-slate-50 p-1.5 rounded-lg border border-slate-100 shadow-sm"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>${alamat}</p>
                     </div>
 
-                    <!-- KARTU PENGIRIM & ESTIMASI BERAT (Super Slim) -->
                     <div class="mx-3 mb-2 p-2 border border-slate-100 bg-gradient-to-br from-slate-50 to-white rounded-lg flex justify-between items-center shadow-sm">
                         <div>
                             <p class="text-slate-400 text-[7px] font-black uppercase tracking-widest mb-0.5">Pengirim</p>
@@ -438,7 +419,6 @@
                         </div>
                     </div>
 
-                    <!-- Wrapper Rincian Barang (Super Slim) -->
                     <div class="mx-3 mb-2.5">
                         <div class="flex items-center gap-1.5 mb-1">
                             <div class="w-4 h-4 rounded-full bg-blue-100 text-blue-500 flex items-center justify-center shadow-inner"><i class="fa-solid fa-shirt text-[7px]"></i></div>
@@ -447,10 +427,7 @@
                         <div class="bg-white rounded-lg p-1.5 border border-slate-200/60 shadow-sm">${itemHtml}</div>
                     </div>
 
-                    <!-- AREA AKSI & TOMBOL (BERAT & KAMERA) (Super Slim) -->
                     <div class="bg-gradient-to-b from-slate-50 to-white p-3 border-t border-slate-100">
-                        
-                        <!-- KARTU BERAT TIMBANGAN (Super Slim) -->
                         <div class="bg-gradient-to-r from-orange-50/80 to-amber-50/80 border border-orange-200/60 rounded-full p-1.5 flex justify-between items-center mb-2.5 shadow-sm">
                             <div class="pl-1.5">
                                 <p class="text-[9px] font-black text-orange-600 uppercase tracking-widest leading-none mb-0.5">Berat Timbangan</p>
@@ -462,9 +439,7 @@
                             </div>
                         </div>
 
-                        <!-- Tombol SOP 1, 2, 3 (GAYA KAPSUL SUPER SLIM) -->
                         <div class="space-y-1.5">
-                            <!-- SOP 1: CEK PAKET -->
                             <div class="bg-white p-1.5 rounded-xl border border-blue-100 shadow-sm flex flex-col gap-1.5">
                                 <div class="flex items-center justify-between px-1">
                                     <p class="text-[9px] font-black text-slate-800 flex items-center gap-1.5"><span class="bg-blue-100 text-blue-600 w-4 h-4 inline-flex items-center justify-center rounded-full text-[8px] font-black shadow-inner">1</span> Cek Paket</p>
@@ -480,7 +455,6 @@
                                 </div>
                             </div>
                             
-                            <!-- SOP 2: PACKING -->
                             <div class="bg-white p-1.5 rounded-xl border border-orange-100 shadow-sm flex flex-col gap-1.5">
                                 <div class="flex items-center justify-between px-1">
                                     <p class="text-[9px] font-black text-slate-800 flex items-center gap-1.5"><span class="bg-orange-100 text-orange-600 w-4 h-4 inline-flex items-center justify-center rounded-full text-[8px] font-black shadow-inner">2</span> Bukti Packing</p>
@@ -496,7 +470,6 @@
                                 </div>
                             </div>
 
-                            <!-- SOP 3: RESI -->
                             <div class="bg-white p-1.5 rounded-xl border border-emerald-100 shadow-sm flex flex-col gap-1.5">
                                 <div class="flex items-center justify-between px-1">
                                     <p class="text-[9px] font-black text-slate-800 flex items-center gap-1.5"><span class="bg-emerald-100 text-emerald-600 w-4 h-4 inline-flex items-center justify-center rounded-full text-[8px] font-black shadow-inner">3</span> Bukti Resi</p>
@@ -516,16 +489,10 @@
                 fragment.appendChild(card);
             });
 
-            // Masukkan kartu-kartu ke container utama
             container.appendChild(fragment);
-            
-            // Render Navigasi Paginasi (Next/Prev) di Bawahnya
             renderPaginationLogistik(totalData, totalPages);
         }
-        
-        // =======================================================
-        // FUNGSI RENDER TOMBOL NEXT/PREV (GAYA KACA iOS)
-        // =======================================================
+
         function renderPaginationLogistik(totalItems, totalPages) {
             const paginationContainer = document.getElementById("pagination-logistik");
             if (!paginationContainer) return;
@@ -546,53 +513,15 @@
                             <i class="fa-solid fa-chevron-right text-xs"></i>
                         </button>
                     </div>
-                </div>
-            `;
+                </div>`;
         }
 
-        // FUNGSI PEMINDAH HALAMAN
         function changePageLogistik(direction) { 
             window.currentPageLogistik += direction; 
             renderCards(); 
-            // Cerdas: Scroll mulus kembali ke ujung atas secara otomatis setiap kali pindah halaman
-            window.scrollTo({ top: 0, behavior: 'smooth' }); 
-        }
-        
-        // FUNGSI RENDER TOMBOL NEXT/PREV (GAYA KACA)
-        function renderPaginationLogistik(totalItems, totalPages) {
-            const paginationContainer = document.getElementById("pagination-logistik");
-            
-            if (totalPages <= 1) { 
-                paginationContainer.innerHTML = `<div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest text-center mt-2 mb-8">Total: ${totalItems} Antrean</div>`; 
-                return; 
-            }
-            
-            paginationContainer.innerHTML = `
-                <div class="flex items-center justify-between p-3.5 bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white shadow-[0_4px_15px_rgba(0,0,0,0.03)] mb-8 transition-all relative z-40 mx-2">
-                    <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider ml-3">Hal <span class="text-indigo-600 font-black">${window.currentPageLogistik}</span> dari ${totalPages}</div>
-                    <div class="flex gap-2">
-                        <button onclick="changePageLogistik(-1)" ${window.currentPageLogistik === 1 ? 'disabled' : ''} class="w-10 h-10 flex items-center justify-center bg-slate-50 border border-slate-200 rounded-full text-slate-600 shadow-sm hover:bg-slate-100 hover:text-slate-800 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed border-b-2">
-                            <i class="fa-solid fa-chevron-left text-xs"></i>
-                        </button>
-                        <button onclick="changePageLogistik(1)" ${window.currentPageLogistik === totalPages ? 'disabled' : ''} class="w-10 h-10 flex items-center justify-center bg-gradient-to-br from-indigo-500 to-blue-600 border border-transparent rounded-full text-white shadow-[0_4px_10px_rgba(99,102,241,0.3)] hover:shadow-[0_4px_12px_rgba(79,70,229,0.4)] hover:from-indigo-600 hover:to-blue-700 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed border-b-2 border-indigo-700">
-                            <i class="fa-solid fa-chevron-right text-xs"></i>
-                        </button>
-                    </div>
-                </div>
-            `;
-        }
-
-        // FUNGSI PEMINDAH HALAMAN
-        function changePageLogistik(direction) { 
-            window.currentPageLogistik += direction; 
-            renderCards(); 
-            // Cerdas: Scroll mulus kembali ke ujung atas secara otomatis setiap kali pindah halaman
             window.scrollTo({ top: 0, behavior: 'smooth' }); 
         }
 
-        // =======================================================
-        // KIRIM FOTO DARI DALAM KARTU (3 TOMBOL SOP)
-        // =======================================================
         async function prosesKirimTelegram(inputElement, idCustomer, tipeKirim, ekspedisi) {
             const fileFoto = inputElement.files[0];
             if (!fileFoto) return;
@@ -603,8 +532,6 @@
 
             const dataHead = items[0];
             const namaCustomer = dataHead.customer || "Tanpa Nama";
-            // Data alamat sengaja dihilangkan dari pengiriman Telegram sesuai permintaan
-
             const elemenInputBerat = document.getElementById(`berat-aktual-${idCustomer}`);
             const beratAktualUntukTelegram = elemenInputBerat ? elemenInputBerat.value : "0";
 
@@ -618,12 +545,10 @@
             } else if (tipeKirim === 'PACKING') {
                 const kurirPilihan = (ekspedisi || "").toUpperCase().replace(/\s+/g, '');
                 targetChatIds.push("-1004332448220"); 
-                
                 if (kurirPilihan.includes('JNE')) targetChatIds.push("@jnePacking"); 
                 else if (kurirPilihan.includes('JNT') || kurirPilihan.includes('J&T')) targetChatIds.push("@PackingJNT"); 
                 else if (kurirPilihan.includes('POS')) targetChatIds.push("@PackingPOS"); 
                 else if (kurirPilihan.includes('LION')) targetChatIds.push("@PackingLION"); 
-
                 captionTelegram = `📦 *BUKTI PACKING PAKET*\n\n👤 *Tujuan:* ${namaCustomer.toUpperCase()}\n\n🚚 *Ekspedisi:* ${ekspedisi}\n⚖ *Berat Timbangan:* ${beratAktualUntukTelegram} Kg`;
             } else {
                 targetChatIds.push("-1004396862297"); 
@@ -658,9 +583,6 @@
             else showToast(`❌ Gagal mengirim ke grup. Cek koneksi!`, "error");
         }
 
-        // =======================================================
-        // SISTEM BARU: KERANJANG RESI (BATCH UPLOAD)
-        // =======================================================
         function bukaPanelBatch() {
             const modal = document.getElementById('modalBatch');
             const content = document.getElementById('modalBatchContent');
@@ -677,14 +599,9 @@
             const content = document.getElementById('modalBatchContent');
             modal.classList.add('opacity-0', 'pointer-events-none');
             content.classList.add('translate-y-full');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-            }, 300);
+            setTimeout(() => { modal.classList.add('hidden'); }, 300);
         }
 
-        // ===================================================================
-        // 🚀 SCANNER TINGKAT LANJUT (KUSUS UNTUK RESI THERMAL & BLUR)
-        // ===================================================================
         async function advancedScanKuat(file) {
             const imgObj = await new Promise((resolve) => {
                 const img = new Image();
@@ -695,7 +612,6 @@
             if(!imgObj) return "";
 
             let text = "";
-
             try {
                 if ('BarcodeDetector' in window) {
                     const detector = new BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13', 'qr_code', 'itf'] });
@@ -714,10 +630,7 @@
                 } catch (e) {}
             }
 
-            if (text) {
-                URL.revokeObjectURL(imgObj.src);
-                return text;
-            }
+            if (text) { URL.revokeObjectURL(imgObj.src); return text; }
 
             async function doScan(canvas) {
                 try {
@@ -740,7 +653,6 @@
 
             const c1 = document.createElement('canvas');
             const ctx1 = c1.getContext('2d', { willReadFrequently: true });
-            
             let w = imgObj.width; let h = imgObj.height;
             const MAX = 2000; 
             if(w>h && w>MAX){ h*=MAX/w; w=MAX; } else if(h>w && h>MAX){ w*=MAX/h; h=MAX; }
@@ -773,21 +685,12 @@
             inputEl.value = "";
 
             showToast("🔍 Memindai barcode...", "loading");
-
             let hasilScan = await advancedScanKuat(file);
-
             let promptMsg = hasilScan ? `✅ Terbaca: ${hasilScan}\n\nKetik/Edit Nama Customer (Opsional):` : `⚠️ Barcode gagal dibaca otomatis.\n\nSilakan ketik NOMOR RESI manual:`;
             let userInput = prompt(promptMsg, hasilScan);
-
             if(userInput === null) return; 
 
-            batchResiList.push({
-                id: Date.now(),
-                file: file,
-                teks: userInput,
-                previewUrl: URL.createObjectURL(file)
-            });
-
+            batchResiList.push({ id: Date.now(), file: file, teks: userInput, previewUrl: URL.createObjectURL(file) });
             showToast("✅ Berhasil masuk keranjang!", "success");
             renderBatchList();
         }
@@ -810,7 +713,6 @@
                 badge.classList.remove('hidden');
             } else {
                 badge.classList.add('hidden');
-                // REVISI: Mengurangi putih menjadi 20% agar sangat bening
                 container.innerHTML = `<div class="text-center py-16 bg-white/20 backdrop-blur-md rounded-[2.5rem] border border-white/40 shadow-sm mt-4 mx-2"><i class="fa-solid fa-box-open text-5xl mb-4 text-slate-600/30 drop-shadow-sm"></i><p class="text-sm font-black text-slate-600">Keranjang resi kosong.</p></div>`;
                 return;
             }
@@ -826,8 +728,7 @@
                         <button onclick="hapusDariBatch(${item.id})" class="w-10 h-10 bg-gradient-to-br from-rose-50 to-rose-100 text-rose-500 rounded-full flex items-center justify-center hover:from-rose-500 hover:to-rose-600 hover:text-white active:scale-90 transition-all shrink-0 shadow-[0_2px_10px_rgba(244,63,94,0.15)] border border-white group">
                             <i class="fa-solid fa-trash-can text-[11px] group-hover:scale-110 transition-transform"></i>
                         </button>
-                    </div>
-                `;
+                    </div>`;
             });
         }
 
@@ -839,21 +740,17 @@
             btnKirim.classList.add('opacity-70', 'pointer-events-none');
 
             const TELEGRAM_BOT_TOKEN = "8997671589:AAFYx7JwYpOW2T5xRfg7RoTAyHR5Q5FJXfE";
-            
             const TELEGRAM_CHAT_ID = "-1004332448220";
 
             let sukses = 0;
             for(let i = 0; i < batchResiList.length; i++) {
                 const item = batchResiList[i];
                 showToast(`⏳ Mengirim ${i+1} dari ${batchResiList.length}...`, "loading");
-
                 const fotoDikompres = await kompresFotoKilat(item.file);
-                
                 let teksInfo = item.teks;
                 if(teksInfo && /^[A-Z0-9]+$/.test(teksInfo)) teksInfo = `\`${teksInfo}\``;
 
                 const caption = `📦 *RESI MARKETPLACE (Batch)*\n\n👤 *Keterangan:* ${teksInfo || '-'}\n⏰ *Waktu:* ${new Date().toLocaleString('id-ID')}`;
-
                 const formData = new FormData();
                 formData.append("chat_id", TELEGRAM_CHAT_ID);
                 formData.append("photo", fotoDikompres, "resi.jpg");
@@ -870,16 +767,12 @@
 
             btnKirim.innerHTML = `<i class="fa-solid fa-paper-plane"></i> Kirim Semua (<span id="countBatchBtn">0</span>)`;
             btnKirim.classList.remove('opacity-70', 'pointer-events-none');
-
             showToast(`✅ Selesai! ${sukses} dari ${batchResiList.length} resi terkirim ke Grup Private.`, "success");
             batchResiList = [];
             renderBatchList();
             tutupPanelBatch();
         }
 
-        // =======================================================
-        // UI & EVENT LISTENERS
-        // =======================================================
         function showToast(message, type = "success") {
             const container = document.getElementById('toastContainer');
             let bgClass = "bg-slate-800 text-white"; 
@@ -901,7 +794,7 @@
         document.getElementById('searchInput').addEventListener('input', e => { 
             searchQuery = e.target.value.toLowerCase(); 
             sessionStorage.setItem('logistikSearch', e.target.value); 
-            window.currentPageLogistik = 1; // KUNCI: Reset otomatis ke halaman 1 saat mengetik pencarian
+            window.currentPageLogistik = 1;
             clearTimeout(searchTimeout);
             searchTimeout = setTimeout(() => { renderCards(); }, 350); 
         });
@@ -909,28 +802,18 @@
         document.getElementById('filterSarimbit').addEventListener('change', e => { 
             filterValue = e.target.value; 
             sessionStorage.setItem('logistikFilter', filterValue); 
-            window.currentPageLogistik = 1; // KUNCI: Reset otomatis ke halaman 1 saat ganti filter
+            window.currentPageLogistik = 1;
             renderCards(); 
         });
-        
-        // =======================================================
-        // INTEGRASI REALTIME SUPABASE (DARI DATABASE.JS)
-        // =======================================================
-        // Menyadap (override) fungsi refresh otomatis bawaan database.js
-        // agar langsung merender ulang khusus halaman Logistik ini.
+
         window.jalankanPenyegaranLayarWindows = function() {
             if (typeof ambilDataSupabase === 'function') {
-                ambilDataSupabase(true); // Tarik data senyap & tampilkan notif jika ada order baru
+                ambilDataSupabase(true);
             }
         };
 
         window.onload = () => { 
-            // 1. Tarikan pertama kali buka aplikasi
             ambilDataSupabase(false); 
-            
-            // 2. RADAR BACKGROUND (10 Detik) DIHAPUS
-            // Karena sekarang Logistik sudah menggunakan Realtime instan (0 detik) 
-            // bawaan dari inisialisasiSupabaseRealtime() di database.js
         };
     </script>
 </body>
