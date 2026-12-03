@@ -634,3 +634,299 @@ window.addEventListener('offline', () => {
     console.log("🚫 Koneksi Internet Terputus! Beralih ke Mode Lokal.");
     // Supabase Realtime otomatis mati sendiri saat offline, tidak perlu dimatikan manual
 });
+
+// === INTEGRASI OTOMATIS STOK SACHA START ===
+const SACHA_SUPABASE_URL = "https://kpbjsuacolcdeuzhcniz.supabase.co";
+const SACHA_SUPABASE_KEY = "sb_publishable_-G4-j4rDl_d236doPt8bKw_DX0EUXL8";
+const SACHA_CACHE_KEY = "sacha_master_barang_cache";
+
+window.__sachaMasterList = [];
+try {
+    window.__sachaMasterList = JSON.parse(localStorage.getItem(SACHA_CACHE_KEY) || "[]");
+} catch (e) { window.__sachaMasterList = []; }
+
+function normSachaTeks(v) {
+    return String(v || "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function getHeadersSacha() {
+    const tok = localStorage.getItem("sacha_vip_token") || localStorage.getItem("sarimbit_vip_token") || "TIDAK-ADA-SERTIFIKAT";
+    return {
+        "apikey": SACHA_SUPABASE_KEY,
+        "Authorization": "Bearer " + SACHA_SUPABASE_KEY,
+        "Content-Type": "application/json",
+        "x-sacha-token": tok
+    };
+}
+
+window.gabungkanStokSachaKeMaster = function(listMasterAsli) {
+    const sumber = Array.isArray(listMasterAsli)
+        ? listMasterAsli
+        : (typeof masterData !== "undefined" && Array.isArray(masterData) ? masterData : []);
+
+    const masterPoBersih = sumber.filter(m => !m._isSachaOnly);
+    const listSacha = Array.isArray(window.__sachaMasterList) ? window.__sachaMasterList : [];
+
+    const mapByKode = new Map();
+    const mapByNama = new Map();
+    listSacha.forEach(s => {
+        if (s.kode) mapByKode.set(normSachaTeks(s.kode), s);
+        if (s.nama) mapByNama.set(normSachaTeks(s.nama), s);
+    });
+
+    const kodeTertaut = new Set();
+    masterPoBersih.forEach(m => {
+        const kVarian = normSachaTeks(m.varian);
+        const kGabung = normSachaTeks(`${m.sarimbit || ""} ${m.barang || ""} ${m.varian || ""} ${m.size || ""}`);
+        const kBarang = normSachaTeks(m.barang);
+        const cocok = mapByKode.get(kVarian) || mapByNama.get(kGabung) || mapByNama.get(kBarang);
+        if (cocok) {
+            m._sachaKode = cocok.kode;
+            m._sachaStok = Number(cocok.stok) || 0;
+            kodeTertaut.add(normSachaTeks(cocok.kode));
+        }
+    });
+
+    const tambahanSacha = [];
+    listSacha.forEach(s => {
+        if (kodeTertaut.has(normSachaTeks(s.kode))) return;
+        tambahanSacha.push({
+            id: "sacha-" + s.kode,
+            pusat: s.kategori || "STOK SACHA",
+            sarimbit: "STOK SACHA",
+            barang: s.nama,
+            varian: s.kode,
+            size: "READY",
+            harga: 0,
+            berat: 0,
+            stok: Number(s.stok) || 0,
+            _isSachaOnly: true,
+            _sachaKode: s.kode,
+            _sachaNama: s.nama,
+            _sachaStok: Number(s.stok) || 0
+        });
+    });
+
+    const hasilGabungan = masterPoBersih.concat(tambahanSacha);
+    if (!Array.isArray(listMasterAsli) && typeof masterData !== "undefined" && Array.isArray(masterData)) {
+        masterData.splice(0, masterData.length, ...hasilGabungan);
+    }
+    return hasilGabungan;
+};
+
+window.muatMasterStokSachaOtomatis = async function(paksaCloud = true) {
+    if (navigator.onLine && paksaCloud) {
+        try {
+            const res = await fetch(`${SACHA_SUPABASE_URL}/rest/v1/master_barang?select=*&order=kode.asc&limit=5000`, {
+                headers: getHeadersSacha()
+            });
+            if (res.ok) {
+                const rows = await res.json();
+                if (Array.isArray(rows)) {
+                    window.__sachaMasterList = rows.map(r => ({
+                        kode: String(r.kode || "").trim(),
+                        nama: String(r.nama || "").trim(),
+                        kategori: String(r.kategori || "").trim(),
+                        stok: Number(r.stok) || 0
+                    }));
+                    localStorage.setItem(SACHA_CACHE_KEY, JSON.stringify(window.__sachaMasterList));
+                }
+            }
+        } catch (e) {}
+    }
+    window.gabungkanStokSachaKeMaster();
+    return window.__sachaMasterList;
+};
+
+function cariItemSachaUntukOrder(it) {
+    const listSacha = Array.isArray(window.__sachaMasterList) ? window.__sachaMasterList : [];
+    if (!it || listSacha.length === 0) return null;
+    if (it._sachaKode) {
+        return listSacha.find(s => normSachaTeks(s.kode) === normSachaTeks(it._sachaKode)) || null;
+    }
+    const kVarian = normSachaTeks(it.varian);
+    const kBarang = normSachaTeks(it.barang);
+    const kGabung = normSachaTeks(`${it.sarimbit || ""} ${it.barang || ""} ${it.varian || ""} ${it.size || ""}`);
+
+    return listSacha.find(s => normSachaTeks(s.kode) === kVarian)
+        || listSacha.find(s => normSachaTeks(s.nama) === kBarang)
+        || listSacha.find(s => normSachaTeks(s.nama) === kGabung)
+        || null;
+}
+
+async function prosesPotongStokKeduanya(daftarMutasi, keterangan = "") {
+    // daftarMutasi: Array<{ item, deltaQty }> (deltaQty > 0 = potong stok, deltaQty < 0 = kembalikan stok)
+    if (!Array.isArray(daftarMutasi) || daftarMutasi.length === 0) return;
+    const todayYmd = new Date().toLocaleDateString("en-CA");
+
+    for (const mut of daftarMutasi) {
+        const { item, deltaQty } = mut;
+        if (!item || !deltaQty) continue;
+
+        // 1. Potong / Sesuaikan stok di memori Master PO jika item memiliki stok
+        if (typeof masterData !== "undefined" && Array.isArray(masterData)) {
+            masterData.forEach(m => {
+                if (!m._isSachaOnly && typeof m.stok === "number" &&
+                    normSachaTeks(m.sarimbit) === normSachaTeks(item.sarimbit) &&
+                    normSachaTeks(m.barang) === normSachaTeks(item.barang) &&
+                    normSachaTeks(m.varian) === normSachaTeks(item.varian) &&
+                    normSachaTeks(m.size) === normSachaTeks(item.size)) {
+                    m.stok = Math.max(0, m.stok - deltaQty);
+                }
+            });
+        }
+
+        // 2. Potong / Sesuaikan stok di Supabase Stok Sacha (master_barang + transaksi)
+        const sachaItem = cariItemSachaUntukOrder(item);
+        if (sachaItem) {
+            const stokBaru = Math.max(0, (Number(sachaItem.stok) || 0) - deltaQty);
+            sachaItem.stok = stokBaru;
+            localStorage.setItem(SACHA_CACHE_KEY, JSON.stringify(window.__sachaMasterList));
+
+            if (navigator.onLine) {
+                try {
+                    await fetch(`${SACHA_SUPABASE_URL}/rest/v1/master_barang?kode=eq.${encodeURIComponent(sachaItem.kode)}`, {
+                        method: "PATCH",
+                        headers: getHeadersSacha(),
+                        body: JSON.stringify({ stok: stokBaru })
+                    });
+
+                    const jenisLog = deltaQty > 0 ? "barangKeluar" : "barangMasuk";
+                    const labelKet = keterangan ? ` (PO: ${keterangan})` : " (Order PO)";
+                    await fetch(`${SACHA_SUPABASE_URL}/rest/v1/transaksi`, {
+                        method: "POST",
+                        headers: getHeadersSacha(),
+                        body: JSON.stringify([{
+                            waktu: todayYmd,
+                            kode: sachaItem.kode,
+                            nama: sachaItem.nama + labelKet,
+                            jumlah: Math.abs(deltaQty),
+                            jenis: jenisLog
+                        }])
+                    });
+                } catch (e) {}
+            }
+        }
+    }
+    window.gabungkanStokSachaKeMaster();
+}
+
+// Kaitkan ke DatabaseAPI (getAllData, saveOrders, hapusSatuBaris, hapusDataCustomer)
+if (window.DatabaseAPI && !window.DatabaseAPI.__sachaIntegrated) {
+    window.DatabaseAPI.__sachaIntegrated = true;
+
+    const _origGetAllData = window.DatabaseAPI.getAllData;
+    window.DatabaseAPI.getAllData = async function(onSuccess, onFailure) {
+        const wrappedSuccess = function(res) {
+            if (res && Array.isArray(res.master)) {
+                res.master = window.gabungkanStokSachaKeMaster(res.master);
+            }
+            if (typeof onSuccess === "function") onSuccess(res);
+        };
+        const out = await _origGetAllData.call(this, wrappedSuccess, onFailure);
+        await window.muatMasterStokSachaOtomatis(true);
+        if (typeof masterData !== "undefined" && Array.isArray(masterData)) {
+            window.gabungkanStokSachaKeMaster();
+            if (typeof updateGlobalFilters === "function") updateGlobalFilters();
+        }
+        return out;
+    };
+
+    const _origSaveOrders = window.DatabaseAPI.saveOrders;
+    window.DatabaseAPI.saveOrders = async function(items, onSuccess, onFailure) {
+        const mutasi = [];
+        for (const it of (items || [])) {
+            const qtyBaru = Number(it.jumlah) || 0;
+            let qtyLama = 0;
+            if (it.id && typeof dbLokal !== "undefined" && dbLokal.orders) {
+                try {
+                    const lama = await dbLokal.orders.get(it.id);
+                    if (lama && lama.syncstatus !== -1) qtyLama = Number(lama.jumlah) || 0;
+                } catch (e) {}
+            }
+            const delta = qtyBaru - qtyLama;
+            if (delta !== 0) mutasi.push({ item: it, deltaQty: delta });
+        }
+        const namaCust = (items && items[0] && items[0].customer) ? items[0].customer : "";
+        const res = await _origSaveOrders.call(this, items, onSuccess, onFailure);
+        if (mutasi.length > 0) prosesPotongStokKeduanya(mutasi, namaCust);
+        return res;
+    };
+
+    const _origHapusBaris = window.DatabaseAPI.hapusSatuBaris;
+    window.DatabaseAPI.hapusSatuBaris = async function(idBaris, onSuccess) {
+        let itemHapus = null;
+        if (typeof dbLokal !== "undefined" && dbLokal.orders) {
+            try { itemHapus = await dbLokal.orders.get(idBaris); } catch (e) {}
+        }
+        const res = await _origHapusBaris.call(this, idBaris, onSuccess);
+        if (itemHapus && (Number(itemHapus.jumlah) || 0) > 0) {
+            prosesPotongStokKeduanya([{ item: itemHapus, deltaQty: -(Number(itemHapus.jumlah) || 0) }], "Batal " + (itemHapus.customer || ""));
+        }
+        return res;
+    };
+
+    const _origHapusCustomer = window.DatabaseAPI.hapusDataCustomer;
+    window.DatabaseAPI.hapusDataCustomer = async function(idCustomer, onSuccess) {
+        let itemsHapus = [];
+        if (typeof dbLokal !== "undefined" && dbLokal.orders) {
+            try {
+                itemsHapus = await dbLokal.orders.where("idcustomer").equals(idCustomer).filter(o => o.syncstatus !== -1).toArray();
+            } catch (e) {}
+        }
+        const res = await _origHapusCustomer.call(this, idCustomer, onSuccess);
+        if (itemsHapus.length > 0) {
+            const mutasi = itemsHapus.map(it => ({ item: it, deltaQty: -(Number(it.jumlah) || 0) }));
+            prosesPotongStokKeduanya(mutasi, "Hapus " + (itemsHapus[0].customer || ""));
+        }
+        return res;
+    };
+}
+
+// Tampilkan lencana sisa Stok Sacha di modal pencarian produk Input Order
+function tempelBadgeStokSachaDiKatalog() {
+    const wadah = document.getElementById("hasilPencarianBesar");
+    const listSacha = Array.isArray(window.__sachaMasterList) ? window.__sachaMasterList : [];
+    if (!wadah || listSacha.length === 0) return;
+
+    const mapKode = new Map();
+    const mapNama = new Map();
+    listSacha.forEach(s => {
+        if (s.kode) mapKode.set(normSachaTeks(s.kode), s);
+        if (s.nama) mapNama.set(normSachaTeks(s.nama), s);
+    });
+
+    Array.from(wadah.children).forEach(card => {
+        if (card.querySelector(".badge-stok-sacha-live")) return;
+        const teks = normSachaTeks(card.innerText || "");
+        let cocok = null;
+        for (const [k, obj] of mapKode.entries()) {
+            if (k && teks.includes(k)) { cocok = obj; break; }
+        }
+        if (!cocok) {
+            for (const [n, obj] of mapNama.entries()) {
+                if (n && teks.includes(n)) { cocok = obj; break; }
+            }
+        }
+        if (!cocok) return;
+
+        const sisa = Number(cocok.stok) || 0;
+        const badge = document.createElement("div");
+        badge.className = "badge-stok-sacha-live mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px]";
+        badge.innerHTML = `
+            <span class="font-bold text-slate-400">SKU: ${cocok.kode}</span>
+            <span class="px-2 py-0.5 rounded-full font-black ${sisa > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-600 border border-rose-200'}">
+                Stok Sacha: ${sisa} Pcs
+            </span>`;
+        card.appendChild(badge);
+    });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    window.muatMasterStokSachaOtomatis(true);
+    const wadahKatalog = document.getElementById("hasilPencarianBesar");
+    if (wadahKatalog && typeof MutationObserver !== "undefined") {
+        new MutationObserver(() => tempelBadgeStokSachaDiKatalog()).observe(wadahKatalog, { childList: true });
+    }
+});
+// === INTEGRASI OTOMATIS STOK SACHA END ===

@@ -227,13 +227,15 @@
             const alertHtml = alertDesktop ? alertDesktop.innerHTML : '';
 
             htmlCards += `
-            <div class="bg-white/95 backdrop-blur-md rounded-[1.5rem] border border-white shadow-[0_4px_18px_rgba(15,23,42,0.05)] overflow-hidden w-full">
-                <div class="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2 border-b border-slate-100">
+            <div class="bg-white/95 backdrop-blur-md rounded-[1.5rem] border border-white shadow-[0_4px_18px_rgba(15,23,42,0.05)] overflow-hidden w-full relative">
+                <div class="flex items-start justify-between gap-2 pr-3.5 pb-1">
                     <div class="flex items-center gap-1.5 min-w-0">
-                        <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-[9px] font-black uppercase tracking-wider truncate">${esc(tokoCust)}</span>
-                        ${alertHtml ? `<div class="inline-flex shrink-0">${alertHtml}</div>` : ''}
+                        <div class="bg-indigo-50 border-b border-r border-indigo-200/80 px-3 py-1 rounded-br-2xl shadow-sm shrink-0">
+                            <span class="text-[8.5px] text-indigo-700 uppercase font-black tracking-wider block leading-none">${esc(tokoCust)}</span>
+                        </div>
+                        ${alertHtml ? `<div class="inline-flex shrink-0 mt-1">${alertHtml}</div>` : ''}
                     </div>
-                    <button type="button" onclick="bukaModalDetailAndroidSlip('${idCustJs}')" class="px-3 h-7 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-[10px] font-black tracking-wide shadow-sm active:scale-95 transition-all flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="bukaModalDetailAndroidSlip('${idCustJs}')" class="mt-2.5 px-3 h-7 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-[10px] font-black tracking-wide shadow-sm active:scale-95 transition-all flex items-center gap-1.5 shrink-0">
                         <i class="fa-solid fa-up-right-from-square text-[9px]"></i> Lihat Orderan
                     </button>
                 </div>
@@ -247,9 +249,8 @@
                 </div>
 
                 <div class="mx-3.5 mb-2.5 p-2.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
-                    <div class="flex items-center justify-between text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                        <span>Orderan Sarimbit</span>
-                        <span class="text-slate-600">Total: ${totalPcs} Pcs</span>
+                    <div class="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                        Orderan Sarimbit
                     </div>
                     ${listSarimbitHTML}
                 </div>

@@ -507,6 +507,10 @@
       <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-red-200 to-rose-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-rose-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(225,29,72,0.3)] group-hover:scale-110"><i class="fa-solid fa-clone text-[10px] md:text-xs"></i></div>
       <span class="tracking-wide">Audit Data Ganda</span>
      </button>
+     <button onclick="pindahHalaman('stok-sacha.html')" class="nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-stoksacha">
+         <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-indigo-200 to-blue-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-indigo-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(79,70,229,0.3)] group-hover:scale-110"><i class="fa-solid fa-boxes-stacked text-[10px] md:text-xs"></i></div>
+         <span class="tracking-wide">Stok Sacha</span>
+     </button>
 
      <button onclick="switchTab('dashboardsumber')" class="nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-dashboardsumber">
          <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-violet-200 to-fuchsia-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-violet-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(139,92,246,0.3)] group-hover:scale-110"><i class="fa-solid fa-chart-pie text-[10px] md:text-xs"></i></div>
@@ -1546,6 +1550,23 @@
                 <input type="hidden" id="filter-tgl-mulai-notif">
                 <input type="hidden" id="filter-tgl-akhir-notif">
             </div>
+
+            <!-- Filter Nama Admin (Hanya yang Pernah Login) -->
+            <div class="relative" id="wadah-custom-admin-notif">
+                <button type="button" id="btn-custom-admin-notif" onclick="toggleDropdownFilterAdminLog()" class="h-9 px-3.5 rounded-full text-[11px] font-black transition-all active:scale-95 bg-white/80 text-slate-600 border border-slate-200/80 hover:bg-white hover:text-blue-600 shadow-sm flex items-center gap-1.5 max-w-[165px]">
+                    <i class="fa-solid fa-user-check text-[10px] text-slate-400" id="icon-admin-notif"></i>
+                    <span id="label-admin-notif" class="truncate">Admin</span>
+                    <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 transition-transform duration-200 ml-0.5" id="chevron-admin-notif"></i>
+                </button>
+                <div id="drop-admin-notif" class="hidden opacity-0 scale-95 origin-top-left transition-all duration-200 absolute left-0 top-[calc(100%+8px)] w-52 ios-glass bg-white/95 backdrop-blur-2xl rounded-3xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] border border-white p-2 z-[99999]">
+                    <div class="px-3 py-1.5 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 mb-1">
+                        Admin Pernah Login
+                    </div>
+                    <div id="list-custom-admin-notif" class="max-h-56 overflow-y-auto custom-scrollbar space-y-1">
+                        <!-- Opsi Admin Injeksi JS -->
+                    </div>
+                </div>
+            </div>
         </div>
 
         <!-- Info Tanggal & Jumlah Aktivitas -->
@@ -1690,6 +1711,9 @@
                   <a href="kunci-rahasia.html" class="w-full md:w-auto px-6 h-[46px] bg-gradient-to-br from-indigo-50 to-indigo-100 text-indigo-600 border border-white rounded-full font-black shadow-[0_4px_12px_rgba(79,70,229,0.15)] hover:shadow-[0_6px_15px_rgba(79,70,229,0.3)] hover:from-indigo-500 hover:to-indigo-600 hover:text-white active:scale-95 transition-all text-xs tracking-wide flex items-center justify-center gap-2 group">
                       <i class="fa-solid fa-key group-hover:scale-110 transition-transform"></i> OTORISASI VVIP
                   </a>
+                  <button type="button" onclick="bukaModalVvipSachaIndex()" class="w-full md:w-auto px-6 h-[46px] bg-gradient-to-br from-pink-50 to-rose-100 text-rose-600 border border-white rounded-full font-black shadow-[0_4px_12px_rgba(244,63,94,0.15)] hover:shadow-[0_6px_15px_rgba(225,29,72,0.3)] hover:from-pink-500 hover:to-rose-600 hover:text-white active:scale-95 transition-all text-xs tracking-wide flex items-center justify-center gap-2 group">
+                      <i class="fa-solid fa-shield-halved group-hover:scale-110 transition-transform"></i> VVIP STOK SACHA
+                  </button>
                   <button type="button" onclick="resetDatabaseLokal()" class="w-full md:w-auto px-6 h-[46px] bg-gradient-to-br from-rose-50 to-rose-100 text-rose-600 border border-white rounded-full font-black shadow-[0_4px_12px_rgba(244,63,94,0.15)] hover:shadow-[0_6px_15px_rgba(225,29,72,0.3)] hover:from-rose-500 hover:to-rose-600 hover:text-white active:scale-95 transition-all text-xs tracking-wide flex items-center justify-center gap-2 group">
                       <i class="fa-solid fa-arrows-rotate group-hover:rotate-180 transition-transform duration-500"></i> RESET MEMORI LOKAL
                   </button>
@@ -11495,7 +11519,7 @@ function pilihProdukModal(metaString) {
     };
 
  // 3B. MESIN FILTER TANGGAL LOG AKTIVITAS (DEFAULT: HARI INI, BISA KEMARIN & CUSTOM)
- window.logFilterState = { mode: 'hari_ini', mulai: '', akhir: '' };
+ window.logFilterState = { mode: 'hari_ini', mulai: '', akhir: '', admin: '' };
 
 function formatYmdLokalLog(d) {
      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -11506,7 +11530,7 @@ function pastikanFilterLogTerisi() {
      const elAkhir = document.getElementById('filter-tgl-akhir-notif');
      if (!window.logFilterState.mulai) {
          const hariIni = formatYmdLokalLog(new Date());
-         window.logFilterState = { mode: 'hari_ini', mulai: hariIni, akhir: hariIni };
+         window.logFilterState = { mode: 'hari_ini', mulai: hariIni, akhir: hariIni, admin: window.logFilterState.admin || '' };
      }
      if (elMulai) elMulai.value = window.logFilterState.mulai;
      if (elAkhir) elAkhir.value = window.logFilterState.akhir;
@@ -11554,7 +11578,7 @@ window.initKalenderLogAktivitas = function() {
              }
              const tgl1 = instance.formatDate(selectedDates[0], 'Y-m-d');
              const tgl2 = selectedDates.length === 2 ? instance.formatDate(selectedDates[1], 'Y-m-d') : tgl1;
-             window.logFilterState = { mode: 'custom', mulai: tgl1, akhir: tgl2 };
+             window.logFilterState = { mode: 'custom', mulai: tgl1, akhir: tgl2, admin: window.logFilterState.admin || '' };
              pastikanFilterLogTerisi();
              perbaruiTombolFilterLogUI();
              // Tarik data tanggal pilihan dari server secara senyap agar tanggal lama tetap muncul lengkap
@@ -11568,7 +11592,7 @@ window.pilihFilterTanggalLog = function(mode) {
      if (mode === 'kemarin') d.setDate(d.getDate() - 1);
      const ymd = formatYmdLokalLog(d);
 
-     window.logFilterState = { mode: mode, mulai: ymd, akhir: ymd };
+     window.logFilterState = { mode: mode, mulai: ymd, akhir: ymd, admin: window.logFilterState.admin || '' };
      pastikanFilterLogTerisi();
 
      // Kosongkan input custom saat memilih tombol cepat Hari Ini / Kemarin
@@ -11580,7 +11604,173 @@ window.pilihFilterTanggalLog = function(mode) {
 };
 
 // 4. FUNGSI MENARIK & MENCETAK DATA LOG DARI CLOUD + LOKAL (FILTER TANGGAL & JAGA SCROLL)
-window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
+// 3C. DAFTAR ADMIN YANG PERNAH LOGIN (DARI AKSES_PERANGKAT + RIWAYAT LOG)
+   window.__daftarAdminPernahLogin = [];
+
+   function isNamaAdminValid(nama) {
+        const s = String(nama || '').trim();
+        if (!s) return false;
+        const low = s.toLowerCase();
+        if (low === 'perangkat anonim' || low === 'perangkat rahasia' || low === 'unknown' || low === 'null' || low === 'undefined') return false;
+        if (/^pc-\d+$/i.test(s)) return false;
+        return true;
+   }
+
+   window.muatDaftarAdminPernahLogin = async function(paksaCloud = false) {
+        const mapAdmin = new Map();
+        const simpanNama = (raw) => {
+            if (!isNamaAdminValid(raw)) return;
+            const bersih = String(raw).replace(/\s+/g, ' ').trim();
+            const key = bersih.toLowerCase();
+            if (!mapAdmin.has(key)) mapAdmin.set(key, bersih.toUpperCase());
+        };
+
+        // 1. Baca dari cache lokal agar tampil instan
+        try {
+            const cache = JSON.parse(localStorage.getItem('sarimbit_admin_pernah_login') || '[]');
+            if (Array.isArray(cache)) cache.forEach(simpanNama);
+        } catch (e) {}
+
+        // 2. Baca dari state Kelola Akses jika sudah dimuat di sesi ini (hanya yang pernah login)
+        if (Array.isArray(window.daftarAksesTim)) {
+            window.daftarAksesTim.forEach(u => {
+                if (u && (u.first_login_at || u.last_seen || u.device_uid)) {
+                    simpanNama(u.nama);
+                }
+            });
+        }
+
+        // 3. Tarik dari tabel akses_perangkat di Supabase (hanya akun yang sudah pernah login)
+        if (navigator.onLine && typeof SUPABASE_URL !== 'undefined' && (paksaCloud || mapAdmin.size === 0)) {
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?select=nama,first_login_at,last_seen,device_uid&order=nama.asc`, {
+                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
+                });
+                if (res.ok) {
+                    const rows = await res.json();
+                    if (Array.isArray(rows)) {
+                        mapAdmin.clear();
+                        rows.forEach(u => {
+                            if (u && (u.first_login_at || u.last_seen || u.device_uid)) {
+                                simpanNama(u.nama);
+                            }
+                        });
+                    }
+                }
+            } catch (e) {}
+        }
+
+        // 4. Lengkapi dari jejak aktivitas log lokal jika belum masuk daftar
+        try {
+            if (typeof dbLokal !== 'undefined' && dbLokal.logs) {
+                const logsLokal = await dbLokal.logs.toArray();
+                logsLokal.forEach(l => simpanNama(l.device));
+            }
+        } catch (e) {}
+
+        const hasil = Array.from(mapAdmin.values()).sort((a, b) => a.localeCompare(b));
+        window.__daftarAdminPernahLogin = hasil;
+        try {
+            localStorage.setItem('sarimbit_admin_pernah_login', JSON.stringify(hasil));
+        } catch (e) {}
+        return hasil;
+   };
+
+   window.tutupDropdownFilterAdminLog = function() {
+        const drop = document.getElementById('drop-admin-notif');
+        const chev = document.getElementById('chevron-admin-notif');
+        if (drop && !drop.classList.contains('hidden')) {
+            drop.classList.add('opacity-0', 'scale-95');
+            if (chev) chev.style.transform = 'rotate(0deg)';
+            setTimeout(() => drop.classList.add('hidden'), 180);
+        }
+   };
+
+   window.toggleDropdownFilterAdminLog = async function() {
+        const drop = document.getElementById('drop-admin-notif');
+        const chev = document.getElementById('chevron-admin-notif');
+        if (!drop) return;
+
+        if (drop.classList.contains('hidden')) {
+            await window.muatDaftarAdminPernahLogin(false);
+            window.renderOpsiFilterAdminLog();
+            drop.classList.remove('hidden');
+            if (chev) chev.style.transform = 'rotate(180deg)';
+            setTimeout(() => drop.classList.remove('opacity-0', 'scale-95'), 10);
+        } else {
+            window.tutupDropdownFilterAdminLog();
+        }
+   };
+
+   window.pilihFilterAdminLog = function(namaAdmin) {
+        window.logFilterState.admin = String(namaAdmin || '').trim();
+        const wadahReset = document.getElementById('wadah-list-notif');
+        if (wadahReset) wadahReset.dataset.lastLogSig = '';
+        window.tutupDropdownFilterAdminLog();
+        window.renderOpsiFilterAdminLog();
+        window.renderLogAktivitas(false, true);
+   };
+
+   window.renderOpsiFilterAdminLog = function() {
+        const listEl = document.getElementById('list-custom-admin-notif');
+        const btnEl = document.getElementById('btn-custom-admin-notif');
+        const lblEl = document.getElementById('label-admin-notif');
+        const iconEl = document.getElementById('icon-admin-notif');
+        const chevEl = document.getElementById('chevron-admin-notif');
+
+        const aktifAdmin = String(window.logFilterState.admin || '').trim();
+        const daftar = Array.isArray(window.__daftarAdminPernahLogin) ? window.__daftarAdminPernahLogin : [];
+
+        if (lblEl) lblEl.innerText = aktifAdmin ? aktifAdmin : 'Admin';
+
+        if (btnEl) {
+            if (aktifAdmin) {
+                btnEl.className = 'h-9 px-3.5 rounded-full text-[11px] font-black transition-all active:scale-95 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 flex items-center gap-1.5 max-w-[165px]';
+                if (iconEl) iconEl.className = 'fa-solid fa-user-check text-[10px] text-white/90';
+                if (chevEl) chevEl.className = 'fa-solid fa-chevron-down text-[9px] text-white/90 transition-transform duration-200 ml-0.5';
+            } else {
+                btnEl.className = 'h-9 px-3.5 rounded-full text-[11px] font-black transition-all active:scale-95 bg-white/80 text-slate-600 border border-slate-200/80 hover:bg-white hover:text-blue-600 shadow-sm flex items-center gap-1.5 max-w-[165px]';
+                if (iconEl) iconEl.className = 'fa-solid fa-user-check text-[10px] text-slate-400';
+                if (chevEl) chevEl.className = 'fa-solid fa-chevron-down text-[9px] text-slate-400 transition-transform duration-200 ml-0.5';
+            }
+        }
+
+        if (!listEl) return;
+        const esc = typeof escapeHTML === 'function'
+            ? escapeHTML
+            : (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+        const isSemua = aktifAdmin === '';
+        let htmlOpsi = `
+            <button type="button" onclick="pilihFilterAdminLog('')" class="flex items-center justify-between w-full text-left px-3 py-2 rounded-2xl transition-all text-[11px] font-black ${isSemua ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm' : 'hover:bg-slate-100 text-slate-700'}">
+                <span class="flex items-center gap-2 truncate"><i class="fa-solid fa-users text-[10px] ${isSemua ? 'text-white' : 'text-blue-500'}"></i> Semua Admin</span>
+                ${isSemua ? '<i class="fa-solid fa-check text-[10px] shrink-0"></i>' : ''}
+            </button>`;
+
+        if (daftar.length === 0) {
+            htmlOpsi += `<div class="px-3 py-2 text-[10px] font-semibold text-slate-400 text-center">Belum ada admin yang login</div>`;
+        } else {
+            daftar.forEach(nama => {
+                const aktif = nama.toLowerCase() === aktifAdmin.toLowerCase();
+                const safeJs = nama.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                htmlOpsi += `
+                <button type="button" onclick="pilihFilterAdminLog('${safeJs}')" class="flex items-center justify-between w-full text-left px-3 py-2 rounded-2xl transition-all text-[11px] font-black ${aktif ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm' : 'hover:bg-slate-100 text-slate-700'}">
+                    <span class="flex items-center gap-2 truncate"><i class="fa-solid fa-user text-[10px] ${aktif ? 'text-white' : 'text-indigo-500'}"></i> <span class="truncate">${esc(nama)}</span></span>
+                    ${aktif ? '<i class="fa-solid fa-check text-[10px] shrink-0"></i>' : ''}
+                </button>`;
+            });
+        }
+        listEl.innerHTML = htmlOpsi;
+   };
+
+   document.addEventListener('click', function(e) {
+        const wadah = document.getElementById('wadah-custom-admin-notif');
+        if (wadah && !wadah.contains(e.target)) {
+            window.tutupDropdownFilterAdminLog();
+        }
+   });
+
+   window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
      const wadah = document.getElementById('wadah-list-notif');
      if (!wadah) return;
 
@@ -11608,7 +11798,7 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
      if (navigator.onLine && paksaCloud && typeof SUPABASE_URL !== 'undefined') {
          try {
              // Tarik dari Supabase khusus rentang tanggal yang dipilih agar tanggal lama tetap tersedia penuh
-             const urlQuery = `${SUPABASE_URL}/rest/v1/logs?select=*&time=gte.${encodeURIComponent(batasMulai.toISOString())}&time=lte.${encodeURIComponent(batasAkhir.toISOString())}&order=time.desc&limit=300`;
+             const urlQuery = `${SUPABASE_URL}/rest/v1/logs?select=*&time=gte.${encodeURIComponent(batasMulai.toISOString())}&time=lte.${encodeURIComponent(batasAkhir.toISOString())}&order=time.desc&limit=500`;
              const res = await fetch(urlQuery, {
                  headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
              });
@@ -11632,8 +11822,12 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
          if (isNaN(ts)) return false;
          return ts >= batasMulai.getTime() && ts <= batasAkhir.getTime();
      });
-     dataTersaring.sort((a,b) => new Date(b.time) - new Date(a.time));
-     const dataTampil = dataTersaring.slice(0, 200);
+     const adminDipilih = String(window.logFilterState.admin || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const dataTersaringAdmin = adminDipilih
+            ? dataTersaring.filter(l => String(l.device || '').replace(/\s+/g, ' ').trim().toLowerCase() === adminDipilih)
+            : dataTersaring;
+        dataTersaringAdmin.sort((a, b) => new Date(b.time) - new Date(a.time));
+        const dataTampil = dataTersaringAdmin.slice(0, 250);
 
      // Perbarui label ringkasan periode di sebelah kanan bar filter
      const fmtPendek = (dObj) => dObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -11646,10 +11840,11 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
                  : `${fmtPendek(batasMulai)} – ${fmtPendek(batasAkhir)}`));
 
      const elInfoLog = document.getElementById('info-filter-log');
-     if (elInfoLog) elInfoLog.innerText = `${labelPeriode} • ${dataTampil.length} Aktivitas`;
+     const labelAdminInfo = window.logFilterState.admin ? ` • ${window.logFilterState.admin}` : '';
+        if (elInfoLog) elInfoLog.innerText = `${labelPeriode}${labelAdminInfo} • ${dataTampil.length} Aktivitas`;
 
      // Jika periode & isi log sama persis dengan yang sudah tampil di layar, biarkan tampilan utuh tanpa refresh
-     const sigLogBaru = `${window.logFilterState.mulai}|${window.logFilterState.akhir}|${dataTampil.map(l => String(l.id)).join(',')}`;
+     const sigLogBaru = `${window.logFilterState.mulai}|${window.logFilterState.akhir}|${window.logFilterState.admin || ''}|${dataTampil.map(l => String(l.id)).join(',')}`;
      if (wadah.dataset.lastLogSig && wadah.dataset.lastLogSig === sigLogBaru) {
          if (mainEl && scrollSebelum > 0) mainEl.scrollTop = scrollSebelum;
          return;
@@ -11658,7 +11853,7 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
      
      if (dataTampil.length === 0) {
          wadah.className = "space-y-3.5 custom-scrollbar";
-         wadah.innerHTML = `<div class="py-16 text-center text-slate-400 font-bold"><i class="fa-solid fa-calendar-xmark text-4xl mb-3 block text-slate-300"></i>Tidak ada aktivitas tercatat pada ${labelPeriode}.</div>`;
+         wadah.innerHTML = `<div class="py-16 text-center text-slate-400 font-bold"><i class="fa-solid fa-calendar-xmark text-4xl mb-3 block text-slate-300"></i>Tidak ada aktivitas tercatat pada ${labelPeriode}${window.logFilterState.admin ? ' untuk ' + escapeHTML(window.logFilterState.admin) : ''}.</div>`;
          return;
      }
         
@@ -13117,7 +13312,7 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
         { key: 'dashboard', label: 'Dashboard', navId: 'nav-dashboard' },
         { key: 'logistik', label: 'Logistik', navId: 'nav-logistik' },
         { key: 'pembukuan', label: 'Pembukuan', navId: 'nav-pembukuan' },
-        { key: 'datadouble', label: 'Audit Data Ganda', navId: 'nav-datadouble' },
+        { key: 'datadouble', label: 'Audit Data Ganda', navId: 'nav-datadouble' }, { key: 'stoksacha', label: 'Stok Sacha', navId: 'nav-stoksacha' },
         { key: 'dashboardsumber', label: 'Sumber', navId: 'nav-dashboardsumber' },
         { key: 'notif', label: 'Log Aktivitas', navId: 'nav-notif' },
         { key: 'pengaturan', label: 'Pengaturan', navId: 'nav-pengaturan' }
@@ -13140,25 +13335,25 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
         jabatan: 'Mode Baca Saja',
         role: 'readonly',
         aktif: false,
-        izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: false, datadouble: false, dashboardsumber: true, notif: false, pengaturan: true },
+        izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
         izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: false, kelola_master: false, setor_rekap: false, unduh: false, arsip: false }
     };
 
     const PRESET_TAMBAH = {
         baca: {
-            izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: false, datadouble: false, dashboardsumber: true, notif: false, pengaturan: true },
+            izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
             izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: false, kelola_master: false, setor_rekap: false, unduh: false, arsip: false }
         },
         warehouse: {
-            izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: true, pembukuan: true, datadouble: true, dashboardsumber: true, notif: true, pengaturan: true },
+            izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: true, pembukuan: true, datadouble: true, stoksacha: true, dashboardsumber: true, notif: true, pengaturan: true },
             izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: true, kelola_master: true, setor_rekap: true, unduh: true, arsip: false }
         },
         sales: {
-            izin_menu: { order: true, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: true, datadouble: true, dashboardsumber: true, notif: true, pengaturan: true },
+            izin_menu: { order: true, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: true, datadouble: true, stoksacha: true, dashboardsumber: true, notif: true, pengaturan: true },
             izin_aksi: { simpan_order: true, edit_order: true, hapus_data: false, kelola_keuangan: true, kelola_master: false, setor_rekap: false, unduh: true, arsip: false }
         },
         penuh: {
-            izin_menu: { order: true, master: true, rekap: true, slip: true, dashboard: false, logistik: true, pembukuan: true, datadouble: true, dashboardsumber: true, notif: true, pengaturan: true },
+            izin_menu: { order: true, master: true, rekap: true, slip: true, dashboard: false, logistik: true, pembukuan: true, datadouble: true, stoksacha: true, dashboardsumber: true, notif: true, pengaturan: true },
             izin_aksi: { simpan_order: true, edit_order: true, hapus_data: true, kelola_keuangan: true, kelola_master: true, setor_rekap: true, unduh: true, arsip: true }
         }
     };
@@ -13845,7 +14040,7 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
 
         const asliPindah = window.pindahHalaman;
         if (typeof asliPindah === 'function' && !asliPindah.__guardAkses) {
-            const petaUrl = { 'dashboard.html': 'dashboard', 'logistik.html': 'logistik', 'pembukuan.html': 'pembukuan', 'datadouble.html': 'datadouble' };
+            const petaUrl = { 'dashboard.html': 'dashboard', 'logistik.html': 'logistik', 'pembukuan.html': 'pembukuan', 'datadouble.html': 'datadouble', 'stok-sacha.html': 'stoksacha' };
             const baruPindah = function(url) {
                 const key = petaUrl[url];
                 if (key && !window.cekIzinMenu(key)) {
@@ -13892,6 +14087,54 @@ window.renderLogAktivitas = async function(paksaCloud = false, senyap = false) {
     });
 })();
 </script>
-<script src="android-slip.js?v=5"></script>
+<script src="android-slip.js?v=6"></script>
+
+<!-- MODAL VVIP STOK SACHA DI PENGATURAN INDEX -->
+<div id="modalVvipSachaIndex" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-[99999] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center px-4">
+    <div class="ios-glass bg-white/95 rounded-[2.2rem] w-full max-w-sm p-6 text-center shadow-2xl border border-white">
+        <div class="w-14 h-14 rounded-full bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto mb-3 text-2xl shadow-inner">
+            <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <h3 class="font-black text-lg text-slate-800 tracking-tight">Sertifikat VVIP Stok Sacha</h3>
+        <p class="text-[11px] font-semibold text-slate-500 mt-1 mb-4">Masukkan PIN Master agar data Stok Sacha muncul di menu Stok Sacha & pencarian Input Order.</p>
+        <input type="password" id="pinVvipSachaIndex" inputmode="numeric" onkeydown="if(event.key==='Enter'){event.preventDefault(); aktivasiVvipSachaIndex();}" placeholder="PIN MASTER" class="w-full h-12 px-4 rounded-full bg-white border border-slate-200 focus:border-rose-500 text-center text-lg font-black tracking-[0.35em] text-slate-800 outline-none mb-2">
+        <div id="statusVvipSachaIndex" class="text-xs font-bold min-h-[20px] mb-3"></div>
+        <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="document.getElementById('modalVvipSachaIndex').classList.add('hidden')" class="h-11 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black">Batal</button>
+            <button type="button" onclick="aktivasiVvipSachaIndex()" class="h-11 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 text-white text-xs font-black shadow-md active:scale-95 transition-all">Aktifkan</button>
+        </div>
+    </div>
+</div>
+<script>
+    window.bukaModalVvipSachaIndex = function() {
+        const inp = document.getElementById('pinVvipSachaIndex');
+        const st = document.getElementById('statusVvipSachaIndex');
+        if (inp) inp.value = '';
+        if (st) st.innerHTML = localStorage.getItem('sacha_vip_token') === 'SACHA-VVIP-AUTH-999'
+            ? '<span class="text-emerald-600">Status saat ini: Sertifikat VVIP Sudah Aktif</span>'
+            : '';
+        document.getElementById('modalVvipSachaIndex')?.classList.remove('hidden');
+        setTimeout(() => inp && inp.focus(), 120);
+    };
+
+    window.aktivasiVvipSachaIndex = async function() {
+        const pin = (document.getElementById('pinVvipSachaIndex')?.value || '').trim();
+        const st = document.getElementById('statusVvipSachaIndex');
+        if (pin === '961030') {
+            localStorage.setItem('sacha_vip_token', 'SACHA-VVIP-AUTH-999');
+            if (st) st.innerHTML = '<span class="text-emerald-600">✅ BERHASIL! Memuat data Stok Sacha...</span>';
+            if (typeof window.muatMasterStokSachaOtomatis === 'function') {
+                const list = await window.muatMasterStokSachaOtomatis(true);
+                if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
+                if (typeof showToast === 'function') showToast('✅ VVIP Stok Sacha Aktif (' + list.length + ' barang dimuat)!');
+            }
+            setTimeout(() => {
+                document.getElementById('modalVvipSachaIndex')?.classList.add('hidden');
+            }, 500);
+        } else {
+            if (st) st.innerHTML = '<span class="text-rose-600">❌ PIN SALAH! Akses Ditolak.</span>';
+        }
+    };
+</script>
 </body>
 </html>

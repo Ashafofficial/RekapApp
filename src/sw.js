@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sarimbit-pro-v1796223744878';
+const CACHE_NAME = 'sarimbit-pro-v1796328877834';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS_TO_CACHE = [
   './dashboard.html',
   './datadouble.html',
   './logistik.html',
+  './stok-sacha.html',
   './database.js',
   './dexie.js',
   './android-slip.css',
