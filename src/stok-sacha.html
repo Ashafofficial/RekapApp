@@ -1944,7 +1944,7 @@
                 while (doc.getTextWidth(nama) > maxW && fsNama > 4.2) { fsNama -= 0.25; doc.setFontSize(fsNama); }
                 doc.text(nama, lebarMm / 2, mTop + barH + (tinggiMm * 0.32), { align: "center" });
 
-                doc.save("Label_Sacha_" + kode + ".pdf");
+                simpanPdfSacha(doc, "Label_Sacha_" + kode + ".pdf");
                 hideLoader();
                 tutupModalSacha("printLabelModal");
                 
@@ -1952,6 +1952,13 @@
                 hideLoader();
                 showToast("Gagal: " + err.message, "danger");
             }
+        }
+
+        function simpanPdfSacha(doc, namaFile) {
+            if (typeof window.simpanKeTauriData === "function") {
+                return window.simpanKeTauriData(doc.output("blob"), namaFile);
+            }
+            return simpanPdfSacha(doc, namaFile);
         }
 
         function showLoader(t) {
@@ -2011,7 +2018,7 @@
             doc.setFontSize(11); doc.text(judul, 14, 26);
             doc.setFont("Helvetica", "normal"); doc.setFontSize(9); doc.text("Total Item: " + rows.length + " | Total Pcs: " + formatTitik(totalPcs), 14, 32);
             doc.autoTable({ head: headers, body: rows, startY: 37, theme: 'striped', headStyles: { fillColor: [15, 23, 42] } });
-            doc.save(`Stok_Sacha_${currentPage}.pdf`); catatLogSacha('DOWNLOAD', 'Mengunduh PDF Stok Sacha (' + judul + ') [KEY: ' + currentPage + '||]');
+            simpanPdfSacha(doc, `Stok_Sacha_${currentPage}.pdf`); catatLogSacha('DOWNLOAD', 'Mengunduh PDF Stok Sacha (' + judul + ') [KEY: ' + currentPage + '||]');
             
         }
 
@@ -2030,10 +2037,10 @@
                 body: listReport.map((b, i) => [i + 1, b.kode, b.nama, "Kelas " + b.kelas, formatTitik(b.terjual) + " Pcs", formatTitik(b.stok) + " Pcs"]),
                 startY: 25, theme: 'striped', headStyles: { fillColor: [15, 23, 42] }
             });
-            doc.save("Analisis_ABC_Stok_Sacha.pdf"); catatLogSacha("DOWNLOAD", "Mengunduh PDF Analisis ABC Stok Sacha [KEY: dashboard||]");
+            simpanPdfSacha(doc, "Analisis_ABC_Stok_Sacha.pdf"); catatLogSacha("DOWNLOAD", "Mengunduh PDF Analisis ABC Stok Sacha [KEY: dashboard||]");
             
         }
     </script>
-<script src="universal-download.js?v=3"></script>
+<script src="universal-download.js?v=4"></script>
 </body>
 </html>

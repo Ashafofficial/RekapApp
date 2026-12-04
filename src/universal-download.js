@@ -221,15 +221,27 @@
             };
         }
 
-        if (window.jspdf && window.jspdf.jsPDF) {
-            const fnPdf = rawPdfSave || window.jspdf.jsPDF.prototype.save;
-            window.jspdf.jsPDF.prototype.save = async function (filename) {
-                const nama = bersihkanNama(filename, "Laporan_HMR.pdf");
-                const blob = this.output("blob");
-                const self = this;
-                await prosesUnduhUniversal(blob, nama, (n) => fnPdf.call(self, n));
-                return this;
+        if (window.jspdf && window.jspdf.jsPDF && !window.jspdf.jsPDF.__hmrWrapped) {
+            const OrigJsPDF = window.jspdf.jsPDF;
+            const fnProtoPdf = rawPdfSave || OrigJsPDF.prototype.save;
+            const WrappedJsPDF = function (...args) {
+                const doc = new OrigJsPDF(...args);
+                const origInstSave = typeof doc.save === "function" ? doc.save.bind(doc) : null;
+                doc.save = async function (filename) {
+                    const nama = bersihkanNama(filename, "Laporan_HMR.pdf");
+                    const blob = doc.output("blob");
+                    await prosesUnduhUniversal(blob, nama, (n) => {
+                        if (origInstSave) origInstSave(n);
+                        else if (fnProtoPdf) fnProtoPdf.call(doc, n);
+                    });
+                    return doc;
+                };
+                return doc;
             };
+            WrappedJsPDF.prototype = OrigJsPDF.prototype;
+            Object.assign(WrappedJsPDF, OrigJsPDF);
+            WrappedJsPDF.__hmrWrapped = true;
+            window.jspdf.jsPDF = WrappedJsPDF;
         }
 
         if (window.XLSX && typeof window.XLSX.writeFile === "function") {

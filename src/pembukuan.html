@@ -1819,21 +1819,28 @@ let rawSummary = [];
         const { jsPDF } = window.jspdf; const doc = new jsPDF('l', 'mm', 'a4');
         doc.setFontSize(16); doc.text("LAPORAN PEMBUKUAN PO", 14, 15); doc.setFontSize(10); doc.text(`Tanggal Cetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
         const visibleRows = [];
-        document.querySelectorAll('.item-row').forEach((row, i) => {
-          if (row.style.display !== 'none') {
-            visibleRows.push([
-              i + 1, 
-              row.querySelector('.sarimbit-name').innerText.replace('Diarsip','').trim(), 
-              row.querySelector('.brand-name').value, 
-              row.querySelector('.val-total-pcs').innerText,
-              formatTanggalPanjang(row.querySelectorAll('input[type="date"]')[0].value), 
-              formatTanggalPanjang(row.querySelectorAll('input[type="date"]')[1].value),
-              `Rp ${row.querySelector('.input-dp').value} / Rp ${row.querySelector('.input-bayar').value}`,
-              row.querySelectorAll('select')[0].value, 
-              row.querySelectorAll('select')[1].value
-            ]);
-          }
+        document.querySelectorAll('.item-row').forEach((row) => {
+          if (row.style.display === 'none') return;
+          const elNama = row.querySelector('.sarimbit-name');
+          if (!elNama) return;
+          const nama = (elNama.textContent || elNama.innerText || '').replace(/Diarsip/gi, '').trim();
+          const brand = row.querySelector('.brand-name')?.value || '-';
+          const elQty = row.querySelector('.val-total-pcs');
+          const qty = (elQty ? (elQty.textContent || elQty.innerText) : '0').trim();
+          const dates = row.querySelectorAll('input[type="date"]');
+          const tClose = dates[0]?.value ? formatTanggalPanjang(dates[0].value) : '-';
+          const tReady = dates[1]?.value ? formatTanggalPanjang(dates[1].value) : '-';
+          const dp = row.querySelector('.input-dp')?.value || '0';
+          const bayar = row.querySelector('.input-bayar')?.value || '0';
+          const selects = row.querySelectorAll('select');
+          const logistik = selects[0]?.value || '-';
+          const alamat = selects[1]?.value || '-';
+          visibleRows.push([visibleRows.length + 1, nama, brand, qty, tClose, tReady, `Rp ${dp} / Rp ${bayar}`, logistik, alamat]);
         });
+        if (visibleRows.length === 0) {
+          if (typeof showToast === 'function') showToast('Tidak ada data untuk diunduh.');
+          return;
+        }
         doc.autoTable({
           head: [["No", "Sarimbit", "Pusat", "Pcs", "Close", "Ready", "Uang (DP/Lunas)", "Logistik", "Status Alamat"]], body: visibleRows, startY: 30, theme: 'grid',
           headStyles: { fillColor: [30, 41, 59], fontSize: 8, halign: 'center' }, styles: { fontSize: 7, cellPadding: 3, valign: 'middle' }, columnStyles: { 0: { cellWidth: 8, halign: 'center' }, 3: { halign: 'center' } }
@@ -2406,6 +2413,6 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
         }
     });
 </script>
-<script src="universal-download.js?v=3"></script>
+<script src="universal-download.js?v=4"></script>
 </body>
 </html>
