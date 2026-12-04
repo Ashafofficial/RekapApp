@@ -21,8 +21,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -34,34 +32,37 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     mintaIzinAndroid()
-    window.decorView.post { attachToWebViews(window.decorView) }
-    window.decorView.postDelayed({ attachToWebViews(window.decorView) }, 500)
-    window.decorView.postDelayed({ attachToWebViews(window.decorView) }, 1500)
+    val root = window?.decorView
+    attachToWebViews(root)
+    root?.post { attachToWebViews(window?.decorView) }
+    root?.postDelayed({ attachToWebViews(window?.decorView) }, 500)
+    root?.postDelayed({ attachToWebViews(window?.decorView) }, 1500)
   }
 
-  override fun onWebViewCreate(webView: WebView) {
-    super.onWebViewCreate(webView)
-    bindBridge(webView)
+  override fun onResume() {
+    super.onResume()
+    attachToWebViews(window?.decorView)
   }
 
   private fun mintaIzinAndroid() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
     val perlu = ArrayList<String>()
-    if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+    if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
       perlu.add(Manifest.permission.CAMERA)
     }
     if (Build.VERSION.SDK_INT >= 33) {
       val notifPerm = "android.permission.POST_NOTIFICATIONS"
-      if (ContextCompat.checkSelfPermission(this, notifPerm) != PackageManager.PERMISSION_GRANTED) {
+      if (checkSelfPermission(notifPerm) != PackageManager.PERMISSION_GRANTED) {
         perlu.add(notifPerm)
       }
     }
     if (Build.VERSION.SDK_INT <= 28) {
-      if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+      if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
         perlu.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
       }
     }
     if (perlu.isNotEmpty()) {
-      ActivityCompat.requestPermissions(this, perlu.toTypedArray(), 1001)
+      requestPermissions(perlu.toTypedArray(), 1001)
     }
   }
 
@@ -71,6 +72,13 @@ class MainActivity : TauriActivity() {
       wv.settings.javaScriptEnabled = true
       wv.settings.domStorageEnabled = true
       wv.addJavascriptInterface(dlBridge, "AndroidNativeDownload")
+      wv.postDelayed({
+        wv.evaluateJavascript("typeof window.AndroidNativeDownload") { res ->
+          if (res == "\"undefined\"" || res == "null") {
+            wv.reload()
+          }
+        }
+      }, 450)
     }
   }
 

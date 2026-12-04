@@ -11,9 +11,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-const androidRoot = "src-tauri/gen/android";
-const files = walk(androidRoot);
-let cntManifest = 0, cntMain = 0, cntProguard = 0;
+const files = walk("src-tauri/gen/android");
 
 for (const f of files) {
   if (f.endsWith("src/main/AndroidManifest.xml")) {
@@ -32,7 +30,6 @@ for (const f of files) {
       xml = xml.replace("<application", '<application android:requestLegacyExternalStorage="true"');
     }
     fs.writeFileSync(f, xml);
-    cntManifest++;
     console.log("OK Manifest:", f);
   }
 
@@ -48,7 +45,6 @@ for (const f of files) {
       pg = pg.trimEnd() + "\n\n" + rule + "\n";
       fs.writeFileSync(f, pg);
     }
-    cntProguard++;
     console.log("OK ProGuard:", f);
   }
 
@@ -78,8 +74,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -91,34 +85,37 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     mintaIzinAndroid()
-    window.decorView.post { attachToWebViews(window.decorView) }
-    window.decorView.postDelayed({ attachToWebViews(window.decorView) }, 500)
-    window.decorView.postDelayed({ attachToWebViews(window.decorView) }, 1500)
+    val root = window?.decorView
+    attachToWebViews(root)
+    root?.post { attachToWebViews(window?.decorView) }
+    root?.postDelayed({ attachToWebViews(window?.decorView) }, 500)
+    root?.postDelayed({ attachToWebViews(window?.decorView) }, 1500)
   }
 
-  override fun onWebViewCreate(webView: WebView) {
-    super.onWebViewCreate(webView)
-    bindBridge(webView)
+  override fun onResume() {
+    super.onResume()
+    attachToWebViews(window?.decorView)
   }
 
   private fun mintaIzinAndroid() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
     val perlu = ArrayList<String>()
-    if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+    if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
       perlu.add(Manifest.permission.CAMERA)
     }
     if (Build.VERSION.SDK_INT >= 33) {
       val notifPerm = "android.permission.POST_NOTIFICATIONS"
-      if (ContextCompat.checkSelfPermission(this, notifPerm) != PackageManager.PERMISSION_GRANTED) {
+      if (checkSelfPermission(notifPerm) != PackageManager.PERMISSION_GRANTED) {
         perlu.add(notifPerm)
       }
     }
     if (Build.VERSION.SDK_INT <= 28) {
-      if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+      if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
         perlu.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
       }
     }
     if (perlu.isNotEmpty()) {
-      ActivityCompat.requestPermissions(this, perlu.toTypedArray(), 1001)
+      requestPermissions(perlu.toTypedArray(), 1001)
     }
   }
 
@@ -128,6 +125,13 @@ class MainActivity : TauriActivity() {
       wv.settings.javaScriptEnabled = true
       wv.settings.domStorageEnabled = true
       wv.addJavascriptInterface(dlBridge, "AndroidNativeDownload")
+      wv.postDelayed({
+        wv.evaluateJavascript("typeof window.AndroidNativeDownload") { res ->
+          if (res == "\\"undefined\\"" || res == "null") {
+            wv.reload()
+          }
+        }
+      }, 450)
     }
   }
 
@@ -306,21 +310,6 @@ class AndroidDownloadBridge(private val activity: Activity) {
 }
 `;
     fs.writeFileSync(f, kt);
-    cntMain++;
-    console.log("OK MainActivity:", f);
+    console.log("OK MainActivity (fixed):", f);
   }
 }
-
-const ymlPath = ".github/workflows/android-build.yml";
-if (fs.existsSync(ymlPath)) {
-  let yml = fs.readFileSync(ymlPath, "utf8");
-  if (!yml.includes("patch-android-camera.cjs")) {
-    yml = yml.replace(/^([ \t]*)(run:\s*)?([^\n]*(?:tauri\s+android\s+build|gradlew)[^\n]*)/m,
-      (_, s, r, cmd) => s + (r || "") + "node scripts/patch-android-camera.cjs && " + cmd);
-    fs.writeFileSync(ymlPath, yml);
-  }
-  const ln = yml.split("\n").find(x => x.includes("patch-android-camera.cjs"));
-  console.log("OK Workflow:", ln ? ln.trim() : "PERINGATAN: belum terpasang di android-build.yml!");
-}
-
-console.log("Ringkasan patch:", { cntManifest, cntMain, cntProguard });
