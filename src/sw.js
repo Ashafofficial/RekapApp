@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sarimbit-pro-v1796364200950';
+const CACHE_NAME = 'sarimbit-pro-v1796368469786';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

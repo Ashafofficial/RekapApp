@@ -21,7 +21,20 @@
         return String(nama || def || "Dokumen_HMR.pdf").replace(/[^a-zA-Z0-9._-]+/g, "_");
     }
 
-    function unduhBlobLangsung(blob, nama) {
+    function blobToBase64(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                const res = String(reader.result || "");
+                const idx = res.indexOf(",");
+                resolve(idx !== -1 ? res.slice(idx + 1) : res);
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    function unduhBlobBrowser(blob, nama) {
         const u = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = u;
@@ -32,13 +45,16 @@
         setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 4000);
     }
 
-    window.tampilkanBarUnduhUniversal = function (blob, filename) {
+    window.tampilkanBarUnduhUniversal = function (blob, filename, statusMode, pesanTambahan) {
         const lama = document.getElementById("bar-unduh-universal");
         if (lama) lama.remove();
-        const url = URL.createObjectURL(blob);
+        const pakaiNative = statusMode === "native";
+        const isErr = statusMode === "error";
+        const url = (!pakaiNative && !isErr) ? URL.createObjectURL(blob) : "";
+
         const bar = document.createElement("div");
         bar.id = "bar-unduh-universal";
-        bar.setAttribute("style", "position:fixed;bottom:84px;left:12px;right:12px;max-width:420px;margin:0 auto;z-index:999999;background:#0f172a;color:#fff;padding:12px 14px;border-radius:18px;box-shadow:0 16px 40px rgba(15,23,42,0.45);border:1px solid #334155;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:sans-serif;");
+        bar.setAttribute("style", "position:fixed;bottom:84px;left:12px;right:12px;max-width:440px;margin:0 auto;z-index:999999;background:#0f172a;color:#fff;padding:12px 14px;border-radius:18px;box-shadow:0 16px 40px rgba(15,23,42,0.45);border:1px solid #334155;display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:sans-serif;");
 
         const info = document.createElement("div");
         info.setAttribute("style", "min-width:0;flex:1;");
@@ -46,36 +62,53 @@
         title.setAttribute("style", "font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;");
         title.textContent = filename;
         const sub = document.createElement("div");
-        sub.setAttribute("style", "font-size:10px;color:#cbd5e1;margin-top:2px;");
-        sub.textContent = "Cek folder Download atau klik Buka";
+        sub.setAttribute("style", "font-size:10px;margin-top:2px;color:" + (isErr ? "#fda4af" : (pakaiNative ? "#86efac" : "#cbd5e1")) + ";");
+        sub.textContent = pesanTambahan || (pakaiNative ? "Tersimpan di folder Download" : "Cek folder Download atau klik Buka");
         info.appendChild(title);
         info.appendChild(sub);
 
         const aksi = document.createElement("div");
         aksi.setAttribute("style", "display:flex;align-items:center;gap:6px;flex-shrink:0;");
-        const btnBuka = document.createElement("button");
-        btnBuka.type = "button";
-        btnBuka.textContent = "Buka / Bagikan";
-        btnBuka.setAttribute("style", "height:32px;padding:0 12px;border-radius:999px;background:#6366f1;color:#fff;font-size:11px;font-weight:800;border:none;cursor:pointer;");
-        btnBuka.onclick = async () => {
-            try {
-                const file = new File([blob], filename, { type: blob.type || getMime(filename) });
-                if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                    await navigator.share({ files: [file], title: filename });
-                    return;
-                }
-            } catch (e) {}
-            window.open(url, "_blank");
-        };
+
+        if (pakaiNative && window.AndroidNativeDownload) {
+            const btnBuka = document.createElement("button");
+            btnBuka.type = "button";
+            btnBuka.textContent = "Buka";
+            btnBuka.setAttribute("style", "height:32px;padding:0 12px;border-radius:999px;background:#6366f1;color:#fff;font-size:11px;font-weight:800;border:none;cursor:pointer;");
+            btnBuka.onclick = () => window.AndroidNativeDownload.openLastFile();
+            aksi.appendChild(btnBuka);
+
+            const btnShare = document.createElement("button");
+            btnShare.type = "button";
+            btnShare.textContent = "Bagikan";
+            btnShare.setAttribute("style", "height:32px;padding:0 10px;border-radius:999px;background:#10b981;color:#fff;font-size:11px;font-weight:800;border:none;cursor:pointer;");
+            btnShare.onclick = () => window.AndroidNativeDownload.shareLastFile();
+            aksi.appendChild(btnShare);
+        } else if (!isErr) {
+            const btnWeb = document.createElement("button");
+            btnWeb.type = "button";
+            btnWeb.textContent = "Buka / Bagikan";
+            btnWeb.setAttribute("style", "height:32px;padding:0 12px;border-radius:999px;background:#6366f1;color:#fff;font-size:11px;font-weight:800;border:none;cursor:pointer;");
+            btnWeb.onclick = async () => {
+                try {
+                    const file = new File([blob], filename, { type: blob.type || getMime(filename) });
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        await navigator.share({ files: [file], title: filename });
+                        return;
+                    }
+                } catch (e) {}
+                if (url) window.open(url, "_blank");
+            };
+            aksi.appendChild(btnWeb);
+        }
 
         const btnTutup = document.createElement("button");
         btnTutup.type = "button";
         btnTutup.textContent = "x";
         btnTutup.setAttribute("style", "width:28px;height:28px;border-radius:999px;background:#334155;color:#cbd5e1;font-size:12px;font-weight:800;border:none;cursor:pointer;");
-        btnTutup.onclick = () => { bar.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); };
-
-        aksi.appendChild(btnBuka);
+        btnTutup.onclick = () => { bar.remove(); if (url) setTimeout(() => URL.revokeObjectURL(url), 4000); };
         aksi.appendChild(btnTutup);
+
         bar.appendChild(info);
         bar.appendChild(aksi);
         document.body.appendChild(bar);
@@ -83,45 +116,100 @@
         setTimeout(() => {
             if (document.getElementById("bar-unduh-universal") === bar) {
                 bar.remove();
-                URL.revokeObjectURL(url);
+                if (url) URL.revokeObjectURL(url);
             }
-        }, 15000);
+        }, 20000);
     };
 
-    function pasangHookUniversal() {
+    async function simpanAndroidNative(blob, nama) {
+        const br = window.AndroidNativeDownload;
+        if (!br) return "missing";
+        try {
+            const b64 = await blobToBase64(blob);
+            const mime = blob.type || getMime(nama);
+            let hasil = "";
+            if (typeof br.beginFile === "function" && typeof br.appendChunk === "function" && typeof br.finishFile === "function") {
+                br.beginFile(nama, mime);
+                const chunkSize = 262144;
+                for (let i = 0; i < b64.length; i += chunkSize) {
+                    const r = String(br.appendChunk(b64.slice(i, i + chunkSize)) || "");
+                    if (r.startsWith("ERR:")) return r;
+                }
+                hasil = String(br.finishFile() || "");
+            } else if (typeof br.saveFile === "function") {
+                hasil = String(br.saveFile(b64, nama, mime) || "");
+            } else {
+                return "missing";
+            }
+            if (hasil.startsWith("OK:")) {
+                const namaOk = hasil.slice(3) || nama;
+                window.tampilkanBarUnduhUniversal(blob, namaOk, "native", "Tersimpan di folder Download");
+                return "ok";
+            }
+            return hasil || "ERR:Gagal menyimpan ke Android";
+        } catch (e) {
+            return "ERR:" + (e && e.message ? e.message : "Error native bridge");
+        }
+    }
+
+    async function prosesUnduhUniversal(blob, filename, fallbackFn) {
+        const nama = bersihkanNama(filename, "Dokumen_HMR.pdf");
         const isAndroid = /Android/i.test(navigator.userAgent || "");
+
+        // 1. Jalur Native Android APK (MediaStore.Downloads + Notifikasi Sistem)
+        const stNative = await simpanAndroidNative(blob, nama);
+        if (stNative === "ok") return true;
+        if (stNative && stNative.startsWith("ERR:")) {
+            window.tampilkanBarUnduhUniversal(blob, nama, "error", stNative.slice(4));
+            return false;
+        }
+
+        // 2. Jalur Laptop Windows / MacBook via Tauri Desktop
+        if (window.__TAURI__ && window.__TAURI__.core && !isAndroid) {
+            try {
+                const core = window.__TAURI__.core;
+                const bytes = new Uint8Array(await blob.arrayBuffer());
+                const ext = (nama.split(".").pop() || "").toLowerCase();
+                const opts = { defaultPath: nama };
+                if (ext) opts.filters = [{ name: ext.toUpperCase(), extensions: [ext] }];
+                const savePath = await core.invoke("plugin:dialog|save", { options: opts });
+                if (!savePath) return true;
+                try {
+                    const tFs = window.__TAURI__.fs || window.__TAURI__.plugin_fs;
+                    if (tFs && typeof tFs.writeFile === "function") await tFs.writeFile(savePath, bytes);
+                    else await core.invoke("plugin:fs|write_file", { path: savePath, contents: Array.from(bytes) });
+                } catch (e1) {
+                    await core.invoke("plugin:fs|write", { path: savePath, contents: Array.from(bytes) });
+                }
+                if (typeof showToast === "function") showToast("File " + ext.toUpperCase() + " tersimpan!", "success");
+                if (typeof window.tampilkanNotifLaptop === "function") {
+                    window.tampilkanNotifLaptop("Unduhan Selesai", "File " + nama + " tersimpan. Klik untuk membuka.", savePath);
+                }
+                return true;
+            } catch (e) {}
+        }
+
+        // 3. Jalur Browser Web (Chrome / Safari)
+        try {
+            if (typeof fallbackFn === "function") fallbackFn(nama);
+            else unduhBlobBrowser(blob, nama);
+        } catch (e) {
+            unduhBlobBrowser(blob, nama);
+        }
+        const infoWeb = (isAndroid && window.__TAURI__)
+            ? "Update APK terbaru agar bisa simpan langsung ke Download"
+            : "Cek folder Download atau klik Buka";
+        window.tampilkanBarUnduhUniversal(blob, nama, "web", infoWeb);
+        return true;
+    }
+
+    function pasangHookUniversal() {
+        if (window.__hmrUniversalDlInstalled) return;
+        window.__hmrUniversalDlInstalled = true;
 
         window.simpanKeTauriData = async function (dataOrBlob, filename) {
             const nama = bersihkanNama(filename, "Dokumen_HMR.pdf");
-            const blob = toBlob(dataOrBlob, nama);
-
-            if (window.__TAURI__ && window.__TAURI__.core && !isAndroid) {
-                try {
-                    const core = window.__TAURI__.core;
-                    const bytes = new Uint8Array(await blob.arrayBuffer());
-                    const ext = (nama.split(".").pop() || "").toLowerCase();
-                    const opts = { defaultPath: nama };
-                    if (ext) opts.filters = [{ name: ext.toUpperCase(), extensions: [ext] }];
-                    const savePath = await core.invoke("plugin:dialog|save", { options: opts });
-                    if (!savePath) return true;
-                    try {
-                        const tFs = window.__TAURI__.fs || window.__TAURI__.plugin_fs;
-                        if (tFs && typeof tFs.writeFile === "function") await tFs.writeFile(savePath, bytes);
-                        else await core.invoke("plugin:fs|write", { path: savePath, contents: Array.from(bytes) });
-                    } catch (e1) {
-                        await core.invoke("plugin:fs|write", { path: savePath, contents: Array.from(bytes) });
-                    }
-                    if (typeof showToast === "function") showToast("File " + ext.toUpperCase() + " berhasil disimpan!");
-                    if (typeof window.tampilkanNotifLaptop === "function") {
-                        window.tampilkanNotifLaptop("Unduhan Selesai", "File " + nama + " tersimpan. Klik untuk membuka.", savePath);
-                    }
-                    return true;
-                } catch (e) {}
-            }
-
-            unduhBlobLangsung(blob, nama);
-            window.tampilkanBarUnduhUniversal(blob, nama);
-            return true;
+            return await prosesUnduhUniversal(toBlob(dataOrBlob, nama), nama);
         };
 
         if (rawSaveAs || typeof window.saveAs === "function") {
@@ -129,12 +217,7 @@
             window.saveAs = async function (data, filename) {
                 const nama = bersihkanNama(filename, "Dokumen_HMR.docx");
                 const blob = toBlob(data, nama);
-                if (window.__TAURI__ && !isAndroid) {
-                    const ok = await window.simpanKeTauriData(blob, nama);
-                    if (ok) return;
-                }
-                try { fnSaveAs(blob, nama); } catch (e) { unduhBlobLangsung(blob, nama); }
-                window.tampilkanBarUnduhUniversal(blob, nama);
+                await prosesUnduhUniversal(blob, nama, (n) => fnSaveAs(blob, n));
             };
         }
 
@@ -143,12 +226,8 @@
             window.jspdf.jsPDF.prototype.save = async function (filename) {
                 const nama = bersihkanNama(filename, "Laporan_HMR.pdf");
                 const blob = this.output("blob");
-                if (window.__TAURI__ && !isAndroid) {
-                    await window.simpanKeTauriData(blob, nama);
-                    return this;
-                }
-                try { fnPdf.call(this, nama); } catch (e) { unduhBlobLangsung(blob, nama); }
-                window.tampilkanBarUnduhUniversal(blob, nama);
+                const self = this;
+                await prosesUnduhUniversal(blob, nama, (n) => fnPdf.call(self, n));
                 return this;
             };
         }
@@ -159,19 +238,14 @@
                 const nama = bersihkanNama(filename, "Laporan_HMR.xlsx");
                 const arr = window.XLSX.write(wb, { bookType: "xlsx", type: "array" });
                 const blob = new Blob([arr], { type: getMime(nama) });
-                if (window.__TAURI__ && !isAndroid) {
-                    await window.simpanKeTauriData(blob, nama);
-                    return;
-                }
-                try { fnXlsx.call(window.XLSX, wb, nama); } catch (e) { unduhBlobLangsung(blob, nama); }
-                window.tampilkanBarUnduhUniversal(blob, nama);
+                await prosesUnduhUniversal(blob, nama, (n) => fnXlsx.call(window.XLSX, wb, n));
             };
         }
     }
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => setTimeout(pasangHookUniversal, 0));
+        document.addEventListener("DOMContentLoaded", () => setTimeout(pasangHookUniversal, 120));
     } else {
-        pasangHookUniversal();
+        setTimeout(pasangHookUniversal, 120);
     }
 })();
