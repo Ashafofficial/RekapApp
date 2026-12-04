@@ -385,7 +385,7 @@
     <!-- SCRIPTS -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
@@ -548,41 +548,93 @@
             return { masterBarang: formattedMaster, transaksi: formattedTrans, returList: formattedRetur };
         };
 
+        function catatLogSacha(action, detail) {
+            try {
+                const logObj = {
+                    id: Date.now() + Math.floor(Math.random() * 1000),
+                    action: action,
+                    module: "STOK SACHA",
+                    detail: detail,
+                    device: localStorage.getItem("sarimbit_device_id") || "Perangkat Anonim",
+                    time: new Date().toISOString(),
+                    syncstatus: 1
+                };
+                try {
+                    const req = indexedDB.open("SarimbitPro_DB");
+                    req.onsuccess = (ev) => {
+                        const db = ev.target.result;
+                        if (db.objectStoreNames.contains("logs")) {
+                            db.transaction("logs", "readwrite").objectStore("logs").put(logObj);
+                        }
+                        db.close();
+                    };
+                } catch (e) {}
+                if (navigator.onLine) {
+                    const k = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRocm5icWl0YXh5a211ZnVjdWN2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxMDI0NzcsImV4cCI6MjA5MzY3ODQ3N30.d88hqsXgANLqvtgr3boAEEYTr5u-Pl0jYb452NCWr5U";
+                    fetch("https://dhrnbqitaxykmufucucv.supabase.co/rest/v1/logs", {
+                        method: "POST",
+                        headers: {
+                            "apikey": k,
+                            "Authorization": "Bearer " + k,
+                            "Content-Type": "application/json",
+                            "x-sacha-token": localStorage.getItem("sarimbit_vip_token") || "TIDAK-ADA-SERTIFIKAT"
+                        },
+                        body: JSON.stringify([{
+                            id: logObj.id, action: logObj.action, module: logObj.module,
+                            detail: logObj.detail, device: logObj.device, time: logObj.time, synstatus: 1
+                        }])
+                    }).catch(() => {});
+                }
+            } catch (e) {}
+        }
+
         window.simpanMasterGS = async (data) => {
+            const kodeStr = String(data.kode || "").trim();
+            const lama = (masterBarang || []).find(x => String(x.kode || "").toUpperCase() === kodeStr.toUpperCase());
             const { error } = await _supabase.from('master_barang').upsert({
-                kode: data.kode.toString(),
-                nama: data.nama.toString(),
-                kategori: data.kategori.toString(),
-                stok: Number(data.stok)
+                kode: kodeStr, nama: data.nama.toString(), kategori: data.kategori.toString(), stok: Number(data.stok)
             }, { onConflict: 'kode' });
             if (error) throw new Error("Gagal menyimpan data master: " + error.message);
+
+            if (!lama) {
+                catatLogSacha("CREATE", "Tambah Barang Stok Sacha: " + data.nama + " (" + kodeStr + ") | Kategori: " + (data.kategori || "-") + " | Stok Awal: " + Number(data.stok) + " Pcs [KEY: inventory||" + kodeStr + "]");
+            } else {
+                const ubah = [];
+                if (String(lama.nama || "").trim() !== String(data.nama || "").trim()) ubah.push("Nama: " + lama.nama + " ➔ " + data.nama);
+                if (String(lama.kategori || "").trim() !== String(data.kategori || "").trim()) ubah.push("Kategori: " + (lama.kategori || "-") + " ➔ " + (data.kategori || "-"));
+                if (Number(lama.stok) !== Number(data.stok)) ubah.push("Stok: " + lama.stok + " Pcs ➔ " + Number(data.stok) + " Pcs");
+                if (ubah.length > 0) {
+                    catatLogSacha("UPDATE", "Revisi Stok Sacha " + data.nama + " (" + kodeStr + "): " + ubah.join(" | ") + " [KEY: inventory||" + kodeStr + "]");
+                }
+            }
             return { success: true };
         };
 
         window.hapusMasterGS = async (kode) => {
-            const { error } = await _supabase.from('master_barang').delete().eq('kode', kode.toString());
+            const kodeStr = String(kode || "").trim();
+            const lama = (masterBarang || []).find(x => String(x.kode || "").toUpperCase() === kodeStr.toUpperCase());
+            const { error } = await _supabase.from('master_barang').delete().eq('kode', kodeStr);
             if (error) throw new Error("Gagal menghapus data master: " + error.message);
+            catatLogSacha("DELETE", "Hapus Barang Stok Sacha: " + (lama ? lama.nama : kodeStr) + " (" + kodeStr + ")" + (lama ? " - Sisa Stok: " + lama.stok + " Pcs" : "") + " [KEY: inventory||" + kodeStr + "]");
             return { success: true };
         };
 
         window.simpanTransaksiGS = async (data) => {
             const { data: barang, error: barangError } = await _supabase.from('master_barang').select('stok').eq('kode', data.kode.toString()).single();
             if (barangError || !barang) throw new Error("Kode Barang " + data.kode + " tidak ditemukan!");
-
-            const newStock = (data.jenis === 'barangMasuk') ? Number(barang.stok) + Number(data.jumlah) : Number(barang.stok) - Number(data.jumlah);
+            const stokLama = Number(barang.stok) || 0;
+            const newStock = (data.jenis === 'barangMasuk') ? stokLama + Number(data.jumlah) : stokLama - Number(data.jumlah);
             if (data.jenis === 'barangKeluar' && newStock < 0) throw new Error("Stok " + data.kode + " tidak mencukupi!");
 
             const { error: updateError } = await _supabase.from('master_barang').update({ stok: newStock }).eq('kode', data.kode.toString());
             if (updateError) throw updateError;
-
             const { error: transError } = await _supabase.from('transaksi').insert({
-                waktu: data.waktu.toString(),
-                kode: data.kode.toString(),
-                nama: data.nama.toString(),
-                jumlah: Number(data.jumlah),
-                jenis: data.jenis.toString()
-            });
+                waktu: data.waktu.toString(), kode: data.kode.toString(), nama: data.nama.toString(), jumlah: Number(data.jumlah), jenis: data.jenis.toString()
+      });
             if (transError) throw transError;
+
+            const isM = data.jenis === 'barangMasuk';
+            catatLogSacha(isM ? "CREATE" : "UPDATE", (isM ? "Barang Masuk" : "Barang Keluar") + " Stok Sacha " + data.nama + " (" + data.kode + "): Jumlah: " + (isM ? "+" : "-") + Number(data.jumlah) + " Pcs | Stok: " + stokLama + " Pcs ➔ " + newStock + " Pcs [KEY: " + data.jenis + "||" + data.kode + "]");
             return true;
         };
 
@@ -592,48 +644,53 @@
 
             const targetTrans = transList[0];
             const { data: barang, error: barangError } = await _supabase.from('master_barang').select('stok').eq('kode', kode.toString()).single();
+            let stokLama = 0, stokBaru = 0;
             if (!barangError && barang) {
-                let newStock = Number(barang.stok);
-                if (targetTrans.jenis === 'barangMasuk') newStock -= Number(targetTrans.jumlah);
-                else if (targetTrans.jenis === 'barangKeluar') newStock += Number(targetTrans.jumlah);
-                await _supabase.from('master_barang').update({ stok: Math.max(0, newStock) }).eq('kode', kode.toString());
+                stokLama = Number(barang.stok) || 0;
+                stokBaru = targetTrans.jenis === 'barangMasuk' ? Math.max(0, stokLama - Number(targetTrans.jumlah)) : stokLama + Number(targetTrans.jumlah);
+                await _supabase.from('master_barang').update({ stok: stokBaru }).eq('kode', kode.toString());
             }
-
             const { error: deleteError } = await _supabase.from('transaksi').delete().eq('id', targetTrans.id);
             if (deleteError) throw deleteError;
+
+            const lbl = targetTrans.jenis === 'barangMasuk' ? 'Barang Masuk' : 'Barang Keluar';
+            catatLogSacha("DELETE", "Batal " + lbl + " Stok Sacha " + targetTrans.nama + " (" + kode + "): Stok: " + stokLama + " Pcs ➔ " + stokBaru + " Pcs [KEY: " + targetTrans.jenis + "||" + kode + "]");
             return await window.getData();
         };
 
         window.simpanReturGS = async (data) => {
             const { error: returError } = await _supabase.from('retur').insert({
-                tanggal: data.tanggal,
-                kode: data.kode,
-                nama: data.nama,
-                jumlah: data.jumlah,
-                kondisi: data.kondisi,
-                ket: data.ket
+                tanggal: data.tanggal, kode: data.kode, nama: data.nama, jumlah: data.jumlah, kondisi: data.kondisi, ket: data.ket
             });
             if (returError) throw returError;
 
             const { data: barang, error: barangError } = await _supabase.from('master_barang').select('stok').eq('kode', data.kode).single();
+            let stokLama = 0, newStock = Number(data.jumlah) || 0;
             if (!barangError && barang) {
-                const newStock = Number(barang.stok) + Number(data.jumlah);
+                stokLama = Number(barang.stok) || 0;
+                newStock = stokLama + Number(data.jumlah);
                 await _supabase.from('master_barang').update({ stok: newStock }).eq('kode', data.kode);
             }
+            catatLogSacha("CREATE", "Retur Stok Sacha " + data.nama + " (" + data.kode + ") [" + String(data.kondisi || "").toUpperCase() + "]: Retur: +" + data.jumlah + " Pcs | Stok: " + stokLama + " Pcs ➔ " + newStock + " Pcs [KEY: retur||" + data.kode + "]");
             return await window.getData();
         };
 
         window.hapusReturGS = async (id) => {
             const { data: returItem, error: findError } = await _supabase.from('retur').select('*').eq('id', id).single();
+            let stokLama = 0, stokBaru = 0;
             if (!findError && returItem) {
                 const { data: barang } = await _supabase.from('master_barang').select('stok').eq('kode', returItem.kode).single();
                 if (barang) {
-                    const newStock = Number(barang.stok) - Number(returItem.jumlah);
-                    await _supabase.from('master_barang').update({ stok: Math.max(0, newStock) }).eq('kode', returItem.kode);
+                    stokLama = Number(barang.stok) || 0;
+                    stokBaru = Math.max(0, stokLama - Number(returItem.jumlah));
+                    await _supabase.from('master_barang').update({ stok: stokBaru }).eq('kode', returItem.kode);
                 }
             }
             const { error: delError } = await _supabase.from('retur').delete().eq('id', id);
             if (delError) throw delError;
+            if (returItem) {
+                catatLogSacha("DELETE", "Hapus Retur Stok Sacha " + returItem.nama + " (" + returItem.kode + "): Stok: " + stokLama + " Pcs ➔ " + stokBaru + " Pcs [KEY: retur||" + returItem.kode + "]");
+            }
             return await window.getData();
         };
 
@@ -671,7 +728,11 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
-            loadPage('dashboard');
+            const tTab = sessionStorage.getItem('sacha_target_tab') || 'dashboard';
+            window.__sachaCariTarget = sessionStorage.getItem('sacha_target_cari') || '';
+            sessionStorage.removeItem('sacha_target_tab');
+            sessionStorage.removeItem('sacha_target_cari');
+            loadPage(tTab);
             setTimeout(() => { refreshData(); }, 50);
         });
 
@@ -693,6 +754,12 @@
                 filteredReturList = [...returList];
 
                 loadPage(currentPage);
+                if (window.__sachaCariTarget) {
+                    const qTgt = window.__sachaCariTarget;
+                    window.__sachaCariTarget = '';
+                    const inp = document.getElementById(currentPage === 'retur' ? 'searchRetur' : 'searchInv');
+                    if (inp) { inp.value = qTgt; currentPage === 'retur' ? filterDataRetur() : filterInv(); }
+                }
                 hideLoader();
                 showToast("Stok Sacha tersinkronisasi", "success");
             } catch (err) {
@@ -1700,27 +1767,48 @@
 
         async function openScanner(targetId) {
             targetScanInputId = targetId;
-            parentModalId = targetId === 'm_kode' ? 'masterModal' : (targetId === 'kodeBarang' ? 'formModal' : (targetId === 'r_kode' ? 'modalRetur' : ''));
+            parentModalId = targetId === "m_kode" ? "masterModal" : (targetId === "kodeBarang" ? "formModal" : (targetId === "r_kode" ? "modalRetur" : ""));
             if (parentModalId) tutupModalSacha(parentModalId);
 
-            bukaModalSacha('scannerModal');
-            const statusEl = document.getElementById('scannerStatusText');
-            if (statusEl) statusEl.innerText = "Membuka kamera...";
+            bukaModalSacha("scannerModal");
+            const statusEl = document.getElementById("scannerStatusText");
+            if (statusEl) statusEl.innerText = "Membuka kamera belakang...";
 
+            await new Promise(r => setTimeout(r, 180));
             try {
-                if (window.Html5Qrcode) {
-                    await stopScanner();
-                    html5QrcodeInstance = new Html5Qrcode("qr-reader");
-                    await html5QrcodeInstance.start(
-                        { facingMode: "environment" },
-                        { fps: 10, qrbox: { width: 220, height: 220 } },
-                        (decodedText) => handleScannedCode(decodedText),
-                        () => {}
-                    );
-                    if (statusEl) statusEl.innerText = "Arahkan kamera ke barcode produk:";
+                if (!window.Html5Qrcode) throw new Error("Library scanner belum siap");
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error("WebView tidak mendukung kamera langsung");
                 }
+                await stopScanner();
+
+                try {
+                    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+                    st.getTracks().forEach(t => t.stop());
+                } catch (eProbe) {}
+
+                let targetCam = { facingMode: "environment" };
+                try {
+                    const cams = await Html5Qrcode.getCameras();
+                    if (Array.isArray(cams) && cams.length > 0) {
+                        const rear = cams.find(c => /back|rear|environment|belakang/i.test(c.label || ""));
+                        targetCam = (rear || cams[cams.length - 1]).id;
+                    }
+                } catch (eCam) {}
+
+                html5QrcodeInstance = new Html5Qrcode("qr-reader", { verbose: false });
+                const cfg = { fps: 12, qrbox: { width: 240, height: 140 }, aspectRatio: 1.33 };
+                try {
+                    await html5QrcodeInstance.start(targetCam, cfg, (txt) => handleScannedCode(txt), () => {});
+                } catch (e1) {
+                    await html5QrcodeInstance.start({ facingMode: "environment" }, cfg, (txt) => handleScannedCode(txt), () => {});
+                }
+                if (statusEl) statusEl.innerText = "Arahkan kamera belakang ke barcode produk:";
             } catch (e) {
-                if (statusEl) statusEl.innerText = "Kamera langsung tidak tersedia. Silakan pakai tombol Foto / Gambar Barcode di bawah.";
+                const msg = (e && (e.name || e.message)) ? String(e.name || e.message) : "Akses kamera ditolak";
+                if (statusEl) {
+                    statusEl.innerHTML = 'Kamera belum aktif (' + escHtml(msg) + '). Pastikan izin Kamera aktif di Pengaturan HP, lalu <button type="button" onclick="openScanner(targetScanInputId)" class="text-indigo-600 underline font-black">Coba Lagi</button> atau pakai tombol Foto di bawah.';
+                }
             }
         }
 
@@ -1730,14 +1818,21 @@
             showLoader("Membaca Barcode...");
             try {
                 await stopScanner();
-                const qrTemp = new Html5Qrcode("qr-reader");
-                const hasil = await qrTemp.scanFile(file, true);
+                let tmpDiv = document.getElementById("qr-file-temp");
+                if (!tmpDiv) {
+                    tmpDiv = document.createElement("div");
+                    tmpDiv.id = "qr-file-temp";
+                    tmpDiv.className = "hidden";
+                    document.body.appendChild(tmpDiv);
+                }
+                const qrTemp = new Html5Qrcode("qr-file-temp");
+                const hasil = await qrTemp.scanFile(file, false);
                 hideLoader();
-                inputEl.value = '';
+                inputEl.value = "";
                 handleScannedCode(hasil);
             } catch (err) {
                 hideLoader();
-                inputEl.value = '';
+                inputEl.value = "";
                 showToast("Barcode tidak terbaca pada gambar. Coba foto lebih jelas.", "danger");
             }
         }
@@ -1754,10 +1849,10 @@
 
         async function tutupScannerModal() {
             await stopScanner();
-            tutupModalSacha('scannerModal');
+            tutupModalSacha("scannerModal");
             if (parentModalId) {
                 bukaModalSacha(parentModalId);
-                parentModalId = '';
+                parentModalId = "";
             }
         }
 
@@ -1852,7 +1947,7 @@
                 doc.save("Label_Sacha_" + kode + ".pdf");
                 hideLoader();
                 tutupModalSacha("printLabelModal");
-                showToast("Label berhasil diunduh!", "success");
+                
             } catch (err) {
                 hideLoader();
                 showToast("Gagal: " + err.message, "danger");
@@ -1916,8 +2011,8 @@
             doc.setFontSize(11); doc.text(judul, 14, 26);
             doc.setFont("Helvetica", "normal"); doc.setFontSize(9); doc.text("Total Item: " + rows.length + " | Total Pcs: " + formatTitik(totalPcs), 14, 32);
             doc.autoTable({ head: headers, body: rows, startY: 37, theme: 'striped', headStyles: { fillColor: [15, 23, 42] } });
-            doc.save(`Stok_Sacha_${currentPage}.pdf`);
-            showToast("PDF berhasil diunduh.", "success");
+            doc.save(`Stok_Sacha_${currentPage}.pdf`); catatLogSacha('DOWNLOAD', 'Mengunduh PDF Stok Sacha (' + judul + ') [KEY: ' + currentPage + '||]');
+            
         }
 
         function exportABCToPDF() {
@@ -1935,9 +2030,91 @@
                 body: listReport.map((b, i) => [i + 1, b.kode, b.nama, "Kelas " + b.kelas, formatTitik(b.terjual) + " Pcs", formatTitik(b.stok) + " Pcs"]),
                 startY: 25, theme: 'striped', headStyles: { fillColor: [15, 23, 42] }
             });
-            doc.save("Analisis_ABC_Stok_Sacha.pdf");
-            showToast("PDF Analisis ABC diunduh.", "success");
+            doc.save("Analisis_ABC_Stok_Sacha.pdf"); catatLogSacha("DOWNLOAD", "Mengunduh PDF Analisis ABC Stok Sacha [KEY: dashboard||]");
+            
         }
     </script>
+<script id="sacha-pdf-saver">
+(function () {
+    window.bukaFileDiLaptop = async function (pathFisik) {
+        if (window.__TAURI__ && pathFisik) {
+            try { await window.__TAURI__.core.invoke("plugin:shell|open", { path: pathFisik }); } catch (e) {}
+        }
+    };
+    window.tampilkanNotifLaptop = function (judul, pesan, pathFisik) {
+        if (!("Notification" in window) || !window.__TAURI__) return;
+        if (Notification.permission === "granted") {
+            const n = new Notification(judul, { body: pesan, icon: "logo.png" });
+            n.onclick = function () { window.focus(); this.close(); window.bukaFileDiLaptop(pathFisik); };
+            setTimeout(() => n.close(), 8000);
+        } else if (Notification.permission !== "denied") {
+            Notification.requestPermission();
+        }
+    };
+    window.simpanKeTauriData = async function (blob, filename) {
+        if (!window.__TAURI__ || !window.__TAURI__.core) return "unsupported";
+        try {
+            const core = window.__TAURI__.core;
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            const ext = (filename.split(".").pop() || "pdf").toLowerCase();
+            const savePath = await core.invoke("plugin:dialog|save", {
+                options: { defaultPath: filename, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] }
+            });
+            if (!savePath) return "cancelled";
+            try {
+                const tFs = window.__TAURI__.fs || window.__TAURI__.plugin_fs;
+                if (tFs && typeof tFs.writeFile === "function") await tFs.writeFile(savePath, bytes);
+                else await core.invoke("plugin:fs|write", { path: savePath, contents: Array.from(bytes) });
+            } catch (e1) {
+                await core.invoke("plugin:fs|write", { path: savePath, contents: Array.from(bytes) });
+            }
+            if (typeof showToast === "function") showToast("PDF tersimpan: " + filename, "success");
+            window.tampilkanNotifLaptop("Unduhan Selesai", "File " + filename + " tersimpan. Klik untuk membuka.", savePath);
+            return "saved";
+        } catch (e) { return "unsupported"; }
+    };
+    window.tampilkanBarPdfSacha = function (blob, filename) {
+        const lama = document.getElementById("bar-pdf-sacha");
+        if (lama) lama.remove();
+        const url = URL.createObjectURL(blob);
+        const bar = document.createElement("div");
+        bar.id = "bar-pdf-sacha";
+        bar.className = "fixed bottom-20 left-3 right-3 sm:left-auto sm:right-5 sm:w-96 z-[10001] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center justify-between gap-2.5";
+        bar.innerHTML = '<div class="min-w-0"><div class="text-[11px] font-black truncate">' + filename + '</div><div class="text-[10px] text-slate-300">Cek folder Download atau klik Buka</div></div><div class="flex items-center gap-1.5 shrink-0"><button type="button" id="btn-buka-pdf-sacha" class="h-8 px-3 rounded-full bg-indigo-500 text-white text-[11px] font-black">Buka / Bagikan</button><button type="button" id="btn-tutup-pdf-sacha" class="w-7 h-7 rounded-full bg-slate-700 text-slate-300 text-xs">x</button></div>';
+        document.body.appendChild(bar);
+        document.getElementById("btn-tutup-pdf-sacha").onclick = () => { bar.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); };
+        document.getElementById("btn-buka-pdf-sacha").onclick = async () => {
+            try {
+                const file = new File([blob], filename, { type: "application/pdf" });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({ files: [file], title: filename });
+                    return;
+                }
+            } catch (e) {}
+            window.open(url, "_blank");
+        };
+        setTimeout(() => { if (document.getElementById("bar-pdf-sacha")) { bar.remove(); URL.revokeObjectURL(url); } }, 15000);
+    };
+    if (window.jspdf && window.jspdf.jsPDF && !window.jspdf.jsPDF.prototype.__sachaSaveHooked) {
+        const origSave = window.jspdf.jsPDF.prototype.save;
+        window.jspdf.jsPDF.prototype.__sachaSaveHooked = true;
+        window.jspdf.jsPDF.prototype.save = async function (filename) {
+            const namaAman = String(filename || "Laporan_Stok_Sacha.pdf").replace(/[^a-zA-Z0-9._-]+/g, "_");
+            const blob = this.output("blob");
+            const isAndroid = /Android/i.test(navigator.userAgent || "");
+            if (window.__TAURI__ && !isAndroid) {
+                const st = await window.simpanKeTauriData(blob, namaAman);
+                if (st === "saved" || st === "cancelled") return this;
+            }
+            try { origSave.call(this, namaAman); } catch (e) {
+                const u = URL.createObjectURL(blob), a = document.createElement("a");
+                a.href = u; a.download = namaAman; document.body.appendChild(a); a.click(); a.remove();
+            }
+            window.tampilkanBarPdfSacha(blob, namaAman);
+            return this;
+        };
+    }
+})();
+</script>
 </body>
 </html>

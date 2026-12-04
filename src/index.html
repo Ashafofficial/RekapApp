@@ -5770,12 +5770,31 @@ async function handleOrderSubmit(e) {
                 
                // Merekam perubahan item pesanan (Melibatkan Barang, Varian, dan Size)
                if (typeof oldItemsList !== 'undefined' && oldItemsList.length > 0) {
-                    const strBarangLama = oldItemsList.map(o => `${o.barang} ${o.varian} ${o.size} (${o.jumlah}x)`).join(', ');
-                    const strBarangBaru = items.map(i => `${i.barang} ${i.varian} ${i.size} (${i.jumlah}x)`).join(', ');
-                    
-                    if (strBarangLama !== strBarangBaru) {
-                        perubahan.push(`Detail Barang: [${strBarangLama}] ➔ [${strBarangBaru}]`);
+                    const fmtItem = (x) => `${x.barang || ''} ${x.varian || ''} ${x.size || ''} (${x.jumlah || 0}x)`.replace(/\s+/g, ' ').trim();
+                    const normTxt = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                    const sisaBaru = items.map(fmtItem);
+                    const lamaBeda = [];
+                    oldItemsList.map(fmtItem).forEach(lbl => {
+                        const idx = sisaBaru.findIndex(b => normTxt(b) === normTxt(lbl));
+                        if (idx !== -1) sisaBaru.splice(idx, 1);
+                        else lamaBeda.push(lbl);
+                    });
+                    if (lamaBeda.length > 0 || sisaBaru.length > 0) {
+                        const tLama = lamaBeda.length ? lamaBeda.join(', ') : '-';
+                        const tBaru = sisaBaru.length ? sisaBaru.join(', ') : 'Dihapus';
+                        perubahan.push(`Detail Barang: ${tLama} ➔ ${tBaru}`);
                     }
+                    const hL = oldItemsList[0] || {}, hB = items[0] || {};
+                    const cekInfo = (lbl, a, b) => {
+                        const vA = String(a || '').trim(), vB = String(b || '').trim();
+                        if (normTxt(vA) !== normTxt(vB)) perubahan.push(`${lbl}: ${vA || '-'} ➔ ${vB || '-'}`);
+                    };
+                    cekInfo('Nama', hL.customer, hB.customer);
+                    cekInfo('No WA', hL.telepon, hB.telepon);
+                    cekInfo('Alamat', hL.alamat, hB.alamat);
+                    cekInfo('Kurir', hL.ekspedisi, hB.ekspedisi);
+                    cekInfo('Toko', hL.toko, hB.toko);
+                    cekInfo('Sumber', hL.asal_order, hB.asal_order);
                 }
 
                 if (oldTotalPcs !== totalPcsLog) perubahan.push(`Qty: ${oldTotalPcs} ➔ ${totalPcsLog} Pcs`);
@@ -12030,6 +12049,16 @@ window.pilihFilterTanggalLog = function(mode) {
         };
 
         // --- A. MODUL PEMBUKUAN ---
+        if (module === 'STOK SACHA') {
+            if (keyRahasia) {
+                const parts = keyRahasia.split('||');
+                sessionStorage.setItem('sacha_target_tab', (parts[0] || 'inventory').trim());
+                sessionStorage.setItem('sacha_target_cari', (parts[1] || '').trim());
+            }
+            pindahHalaman('stok-sacha.html');
+            return;
+        }
+
         if (module === 'PEMBUKUAN') {
             let targetSarimbit = '';
             let targetBrand = '';
@@ -14136,5 +14165,6 @@ window.pilihFilterTanggalLog = function(mode) {
         }
     };
 </script>
+<script src="universal-download.js?v=1"></script>
 </body>
 </html>
