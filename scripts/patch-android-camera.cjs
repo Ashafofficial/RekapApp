@@ -16,21 +16,22 @@ const files = walk("src-tauri/gen/android");
 for (const f of files) {
   if (f.endsWith("src/main/AndroidManifest.xml")) {
     let xml = fs.readFileSync(f, "utf8");
+    // Hapus semua izin lama terkait agar tidak ada duplikasi maxSdkVersion
+    xml = xml.replace(/^\s*<uses-permission[^>]*android:name="android\.permission\.(CAMERA|POST_NOTIFICATIONS|WRITE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE)"[^>]*\/>\s*\r?\n?/gm, "");
+    xml = xml.replace(/^\s*<uses-feature[^>]*android:name="android\.hardware\.camera(\.autofocus)?"[^>]*\/>\s*\r?\n?/gm, "");
+    xml = xml.replace(/\s+android:requestLegacyExternalStorage="true"/g, "");
+
     const perms = [
-      '<uses-permission android:name="android.permission.CAMERA" />',
-      '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
-      '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />',
-      '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
-      '<uses-feature android:name="android.hardware.camera" android:required="false" />',
-      '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />'
-    ];
-    const add = perms.filter(p => !xml.includes(p)).join("\n    ");
-    if (add) xml = xml.replace("<application", add + "\n    <application");
-    if (!xml.includes("requestLegacyExternalStorage")) {
-      xml = xml.replace("<application", '<application android:requestLegacyExternalStorage="true"');
-    }
+      '    <uses-permission android:name="android.permission.CAMERA" />',
+      '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+      '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />',
+      '    <uses-feature android:name="android.hardware.camera" android:required="false" />',
+      '    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />'
+    ].join("\n");
+
+    xml = xml.replace(/<application\b/, perms + '\n    <application android:requestLegacyExternalStorage="true"');
     fs.writeFileSync(f, xml);
-    console.log("OK Manifest:", f);
+    console.log("OK Manifest bersih:", f);
   }
 
   if (f.endsWith("proguard-rules.pro")) {
@@ -50,7 +51,7 @@ for (const f of files) {
 
   if (f.endsWith("MainActivity.kt")) {
     const cur = fs.readFileSync(f, "utf8");
-    const pkg = (cur.match(/^package\s+[^\s]+/m) || ["package com.rekap.app"])[0];
+    const pkg = (cur.match(/^package\s+[^\s]+/m) || ["package com.hmr.rekap"])[0];
     const kt = `${pkg}
 
 import android.Manifest
@@ -80,6 +81,7 @@ import java.io.FileOutputStream
 
 class MainActivity : TauriActivity() {
   private val attachedViews = HashSet<Int>()
+  private var reloadedOnce = false
   private val dlBridge by lazy { AndroidDownloadBridge(this) }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,8 +90,8 @@ class MainActivity : TauriActivity() {
     val root = window?.decorView
     attachToWebViews(root)
     root?.post { attachToWebViews(window?.decorView) }
-    root?.postDelayed({ attachToWebViews(window?.decorView) }, 500)
-    root?.postDelayed({ attachToWebViews(window?.decorView) }, 1500)
+    root?.postDelayed({ attachToWebViews(window?.decorView) }, 400)
+    root?.postDelayed({ attachToWebViews(window?.decorView) }, 1200)
   }
 
   override fun onResume() {
@@ -126,8 +128,9 @@ class MainActivity : TauriActivity() {
       wv.settings.domStorageEnabled = true
       wv.addJavascriptInterface(dlBridge, "AndroidNativeDownload")
       wv.postDelayed({
-        wv.evaluateJavascript("typeof window.AndroidNativeDownload") { res ->
-          if (res == "\\"undefined\\"" || res == "null") {
+        wv.evaluateJavascript("typeof window.AndroidNativeDownload === 'object'") { res ->
+          if (res != "true" && !reloadedOnce) {
+            reloadedOnce = true
             wv.reload()
           }
         }
@@ -310,6 +313,6 @@ class AndroidDownloadBridge(private val activity: Activity) {
 }
 `;
     fs.writeFileSync(f, kt);
-    console.log("OK MainActivity (fixed):", f);
+    console.log("OK MainActivity bersih:", f);
   }
 }

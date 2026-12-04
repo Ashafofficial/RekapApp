@@ -27,6 +27,7 @@ import java.io.FileOutputStream
 
 class MainActivity : TauriActivity() {
   private val attachedViews = HashSet<Int>()
+  private var reloadedOnce = false
   private val dlBridge by lazy { AndroidDownloadBridge(this) }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,8 +36,8 @@ class MainActivity : TauriActivity() {
     val root = window?.decorView
     attachToWebViews(root)
     root?.post { attachToWebViews(window?.decorView) }
-    root?.postDelayed({ attachToWebViews(window?.decorView) }, 500)
-    root?.postDelayed({ attachToWebViews(window?.decorView) }, 1500)
+    root?.postDelayed({ attachToWebViews(window?.decorView) }, 400)
+    root?.postDelayed({ attachToWebViews(window?.decorView) }, 1200)
   }
 
   override fun onResume() {
@@ -73,8 +74,9 @@ class MainActivity : TauriActivity() {
       wv.settings.domStorageEnabled = true
       wv.addJavascriptInterface(dlBridge, "AndroidNativeDownload")
       wv.postDelayed({
-        wv.evaluateJavascript("typeof window.AndroidNativeDownload") { res ->
-          if (res == "\"undefined\"" || res == "null") {
+        wv.evaluateJavascript("typeof window.AndroidNativeDownload === 'object'") { res ->
+          if (res != "true" && !reloadedOnce) {
+            reloadedOnce = true
             wv.reload()
           }
         }
