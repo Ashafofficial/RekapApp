@@ -151,6 +151,18 @@
                 <div id="qr-reader" class="w-full rounded-2xl overflow-hidden bg-slate-900 min-h-[210px]"></div>
                 <p id="scannerStatusText" class="text-[11px] font-bold text-slate-500">Arahkan kamera ke barcode produk atau gunakan foto di bawah:</p>
                 <button type="button" id="btnGantiLensaSacha" onclick="gantiLensaScanner()" class="hidden w-full h-9 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-black items-center justify-center gap-1.5 active:scale-95 transition-all"><i class="fa-solid fa-camera-rotate"></i> <span id="labelLensaSacha">Ganti Lensa Kamera</span></button>
+                <div id="boxScanBeruntun" class="hidden p-2.5 rounded-2xl bg-emerald-50/90 border border-emerald-200/80 text-left space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="flex items-center gap-2 text-[11px] font-black text-emerald-800 cursor-pointer select-none">
+                            <input type="checkbox" id="chkScanBeruntun" checked class="w-4 h-4 accent-emerald-600 rounded">
+                            <span>Scan Beruntun (Kamera tetap nyala)</span>
+                        </label>
+                        <button type="button" onclick="tutupScannerModal()" class="h-7 px-3 rounded-full bg-emerald-600 text-white text-[10px] font-black shrink-0 active:scale-95">
+                            Selesai (<span id="btnSelesaiScanCount">0</span>)
+                        </button>
+                    </div>
+                    <div id="scannerMultiInfo" class="text-[10.5px] font-bold text-emerald-700 truncate">Siap memindai banyak barang sekaligus...</div>
+                </div>
                 <label class="w-full h-11 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition-all">
                     <i class="fa-solid fa-camera"></i>
                     <span>Foto / Pilih Gambar Barcode</span>
@@ -741,7 +753,7 @@
             sessionStorage.removeItem('sacha_target_tab');
             sessionStorage.removeItem('sacha_target_cari');
             loadPage(tTab);
-            setTimeout(() => { refreshData(); }, 50);
+            setTimeout(() => { refreshData(); }, 50); setTimeout(() => { if (typeof prewarmDaftarKamera === 'function') prewarmDaftarKamera(); }, 500);
         });
 
         async function refreshData() {
@@ -1743,38 +1755,28 @@
             bukaModalSacha('deleteConfirmModal');
         }
 
-        function handleScannedCode(decodedText) {
-            const k = String(decodedText || '').toUpperCase().trim();
-            if (!k) return;
-            const inputField = document.getElementById(targetScanInputId);
-            if (inputField) inputField.value = k;
-
-            if (targetScanInputId === 'searchInv') {
-                filterInv();
-                tutupScannerModal();
-            } else if (targetScanInputId === 'kodeBarang') {
-                const b = masterBarang.find(x => x.kode.toUpperCase() === k);
-                if (b) {
-                    document.getElementById('jumlah_input').value = 1;
-                    tambahKeKeranjang();
-                } else {
-                    cariBarangManual();
-                    showToast(`Kode ${k} tidak ditemukan!`, "danger");
-                }
-                tutupScannerModal();
-            } else if (targetScanInputId === 'searchRetur') {
-                filterDataRetur();
-                tutupScannerModal();
-            } else if (targetScanInputId === 'r_kode') {
-                cariBarangRetur();
-                tutupScannerModal();
-            } else {
-                tutupScannerModal();
-            }
-        }
-
         let daftarLensaBelakang = [];
         let idxLensaAktif = 0;
+        let lastScanCode = "";
+        let lastScanAt = 0;
+
+        function bunyiBeepScan() {
+            try {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                const ctx = new AC();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "sine";
+                osc.frequency.value = 1280;
+                gain.gain.value = 0.12;
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.075);
+                setTimeout(() => { try { ctx.close(); } catch (e) {} }, 150);
+            } catch (e) {}
+        }
 
         function skorKameraUtama(cam, idx) {
             const lbl = String(cam.label || "").toLowerCase();
@@ -1787,6 +1789,46 @@
             if (mNum) skor += Math.max(0, 30 - Number(mNum[1]) * 8);
             skor -= idx;
             return skor;
+        }
+
+        function muatCacheKamera() {
+            try {
+                const raw = JSON.parse(localStorage.getItem("sacha_cam_list_cache") || "[]");
+                if (Array.isArray(raw) && raw.length > 0) {
+                    daftarLensaBelakang = raw;
+                    const savedId = localStorage.getItem("sacha_preferred_cam_id") || "";
+                    const ix = savedId ? daftarLensaBelakang.findIndex(c => c.id === savedId) : -1;
+                    idxLensaAktif = ix !== -1 ? ix : 0;
+                }
+            } catch (e) {}
+        }
+
+        async function prewarmDaftarKamera() {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+                const devs = await navigator.mediaDevices.enumerateDevices();
+                const vids = devs.filter(d => d.kind === "videoinput" && d.deviceId);
+                if (!vids.length) return;
+                const mapped = vids.map(d => ({ id: d.deviceId, label: d.label || "" }));
+                const adaLabel = mapped.some(c => c.label.length > 0);
+                const nonFront = mapped.filter(c => !/front|depan|selfie|user/i.test(c.label));
+                const rearOnly = nonFront.filter(c => /back|rear|environment|belakang/i.test(c.label));
+                const pool = rearOnly.length ? rearOnly : (nonFront.length ? nonFront : mapped);
+                daftarLensaBelakang = pool
+                    .map((c, idx) => ({ cam: c, skor: skorKameraUtama(c, idx) }))
+                    .sort((a, b) => b.skor - a.skor)
+                    .map(x => x.cam);
+
+                const savedId = localStorage.getItem("sacha_preferred_cam_id") || "";
+                const ix = savedId ? daftarLensaBelakang.findIndex(c => c.id === savedId) : -1;
+                idxLensaAktif = ix !== -1 ? ix : 0;
+
+                if (adaLabel && daftarLensaBelakang.length > 0) {
+                    localStorage.setItem("sacha_cam_list_cache", JSON.stringify(daftarLensaBelakang));
+                    if (!savedId) localStorage.setItem("sacha_preferred_cam_id", daftarLensaBelakang[0].id);
+                }
+                perbaruiTombolLensa();
+            } catch (e) {}
         }
 
         function perbaruiTombolLensa() {
@@ -1803,12 +1845,104 @@
             }
         }
 
+        function perbaruiPanelMultiScan(pesanTerakhir) {
+            const box = document.getElementById("boxScanBeruntun");
+            const info = document.getElementById("scannerMultiInfo");
+            const cnt = document.getElementById("btnSelesaiScanCount");
+            if (!box) return;
+            if (targetScanInputId === "kodeBarang") {
+                box.classList.remove("hidden");
+                if (cnt) cnt.innerText = String(keranjangTransaksi.length);
+                if (info) info.innerText = pesanTerakhir || ("Keranjang: " + keranjangTransaksi.length + " item. Arahkan ke barcode berikutnya...");
+            } else {
+                box.classList.add("hidden");
+            }
+        }
+
+        function handleScannedCode(decodedText) {
+            const k = String(decodedText || "").toUpperCase().trim();
+            if (!k) return;
+            const now = Date.now();
+            if (k === lastScanCode && (now - lastScanAt) < 1300) return;
+            if ((now - lastScanAt) < 450) return;
+            lastScanCode = k;
+            lastScanAt = now;
+            bunyiBeepScan();
+
+            const inputField = document.getElementById(targetScanInputId);
+            if (inputField) inputField.value = k;
+
+            if (targetScanInputId === "searchInv") {
+                filterInv();
+                tutupScannerModal();
+            } else if (targetScanInputId === "kodeBarang") {
+                const isBeruntun = Boolean(document.getElementById("chkScanBeruntun")?.checked);
+                const b = masterBarang.find(x => x.kode.toUpperCase() === k);
+                if (b) {
+                    document.getElementById("jumlah_input").value = 1;
+                    tambahKeKeranjang();
+                    if (isBeruntun) {
+                        perbaruiPanelMultiScan("Masuk: " + b.nama + " (" + k + ")");
+                        return;
+                    }
+                } else {
+                    cariBarangManual();
+                    showToast("Kode " + k + " tidak ditemukan!", "danger");
+                    if (isBeruntun) {
+                        perbaruiPanelMultiScan("Tidak ditemukan: " + k);
+                        return;
+                    }
+                }
+                tutupScannerModal();
+            } else if (targetScanInputId === "searchRetur") {
+                filterDataRetur();
+                tutupScannerModal();
+            } else if (targetScanInputId === "r_kode") {
+                cariBarangRetur();
+                tutupScannerModal();
+            } else {
+                tutupScannerModal();
+            }
+        }
+
+        function buatInstanceHtml5Qrcode() {
+            try {
+                const initCfg = {
+                    verbose: false,
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+                };
+                if (window.Html5QrcodeSupportedFormats) {
+                    const F = window.Html5QrcodeSupportedFormats;
+                    const listFmt = [F.CODE_128, F.QR_CODE, F.EAN_13, F.EAN_8, F.CODE_39, F.UPC_A, F.ITF].filter(v => v !== undefined);
+                    if (listFmt.length) initCfg.formatsToSupport = listFmt;
+                }
+                return new Html5Qrcode("qr-reader", initCfg);
+            } catch (e) {
+                return new Html5Qrcode("qr-reader");
+            }
+        }
+
         async function mulaiScannerDenganTarget(targetCam) {
             const statusEl = document.getElementById("scannerStatusText");
             await stopScanner();
-            html5QrcodeInstance = new Html5Qrcode("qr-reader", { verbose: false });
-            const cfg = { fps: 12, qrbox: { width: 250, height: 140 }, aspectRatio: 1.33 };
-            await html5QrcodeInstance.start(targetCam, cfg, (txt) => handleScannedCode(txt), () => {});
+            html5QrcodeInstance = buatInstanceHtml5Qrcode();
+
+            const vCons = typeof targetCam === "string"
+                ? { deviceId: { exact: targetCam }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 24, max: 30 } }
+                : { facingMode: { ideal: "environment" }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 24, max: 30 } };
+
+            const cfgCepat = { fps: 15, qrbox: { width: 250, height: 140 }, aspectRatio: 1.33, videoConstraints: vCons };
+            const onOk = (txt) => handleScannedCode(txt);
+
+            try {
+                await html5QrcodeInstance.start(targetCam, cfgCepat, onOk, () => {});
+            } catch (e1) {
+                try { localStorage.removeItem("sacha_preferred_cam_id"); } catch (e) {}
+                await stopScanner();
+                html5QrcodeInstance = buatInstanceHtml5Qrcode();
+                await html5QrcodeInstance.start({ facingMode: "environment" }, { fps: 15, qrbox: { width: 250, height: 140 } }, onOk, () => {});
+            }
+
             setTimeout(() => {
                 try {
                     const vid = document.querySelector("#qr-reader video");
@@ -1821,11 +1955,17 @@
                         if (adv.length) track.applyConstraints({ advanced: adv }).catch(() => {});
                     }
                 } catch (e) {}
-            }, 300);
+            }, 60);
+
             if (statusEl) {
-                const info = daftarLensaBelakang[idxLensaAktif] ? (daftarLensaBelakang[idxLensaAktif].label || ("Lensa " + (idxLensaAktif + 1))) : "Kamera Utama";
+                const info = daftarLensaBelakang[idxLensaAktif] && daftarLensaBelakang[idxLensaAktif].label
+                    ? daftarLensaBelakang[idxLensaAktif].label
+                    : "Kamera Utama";
                 statusEl.innerText = "Kamera aktif (" + info + "). Arahkan ke barcode:";
             }
+
+            // Segarkan cache daftar lensa di latar belakang tanpa memperlambat bukaan saat ini
+            prewarmDaftarKamera();
         }
 
         async function gantiLensaScanner() {
@@ -1843,54 +1983,40 @@
 
         async function openScanner(targetId) {
             targetScanInputId = targetId;
+            lastScanCode = "";
+            lastScanAt = 0;
             parentModalId = targetId === "m_kode" ? "masterModal" : (targetId === "kodeBarang" ? "formModal" : (targetId === "r_kode" ? "modalRetur" : ""));
             if (parentModalId) tutupModalSacha(parentModalId);
 
             bukaModalSacha("scannerModal");
+            perbaruiPanelMultiScan("");
             const statusEl = document.getElementById("scannerStatusText");
-            if (statusEl) statusEl.innerText = "Membuka kamera utama...";
+            if (statusEl) statusEl.innerText = "Membuka kamera...";
 
-            await new Promise(r => setTimeout(r, 180));
+            muatCacheKamera();
+            perbaruiTombolLensa();
+
+            // Tunggu 1 frame saja agar DOM modal tampil (tanpa delay 180ms & tanpa buka kamera 2x)
+            await new Promise(r => requestAnimationFrame(r));
+
             try {
                 if (!window.Html5Qrcode) throw new Error("Library scanner belum siap");
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                     throw new Error("WebView tidak mendukung kamera langsung");
                 }
-                await stopScanner();
 
-                try {
-                    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-                    st.getTracks().forEach(t => t.stop());
-                } catch (eProbe) {}
-
-                daftarLensaBelakang = [];
-                idxLensaAktif = 0;
-                let targetCam = { facingMode: "environment" };
-
-                try {
-                    const cams = await Html5Qrcode.getCameras();
-                    if (Array.isArray(cams) && cams.length > 0) {
-                        const nonFront = cams.filter(c => !/front|depan|selfie|user/i.test(c.label || ""));
-                        const rearOnly = nonFront.filter(c => /back|rear|environment|belakang/i.test(c.label || ""));
-                        const pool = rearOnly.length ? rearOnly : (nonFront.length ? nonFront : cams);
-                        daftarLensaBelakang = pool
-                            .map((c, idx) => ({ cam: c, skor: skorKameraUtama(c, idx) }))
-                            .sort((a, b) => b.skor - a.skor)
-                            .map(x => x.cam);
-
-                        const savedId = localStorage.getItem("sacha_preferred_cam_id") || "";
-                        const idxSaved = savedId ? daftarLensaBelakang.findIndex(c => c.id === savedId) : -1;
-                        idxLensaAktif = idxSaved !== -1 ? idxSaved : 0;
-                        targetCam = daftarLensaBelakang[idxLensaAktif].id;
-                    }
-                } catch (eCam) {}
-
-                perbaruiTombolLensa();
-                try {
-                    await mulaiScannerDenganTarget(targetCam);
-                } catch (e1) {
-                    await mulaiScannerDenganTarget({ facingMode: "environment" });
+                let targetCam = localStorage.getItem("sacha_preferred_cam_id") || "";
+                if (!targetCam && daftarLensaBelakang.length > 0) {
+                    targetCam = daftarLensaBelakang[idxLensaAktif]?.id || daftarLensaBelakang[0].id;
                 }
+                if (!targetCam) {
+                    await prewarmDaftarKamera();
+                    if (daftarLensaBelakang.length > 0 && daftarLensaBelakang[0].label) {
+                        targetCam = daftarLensaBelakang[0].id;
+                    }
+                }
+
+                await mulaiScannerDenganTarget(targetCam || { facingMode: "environment" });
             } catch (e) {
                 const msg = (e && (e.name || e.message)) ? String(e.name || e.message) : "Akses kamera ditolak";
                 if (statusEl) {
