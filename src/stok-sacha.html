@@ -38,6 +38,13 @@
             from { opacity: 0; transform: translateY(6px); }
             to { opacity: 1; transform: translateY(0); }
         }
+            .modal-ios-glass {
+            background: rgba(255, 255, 255, 0.52) !important;
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.82) !important;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18), inset 0 1px 2px rgba(255, 255, 255, 0.85) !important;
+        }
     </style>
 </head>
 <body class="pb-24">
@@ -143,6 +150,7 @@
             <div class="p-4 text-center space-y-3">
                 <div id="qr-reader" class="w-full rounded-2xl overflow-hidden bg-slate-900 min-h-[210px]"></div>
                 <p id="scannerStatusText" class="text-[11px] font-bold text-slate-500">Arahkan kamera ke barcode produk atau gunakan foto di bawah:</p>
+                <button type="button" id="btnGantiLensaSacha" onclick="gantiLensaScanner()" class="hidden w-full h-9 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-black items-center justify-center gap-1.5 active:scale-95 transition-all"><i class="fa-solid fa-camera-rotate"></i> <span id="labelLensaSacha">Ganti Lensa Kamera</span></button>
                 <label class="w-full h-11 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition-all">
                     <i class="fa-solid fa-camera"></i>
                     <span>Foto / Pilih Gambar Barcode</span>
@@ -198,42 +206,42 @@
     </div>
 
     <!-- MODAL TRANSAKSI MULTI-SCAN -->
-    <div id="formModal" onclick="if(event.target===this) tutupModalSacha('formModal')" class="hidden fixed inset-0 z-[125] bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-white">
-            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+    <div id="formModal" onclick="if(event.target===this) tutupModalSacha('formModal')" class="hidden fixed inset-0 z-[125] bg-slate-900/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="modal-ios-glass rounded-t-[2rem] sm:rounded-[2rem] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-white/55 bg-transparent flex items-center justify-between shrink-0">
                 <h3 id="titleTransaksi" class="font-black text-sm text-slate-800 flex items-center gap-2">
                     <i class="fa-solid fa-cart-plus text-indigo-600"></i> Proses Transaksi
                 </h3>
-                <button type="button" onclick="tutupModalSacha('formModal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+                <button type="button" onclick="tutupModalSacha('formModal')" class="w-8 h-8 rounded-full bg-white/55 hover:bg-white/85 border border-white/70 text-slate-600 flex items-center justify-center shadow-sm active:scale-95">
                     <i class="fa-solid fa-xmark text-xs"></i>
                 </button>
             </div>
-            <div class="p-4 overflow-y-auto custom-scrollbar space-y-3 flex-1">
+            <div class="p-4 overflow-y-auto custom-scrollbar space-y-3 flex-1 bg-transparent">
                 <input type="hidden" id="jenisTransaksi">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
-                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1 ml-1">Tanggal</label>
-                        <input type="date" id="tanggalTransaksi" required class="w-full h-10 px-3.5 rounded-full bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 outline-none">
+                        <label class="text-[10px] font-black text-slate-600 uppercase tracking-widest block mb-1 ml-1">Tanggal</label>
+                        <input type="date" id="tanggalTransaksi" required class="w-full h-10 px-3.5 rounded-full bg-white/75 focus:bg-white/95 border border-white/80 text-xs font-bold text-slate-800 outline-none shadow-sm">
                     </div>
                     <div class="sm:col-span-2">
-                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1 ml-1">Scan / Ketik Kode SKU</label>
+                        <label class="text-[10px] font-black text-slate-600 uppercase tracking-widest block mb-1 ml-1">Scan / Ketik Kode SKU</label>
                         <div class="flex items-center gap-2">
-                            <input type="text" id="kodeBarang" oninput="cariBarangManual()" onkeydown="if(event.key==='Enter'){event.preventDefault(); tambahKeKeranjang();}" placeholder="Scan atau ketik SKU..." class="flex-1 h-10 px-4 rounded-full bg-slate-50 border border-slate-200 text-xs font-black text-indigo-700 uppercase outline-none focus:border-indigo-500 focus:bg-white">
-                            <button type="button" onclick="openScanner('kodeBarang')" class="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 active:scale-95">
+                            <input type="text" id="kodeBarang" oninput="cariBarangManual()" onkeydown="if(event.key==='Enter'){event.preventDefault(); tambahKeKeranjang();}" placeholder="Scan atau ketik SKU..." class="flex-1 h-10 px-4 rounded-full bg-white/75 focus:bg-white/95 border border-white/80 text-xs font-black text-indigo-700 uppercase outline-none shadow-sm">
+                            <button type="button" onclick="openScanner('kodeBarang')" class="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-md active:scale-95">
                                 <i class="fa-solid fa-barcode"></i>
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 grid grid-cols-12 gap-2 items-center">
+                <div class="p-3 rounded-2xl bg-white/60 backdrop-blur-md border border-white/80 grid grid-cols-12 gap-2 items-center shadow-sm">
                     <div class="col-span-7 sm:col-span-8">
-                        <span class="text-[9px] font-black text-slate-400 uppercase block">Nama Produk</span>
-                        <input type="text" id="namaBarang" readonly placeholder="Otomatis terisi..." class="w-full bg-transparent text-xs font-bold text-slate-700 outline-none border-none p-0">
+                        <span class="text-[9px] font-black text-slate-500 uppercase block">Nama Produk</span>
+                        <input type="text" id="namaBarang" readonly placeholder="Otomatis terisi..." class="w-full bg-transparent text-xs font-bold text-slate-800 outline-none border-none p-0">
                     </div>
                     <div class="col-span-3 sm:col-span-2">
-                        <span class="text-[9px] font-black text-slate-400 uppercase block text-center">Qty</span>
-                        <input type="number" id="jumlah_input" value="1" min="1" class="w-full h-9 rounded-full bg-white border border-slate-200 text-center text-xs font-black text-slate-800 outline-none">
+                        <span class="text-[9px] font-black text-slate-500 uppercase block text-center">Qty</span>
+                        <input type="number" id="jumlah_input" value="1" min="1" class="w-full h-9 rounded-full bg-white/85 border border-white text-center text-xs font-black text-slate-800 outline-none shadow-sm">
                     </div>
                     <div class="col-span-2 flex justify-end">
                         <button type="button" id="btnTambahCart" onclick="tambahKeKeranjang()" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-indigo-600 text-white flex items-center justify-center shadow-sm active:scale-95 transition-all">
@@ -245,26 +253,26 @@
 
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Daftar Keranjang (<span id="cartCount">0</span> Item)</span>
+                        <span class="text-[10px] font-black text-slate-600 uppercase tracking-widest">Daftar Keranjang (<span id="cartCount">0</span> Item)</span>
                     </div>
-                    <div class="rounded-2xl border border-slate-200 overflow-hidden max-h-52 overflow-y-auto custom-scrollbar">
+                    <div class="rounded-2xl bg-white/65 backdrop-blur-md border border-white/80 overflow-hidden max-h-52 overflow-y-auto custom-scrollbar shadow-sm">
                         <table class="w-full text-left border-collapse">
-                            <thead class="bg-slate-50 border-b border-slate-200 text-[9.5px] font-black text-slate-500 uppercase">
+                            <thead class="bg-white/65 border-b border-white/70 text-[9.5px] font-black text-slate-600 uppercase">
                                 <tr>
                                     <th class="py-2 px-3">Produk</th>
                                     <th class="py-2 px-2 text-center">Qty</th>
                                     <th class="py-2 px-3 text-right">Hapus</th>
                                 </tr>
                             </thead>
-                            <tbody id="keranjangBody" class="divide-y divide-slate-100 text-xs">
-                                <tr><td colspan="3" class="text-center py-6 text-slate-400 text-xs font-semibold">Belum ada barang. Scan atau ketik SKU di atas.</td></tr>
+                            <tbody id="keranjangBody" class="divide-y divide-white/60 text-xs">
+                                <tr><td colspan="3" class="text-center py-6 text-slate-500 text-xs font-semibold">Belum ada barang. Scan atau ketik SKU di atas.</td></tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
             </div>
-            <div class="px-4 py-3 border-t border-slate-100 bg-slate-50/70 shrink-0">
-                <button type="button" id="btnSimpanSemua" onclick="prosesSimpanSemua()" disabled class="w-full h-11 rounded-full bg-emerald-600 disabled:bg-slate-300 text-white text-xs font-black uppercase tracking-wider shadow-md active:scale-95 transition-all">
+            <div class="px-4 py-3 border-t border-white/55 bg-transparent shrink-0">
+                <button type="button" id="btnSimpanSemua" onclick="prosesSimpanSemua()" disabled class="w-full h-11 rounded-full bg-emerald-600 disabled:bg-slate-400/70 text-white text-xs font-black uppercase tracking-wider shadow-md active:scale-95 transition-all">
                     <i class="fa-solid fa-check mr-1.5"></i> Simpan Semua Transaksi
                 </button>
             </div>
@@ -1765,6 +1773,74 @@
             }
         }
 
+        let daftarLensaBelakang = [];
+        let idxLensaAktif = 0;
+
+        function skorKameraUtama(cam, idx) {
+            const lbl = String(cam.label || "").toLowerCase();
+            let skor = 0;
+            if (/front|depan|selfie|user/.test(lbl)) skor -= 200;
+            if (/back|rear|environment|belakang/.test(lbl)) skor += 80;
+            if (/ultra|0\.5|0\.6|macro|tele|depth|mono|bokeh|fisheye|wide-angle/.test(lbl)) skor -= 90;
+            if (/camera2?\s*0\b|\bmain\b|\butama\b|\b1x\b|\bstandard\b/.test(lbl)) skor += 60;
+            const mNum = lbl.match(/camera2?\s*(\d+)/);
+            if (mNum) skor += Math.max(0, 30 - Number(mNum[1]) * 8);
+            skor -= idx;
+            return skor;
+        }
+
+        function perbaruiTombolLensa() {
+            const btn = document.getElementById("btnGantiLensaSacha");
+            const lbl = document.getElementById("labelLensaSacha");
+            if (!btn) return;
+            if (daftarLensaBelakang.length > 1) {
+                btn.classList.remove("hidden");
+                btn.classList.add("flex");
+                if (lbl) lbl.innerText = "Ganti Lensa (" + (idxLensaAktif + 1) + "/" + daftarLensaBelakang.length + ")";
+            } else {
+                btn.classList.add("hidden");
+                btn.classList.remove("flex");
+            }
+        }
+
+        async function mulaiScannerDenganTarget(targetCam) {
+            const statusEl = document.getElementById("scannerStatusText");
+            await stopScanner();
+            html5QrcodeInstance = new Html5Qrcode("qr-reader", { verbose: false });
+            const cfg = { fps: 12, qrbox: { width: 250, height: 140 }, aspectRatio: 1.33 };
+            await html5QrcodeInstance.start(targetCam, cfg, (txt) => handleScannedCode(txt), () => {});
+            setTimeout(() => {
+                try {
+                    const vid = document.querySelector("#qr-reader video");
+                    const track = vid && vid.srcObject && vid.srcObject.getVideoTracks ? vid.srcObject.getVideoTracks()[0] : null;
+                    if (track && track.applyConstraints) {
+                        const caps = track.getCapabilities ? track.getCapabilities() : {};
+                        const adv = [];
+                        if (caps.focusMode && caps.focusMode.includes("continuous")) adv.push({ focusMode: "continuous" });
+                        if (caps.zoom && caps.zoom.min <= 1 && caps.zoom.max >= 1) adv.push({ zoom: 1 });
+                        if (adv.length) track.applyConstraints({ advanced: adv }).catch(() => {});
+                    }
+                } catch (e) {}
+            }, 300);
+            if (statusEl) {
+                const info = daftarLensaBelakang[idxLensaAktif] ? (daftarLensaBelakang[idxLensaAktif].label || ("Lensa " + (idxLensaAktif + 1))) : "Kamera Utama";
+                statusEl.innerText = "Kamera aktif (" + info + "). Arahkan ke barcode:";
+            }
+        }
+
+        async function gantiLensaScanner() {
+            if (daftarLensaBelakang.length < 2) return;
+            idxLensaAktif = (idxLensaAktif + 1) % daftarLensaBelakang.length;
+            const cam = daftarLensaBelakang[idxLensaAktif];
+            try { localStorage.setItem("sacha_preferred_cam_id", cam.id); } catch (e) {}
+            perbaruiTombolLensa();
+            try {
+                await mulaiScannerDenganTarget(cam.id);
+            } catch (e) {
+                showToast("Gagal pindah lensa, mencoba lensa lain...", "danger");
+            }
+        }
+
         async function openScanner(targetId) {
             targetScanInputId = targetId;
             parentModalId = targetId === "m_kode" ? "masterModal" : (targetId === "kodeBarang" ? "formModal" : (targetId === "r_kode" ? "modalRetur" : ""));
@@ -1772,7 +1848,7 @@
 
             bukaModalSacha("scannerModal");
             const statusEl = document.getElementById("scannerStatusText");
-            if (statusEl) statusEl.innerText = "Membuka kamera belakang...";
+            if (statusEl) statusEl.innerText = "Membuka kamera utama...";
 
             await new Promise(r => setTimeout(r, 180));
             try {
@@ -1787,23 +1863,34 @@
                     st.getTracks().forEach(t => t.stop());
                 } catch (eProbe) {}
 
+                daftarLensaBelakang = [];
+                idxLensaAktif = 0;
                 let targetCam = { facingMode: "environment" };
+
                 try {
                     const cams = await Html5Qrcode.getCameras();
                     if (Array.isArray(cams) && cams.length > 0) {
-                        const rear = cams.find(c => /back|rear|environment|belakang/i.test(c.label || ""));
-                        targetCam = (rear || cams[cams.length - 1]).id;
+                        const nonFront = cams.filter(c => !/front|depan|selfie|user/i.test(c.label || ""));
+                        const rearOnly = nonFront.filter(c => /back|rear|environment|belakang/i.test(c.label || ""));
+                        const pool = rearOnly.length ? rearOnly : (nonFront.length ? nonFront : cams);
+                        daftarLensaBelakang = pool
+                            .map((c, idx) => ({ cam: c, skor: skorKameraUtama(c, idx) }))
+                            .sort((a, b) => b.skor - a.skor)
+                            .map(x => x.cam);
+
+                        const savedId = localStorage.getItem("sacha_preferred_cam_id") || "";
+                        const idxSaved = savedId ? daftarLensaBelakang.findIndex(c => c.id === savedId) : -1;
+                        idxLensaAktif = idxSaved !== -1 ? idxSaved : 0;
+                        targetCam = daftarLensaBelakang[idxLensaAktif].id;
                     }
                 } catch (eCam) {}
 
-                html5QrcodeInstance = new Html5Qrcode("qr-reader", { verbose: false });
-                const cfg = { fps: 12, qrbox: { width: 240, height: 140 }, aspectRatio: 1.33 };
+                perbaruiTombolLensa();
                 try {
-                    await html5QrcodeInstance.start(targetCam, cfg, (txt) => handleScannedCode(txt), () => {});
+                    await mulaiScannerDenganTarget(targetCam);
                 } catch (e1) {
-                    await html5QrcodeInstance.start({ facingMode: "environment" }, cfg, (txt) => handleScannedCode(txt), () => {});
+                    await mulaiScannerDenganTarget({ facingMode: "environment" });
                 }
-                if (statusEl) statusEl.innerText = "Arahkan kamera belakang ke barcode produk:";
             } catch (e) {
                 const msg = (e && (e.name || e.message)) ? String(e.name || e.message) : "Akses kamera ditolak";
                 if (statusEl) {
