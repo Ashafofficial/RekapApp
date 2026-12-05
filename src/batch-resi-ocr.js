@@ -110,9 +110,37 @@
         return false;
     }
 
+    function cariByNoResi(noResi) {
+        const clean = String(noResi || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (clean.length < 6) return null;
+        const all = getGroups();
+        for (let i = 0; i < all.length; i++) {
+            const items = all[i].items || [];
+            for (let j = 0; j < items.length; j++) {
+                const r = String(items[j].resi || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+                if (r && (r === clean || r.indexOf(clean) !== -1 || clean.indexOf(r) !== -1)) return all[i];
+            }
+        }
+        return null;
+    }
+
+    function infoSarimbitGroup(g) {
+        const srmSet = new Set();
+        let pcs = 0;
+        (g && g.items ? g.items : []).forEach((x) => {
+            if (x.sarimbit) srmSet.add(String(x.sarimbit).trim());
+            pcs += Number(x.jumlah || x.qty || x.quantity || 1);
+        });
+        const srm = Array.from(srmSet).slice(0, 2).join(", ");
+        return (srm ? srm + " • " : "") + pcs + " Pcs";
+    }
+
     function cariKecocokanCustomer(ocrRaw, srmPrioritas, noResi) {
         const allGroups = getGroups();
-        if (!allGroups.length || !ocrRaw) return { auto: null, saran: [], alasan: "", cuplikan: "" };
+        if (!allGroups.length) return { auto: null, saran: [], alasan: "", cuplikan: "" };
+        const hitResi = cariByNoResi(noResi);
+        if (hitResi) return { auto: hitResi, saran: [hitResi], alasan: "Cocok No. Resi", cuplikan: ocrRaw ? ekstrakZonaPenerima(ocrRaw).cuplikan : "" };
+        if (!ocrRaw) return { auto: null, saran: [], alasan: "", cuplikan: "" };
         const zona = ekstrakZonaPenerima(ocrRaw);
         const penNorm = normText(zona.penerimaText);
         const allNorm = normText(zona.bersihText || ocrRaw);
@@ -175,7 +203,7 @@
                     const ce = String(g.ekspedisi || "").toUpperCase();
                     if ((eksResi === "JNT" && (ce.includes("JNT") || ce.includes("J&T"))) || (eksResi !== "JNT" && ce.includes(eksResi))) skor += 14;
                 }
-                if (srmKey && Array.isArray(g.items) && g.items.some((x) => String(x.sarimbit || "").trim().toLowerCase() === srmKey)) skor += 14;
+                if (srmKey && Array.isArray(g.items) && g.items.some((x) => String(x.sarimbit || "").trim().toLowerCase() === srmKey)) skor += 35;
                 scored.push({ group: g, skor, alasan, phoneHitFull, phoneHitMask, namaEx, inRec, addrHits, posHit });
             }
         }
@@ -337,29 +365,61 @@
         }
         box.innerHTML = batchItems.map((it, idx) => {
             const g = it.selectedGroup;
-            let badgeSt = it.ocrState === "scanning"
+            const badgeSt = it.ocrState === "scanning"
                 ? '<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200 text-[9px] font-black"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Membaca OCR...</span>'
                 : (it.ocrState === "pending"
                     ? '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-black"><i class="fa-regular fa-clock mr-1"></i>Antre OCR...</span>'
                     : (g ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black"><i class="fa-solid fa-check mr-1"></i>' + esc(it.matchReason || "Siap Kirim") + "</span>"
                         : '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-black"><i class="fa-solid fa-magnifying-glass mr-1"></i>Pilih Customer</span>'));
 
-            const resiCls = it.noResi ? "col-span-8 h-8 px-2.5 rounded-lg bg-emerald-50/70 border border-emerald-300 text-[10px] font-black text-emerald-900 uppercase outline-none" : "col-span-8 h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-black text-slate-700 uppercase outline-none";
+            const resiCls = it.noResi
+                ? "col-span-8 h-9 px-3 rounded-xl bg-emerald-50/80 border border-emerald-300 text-[11px] font-black text-emerald-900 uppercase outline-none"
+                : "col-span-8 h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-black text-slate-700 uppercase outline-none";
             const errHtml = it.lastError ? '<div class="text-[9.5px] font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">' + esc(it.lastError) + "</div>" : "";
 
             let custBlock = "";
             if (g) {
-                custBlock = '<div class="p-2 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[11px] font-black text-emerald-900 truncate">' + esc(g.customer.toUpperCase()) + '</div><div class="text-[9.5px] font-bold text-emerald-700 truncate">' + esc(g.ekspedisi.toUpperCase()) + " | " + esc(g.telepon) + '</div><div class="text-[9px] font-medium text-emerald-800/75 truncate">' + esc(String(g.alamat || "-").slice(0, 62)) + '</div></div><button type="button" onclick="lepasPilihanCustBatch(' + it.id + ')" class="h-7 px-2.5 rounded-full bg-white text-slate-600 border border-emerald-200 text-[9.5px] font-black shrink-0 active:scale-95">Ganti</button></div>';
+                custBlock =
+                    '<div class="p-2.5 rounded-xl bg-emerald-50/85 border border-emerald-200 flex items-center justify-between gap-2">' +
+                        '<div class="min-w-0">' +
+                            '<div class="text-[11.5px] font-black text-emerald-900 truncate">' + esc(g.customer.toUpperCase()) + "</div>" +
+                            '<div class="text-[9.5px] font-bold text-emerald-700 truncate">' + esc(g.ekspedisi.toUpperCase()) + " | " + esc(g.telepon) + " | " + esc(infoSarimbitGroup(g)) + "</div>" +
+                            '<div class="text-[9px] font-medium text-emerald-800/75 truncate">' + esc(String(g.alamat || "-").slice(0, 68)) + "</div>" +
+                        "</div>" +
+                        '<button type="button" onclick="lepasPilihanCustBatch(' + it.id + ')" class="h-7 px-2.5 rounded-full bg-white text-slate-600 border border-emerald-200 text-[9.5px] font-black shrink-0 active:scale-95">Ganti</button>' +
+                    "</div>";
             } else {
-                const snip = it.ocrSnippet ? '<div class="text-[9px] font-semibold text-slate-500 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/70 truncate"><i class="fa-solid fa-eye text-slate-400 mr-1"></i>Terbaca: ' + esc(it.ocrSnippet) + "</div>" : "";
+                const snip = it.ocrSnippet ? '<div class="text-[9.5px] font-semibold text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200/70 truncate"><i class="fa-solid fa-eye text-slate-400 mr-1"></i>Terbaca: ' + esc(it.ocrSnippet) + "</div>" : "";
                 const saranBtns = (it.saran || []).map((sg) => {
                     const tw = String(sg.telepon || "").replace(/\D/g, "").slice(-4);
-                    return '<button type="button" onclick="pilihCustBatch(' + it.id + ', \'' + esc(String(sg.idCustomer)) + '\')" class="w-full text-left px-2.5 py-1.5 rounded-xl bg-indigo-50/80 hover:bg-indigo-600 text-indigo-800 hover:text-white border border-indigo-200/80 transition-all active:scale-95"><div class="text-[10px] font-black truncate">' + esc(sg.customer.toUpperCase()) + ' <span class="font-bold opacity-75">(' + esc(sg.ekspedisi + (tw ? " | *" + tw : "")) + ')</span></div><div class="text-[8.5px] font-medium opacity-75 truncate">' + esc(String(sg.alamat || "-").slice(0, 58)) + "</div></button>";
+                    const srmInfo = infoSarimbitGroup(sg);
+                    return '<button type="button" onclick="pilihCustBatch(' + it.id + ', \'' + esc(String(sg.idCustomer)) + '\')" class="w-full text-left px-2.5 py-1.5 rounded-xl bg-indigo-50/85 hover:bg-indigo-600 text-indigo-900 hover:text-white border border-indigo-200/80 transition-all active:scale-95">' +
+                        '<div class="flex items-center justify-between gap-1"><span class="text-[10.5px] font-black truncate">' + esc(sg.customer.toUpperCase()) + '</span><span class="text-[9px] font-bold opacity-80 shrink-0">' + esc(sg.ekspedisi + (tw ? " | *" + tw : "")) + "</span></div>" +
+                        '<div class="text-[9px] font-bold text-emerald-700/90 truncate">' + esc(srmInfo) + "</div>" +
+                        '<div class="text-[8.5px] font-medium opacity-75 truncate">' + esc(String(sg.alamat || "-").slice(0, 65)) + "</div>" +
+                    "</button>";
                 }).join("");
-                custBlock = snip + (saranBtns ? '<div class="space-y-1"><span class="text-[8.5px] font-black text-slate-400 uppercase block">Saran OCR (1-Klik):</span>' + saranBtns + "</div>" : "") + '<div class="relative"><input type="text" value="' + esc(it.searchTxt || "") + '" oninput="cariCustManualBatch(' + it.id + ', this.value)" placeholder="Ketik nama / WA customer..." class="w-full h-9 px-3 rounded-full bg-white border border-slate-300 focus:border-emerald-500 text-[11px] font-bold text-slate-800 outline-none"><div id="hasil-cari-bc-' + it.id + '" class="hidden mt-1 bg-white rounded-xl border border-slate-200 shadow-lg max-h-36 overflow-y-auto divide-y divide-slate-100"></div></div>';
+                custBlock = snip +
+                    (saranBtns ? '<div class="space-y-1.5"><span class="text-[8.5px] font-black text-slate-400 uppercase block">Saran OCR (1-Klik):</span>' + saranBtns + "</div>" : "") +
+                    '<div class="relative"><input type="text" value="' + esc(it.searchTxt || "") + '" oninput="cariCustManualBatch(' + it.id + ', this.value)" placeholder="Ketik nama / WA customer..." class="w-full h-9 px-3 rounded-full bg-white border border-slate-300 focus:border-emerald-500 text-[11px] font-bold text-slate-800 outline-none"><div id="hasil-cari-bc-' + it.id + '" class="hidden mt-1 bg-white rounded-xl border border-slate-200 shadow-lg max-h-36 overflow-y-auto divide-y divide-slate-100"></div></div>';
             }
 
-            return '<div class="bg-white/95 rounded-2xl border ' + (g ? "border-emerald-200" : "border-slate-200") + ' p-3 shadow-sm space-y-2.5"><div class="flex items-start gap-2.5"><img src="' + it.previewUrl + '" onclick="lihatFotoPenuhBatch(\'' + it.previewUrl + '\')" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 cursor-pointer bg-slate-100"><div class="flex-1 min-w-0 space-y-1.5"><div class="flex items-center justify-between gap-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="text-[9.5px] font-black text-slate-400">#' + (idx + 1) + "</span>" + badgeSt + '</div><button type="button" onclick="hapusItemBatchCust(' + it.id + ')" class="w-7 h-7 rounded-full bg-rose-50 text-rose-500 border border-rose-100 flex items-center justify-center text-[10px] active:scale-90 shrink-0"><i class="fa-solid fa-trash-can"></i></button></div><div class="grid grid-cols-12 gap-1.5"><input type="text" value="' + esc(it.noResi || "") + '" onchange="ubahFieldBatchCust(' + it.id + ', \'noResi\', this.value)" placeholder="No. Resi (otomatis / manual)" class="' + resiCls + '"><div class="col-span-4 flex items-center bg-slate-50 border border-slate-200 rounded-lg px-2 h-8"><input type="number" step="0.01" value="' + esc(it.berat || "0.00") + '" onchange="ubahFieldBatchCust(' + it.id + ', \'berat\', this.value)" class="w-full bg-transparent text-right text-[10px] font-black text-orange-600 outline-none"><span class="text-[8.5px] font-bold text-slate-400 ml-0.5">Kg</span></div></div></div></div>' + errHtml + custBlock + "</div>";
+            return '<div class="bg-white/95 rounded-2xl border ' + (g ? "border-emerald-200" : "border-slate-200") + ' p-3 shadow-sm space-y-2.5">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                    '<div class="flex items-center gap-1.5 flex-wrap"><span class="text-[10px] font-black text-slate-500">#' + (idx + 1) + "</span>" + badgeSt + "</div>" +
+                    '<button type="button" onclick="hapusItemBatchCust(' + it.id + ')" class="w-7 h-7 rounded-full bg-rose-50 text-rose-500 border border-rose-100 flex items-center justify-center text-[10px] active:scale-90 shrink-0"><i class="fa-solid fa-trash-can"></i></button>' +
+                "</div>" +
+                '<div class="relative w-full rounded-xl overflow-hidden bg-slate-900/5 border border-slate-200/80">' +
+                    '<img src="' + it.previewUrl + '" onclick="lihatFotoPenuhBatch(\'' + it.previewUrl + '\')" class="w-full h-56 sm:h-64 object-contain cursor-pointer bg-slate-50" title="Ketuk untuk layar penuh">' +
+                    '<label class="absolute bottom-1.5 left-1.5 px-2.5 py-1 rounded-full bg-amber-500/95 hover:bg-amber-600 text-white text-[8.5px] font-black cursor-pointer shadow-sm active:scale-95 flex items-center gap-1"><i class="fa-solid fa-camera-rotate"></i> Foto Ulang<input type="file" accept="image/*" capture="environment" class="hidden" onchange="gantiFotoItemBatch(' + it.id + ', this)"></label><span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full bg-slate-900/65 text-white text-[8.5px] font-bold pointer-events-none"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Layar Penuh</span>' +
+                "</div>" +
+                '<div class="grid grid-cols-12 gap-1.5">' +
+                    '<input type="text" value="' + esc(it.noResi || "") + '" onchange="ubahFieldBatchCust(' + it.id + ', \'noResi\', this.value)" placeholder="No. Resi (otomatis / manual)" class="' + resiCls + '">' +
+                    '<div class="col-span-4 flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2.5 h-9"><input type="number" step="0.01" value="' + esc(it.berat || "0.00") + '" onchange="ubahFieldBatchCust(' + it.id + ', \'berat\', this.value)" class="w-full bg-transparent text-right text-[10.5px] font-black text-orange-600 outline-none"><span class="text-[8.5px] font-bold text-slate-400 ml-0.5">Kg</span></div>' +
+                "</div>" +
+                (it.ocrState === "done" && !g && !it.noResi && (!it.ocrSnippet || it.ocrSnippet.length < 12) ? '<div class="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[9.5px] font-bold text-amber-800 flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-amber-500 shrink-0"></i><span>Foto kurang jelas / miring. Tekan <b>Foto Ulang</b> dengan posisi tegak &amp; lebih dekat.</span></div>' : "") + errHtml +
+                custBlock +
+            "</div>";
         }).join("");
     }
 
@@ -420,7 +480,64 @@
         renderBatchCustomerList();
     };
     window.lepasPilihanCustBatch = function (itemId) { const it = batchItems.find((x) => x.id === itemId); if (!it) return; it.selectedId = ""; it.selectedGroup = null; it.searchTxt = ""; renderBatchCustomerList(); };
-    window.ubahFieldBatchCust = function (itemId, field, val) { const it = batchItems.find((x) => x.id === itemId); if (it) it[field] = field === "noResi" ? String(val || "").trim().toUpperCase() : String(val || "0.00"); };
+    window.ubahFieldBatchCust = function (itemId, field, val) {
+        const it = batchItems.find((x) => x.id === itemId);
+        if (!it) return;
+        it[field] = field === "noResi" ? String(val || "").trim().toUpperCase() : String(val || "0.00");
+        if (field === "noResi" && !it.selectedGroup) {
+            const hit = cariByNoResi(it.noResi);
+            if (hit) {
+                it.selectedId = String(hit.idCustomer);
+                it.selectedGroup = hit;
+                it.berat = hitungBeratKg(hit);
+                it.matchReason = "Cocok No. Resi";
+                renderBatchCustomerList();
+            }
+        }
+    };
+    window.bukaKameraBatchDenganTips = function () {
+        const inp = document.getElementById("inputKameraBatchCust");
+        if (!inp) return;
+        if (sessionStorage.getItem("tip_foto_resi_ok") === "1") {
+            if (typeof showToast === "function") showToast("Tips: Posisikan resi tegak, dekat & fokus agar terbaca otomatis.", "loading");
+            inp.click();
+            return;
+        }
+        const m = document.getElementById("modalTipFotoResi");
+        if (m) { m.classList.remove("hidden"); m.classList.add("flex"); }
+        else inp.click();
+    };
+    window.tutupTipFotoResi = function () {
+        const m = document.getElementById("modalTipFotoResi");
+        if (m) { m.classList.add("hidden"); m.classList.remove("flex"); }
+    };
+    window.konfirmasiBukaKameraBatch = function () {
+        sessionStorage.setItem("tip_foto_resi_ok", "1");
+        window.tutupTipFotoResi();
+        const inp = document.getElementById("inputKameraBatchCust");
+        if (inp) inp.click();
+    };
+    window.gantiFotoItemBatch = function (itemId, inputEl) {
+        const f = inputEl && inputEl.files ? inputEl.files[0] : null;
+        if (inputEl) inputEl.value = "";
+        if (!f) return;
+        const it = batchItems.find((x) => x.id === itemId);
+        if (!it) return;
+        if (it.previewUrl) URL.revokeObjectURL(it.previewUrl);
+        it.file = f;
+        it.previewUrl = URL.createObjectURL(f);
+        it.ocrState = "pending";
+        it.ocrText = "";
+        it.ocrSnippet = "";
+        it.noResi = "";
+        it.selectedId = "";
+        it.selectedGroup = null;
+        it.saran = [];
+        it.matchReason = "";
+        it.lastError = "";
+        renderBatchCustomerList();
+        jalankanAntreanOCR();
+    };
     window.hapusItemBatchCust = function (itemId) { const it = batchItems.find((x) => x.id === itemId); if (it && it.previewUrl) URL.revokeObjectURL(it.previewUrl); batchItems = batchItems.filter((x) => x.id !== itemId); renderBatchCustomerList(); };
     window.lihatFotoPenuhBatch = function (url) { const lb = document.getElementById("lightboxBatchResi"), im = document.getElementById("lightboxBatchResiImg"); if (lb && im) { im.src = url; lb.classList.remove("hidden"); lb.classList.add("flex"); } };
 
@@ -469,7 +586,7 @@
 
         const modal = document.createElement("div");
         modal.id = "modalBatchCust"; modal.className = "fixed inset-0 bg-slate-900/55 z-[65] hidden flex-col justify-end transition-opacity opacity-0 pointer-events-none";
-        modal.innerHTML = '<div id="modalBatchCustContent" class="bg-slate-100/95 backdrop-blur-2xl w-full max-w-md mx-auto h-[90vh] rounded-t-[2.2rem] flex flex-col shadow-2xl transform translate-y-full transition-transform duration-300 border-t border-white"><div class="p-4 border-b border-slate-200/80 flex justify-between items-center bg-white/80 rounded-t-[2.2rem] shrink-0"><div class="flex items-center gap-2.5 min-w-0"><div class="w-9 h-9 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-full flex items-center justify-center shadow-sm shrink-0"><i class="fa-solid fa-images text-sm"></i></div><div class="min-w-0"><h3 class="font-black text-slate-800 text-sm leading-tight truncate">Batch Resi Customer (Auto-OCR)</h3><p id="batch-resi-ocr-status" class="text-[10px] font-bold text-emerald-600 truncate">Upload banyak foto resi sekaligus</p></div></div><button type="button" onclick="tutupModalBatchResiCust()" class="w-8 h-8 bg-slate-100 text-slate-600 rounded-full flex items-center justify-center active:scale-95 shrink-0"><i class="fa-solid fa-xmark font-bold"></i></button></div><div class="px-4 py-2.5 bg-white/60 border-b border-slate-200/70 shrink-0"><select id="batch-resi-filter-srm" onchange="reMatchBatchResiBySarimbit()" class="w-full h-9 px-3 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700 outline-none"></select></div><div id="listBatchResiCust" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div><div class="p-4 border-t border-slate-200/80 bg-white/85 space-y-2.5 shrink-0"><div class="grid grid-cols-2 gap-2"><label class="h-11 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-full font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shadow-sm"><i class="fa-solid fa-images"></i> Pilih Banyak<input type="file" accept="image/*" multiple class="hidden" onchange="tambahBanyakFotoResiCust(this)"></label><label class="h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-full font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shadow-sm"><i class="fa-solid fa-camera"></i> Kamera<input type="file" accept="image/*" capture="environment" class="hidden" onchange="tambahBanyakFotoResiCust(this)"></label></div><button type="button" id="btnKirimBatchCust" onclick="kirimSemuaBatchResiCust()" disabled class="w-full h-12 bg-gradient-to-r from-emerald-500 to-teal-600 disabled:from-slate-300 disabled:to-slate-400 text-white font-black rounded-full text-xs uppercase tracking-widest shadow-md active:scale-95 flex items-center justify-center gap-2"><i class="fa-solid fa-paper-plane"></i> Kirim Semua (0/0 Siap)</button></div></div>';
+        modal.innerHTML = '<div id="modalBatchCustContent" class="bg-slate-100/95 backdrop-blur-2xl w-full max-w-md mx-auto h-[90vh] rounded-t-[2.2rem] flex flex-col shadow-2xl transform translate-y-full transition-transform duration-300 border-t border-white"><div class="p-4 border-b border-slate-200/80 flex justify-between items-center bg-white/80 rounded-t-[2.2rem] shrink-0"><div class="flex items-center gap-2.5 min-w-0"><div class="w-9 h-9 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-full flex items-center justify-center shadow-sm shrink-0"><i class="fa-solid fa-images text-sm"></i></div><div class="min-w-0"><h3 class="font-black text-slate-800 text-sm leading-tight truncate">Batch Resi Customer (Auto-OCR)</h3><p id="batch-resi-ocr-status" class="text-[10px] font-bold text-emerald-600 truncate">Upload banyak foto resi sekaligus</p></div></div><button type="button" onclick="tutupModalBatchResiCust()" class="w-8 h-8 bg-slate-100 text-slate-600 rounded-full flex items-center justify-center active:scale-95 shrink-0"><i class="fa-solid fa-xmark font-bold"></i></button></div><div class="px-4 py-2.5 bg-white/60 border-b border-slate-200/70 shrink-0"><select id="batch-resi-filter-srm" onchange="reMatchBatchResiBySarimbit()" class="w-full h-9 px-3 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700 outline-none"></select></div><div id="listBatchResiCust" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div><div class="p-3.5 border-t border-slate-200/80 bg-white/90 space-y-2 shrink-0"><div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200/90 text-[9.5px] font-bold text-amber-800 flex items-start gap-2 leading-snug"><i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5 shrink-0"></i><span><b>Posisi Foto Resi:</b> Tegak lurus (tidak miring/terbalik), dekatkan hingga nama &amp; barcode penuh, cukup cahaya &amp; tidak blur.</span></div><div class="grid grid-cols-2 gap-2"><label class="h-11 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-full font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shadow-sm"><i class="fa-solid fa-images"></i> Pilih Banyak<input type="file" accept="image/*" multiple class="hidden" onchange="tambahBanyakFotoResiCust(this)"></label><button type="button" onclick="bukaKameraBatchDenganTips()" class="h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-full font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shadow-sm"><i class="fa-solid fa-camera"></i> Kamera</button><input id="inputKameraBatchCust" type="file" accept="image/*" capture="environment" class="hidden" onchange="tambahBanyakFotoResiCust(this)"></div><button type="button" id="btnKirimBatchCust" onclick="kirimSemuaBatchResiCust()" disabled class="w-full h-12 bg-gradient-to-r from-emerald-500 to-teal-600 disabled:from-slate-300 disabled:to-slate-400 text-white font-black rounded-full text-xs uppercase tracking-widest shadow-md active:scale-95 flex items-center justify-center gap-2"><i class="fa-solid fa-paper-plane"></i> Kirim Semua (0/0 Siap)</button></div></div>';
         document.body.appendChild(modal);
 
         const lb = document.createElement("div");
