@@ -57,6 +57,13 @@
             -webkit-appearance: none;
             margin: 0;
         }
+        .popup-rincian-glass {
+            background: rgba(255, 255, 255, 0.48) !important;
+            backdrop-filter: blur(22px) saturate(180%);
+            -webkit-backdrop-filter: blur(22px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.82) !important;
+            box-shadow: 0 20px 55px rgba(15, 23, 42, 0.22), inset 0 1px 2px rgba(255, 255, 255, 0.85) !important;
+        }
     </style>
 </head>
 <body class="text-slate-800 overflow-x-hidden">
@@ -405,31 +412,26 @@
                 let pengirimNama = group.toko.toUpperCase();
                 let pengirimTelp = pengirimNama === "MASARA.HIJAB" ? "082123846261" : "082320419977";
 
-                let totalBeratGram = 0; 
-                let itemHtml = '';
-                
-                group.items.forEach(item => {
-                    const qty = item.jumlah || item.qty || item.quantity || 1;
-                    const beratAsli = Number(item.berat || item.berat_gram || 0);
-                    totalBeratGram += (beratAsli * qty); 
-                    
-                    const namaBarang = item.sarimbit + " - " + item.barang;
-                    const varian = item.varian || item.warna || "-";
-                    const ukuran = item.size || item.ukuran || "-";
+                let totalBeratGram = 0;
+                let totalPcsOrder = 0;
+                const rekapSarimbitMap = {};
+                const escCard = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 
-                    itemHtml += `
-                        <div class="flex justify-between items-center py-1.5 border-b border-slate-100/60 last:border-0">
-                            <div class="flex-1 pr-2 leading-tight">
-                                <span class="font-black text-indigo-600 text-[9px] mr-1 bg-indigo-50 border border-indigo-100 px-1 py-0.5 rounded leading-none">${qty}x</span> 
-                                <span class="text-slate-800 font-bold text-[10px] leading-tight">${namaBarang}</span>
-                                <div class="text-[8px] font-bold text-slaflex items-center gap-1">
-                                    <span class="bg-slate-50 border border-slate-200/60 px-1 py-0.5 rounded text-slate-600 leading-none">${varian}</span> 
-                                    <span class="bg-slate-50 border border-slate-200/60 px-1 py-0.5 rounded text-slate-600 leading-none">SZ: ${ukuran}</span>
-                                </div>
-                            </div>
-                            <div class="text-[8px] font-black text-slate-500 whitespace-nowrap bg-slate-50 border border-slate-200/60 px-1.5 py-0.5 rounded shadow-sm">${beratAsli * qty}g</div>
-                        </div>`;
+                group.items.forEach(item => {
+                    const qty = Number(item.jumlah || item.qty || item.quantity || 1);
+                    const beratAsli = Number(item.berat || item.berat_gram || 0);
+                    totalBeratGram += (beratAsli * qty);
+                    totalPcsOrder += qty;
+                    const nmSrm = String(item.sarimbit || "-").trim() || "-";
+                    rekapSarimbitMap[nmSrm] = (rekapSarimbitMap[nmSrm] || 0) + qty;
                 });
+
+                const idEncPopup = encodeURIComponent(String(id)).replace(/'/g, "%27");
+                const itemHtml = Object.entries(rekapSarimbitMap).map(([nmSrm, qtySrm]) => `
+                    <div class="flex justify-between items-center py-1.5 border-b border-slate-100/80 last:border-0 gap-2">
+                        <span class="text-slate-800 font-black text-[10.5px] leading-snug uppercase truncate">${escCard(nmSrm)}</span>
+                        <span class="font-black text-indigo-700 text-[10px] bg-indigo-50 border border-indigo-200/70 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 tabular-nums">${qtySrm} Pcs</span>
+                    </div>`).join('');
 
                 const totalBeratKg = (totalBeratGram / 1000).toFixed(2);
                 let warnaEks = "from-indigo-500 to-indigo-600";
@@ -466,11 +468,16 @@
                     </div>
 
                     <div class="mx-3 mb-2.5">
-                        <div class="flex items-center gap-1.5 mb-1">
-                            <div class="w-4 h-4 rounded-full bg-blue-100 text-blue-500 flex items-center justify-center shadow-inner"><i class="fa-solid fa-shirt text-[7px]"></i></div>
-                            <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest">Rincian Baju</span>
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <div class="flex items-center gap-1.5">
+                                <div class="w-4 h-4 rounded-full bg-blue-100 text-blue-500 flex items-center justify-center shadow-inner"><i class="fa-solid fa-shirt text-[7px]"></i></div>
+                                <span class="text-[8.5px] font-black text-slate-500 uppercase tracking-widest">Rincian Orderan (${totalPcsOrder} Pcs)</span>
+                            </div>
+                            <button type="button" onclick="bukaPopupRincianOrder('${idEncPopup}')" class="h-6 px-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 text-white text-[9px] font-black uppercase tracking-wider shadow-sm active:scale-95 transition-all flex items-center gap-1 cursor-pointer">
+                                <i class="fa-solid fa-eye text-[8.5px]"></i> Detail
+                            </button>
                         </div>
-                        <div class="bg-white rounded-lg p-1.5 border border-slate-200/60 shadow-sm">${itemHtml}</div>
+                        <div onclick="bukaPopupRincianOrder('${idEncPopup}')" class="bg-white rounded-xl px-2.5 py-1 border border-slate-200/70 shadow-sm cursor-pointer hover:border-indigo-300 transition-colors">${itemHtml}</div>
                     </div>
 
                     <div class="bg-gradient-to-b from-slate-50 to-white p-3 border-t border-slate-100">
@@ -967,5 +974,87 @@
     </script>
     <script src="vendor/tesseract/tesseract.min.js"></script>
     <script src="batch-resi-ocr.js?v=6"></script>
+
+    <!-- MODAL DETAIL RINCIAN ORDERAN (BACKGROUND KACA TRANSPARAN) -->
+    <div id="modalPopupRincianOrder" onclick="if(event.target===this) tutupPopupRincianOrder()" class="fixed inset-0 z-[75] bg-slate-900/35 hidden items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity duration-200 opacity-0 pointer-events-none">
+        <div id="modalPopupRincianOrderContent" class="popup-rincian-glass w-full max-w-md max-h-[82vh] rounded-t-[2.2rem] sm:rounded-[2.2rem] flex flex-col overflow-hidden transform translate-y-full sm:translate-y-6 transition-transform duration-300">
+            <div class="px-5 py-4 border-b border-white/55 bg-transparent flex items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <h3 class="font-black text-sm text-slate-800 flex items-center gap-2 tracking-tight">
+                        <span class="w-7 h-7 rounded-full bg-indigo-500/90 text-white flex items-center justify-center text-[11px] shadow-sm shrink-0"><i class="fa-solid fa-shirt"></i></span>
+                        <span id="pop-rincian-nama" class="truncate uppercase">DETAIL ORDERAN</span>
+                    </h3>
+                    <p id="pop-rincian-sub" class="text-[10px] font-bold text-slate-600 truncate mt-1 pl-9">-</p>
+                </div>
+                <button type="button" onclick="tutupPopupRincianOrder()" class="w-8 h-8 rounded-full bg-white/55 hover:bg-white/85 border border-white/75 text-slate-600 flex items-center justify-center shadow-sm active:scale-95 shrink-0">
+                    <i class="fa-solid fa-xmark text-xs font-bold"></i>
+                </button>
+            </div>
+            <div id="pop-rincian-list" class="flex-1 overflow-y-auto p-4 space-y-2 bg-transparent"></div>
+            <div class="px-4 py-3.5 border-t border-white/55 bg-transparent shrink-0">
+                <button type="button" onclick="tutupPopupRincianOrder()" class="w-full h-11 rounded-full bg-slate-800/90 hover:bg-slate-900 text-white text-xs font-black uppercase tracking-widest shadow-md active:scale-95 transition-all">Tutup</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.bukaPopupRincianOrder = function (idEnc) {
+            const idTarget = decodeURIComponent(idEnc);
+            const listG = typeof window.getLogistikGroups === "function" ? window.getLogistikGroups() : (typeof groupedOrders !== "undefined" ? groupedOrders : []);
+            const group = (listG || []).find(g => String(g.idCustomer) === String(idTarget));
+            if (!group) return;
+
+            const escP = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+            let totPcs = 0, totGram = 0;
+            const rowsHtml = (group.items || []).map(item => {
+                const qty = Number(item.jumlah || item.qty || item.quantity || 1);
+                const brt = Number(item.berat || item.berat_gram || 0);
+                totPcs += qty;
+                totGram += brt * qty;
+                const namaBrg = (item.sarimbit || "-") + " - " + (item.barang || "-");
+                const varn = item.varian || item.warna || "-";
+                const sz = item.size || item.ukuran || "-";
+                return '<div class="flex justify-between items-center gap-2 p-2.5 rounded-2xl bg-white/65 backdrop-blur-md border border-white/85 shadow-sm">' +
+                    '<div class="flex-1 min-w-0 leading-tight">' +
+                        '<div class="flex items-start gap-1.5">' +
+                            '<span class="font-black text-indigo-700 text-[10px] bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded shrink-0">' + qty + 'x</span>' +
+                            '<span class="text-slate-800 font-bold text-[11px] leading-snug">' + escP(namaBrg) + '</span>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-1.5 flex-wrap mt-1.5 pl-6">' +
+                            '<span class="text-[9px] font-bold bg-white/85 border border-slate-200/80 px-2 py-0.5 rounded-full text-slate-600 uppercase">' + escP(varn) + '</span>' +
+                            '<span class="text-[9px] font-bold bg-white/85 border border-slate-200/80 px-2 py-0.5 rounded-full text-slate-600 uppercase">SZ: ' + escP(sz) + '</span>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="text-[9.5px] font-black text-slate-600 bg-white/85 border border-slate-200/80 px-2 py-1 rounded-full whitespace-nowrap shrink-0 shadow-sm tabular-nums">' + (brt * qty) + 'g</div>' +
+                '</div>';
+            }).join("");
+
+            const elNama = document.getElementById("pop-rincian-nama");
+            const elSub = document.getElementById("pop-rincian-sub");
+            const elList = document.getElementById("pop-rincian-list");
+            if (elNama) elNama.textContent = String(group.customer || "Customer").toUpperCase();
+            if (elSub) elSub.textContent = String(group.toko || "-").toUpperCase() + " • " + totPcs + " Pcs • " + (totGram / 1000).toFixed(2) + " Kg";
+            if (elList) elList.innerHTML = rowsHtml || '<div class="py-8 text-center text-xs font-bold text-slate-500">Tidak ada item.</div>';
+
+            const m = document.getElementById("modalPopupRincianOrder");
+            const c = document.getElementById("modalPopupRincianOrderContent");
+            if (m) {
+                m.classList.remove("hidden");
+                m.classList.add("flex");
+                setTimeout(() => {
+                    m.classList.remove("opacity-0", "pointer-events-none");
+                    if (c) c.classList.remove("translate-y-full", "sm:translate-y-6");
+                }, 10);
+            }
+        };
+
+        window.tutupPopupRincianOrder = function () {
+            const m = document.getElementById("modalPopupRincianOrder");
+            const c = document.getElementById("modalPopupRincianOrderContent");
+            if (!m) return;
+            m.classList.add("opacity-0", "pointer-events-none");
+            if (c) c.classList.add("translate-y-full", "sm:translate-y-6");
+            setTimeout(() => { m.classList.add("hidden"); m.classList.remove("flex"); }, 250);
+        };
+    </script>
 </body>
 </html>
