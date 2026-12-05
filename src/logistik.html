@@ -118,10 +118,9 @@
 </main>
 
     <!-- TOMBOL BATCH RESI (MELAYANG GAYA KAPSUL - POJOK KIRI) -->
-    <div onclick="bukaPanelBatch()" title="Keranjang Resi Shopee/TikTok" class="fixed bottom-8 left-6 z-40 h-[52px] px-6 bg-gradient-to-r from-indigo-500 to-blue-600 text-white rounded-full shadow-[0_10px_30px_rgba(79,70,229,0.5)] border-2 border-white/30 hover:border-white/60 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer flex items-center justify-center gap-2.5 backdrop-blur-md">
-        <i class="fa-solid fa-layer-group text-lg"></i>
-        <span class="text-[11px] font-black tracking-widest uppercase mt-0.5">Scanner</span>
-        <div id="badgeBatch" class="absolute -top-2 -right-2 bg-rose-500 text-white text-[11px] font-black w-7 h-7 flex items-center justify-center rounded-full border-2 border-white shadow-md hidden">0</div>
+    <div onclick="bukaPanelBatch()" title="Scanner Resi Marketplace" class="fixed bottom-6 left-5 z-40 w-[50px] h-[50px] bg-gradient-to-br from-indigo-500 to-blue-600 text-white rounded-full shadow-[0_8px_24px_rgba(79,70,229,0.45)] border-2 border-white/40 hover:border-white/70 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer flex items-center justify-center backdrop-blur-md">
+        <i class="fa-solid fa-barcode text-lg"></i>
+        <div id="badgeBatch" class="absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] font-black w-6 h-6 flex items-center justify-center rounded-full border-2 border-white shadow-md hidden">0</div>
     </div>
 
    <!-- MODAL KERANJANG BATCH (KACA iOS x KAPSUL SAMSUNG) -->
@@ -961,9 +960,12 @@
             }
         };
 
+        window.getLogistikGroups = () => groupedOrders;
         window.onload = () => { 
             ambilDataSupabase(false); 
         };
     </script>
+    <script src="vendor/tesseract/tesseract.min.js"></script>
+    <script src="batch-resi-ocr.js?v=4"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sarimbit-pro-v1796470795750';
+const CACHE_NAME = 'sarimbit-pro-v1796476452162';
 const ASSETS_TO_CACHE = [
   "./",
   "./LOGISTIK.PNG",
@@ -7,6 +7,7 @@ const ASSETS_TO_CACHE = [
   "./android-slip.css",
   "./android-slip.js",
   "./audit-ceklis.js",
+  "./batch-resi-ocr.js",
   "./dashboard.html",
   "./database.js",
   "./databsejs.html",
@@ -44,6 +45,11 @@ const ASSETS_TO_CACHE = [
   "./vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js",
   "./vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-e9b2dafb.js",
   "./vendor/npmcdn-com-flatpickr-dist-l10n-id-js-1ce246be.js",
+  "./vendor/tesseract/eng.traineddata.gz",
+  "./vendor/tesseract/tesseract-core-lstm.wasm",
+  "./vendor/tesseract/tesseract-core-lstm.wasm.js",
+  "./vendor/tesseract/tesseract.min.js",
+  "./vendor/tesseract/worker.min.js",
   "./vendor/unpkg-com-dexie-dist-dexie-js-b76946ca.js",
   "./vendor/unpkg-com-docx-7-1-0-build-index-js-2826594e.js",
   "./vendor/unpkg-com-html5-qrcode-7b80a98c.js",
