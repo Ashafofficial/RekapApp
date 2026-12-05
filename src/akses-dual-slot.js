@@ -1,29 +1,22 @@
 (function () {
-    const MENU_LIST = [
-        { key: "order", label: "Input Order" },
-        { key: "master", label: "Master Barang" },
-        { key: "rekap", label: "Rekap Barang" },
-        { key: "slip", label: "Rincian Customer" },
-        { key: "dashboard", label: "Dashboard" },
-        { key: "logistik", label: "Logistik" },
-        { key: "pembukuan", label: "Pembukuan" },
-        { key: "datadouble", label: "Audit Data Ganda" },
-        { key: "stoksacha", label: "Stok Sacha" },
-        { key: "dashboardsumber", label: "Sumber" },
-        { key: "notif", label: "Log Aktivitas" },
-        { key: "pengaturan", label: "Pengaturan" }
+    const MENU_ROWS = [
+        { key: "order", label: "Input Order", icon: "fa-cart-plus", actions: [{ key: "simpan_order", label: "Input / Simpan Order" }] },
+        { key: "master", label: "Master Barang", icon: "fa-box-open", actions: [{ key: "kelola_master", label: "Tambah / Edit / Import Master" }] },
+        { key: "rekap", label: "Rekap Barang", icon: "fa-list-check", actions: [{ key: "setor_rekap", label: "Setor Barang" }, { key: "ceklis_pabrik", label: "Ceklis Pabrik" }] },
+        { key: "slip", label: "Rincian Customer", icon: "fa-users", actions: [{ key: "edit_order", label: "Edit Order" }, { key: "kelola_keuangan", label: "Ongkir, Kurir & Bayar" }, { key: "arsip", label: "Arsip Sarimbit" }] },
+        { key: "dashboard", label: "Dashboard", icon: "fa-chart-line", actions: [] },
+        { key: "logistik", label: "Logistik", icon: "fa-truck-fast", actions: [] },
+        { key: "pembukuan", label: "Pembukuan", icon: "fa-chart-pie", actions: [] },
+        { key: "datadouble", label: "Audit Data Ganda", icon: "fa-clone", actions: [] },
+        { key: "stoksacha", label: "Stok Sacha", icon: "fa-boxes-stacked", actions: [] },
+        { key: "dashboardsumber", label: "Sumber", icon: "fa-chart-pie", actions: [] },
+        { key: "notif", label: "Log Aktivitas", icon: "fa-bell-concierge", actions: [] },
+        { key: "pengaturan", label: "Pengaturan", icon: "fa-gear", locked: true, actions: [] }
     ];
 
-    const AKSI_LIST = [
-        { key: "simpan_order", label: "Input / Simpan Order" },
-        { key: "edit_order", label: "Edit Order" },
-        { key: "hapus_data", label: "Hapus Data" },
-        { key: "kelola_keuangan", label: "Ongkir, Kurir & Bayar" },
-        { key: "kelola_master", label: "Kelola Master" },
-        { key: "setor_rekap", label: "Setor Barang" },
-        { key: "ceklis_pabrik", label: "Ceklis Pabrik" },
-        { key: "unduh", label: "Unduh & Cetak" },
-        { key: "arsip", label: "Arsip Sarimbit" }
+    const GLOBAL_ACTIONS = [
+        { key: "unduh", label: "Unduh & Cetak (PDF / Excel / Word)" },
+        { key: "hapus_data", label: "Hapus Data (Customer / Item / Koleksi)" }
     ];
 
     const BACA_SAJA = {
@@ -117,6 +110,52 @@
         localStorage.setItem("sarimbit_device_id", (profil.nama || "TAMU (BACA SAJA)").toUpperCase());
         if (typeof window.terapkanHakAksesKeUI === "function") window.terapkanHakAksesKeUI();
     }
+
+    function buatSaklarHTML(attrs, checked, disabled, warnaAktif) {
+        const bgOn = warnaAktif === "emerald" ? "peer-checked:bg-emerald-500" : "peer-checked:bg-indigo-600";
+        const clsWrap = disabled ? "opacity-55 cursor-not-allowed" : "cursor-pointer";
+        return '<label class="inline-flex items-center gap-1.5 select-none ' + clsWrap + '">' +
+            '<span class="relative inline-flex items-center">' +
+            '<input type="checkbox" ' + attrs + (checked ? " checked" : "") + (disabled ? " disabled" : "") + ' class="sr-only peer">' +
+            '<div class="w-9 h-5 bg-slate-200 rounded-full peer ' + bgOn + ' after:content-[\'\'] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:border-slate-300 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4 peer-checked:after:border-white shadow-inner"></div>' +
+            '</span>' +
+            '<span data-sw-lbl="1" class="text-[9.5px] font-black uppercase w-6 text-left ' + (checked ? (warnaAktif === "emerald" ? "text-emerald-600" : "text-indigo-600") : "text-slate-400") + '">' + (checked ? "ON" : "OFF") + '</span>' +
+            '</label>';
+    }
+
+    function syncLabelSaklar(cb, warna) {
+        const lbl = cb && cb.closest("label") ? cb.closest("label").querySelector('[data-sw-lbl="1"]') : null;
+        if (!lbl) return;
+        lbl.textContent = cb.checked ? "ON" : "OFF";
+        lbl.className = "text-[9.5px] font-black uppercase w-6 text-left " + (cb.checked ? (warna === "emerald" ? "text-emerald-600" : "text-indigo-600") : "text-slate-400");
+    }
+
+    window.onToggleMenuRowAkses = function (cb) {
+        syncLabelSaklar(cb, "indigo");
+        const tr = cb.closest("tr");
+        if (!tr) return;
+        const box = tr.querySelector("[data-rincian-box]");
+        if (box) box.classList.toggle("opacity-45", !cb.checked);
+        if (!cb.checked) {
+            tr.querySelectorAll("input[data-aksi]").forEach(function (sub) {
+                if (sub.checked) { sub.checked = false; syncLabelSaklar(sub, "emerald"); }
+            });
+        }
+    };
+
+    window.onToggleAksiRowAkses = function (cb) {
+        syncLabelSaklar(cb, "emerald");
+        if (cb.checked) {
+            const tr = cb.closest("tr");
+            const menuCb = tr ? tr.querySelector("input[data-menu]") : null;
+            if (menuCb && !menuCb.disabled && !menuCb.checked) {
+                menuCb.checked = true;
+                syncLabelSaklar(menuCb, "indigo");
+                const box = tr.querySelector("[data-rincian-box]");
+                if (box) box.classList.remove("opacity-45");
+            }
+        }
+    };
 
     window.verifikasiIDAkses = async function (kodeInput, isManualLogin) {
         const kode = String(kodeInput || "").trim().toUpperCase();
@@ -271,28 +310,61 @@
                     : '<span class="px-2.5 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 text-slate-400 border border-slate-200"><i class="fa-brands fa-android mr-1"></i>Android: Kosong</span>';
                 const stDev = isOwn ? '<span class="px-2.5 py-0.5 rounded-full text-[9.5px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200">Multi Perangkat</span>' : (bWin + " " + bAnd);
 
-                const mChips = MENU_LIST.map(function (m) {
-                    const chk = (isOwn || mObj[m.key] === true || m.key === "pengaturan") ? "checked" : "";
-                    const dis = (isOwn || m.key === "pengaturan") ? "disabled" : "";
-                    return '<label class="' + (dis ? "opacity-65 cursor-not-allowed" : "cursor-pointer") + '"><input type="checkbox" data-menu="' + m.key + '" ' + chk + " " + dis + ' class="peer sr-only"><div class="h-8 px-2.5 rounded-full border border-slate-200 bg-white text-slate-500 text-[10.5px] font-bold flex items-center justify-center text-center transition-all peer-checked:bg-gradient-to-r peer-checked:from-indigo-600 peer-checked:to-blue-500 peer-checked:text-white peer-checked:border-transparent peer-checked:shadow-sm select-none">' + m.label + "</div></label>";
-                }).join("");
-
-                const aChips = AKSI_LIST.map(function (ak) {
-                    const val = (ak.key === "ceklis_pabrik" && typeof aObj.ceklis_pabrik === "undefined") ? (aObj.setor_rekap === true) : (aObj[ak.key] === true);
-                    const chk = (isOwn || val) ? "checked" : "";
-                    const dis = isOwn ? "disabled" : "";
-                    return '<label class="' + (dis ? "opacity-65 cursor-not-allowed" : "cursor-pointer") + '"><input type="checkbox" data-aksi="' + ak.key + '" ' + chk + " " + dis + ' class="peer sr-only"><div class="h-8 px-2.5 rounded-full border border-slate-200 bg-white text-slate-500 text-[10.5px] font-bold flex items-center justify-center text-center transition-all peer-checked:bg-gradient-to-r peer-checked:from-emerald-600 peer-checked:to-teal-500 peer-checked:text-white peer-checked:border-transparent peer-checked:shadow-sm select-none">' + ak.label + "</div></label>";
-                }).join("");
-
                 const btnLepasWin = (!isOwn && s.win) ? '<button type="button" onclick="lepasPerangkatAkses(\'' + kodeEnc + '\', \'' + namaJs + '\', \'win\')" class="h-8 px-3 rounded-full bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200 text-[10px] font-black transition-all flex items-center gap-1"><i class="fa-solid fa-link-slash"></i> Lepas Windows</button>' : "";
                 const btnLepasAnd = (!isOwn && s.and) ? '<button type="button" onclick="lepasPerangkatAkses(\'' + kodeEnc + '\', \'' + namaJs + '\', \'and\')" class="h-8 px-3 rounded-full bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-200 text-[10px] font-black transition-all flex items-center gap-1"><i class="fa-solid fa-link-slash"></i> Lepas Android</button>' : "";
-                const btnStaf = !isOwn ? '<label class="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 px-3 h-8 rounded-full border border-slate-200"><input type="checkbox" data-aktif="1" ' + (u.aktif !== false ? "checked" : "") + ' class="accent-emerald-600 w-3.5 h-3.5"><span class="text-[10px] font-black text-slate-600 uppercase">Aktif</span></label><button type="button" onclick="hapusIDAkses(\'' + kodeEnc + '\', \'' + namaJs + '\')" title="Hapus ID" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-200 flex items-center justify-center text-xs"><i class="fa-solid fa-trash-can"></i></button>' : "";
+                const swAktif = !isOwn ? '<div class="inline-flex items-center gap-2 bg-slate-50 px-3 h-8 rounded-full border border-slate-200"><span class="text-[9.5px] font-black text-slate-500 uppercase">Status</span>' + buatSaklarHTML('data-aktif="1" onchange="if(this.closest(\'label\')){var sp=this.closest(\'label\').querySelector(\'[data-sw-lbl]\');if(sp){sp.textContent=this.checked?\'ON\':\'OFF\';sp.className=\'text-[9.5px] font-black uppercase w-6 text-left \'+(this.checked?\'text-emerald-600\':\'text-slate-400\');}}"', u.aktif !== false, false, "emerald") + '</div><button type="button" onclick="hapusIDAkses(\'' + kodeEnc + '\', \'' + namaJs + '\')" title="Hapus ID" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-200 flex items-center justify-center text-xs"><i class="fa-solid fa-trash-can"></i></button>' : "";
+
+                const rowsHTML = MENU_ROWS.map(function (m) {
+                    const menuOn = isOwn || mObj[m.key] === true || m.locked === true;
+                    const menuDis = isOwn || m.locked === true;
+                    const swMenu = buatSaklarHTML('data-menu="' + m.key + '" onchange="onToggleMenuRowAkses(this)"', menuOn, menuDis, "indigo");
+
+                    let rincianHTML = '<span class="text-[10.5px] text-slate-400 italic">Hanya akses lihat / buka menu</span>';
+                    if (m.locked) {
+                        rincianHTML = '<span class="text-[10.5px] text-indigo-500 font-semibold">Selalu aktif untuk ganti ID & pengaturan lokal</span>';
+                    } else if (m.actions.length > 0) {
+                        rincianHTML = '<div data-rincian-box="1" class="divide-y divide-slate-100 ' + (menuOn ? "" : "opacity-45") + '">' + m.actions.map(function (ak) {
+                            const val = (ak.key === "ceklis_pabrik" && typeof aObj.ceklis_pabrik === "undefined") ? (aObj.setor_rekap === true) : (aObj[ak.key] === true);
+                            const swAksi = buatSaklarHTML('data-aksi="' + ak.key + '" onchange="onToggleAksiRowAkses(this)"', isOwn || val, isOwn, "emerald");
+                            return '<div class="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0"><span class="text-[11px] font-semibold text-slate-700">' + ak.label + "</span>" + swAksi + "</div>";
+                        }).join("") + "</div>";
+                    }
+
+                    return '<tr class="hover:bg-slate-50/70 transition-colors">' +
+                        '<td class="px-3.5 py-2.5 align-top whitespace-nowrap"><div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center text-[10px] shrink-0"><i class="fa-solid ' + m.icon + '"></i></span><span class="font-bold text-slate-800 text-xs">' + m.label + "</span></div></td>" +
+                        '<td class="px-3 py-2.5 align-top text-center whitespace-nowrap border-l border-slate-100">' + swMenu + "</td>" +
+                        '<td class="px-3.5 py-2.5 align-top border-l border-slate-100">' + rincianHTML + "</td>" +
+                        "</tr>";
+                }).join("");
+
+                const globalRowHTML = '<tr class="bg-slate-50/60 hover:bg-slate-50 transition-colors">' +
+                    '<td class="px-3.5 py-2.5 align-top whitespace-nowrap"><div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center text-[10px] shrink-0"><i class="fa-solid fa-sliders"></i></span><div><div class="font-bold text-slate-800 text-xs">Aksi Umum</div><div class="text-[9.5px] text-slate-400 font-semibold">Lintas semua menu</div></div></div></td>' +
+                    '<td class="px-3 py-2.5 align-top text-center whitespace-nowrap border-l border-slate-100"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[9px] font-black uppercase">Global</span></td>' +
+                    '<td class="px-3.5 py-2.5 align-top border-l border-slate-100"><div class="divide-y divide-slate-200/60">' + GLOBAL_ACTIONS.map(function (ak) {
+                        const swAksi = buatSaklarHTML('data-aksi="' + ak.key + '" onchange="onToggleAksiRowAkses(this)"', isOwn || aObj[ak.key] === true, isOwn, "emerald");
+                        return '<div class="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0"><span class="text-[11px] font-semibold text-slate-700">' + ak.label + "</span>" + swAksi + "</div>";
+                    }).join("") + "</div></td>" +
+                    "</tr>";
 
                 const bodyCard = !isOwn
-                    ? '<div class="space-y-3"><div><div class="text-[9.5px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Izin Menu yang Bisa Diakses</div><div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5">' + mChips + '</div></div><div><div class="text-[9.5px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Izin Tombol & Aksi</div><div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5">' + aChips + '</div></div><div class="flex justify-end pt-1"><button type="button" onclick="simpanIzinKaryawan(\'' + kodeEnc + '\', \'' + idSafe + '\')" class="px-5 h-9 rounded-full bg-slate-800 hover:bg-indigo-600 text-white font-black text-[10.5px] uppercase tracking-wider shadow-sm active:scale-95 transition-all flex items-center gap-1.5"><i class="fa-solid fa-floppy-disk"></i> Simpan Izin</button></div></div>'
+                    ? '<div class="space-y-3">' +
+                        '<div class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">' +
+                            '<div class="overflow-x-auto">' +
+                                '<table class="w-full text-left border-collapse min-w-[540px]">' +
+                                    '<thead><tr class="bg-slate-50 text-slate-500 text-[9.5px] font-black uppercase tracking-wider border-b border-slate-200/80">' +
+                                        '<th class="px-3.5 py-2.5 w-[28%]">Menu</th>' +
+                                        '<th class="px-3 py-2.5 w-[18%] text-center border-l border-slate-200/60">Akses Menu</th>' +
+                                        '<th class="px-3.5 py-2.5 w-[54%] border-l border-slate-200/60">Rincian Izin Aksi (ON / OFF)</th>' +
+                                    '</tr></thead>' +
+                                    '<tbody class="divide-y divide-slate-100">' + rowsHTML + globalRowHTML + "</tbody>" +
+                                "</table>" +
+                            "</div>" +
+                        "</div>" +
+                        '<div class="flex justify-end pt-1"><button type="button" onclick="simpanIzinKaryawan(\'' + kodeEnc + '\', \'' + idSafe + '\')" class="px-5 h-9 rounded-full bg-slate-800 hover:bg-indigo-600 text-white font-black text-[10.5px] uppercase tracking-wider shadow-sm active:scale-95 transition-all flex items-center gap-1.5"><i class="fa-solid fa-floppy-disk"></i> Simpan Izin</button></div>' +
+                    "</div>"
                     : '<div class="text-[11px] font-semibold text-indigo-600 bg-indigo-50/70 px-4 py-2.5 rounded-2xl border border-indigo-100"><i class="fa-solid fa-crown mr-1.5"></i> Akun Owner memiliki akses penuh ke seluruh menu serta Kelola Akses Tim.</div>';
 
-                return '<div id="card-akses-' + idSafe + '" class="bg-white/85 backdrop-blur-md p-4 md:p-5 rounded-[1.8rem] border border-white shadow-[0_6px_24px_rgba(0,0,0,0.04)] space-y-4"><div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3.5"><div class="flex items-start gap-3 min-w-0"><div class="w-10 h-10 rounded-full ' + (isOwn ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600") + ' flex items-center justify-center font-black text-sm shrink-0">' + escapeHTML((u.nama || "?").charAt(0).toUpperCase()) + '</div><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="font-black text-sm md:text-base text-slate-800">' + escapeHTML(u.nama) + '</span><span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200 tracking-wider">' + escapeHTML(u.kode_akses) + "</span>" + (isOwn ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-800 uppercase">Owner</span>' : "") + '</div><div class="flex items-center gap-1.5 flex-wrap mt-1.5"><span class="text-[11px] font-semibold text-slate-500 mr-1">' + escapeHTML(u.jabatan || "-") + "</span>" + stDev + '</div></div></div><div class="flex items-center gap-1.5 flex-wrap">' + btnLepasWin + btnLepasAnd + btnStaf + "</div></div>" + bodyCard + "</div>";
+                return '<div id="card-akses-' + idSafe + '" class="bg-white/85 backdrop-blur-md p-4 md:p-5 rounded-[1.8rem] border border-white shadow-[0_6px_24px_rgba(0,0,0,0.04)] space-y-4"><div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3.5"><div class="flex items-start gap-3 min-w-0"><div class="w-10 h-10 rounded-full ' + (isOwn ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600") + ' flex items-center justify-center font-black text-sm shrink-0">' + escapeHTML((u.nama || "?").charAt(0).toUpperCase()) + '</div><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="font-black text-sm md:text-base text-slate-800">' + escapeHTML(u.nama) + '</span><span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200 tracking-wider">' + escapeHTML(u.kode_akses) + "</span>" + (isOwn ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-800 uppercase">Owner</span>' : "") + '</div><div class="flex items-center gap-1.5 flex-wrap mt-1.5"><span class="text-[11px] font-semibold text-slate-500 mr-1">' + escapeHTML(u.jabatan || "-") + "</span>" + stDev + '</div></div></div><div class="flex items-center gap-1.5 flex-wrap">' + btnLepasWin + btnLepasAnd + swAktif + "</div></div>" + bodyCard + "</div>";
             }).join("");
 
             if (tampilNotif && typeof showToast === "function") showToast("Daftar akses tersinkronisasi.");
@@ -325,9 +397,100 @@
             });
             if (!res.ok) throw new Error();
             if (typeof showToast === "function") showToast("Slot " + lbl + " untuk " + nama + " berhasil dilepas!");
-            window.renderKelolaAkses(false);
+            const __m = document.querySelector("main"), __sc = __m ? __m.scrollTop : 0; await window.renderKelolaAkses(false); if (__m) requestAnimationFrame(function () { __m.scrollTop = __sc; });
         } catch (e) {
             if (typeof showToast === "function") showToast("Gagal melepas perangkat.");
+        }
+    };
+
+    window.simpanIzinKaryawan = async function (kodeEnc, idSafe) {
+        if (!window.cekIzinMenu("kelolaakses")) return;
+        const kode = decodeURIComponent(kodeEnc);
+        const card = document.getElementById("card-akses-" + idSafe);
+        if (!card) return;
+
+        const izin_menu = {};
+        card.querySelectorAll("input[data-menu]").forEach(function (cb) { izin_menu[cb.dataset.menu] = cb.checked; });
+        izin_menu.pengaturan = true;
+
+        const izin_aksi = {};
+        card.querySelectorAll("input[data-aksi]").forEach(function (cb) { izin_aksi[cb.dataset.aksi] = cb.checked; });
+
+        const cbAktif = card.querySelector("input[data-aktif]");
+        const aktif = cbAktif ? cbAktif.checked : true;
+
+        const btn = card.querySelector('button[onclick*="simpanIzinKaryawan"]');
+        const origHtml = btn ? btn.innerHTML : "";
+        const origCls = btn ? btn.className : "";
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+        }
+
+        try {
+            const res = await fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
+                method: "PATCH",
+                headers: hdr({ Prefer: "return=representation" }),
+                body: JSON.stringify({ izin_menu: izin_menu, izin_aksi: izin_aksi, aktif: aktif, updated_at: new Date().toISOString() })
+            });
+            if (!res.ok) throw new Error("Gagal simpan");
+            const savedRows = await res.json().catch(function () { return []; });
+            const saved = Array.isArray(savedRows) && savedRows[0] ? savedRows[0] : null;
+
+            if (saved) {
+                const mSrv = saved.izin_menu || {};
+                const aSrv = saved.izin_aksi || {};
+                card.querySelectorAll("input[data-menu]").forEach(function (cb) {
+                    if (!cb.disabled) {
+                        cb.checked = mSrv[cb.dataset.menu] === true;
+                        syncLabelSaklar(cb, "indigo");
+                        const tr = cb.closest("tr");
+                        const box = tr ? tr.querySelector("[data-rincian-box]") : null;
+                        if (box) box.classList.toggle("opacity-45", !cb.checked);
+                    }
+                });
+                card.querySelectorAll("input[data-aksi]").forEach(function (cb) {
+                    if (!cb.disabled) {
+                        cb.checked = aSrv[cb.dataset.aksi] === true;
+                        syncLabelSaklar(cb, "emerald");
+                    }
+                });
+                if (cbAktif) {
+                    cbAktif.checked = saved.aktif !== false;
+                    syncLabelSaklar(cbAktif, "emerald");
+                }
+            }
+
+            const elAktif = document.getElementById("stat-aks-aktif");
+            if (elAktif) {
+                let jmlAktif = 0;
+                document.querySelectorAll('#wadah-list-kelola-akses [id^="card-akses-"]').forEach(function (c) {
+                    const cb = c.querySelector("input[data-aktif]");
+                    if (!cb || cb.checked) jmlAktif++;
+                });
+                elAktif.innerText = String(jmlAktif);
+            }
+
+            card.classList.add("ring-2", "ring-emerald-400", "transition-all");
+            setTimeout(function () { card.classList.remove("ring-2", "ring-emerald-400"); }, 1600);
+
+            if (btn) {
+                btn.disabled = false;
+                btn.className = origCls.replace("bg-slate-800", "bg-emerald-600").replace("hover:bg-indigo-600", "hover:bg-emerald-700");
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Tersimpan';
+                setTimeout(function () {
+                    btn.className = origCls;
+                    btn.innerHTML = origHtml;
+                }, 1800);
+            }
+            if (typeof showToast === "function") showToast("Izin untuk " + kode + " berhasil disimpan!");
+        } catch (e) {
+            if (btn) {
+                btn.disabled = false;
+                btn.className = origCls;
+                btn.innerHTML = origHtml;
+            }
+            if (typeof showToast === "function") showToast("Gagal menyimpan izin.");
         }
     };
 })();

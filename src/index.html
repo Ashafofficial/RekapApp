@@ -4871,7 +4871,7 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
     let appSettings = JSON.parse(localStorage.getItem('sarimbitSettings')) || { nama: "Habibacollections", kontak: "08111341234", catatan: "Mohon videokan unboxing paket.", allowArchive: false }; 
     
     let currentPageMaster = 1; let currentPageSlip = 1; let currentPageRekap = 1;
-    const rowsPerPageRekap = 150; const rowsPerPageSlip = 100; const rowsPerPageMaster = 300;
+    const __lowSpec = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || (navigator.deviceMemory && navigator.deviceMemory <= 4); const rowsPerPageRekap = __lowSpec ? 60 : 100; const rowsPerPageSlip = __lowSpec ? 35 : 60; const rowsPerPageMaster = __lowSpec ? 80 : 150;
    
  // SENSOR SINYAL ANTI MACET
  async function periksaSinyal() {
@@ -4919,7 +4919,7 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
     }
 
     // Paksa mesin meraba sinyal setiap 4 detik (Detak Jantung)
-    setInterval(periksaSinyal, 4000);
+    setInterval(() => { if (!document.hidden) periksaSinyal(); }, 25000);
 
     window.addEventListener('offline', () => { 
         periksaSinyal();
@@ -5346,7 +5346,7 @@ function pindahHalaman(url) {
 // LOGIKA TAB & SIDEBAR (TIDAK AUTO-REFRESH & KEMBALIKAN POSISI SCROLL TERAKHIR)
 function switchTab(t, opsi = {}) {
     const newActive = document.getElementById('page-' + t);
-    if (!newActive || newActive.classList.contains('active')) return;
+    if (!newActive) return; if (newActive.classList.contains('active')) { if ((opsi.dariSesi || opsi.paksaRender) && ['master','rekap','slip','dashboardsumber','notif'].includes(t)) { jalankanRenderTabParsial(t, false, !!opsi.dariSesi); } return; }
 
     const mainElement = document.querySelector('main');
 
@@ -14166,7 +14166,8 @@ window.pilihFilterTanggalLog = function(mode) {
     };
 </script>
 <script src="universal-download.js?v=4"></script>
-<script src="akses-dual-slot.js?v=1"></script>
+<script src="akses-dual-slot.js?v=3"></script>
 <script src="audit-ceklis.js?v=1"></script>
+<script src="perf-fix.js?v=1"></script>
 </body>
 </html>

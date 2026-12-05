@@ -30,7 +30,7 @@ function generateNumericID() {
 async function cekInternetAktif() {
     if (!navigator.onLine) return false;
     try {
-        await fetch('https://www.google.com/favicon.ico', { mode: 'no-cors', cache: 'no-store' });
+        const __ac = typeof AbortController !== 'undefined' ? new AbortController() : null; const __tm = __ac ? setTimeout(() => __ac.abort(), 2500) : null; try { await fetch('https://www.google.com/favicon.ico', { mode: 'no-cors', cache: 'no-store', signal: __ac ? __ac.signal : undefined }); } finally { if (__tm) clearTimeout(__tm); }
         return true;
     } catch (e) { return false; }
 }
@@ -65,13 +65,24 @@ async function supabaseFetch(endpoint, options = {}) {
     } catch (e) { return null; }
 }
 
+async function bacaDbLokalAman(fnBaca) {
+    for (let i = 0; i < 3; i++) {
+        try {
+            if (!dbLokal.isOpen()) await dbLokal.open();
+            return await fnBaca();
+        } catch (e) {
+            if (i === 2) throw e;
+            await new Promise(r => setTimeout(r, 220));
+        }
+    }
+}
 window.DatabaseAPI = {
     getAllData: async function(onSuccess, onFailure) {
         // 1. RENDER LOKAL TERLEBIH DAHULU (BENTENG OFFLINE)
         try {
-            let localMasterRaw = await dbLokal.master.toArray();
-            let localOrdersRaw = await dbLokal.orders.toArray();
-            let localPembukuanRaw = await dbLokal.pembukuan.toArray();
+            let localMasterRaw = await bacaDbLokalAman(() => dbLokal.master.toArray());
+            let localOrdersRaw = await bacaDbLokalAman(() => dbLokal.orders.toArray());
+            let localPembukuanRaw = await bacaDbLokalAman(() => dbLokal.pembukuan.toArray());
             
             let localMaster = [...localMasterRaw];
             let localOrders = localOrdersRaw.filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true);
