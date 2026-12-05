@@ -53,40 +53,42 @@ function downloadCssFonts(cssUrl, cssDest) {
   fs.writeFileSync(cssDest, css);
 }
 
-let okCount = 0, failCount = 0;
+function replaceExactAttrUrl(html, oldUrl, newUrl) {
+  return html
+    .split('"' + oldUrl + '"').join('"' + newUrl + '"')
+    .split("'" + oldUrl + "'").join("'" + newUrl + "'");
+}
+
+let fixedCount = 0;
 
 for (const file of htmlFiles) {
   const fullPath = path.join(srcDir, file);
   let html = fs.readFileSync(fullPath, "utf8");
 
-  // Buat Google Fonts tidak memblokir loading saat offline
-  html = html.replace(/<link([^>]*href=["']https:\/\/fonts\.googleapis\.com[^"']+["'][^>]*)>/gi, (tag) => {
-    if (tag.includes("onload=")) return tag;
-    return tag.replace(/>$/, ' media="print" onload="this.media=\'all\'">');
-  });
+  // 1. Pulihkan jalur Flatpickr yang sempat rusak akibat prefix-replace
+  const before = html;
+  html = html.replace(/vendor\/cdn-jsdelivr-net-npm-flatpickr-[a-f0-9]+\.js(\/[^"']+)/g, "https://cdn.jsdelivr.net/npm/flatpickr$1");
+  if (html !== before) {
+    fixedCount++;
+    console.log("DIPULIHKAN jalur Flatpickr di:", file);
+  }
 
-  // Unduh semua <script src="https://...">
+  // 2. Unduh semua <script src="https://...">
   const scriptMatches = [...html.matchAll(/<script[^>]*\bsrc=["'](https:\/\/[^"']+)["'][^>]*>/gi)];
   for (const m of scriptMatches) {
     const url = m[1];
     if (!urlMap.has(url)) {
       const fname = slugName(url, "js");
       const dest = path.join(vendorDir, fname);
-      if (downloadFile(url, dest)) {
-        urlMap.set(url, "vendor/" + fname);
-        okCount++;
-        console.log("OK JS :", fname);
-      } else {
-        urlMap.set(url, null);
-        failCount++;
-        console.warn("GAGAL JS:", url);
-      }
+      urlMap.set(url, downloadFile(url, dest) ? "vendor/" + fname : null);
+      if (urlMap.get(url)) console.log("OK JS :", fname);
+      else console.warn("GAGAL JS:", url);
     }
     const localRef = urlMap.get(url);
-    if (localRef) html = html.split(url).join(localRef);
+    if (localRef) html = replaceExactAttrUrl(html, url, localRef);
   }
 
-  // Unduh semua <link rel="stylesheet" href="https://..."> (selain Google Fonts)
+  // 3. Unduh semua <link rel="stylesheet" href="https://...">
   const linkMatches = [...html.matchAll(/<link[^>]*\bhref=["'](https:\/\/[^"']+)["'][^>]*>/gi)];
   for (const m of linkMatches) {
     const tag = m[0], url = m[1];
@@ -98,19 +100,52 @@ for (const file of htmlFiles) {
       if (downloadFile(url, dest)) {
         downloadCssFonts(url, dest);
         urlMap.set(url, "vendor/" + fname);
-        okCount++;
         console.log("OK CSS:", fname);
       } else {
         urlMap.set(url, null);
-        failCount++;
         console.warn("GAGAL CSS:", url);
       }
     }
     const localRef = urlMap.get(url);
-    if (localRef) html = html.split(url).join(localRef);
+    if (localRef) html = replaceExactAttrUrl(html, url, localRef);
   }
 
   fs.writeFileSync(fullPath, html);
 }
 
-console.log(`SELESAI Langkah 1: ${okCount} library berhasil dilokalkan ke src/vendor/ (${failCount} gagal).`);
+// 4. Audit ketat: pastikan 100% tautan vendor/... di semua file HTML benar-benar ada di disk
+let broken = [];
+for (const file of htmlFiles) {
+  const html = fs.readFileSync(path.join(srcDir, file), "utf8");
+  const refs = [...html.matchAll(/["'](vendor\/[^"']+)["']/g)].map(m => m[1]);
+  for (const r of refs) {
+    const p = path.join(srcDir, r.split("?")[0]);
+    if (!fs.existsSync(p) || fs.statSync(p).size < 200) broken.push(`${file} -> ${r}`);
+  }
+}
+if (broken.length > 0) {
+  console.error("MASIH ADA FILE VENDOR RUSAK:\n" + broken.join("\n"));
+  process.exit(1);
+}
+
+// 5. Perbarui daftar cache di src/sw.js agar flatpickr.min.css & id.js ikut tersimpan offline
+function walkRel(dir, base, out = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) walkRel(full, base, out);
+    else {
+      const rel = "./" + path.relative(base, full).replace(/\\/g, "/");
+      if (!rel.endsWith(".DS_Store") && rel !== "./sw.js") out.push(rel);
+    }
+  }
+  return out;
+}
+if (fs.existsSync("src/sw.js")) {
+  let sw = fs.readFileSync("src/sw.js", "utf8");
+  const assets = ["./"].concat(walkRel(srcDir, srcDir));
+  sw = sw.replace(/const CACHE_NAME = [^;]+;/, `const CACHE_NAME = 'sarimbit-pro-v${Date.now()}';`);
+  sw = sw.replace(/const ASSETS_TO_CACHE = \[[\s\S]*?\];/, `const ASSETS_TO_CACHE = ${JSON.stringify(assets, null, 2)};`);
+  fs.writeFileSync("src/sw.js", sw);
+}
+
+console.log(`SUKSES! ${fixedCount} file HTML dipulihkan, semua aset vendor terverifikasi 100% utuh di disk.`);

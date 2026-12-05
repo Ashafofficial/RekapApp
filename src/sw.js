@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sarimbit-pro-v1796435467035';
+const CACHE_NAME = 'sarimbit-pro-v1796470795750';
 const ASSETS_TO_CACHE = [
   "./",
   "./LOGISTIK.PNG",
@@ -29,6 +29,7 @@ const ASSETS_TO_CACHE = [
   "./universal-download.js",
   "./vendor/cdn-jsdelivr-net-npm-chart-js-3-7-0-dist-c-1a424ce5.js",
   "./vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js",
+  "./vendor/cdn-jsdelivr-net-npm-flatpickr-dist-flatpi-01e5beab.css",
   "./vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js",
   "./vendor/cdn-jsdelivr-net-npm-jsbarcode-3-11-5-dist-e20cf5ae.js",
   "./vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js",
