@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+  <script src="offline-engine.js?v=1"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Sarimbit Pro - Dashboard Analitik & Grafik Omset</title>
@@ -15,10 +16,10 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
 
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
     <script>
       tailwind.config = {
         theme: {
@@ -35,18 +36,18 @@
     </script>
 
     <!-- Flatpickr untuk Filter Rentang Tanggal -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-    <script src="https://npmcdn.com/flatpickr/dist/l10n/id.js"></script>
+    <link rel="stylesheet" href="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js/dist/flatpickr.min.css">
+    <script src="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js"></script>
+    <script src="vendor/npmcdn-com-flatpickr-dist-l10n-id-js-1ce246be.js"></script>
 
     <!-- Chart.js & jsPDF -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="vendor/cdnjs-cloudflare-com-ajax-libs-Chart-js-4--a4da8a35.js"></script>
+    <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
+    <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-e9b2dafb.js"></script>
     
     <!-- Pondasi Database Lokal & Cloud -->
     <script src="dexie.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
     <script src="database.js?v=999"></script>
 
     <style>

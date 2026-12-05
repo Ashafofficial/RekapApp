@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+  <script src="offline-engine.js?v=1"></script>
   <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -16,27 +17,27 @@
     }
   </script>
   
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
   
   <!-- KEMBALIKAN KE CDN INTERNET (AKAN DI-CACHE OLEH SERVICE WORKER) -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
+  <script src="vendor/unpkg-com-docx-7-1-0-build-index-js-2826594e.js"></script>
+  <script src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
+  <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
+  <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
+  <script src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
 
   <!-- PLUGIN KALENDER RENTANG TANGGAL (TIKTOK SELLER STYLE) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/l10n/id.min.js"></script>
+  <link rel="stylesheet" href="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js/dist/flatpickr.min.css">
+  <script src="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js"></script>
+  <script src="vendor/cdnjs-cloudflare-com-ajax-libs-flatpickr-4-606569e7.js"></script>
   
   <!-- 1. PANGGIL DEXIE TERLEBIH DAHULU (Pondasi Lokal) -->
   <script src="dexie.js"></script>
   
   <!-- 2. PANGGIL SUPABASE (Pondasi Awan) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
   <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
   <script src="database.js?v=16"></script>

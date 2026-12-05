@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+  <script src="offline-engine.js?v=1"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Panel Logistik - Sarimbit Pro</title>
@@ -26,21 +27,21 @@
     <link class="revisi-manifest" rel="manifest" href="manifest_logistik.json?v=8">
     <link rel="icon" type="image/png" href="LOGISTIK.PNG">
     
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
+    <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     
     <!-- 1. PANGGIL DEXIE TERLEBIH DAHULU (Pondasi Lokal) -->
     <script src="dexie.js"></script>
     
     <!-- 2. PANGGIL SUPABASE (Pondasi Awan) WAJIB SEBELUM DATABASE.JS -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
     <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
     <script src="database.js?v=16"></script>
     
     <!-- 4. PANGGIL SCANNER -->
-    <script src="https://unpkg.com/@zxing/library@latest"></script>
+    <script src="vendor/unpkg-com-zxing-library-latest-c2b935b4.js"></script>
 
     <style>
         body {
