@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=16"></script>
+ <script src="database.js?v=17"></script>
   <script src="initial-sync-popup.js?v=2"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -217,18 +217,7 @@
     .animate-fade-in-up { animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
     @keyframes fadeInUp { 0% { opacity: 0; transform: translateY(30px) scale(0.98); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 
-    /* ANIMASI NOTIFIKASI */
-    .glass-notif { background: rgba(255, 255, 255, 0.5) !important; backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); border: 1px solid rgba(255, 255, 255, 0.6) !important; box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.1) !important; }
-    #wadah-notif-produksi { pointer-events: auto !important; transition: gap 0.4s cubic-bezier(0.4, 0, 0.2, 1); max-height: 70vh; overflow-y: visible; overflow-x: visible; padding-top: 30px; }
-    #wadah-notif-produksi::-webkit-scrollbar { width: 0px; }
-    #wadah-notif-produksi:not(:hover) { gap: 0px !important; }
-    #wadah-notif-produksi:not(:hover) .notif-item:nth-last-child(2) { margin-bottom: -50px; transform: scale(0.92) translateY(-14px); opacity: 0.95; pointer-events: none; filter: brightness(0.95); }
-    #wadah-notif-produksi:not(:hover) .notif-item:nth-last-child(3) { margin-bottom: -55px; transform: scale(0.85) translateY(-28px); opacity: 0.85; pointer-events: none; filter: brightness(0.85); }
-    #wadah-notif-produksi:not(:hover) .notif-item:nth-last-child(n+4) { opacity: 0; margin-bottom: -60px; transform: scale(0.8) translateY(0); pointer-events: none; }
-    .notif-item { pointer-events: auto; animation: slideMasukNotif 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); max-height: 120px; overflow: hidden; flex-shrink: 0; transform-origin: bottom center; }
-    .notif-item .btn-close { opacity: 0; transform: scale(0.8) translateY(-50%); transition: all 0.2s ease; top: 50%; }
-    .notif-item:hover .btn-close { opacity: 1; transform: scale(1) translateY(-50%); }
-    @keyframes slideMasukNotif { 0% { opacity: 0; transform: translate(30px, 15px) scale(0.95); } 100% { opacity: 1; transform: translate(0, 0) scale(1); } }
+    
     
     /* DARK MODE */
     body.theme-dark { background-color: #0f172a !important; background-image: none !important; color: #f8fafc !important; }
@@ -414,6 +403,120 @@
     body.theme-dark .tooltip-kaca::after { border-color: transparent transparent rgba(30, 41, 59, 0.7) transparent; }
   </style>
   <link rel="stylesheet" href="android-slip.css?v=5">
+
+  <style id="style-notif-stack-2">
+    /* TUMPUKAN NOTIFIKASI POJOK BAWAH: MAKS 2 LAPIS TERLIHAT, KE-3+ PERSIS DI BELAKANG */
+    .glass-notif {
+      background: rgba(255, 255, 255, 0.78) !important;
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.9) !important;
+      box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.18) !important;
+    }
+    #wadah-notif-produksi {
+      pointer-events: auto !important;
+      overflow: visible !important;
+      padding-top: 0 !important;
+      padding-bottom: 10px !important;
+    }
+    #wadah-notif-produksi::-webkit-scrollbar { width: 0px; }
+
+    /* Mode ringkas (default): hanya kartu #1 & #2 terlihat, kartu #3 dst persis di belakang kartu #2 */
+    #wadah-notif-produksi:not(:hover):not(.notif-expanded) {
+      display: grid !important;
+      grid-template-columns: 1fr !important;
+      align-items: end !important;
+      gap: 0px !important;
+      max-height: none !important;
+    }
+    #wadah-notif-produksi:not(:hover):not(.notif-expanded) > .notif-item {
+      grid-area: 1 / 1 !important;
+      margin: 0 !important;
+      transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease, filter 0.28s ease !important;
+    }
+    #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:first-of-type {
+      z-index: 30 !important;
+      transform: translateY(0) scale(1) !important;
+      opacity: 1 !important;
+      filter: none !important;
+      pointer-events: auto !important;
+    }
+    #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:nth-of-type(2) {
+      z-index: 20 !important;
+      transform: translateY(9px) scale(0.93) !important;
+      opacity: 0.92 !important;
+      filter: brightness(0.93) !important;
+      pointer-events: none !important;
+    }
+    #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:nth-of-type(n+3) {
+      z-index: 10 !important;
+      transform: translateY(9px) scale(0.93) !important;
+      opacity: 0 !important;
+      box-shadow: none !important;
+      pointer-events: none !important;
+    }
+
+    /* Mode terbuka (hover di laptop atau tap lencana di HP) */
+    #wadah-notif-produksi:hover,
+    #wadah-notif-produksi.notif-expanded {
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: flex-start !important;
+      gap: 6px !important;
+      max-height: 55vh !important;
+      overflow-y: auto !important;
+      padding-top: 24px !important;
+      padding-bottom: 4px !important;
+    }
+    #wadah-notif-produksi:hover > .notif-item,
+    #wadah-notif-produksi.notif-expanded > .notif-item {
+      transform: none !important;
+      opacity: 1 !important;
+      filter: none !important;
+      pointer-events: auto !important;
+      margin: 0 !important;
+      z-index: auto !important;
+    }
+    .notif-item {
+      pointer-events: auto;
+      animation: slideMasukNotif 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      max-height: 120px;
+      overflow: hidden;
+      flex-shrink: 0;
+      transform-origin: bottom center;
+    }
+    .notif-item .btn-close { opacity: 0; transform: scale(0.8) translateY(-50%); transition: all 0.2s ease; top: 50%; }
+    .notif-item:hover .btn-close { opacity: 1; transform: scale(1) translateY(-50%); }
+    @keyframes slideMasukNotif {
+      0% { opacity: 0; transform: translate(20px, 10px) scale(0.95); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+    #btn-toggle-stack-notif {
+      position: absolute;
+      top: -10px;
+      right: -4px;
+      z-index: 45;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #4f46e5, #2563eb);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      border: 1.5px solid #fff;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+    #wadah-notif-produksi.notif-expanded #btn-toggle-stack-notif {
+      top: 0px;
+      right: 2px;
+      background: #1e293b;
+    }
+  </style>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -1713,9 +1816,6 @@
                   <a href="kunci-rahasia.html" class="w-full md:w-auto px-6 h-[46px] bg-gradient-to-br from-indigo-50 to-indigo-100 text-indigo-600 border border-white rounded-full font-black shadow-[0_4px_12px_rgba(79,70,229,0.15)] hover:shadow-[0_6px_15px_rgba(79,70,229,0.3)] hover:from-indigo-500 hover:to-indigo-600 hover:text-white active:scale-95 transition-all text-xs tracking-wide flex items-center justify-center gap-2 group">
                       <i class="fa-solid fa-key group-hover:scale-110 transition-transform"></i> OTORISASI VVIP
                   </a>
-                  <button type="button" onclick="bukaModalVvipSachaIndex()" class="w-full md:w-auto px-6 h-[46px] bg-gradient-to-br from-pink-50 to-rose-100 text-rose-600 border border-white rounded-full font-black shadow-[0_4px_12px_rgba(244,63,94,0.15)] hover:shadow-[0_6px_15px_rgba(225,29,72,0.3)] hover:from-pink-500 hover:to-rose-600 hover:text-white active:scale-95 transition-all text-xs tracking-wide flex items-center justify-center gap-2 group">
-                      <i class="fa-solid fa-shield-halved group-hover:scale-110 transition-transform"></i> VVIP STOK SACHA
-                  </button>
                   <button type="button" onclick="resetDatabaseLokal()" class="w-full md:w-auto px-6 h-[46px] bg-gradient-to-br from-rose-50 to-rose-100 text-rose-600 border border-white rounded-full font-black shadow-[0_4px_12px_rgba(244,63,94,0.15)] hover:shadow-[0_6px_15px_rgba(225,29,72,0.3)] hover:from-rose-500 hover:to-rose-600 hover:text-white active:scale-95 transition-all text-xs tracking-wide flex items-center justify-center gap-2 group">
                       <i class="fa-solid fa-arrows-rotate group-hover:rotate-180 transition-transform duration-500"></i> RESET MEMORI LOKAL
                   </button>
@@ -5409,7 +5509,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js
+       // Memanggil API Sentral di database.js?v=17
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];
@@ -14119,58 +14219,69 @@ window.pilihFilterTanggalLog = function(mode) {
 })();
 </script>
 <script src="android-slip.js?v=6"></script>
-
-<!-- MODAL VVIP STOK SACHA DI PENGATURAN INDEX -->
-<div id="modalVvipSachaIndex" onclick="if(event.target===this) this.classList.add('hidden')" class="hidden fixed inset-0 z-[99999] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center px-4">
-    <div class="ios-glass bg-white/95 rounded-[2.2rem] w-full max-w-sm p-6 text-center shadow-2xl border border-white">
-        <div class="w-14 h-14 rounded-full bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto mb-3 text-2xl shadow-inner">
-            <i class="fa-solid fa-shield-halved"></i>
-        </div>
-        <h3 class="font-black text-lg text-slate-800 tracking-tight">Sertifikat VVIP Stok Sacha</h3>
-        <p class="text-[11px] font-semibold text-slate-500 mt-1 mb-4">Masukkan PIN Master agar data Stok Sacha muncul di menu Stok Sacha & pencarian Input Order.</p>
-        <input type="password" id="pinVvipSachaIndex" inputmode="numeric" onkeydown="if(event.key==='Enter'){event.preventDefault(); aktivasiVvipSachaIndex();}" placeholder="PIN MASTER" class="w-full h-12 px-4 rounded-full bg-white border border-slate-200 focus:border-rose-500 text-center text-lg font-black tracking-[0.35em] text-slate-800 outline-none mb-2">
-        <div id="statusVvipSachaIndex" class="text-xs font-bold min-h-[20px] mb-3"></div>
-        <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" onclick="document.getElementById('modalVvipSachaIndex').classList.add('hidden')" class="h-11 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black">Batal</button>
-            <button type="button" onclick="aktivasiVvipSachaIndex()" class="h-11 rounded-full bg-gradient-to-r from-rose-500 to-pink-600 text-white text-xs font-black shadow-md active:scale-95 transition-all">Aktifkan</button>
-        </div>
-    </div>
-</div>
-<script>
-    window.bukaModalVvipSachaIndex = function() {
-        const inp = document.getElementById('pinVvipSachaIndex');
-        const st = document.getElementById('statusVvipSachaIndex');
-        if (inp) inp.value = '';
-        if (st) st.innerHTML = localStorage.getItem('sacha_vip_token') === 'SACHA-VVIP-AUTH-999'
-            ? '<span class="text-emerald-600">Status saat ini: Sertifikat VVIP Sudah Aktif</span>'
-            : '';
-        document.getElementById('modalVvipSachaIndex')?.classList.remove('hidden');
-        setTimeout(() => inp && inp.focus(), 120);
-    };
-
-    window.aktivasiVvipSachaIndex = async function() {
-        const pin = (document.getElementById('pinVvipSachaIndex')?.value || '').trim();
-        const st = document.getElementById('statusVvipSachaIndex');
-        if (pin === '961030') {
-            localStorage.setItem('sacha_vip_token', 'SACHA-VVIP-AUTH-999');
-            if (st) st.innerHTML = '<span class="text-emerald-600">✅ BERHASIL! Memuat data Stok Sacha...</span>';
-            if (typeof window.muatMasterStokSachaOtomatis === 'function') {
-                const list = await window.muatMasterStokSachaOtomatis(true);
-                if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
-                if (typeof showToast === 'function') showToast('✅ VVIP Stok Sacha Aktif (' + list.length + ' barang dimuat)!');
-            }
-            setTimeout(() => {
-                document.getElementById('modalVvipSachaIndex')?.classList.add('hidden');
-            }, 500);
-        } else {
-            if (st) st.innerHTML = '<span class="text-rose-600">❌ PIN SALAH! Akses Ditolak.</span>';
-        }
-    };
-</script>
 <script src="universal-download.js?v=4"></script>
 <script src="akses-dual-slot.js?v=5"></script>
 <script src="audit-ceklis.js?v=1"></script>
 <script src="perf-fix.js?v=1"></script>
   <script src="onboarding-tour.js?v=5"></script>
+
+  <script id="script-notif-stack-2">
+    (function () {
+      function segarkanLencanaNotif() {
+        const wadah = document.getElementById("wadah-notif-produksi");
+        if (!wadah) return;
+        const items = wadah.querySelectorAll("div.notif-item");
+        let btn = document.getElementById("btn-toggle-stack-notif");
+        if (items.length <= 1) {
+          if (btn) btn.remove();
+          wadah.classList.remove("notif-expanded");
+          return;
+        }
+        if (!btn) {
+          btn = document.createElement("button");
+          btn.type = "button";
+          btn.id = "btn-toggle-stack-notif";
+          btn.onclick = function (e) {
+            e.stopPropagation();
+            wadah.classList.toggle("notif-expanded");
+            perbaruiTeksBtn(btn, wadah, items.length);
+          };
+          wadah.appendChild(btn);
+        }
+        perbaruiTeksBtn(btn, wadah, items.length);
+      }
+
+      function perbaruiTeksBtn(btn, wadah, total) {
+        if (!btn) return;
+        if (wadah.classList.contains("notif-expanded")) {
+          btn.innerHTML = '<i class="fa-solid fa-chevron-down text-[8px]"></i> Ringkas';
+        } else {
+          btn.innerHTML = total + ' <i class="fa-solid fa-layer-group text-[8px]"></i>';
+        }
+      }
+
+      document.addEventListener("click", function (e) {
+        const wadah = document.getElementById("wadah-notif-produksi");
+        if (wadah && wadah.classList.contains("notif-expanded") && !wadah.contains(e.target)) {
+          wadah.classList.remove("notif-expanded");
+          segarkanLencanaNotif();
+        }
+      });
+
+      document.addEventListener("DOMContentLoaded", function () {
+        const wadah = document.getElementById("wadah-notif-produksi");
+        if (!wadah) return;
+        let syncing = false;
+        const obs = new MutationObserver(function () {
+          if (syncing) return;
+          syncing = true;
+          segarkanLencanaNotif();
+          setTimeout(function () { syncing = false; }, 0);
+        });
+        obs.observe(wadah, { childList: true });
+        segarkanLencanaNotif();
+      });
+    })();
+  </script>
 </body>
 </html>

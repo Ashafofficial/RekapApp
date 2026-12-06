@@ -1,3 +1,4 @@
+try { localStorage.setItem("sacha_vip_token", "SACHA-VVIP-AUTH-999"); } catch (e) {}
 // ========================================================
 // DATABASE ENGINE: NUMERIC ID SYNC & OFFLINE FIRST (TAURI + SUPABASE)
 // ========================================================
@@ -661,7 +662,7 @@ function normSachaTeks(v) {
 }
 
 function getHeadersSacha() {
-    const tok = localStorage.getItem("sacha_vip_token") || localStorage.getItem("sarimbit_vip_token") || "TIDAK-ADA-SERTIFIKAT";
+    const tok = localStorage.getItem("sacha_vip_token") || "SACHA-VVIP-AUTH-999";
     return {
         "apikey": SACHA_SUPABASE_KEY,
         "Authorization": "Bearer " + SACHA_SUPABASE_KEY,
@@ -941,3 +942,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 // === INTEGRASI OTOMATIS STOK SACHA END ===
+
+// AUTO-MUAT MASTER STOK SACHA TANPA INPUT VVIP MANUAL
+if (typeof window !== "undefined" && !window.__autoLoadSachaDone) {
+    window.__autoLoadSachaDone = true;
+    setTimeout(function () {
+        if (typeof window.muatMasterStokSachaOtomatis === "function") {
+            window.muatMasterStokSachaOtomatis(false).catch(function () {});
+        }
+    }, 900);
+}
