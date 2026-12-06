@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sarimbit-pro-v1796565935701';
+const CACHE_NAME = 'sarimbit-pro-v1796601205911';
 const ASSETS_TO_CACHE = [
   "./",
   "./LOGISTIK.PNG",
@@ -14,6 +14,7 @@ const ASSETS_TO_CACHE = [
   "./datadouble.html",
   "./dexie.js",
   "./index.html",
+  "./cloud-storage-modal.js",
   "./initial-sync-popup.js",
   "./onboarding-tour.js",
   "./swipe-back.js",
