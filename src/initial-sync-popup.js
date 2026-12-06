@@ -39,15 +39,13 @@
                     'Unduhan awal hanya dilakukan <b>sekali</b> agar seluruh data siap dibuka cepat dan bisa digunakan secara <b>offline</b>. Mohon jangan tutup aplikasi.' +
                 "</div>" +
                 '<div id="sync-pop-actions" class="hidden pt-1 flex gap-2">' +
-                    '<button type="button" id="sync-pop-retry" class="flex-1 h-10 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-xs font-black uppercase tracking-wider shadow-md active:scale-95">Coba Lagi</button>' +
-                    '<button type="button" id="sync-pop-close" class="flex-1 h-10 rounded-full bg-slate-100 text-slate-600 text-xs font-bold active:scale-95">Sembunyikan</button>' +
+                    '<button type="button" id="sync-pop-retry" class="w-full h-10 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-xs font-black uppercase tracking-wider shadow-md active:scale-95">Coba Lagi</button>' +
+                    
                 "</div>" +
             "</div>";
         document.body.appendChild(wrap);
 
-        const bClose = document.getElementById("sync-pop-close");
         const bRetry = document.getElementById("sync-pop-retry");
-        if (bClose) bClose.onclick = function () { hidePopup(); };
         if (bRetry) bRetry.onclick = function () {
             hidePopup();
             if (typeof window.loadAllData === "function") window.loadAllData(false);
@@ -94,14 +92,7 @@
             if (currentPct < 94) setProgress(currentPct + 1);
         }, 1200);
         clearTimeout(showHideBtnTimer);
-        showHideBtnTimer = setTimeout(function () {
-            const a = document.getElementById("sync-pop-actions");
-            const r = document.getElementById("sync-pop-retry");
-            if (trackingSync && a) {
-                a.classList.remove("hidden");
-                if (r) r.classList.add("hidden");
-            }
-        }, 15000);
+        
     }
 
     function showOfflineState() {

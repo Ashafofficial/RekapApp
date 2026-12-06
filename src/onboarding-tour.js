@@ -241,12 +241,37 @@
         return steps;
     }
 
+    function paksaTutupSidebarMobile() {
+        const sb = document.getElementById("main-sidebar");
+        if (!sb || window.innerWidth >= 768) return false;
+        const isOpen = !sb.classList.contains("-translate-x-full") || sb.getBoundingClientRect().right > 20;
+        if (!isOpen) return false;
+        if (typeof window.toggleSidebar === "function") {
+            try { window.toggleSidebar(); } catch (e) {}
+        }
+        if (!sb.classList.contains("-translate-x-full")) {
+            sb.classList.add("-translate-x-full");
+            const ov = document.getElementById("sidebar-overlay");
+            if (ov) ov.classList.add("hidden");
+        }
+        openedSidebarByTour = false;
+        return true;
+    }
+
     function setMobileSidebar(wantOpen) {
         const sb = document.getElementById("main-sidebar");
-        if (!sb || window.innerWidth >= 768 || typeof window.toggleSidebar !== "function") return 0;
-        const isClosed = sb.classList.contains("-translate-x-full");
-        if (wantOpen && isClosed) { openedSidebarByTour = true; window.toggleSidebar(); return 360; }
-        if (!wantOpen && !isClosed && openedSidebarByTour) { openedSidebarByTour = false; window.toggleSidebar(); return 300; }
+        if (!sb || window.innerWidth >= 768) return 0;
+        const isClosed = sb.classList.contains("-translate-x-full") && sb.getBoundingClientRect().right <= 20;
+        if (wantOpen && isClosed) {
+            openedSidebarByTour = true;
+            if (typeof window.toggleSidebar === "function") window.toggleSidebar();
+            else sb.classList.remove("-translate-x-full");
+            return 380;
+        }
+        if (!wantOpen && !isClosed) {
+            paksaTutupSidebarMobile();
+            return 380;
+        }
         return 0;
     }
 
@@ -319,6 +344,7 @@
         elSpot.style.width = Math.min(vw - 4, r.width + pad * 2) + "px";
         elSpot.style.height = (r.height + pad * 2) + "px";
         elSpot.style.borderRadius = rad + "px";
+        elSpot.style.opacity = "1";
 
         const cw = elCapsule.offsetWidth || 305, ch = elCapsule.offsetHeight || 165, gap = 14;
         let left = 12, top = 12, side = "bottom";
@@ -363,13 +389,16 @@
         const step = activeSteps[stepIdx];
         if (!step) { finishTour(false); return; }
 
+        if (elSpot) elSpot.style.opacity = "0";
+        if (elCapsule) elCapsule.style.opacity = "0";
         const delay = setMobileSidebar(!!step.inSidebar);
         setTimeout(function () {
             const el = resolveStepEl(step);
+            if (!step.inSidebar) paksaTutupSidebarMobile();
             if (!el || !isVisibleElement(el, false)) { nextStep(); return; }
 
             // Gulir instan ke tengah agar koordinat langsung akurat 100%
-            try { el.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" }); } catch (e) {}
+            try { el.scrollIntoView({ behavior: "auto", block: "center", inline: "center" }); } catch (e) {}
 
             const isFirst = stepIdx === 0, isLast = stepIdx === activeSteps.length - 1;
             elCapsule.innerHTML =
