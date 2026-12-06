@@ -493,4 +493,266 @@
             if (typeof showToast === "function") showToast("Gagal menyimpan izin.");
         }
     };
+
+    /* NOTIF_ID_ABSEN_START */
+    (function () {
+        const KNOWN_ID_INPUTS = ["tmb-kode-akses","tmb-jabatan-akses"];
+        const PESAN_ABSEN = "Masukkan ID yang sama ketika absen";
+        let topBannerTimer = null;
+
+        function ensureStyleNotifAbsen() {
+            if (document.getElementById("css-notif-id-absen")) return;
+            const st = document.createElement("style");
+            st.id = "css-notif-id-absen";
+            st.textContent =
+                "@keyframes hmrPulseAbsen { 0% { transform: scale(0.97); opacity: 0.4; } 60% { transform: scale(1.01); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }" +
+                ".hmr-notif-absen-pop { animation: hmrPulseAbsen 0.28s ease-out; }";
+            document.head.appendChild(st);
+        }
+
+        function tampilkanBannerAtasAbsen() {
+            let banner = document.getElementById("hmr-top-notif-id-absen");
+            if (!banner) {
+                banner = document.createElement("div");
+                banner.id = "hmr-top-notif-id-absen";
+                banner.className = "fixed top-4 left-1/2 -translate-x-1/2 z-[120] w-[92%] max-w-sm px-4 py-3 rounded-2xl bg-amber-500 text-white shadow-[0_12px_30px_rgba(245,158,11,0.45)] border-2 border-white/80 flex items-center gap-2.5 text-xs font-extrabold tracking-wide transition-all duration-300 opacity-0 -translate-y-4 pointer-events-none";
+                banner.innerHTML = '<div class="w-7 h-7 rounded-full bg-white/25 flex items-center justify-center shrink-0"><i class="fa-solid fa-fingerprint text-sm"></i></div><span class="leading-snug">Perhatian: ' + PESAN_ABSEN + "</span>";
+                document.body.appendChild(banner);
+            }
+            banner.classList.remove("opacity-0", "-translate-y-4");
+            banner.classList.add("opacity-100", "translate-y-0");
+            clearTimeout(topBannerTimer);
+            topBannerTimer = setTimeout(function () {
+                banner.classList.remove("opacity-100", "translate-y-0");
+                banner.classList.add("opacity-0", "-translate-y-4");
+            }, 4200);
+        }
+
+        function adalahKolomIDAkses(el) {
+            if (!el || el.tagName !== "INPUT") return false;
+            if (el.type && ["text", "password", "search"].indexOf(el.type.toLowerCase()) === -1) return false;
+            if (el.closest("#page-kelolaakses")) return false;
+            if (el.id && KNOWN_ID_INPUTS.indexOf(el.id) !== -1) return true;
+
+            const idStr = String(el.id || "").toLowerCase();
+            const phStr = String(el.placeholder || "").toLowerCase();
+            const nmStr = String(el.name || "").toLowerCase();
+            const all = idStr + " " + phStr + " " + nmStr;
+
+            if (/(search|cari|customer|master|sarimbit|barang|harga|berat|ongkir|diskon|telp|alamat|catatan)/i.test(idStr)) return false;
+            if (/(akses|login.*id|id.*login|kode.*akses|id[-_ ]?perangkat|masukkans*id|ketiks*id|contoh.*hmr)/i.test(all)) return true;
+
+            const box = el.closest("form, [id*='modal'], [id*='login'], [id*='akses']");
+            if (box && !box.closest("#page-kelolaakses")) {
+                const txt = String(box.innerHTML || "");
+                if (/verifikasiIDAkses|prosesLoginAkses|simpanIDAkses|gantiIDAkses|masukDenganID/i.test(txt)) return true;
+            }
+            return false;
+        }
+
+        function buatAtauAmbilKotakInline(el) {
+            ensureStyleNotifAbsen();
+            const key = el.id || el.dataset.hmrAbsenKey || ("inp-" + Math.random().toString(36).slice(2, 8));
+            el.dataset.hmrAbsenKey = key;
+            const boxId = "notif-absen-" + key.replace(/[^a-zA-Z0-9_-]/g, "");
+            let box = document.getElementById(boxId);
+            if (box) return box;
+
+            box = document.createElement("div");
+            box.id = boxId;
+            box.className = "mt-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300/90 text-amber-800 text-[11px] font-bold flex items-center gap-2 shadow-sm text-left";
+            box.innerHTML = '<i class="fa-solid fa-fingerprint text-amber-500 text-xs shrink-0"></i><span><b>Perhatian:</b> ' + PESAN_ABSEN + "</span>";
+
+            const parent = el.parentElement;
+            const cs = parent ? window.getComputedStyle(parent) : null;
+            const isFlexRow = cs && cs.display.indexOf("flex") !== -1 && cs.flexDirection.indexOf("row") !== -1;
+            const isTightRelative = parent && parent.classList.contains("relative") && parent.children.length <= 3;
+
+            if (parent && (isFlexRow || isTightRelative)) {
+                parent.insertAdjacentElement("afterend", box);
+            } else {
+                el.insertAdjacentElement("afterend", box);
+            }
+            return box;
+        }
+
+        function sorotNotifAbsen(el, dariKetikan) {
+            const box = buatAtauAmbilKotakInline(el);
+            box.classList.remove("hidden", "hmr-notif-absen-pop");
+            void box.offsetWidth;
+            box.classList.add("hmr-notif-absen-pop");
+
+            if (dariKetikan) {
+                const now = Date.now();
+                const last = Number(el.dataset.lastBannerAbsen || 0);
+                if (now - last > 8000) {
+                    el.dataset.lastBannerAbsen = String(now);
+                    tampilkanBannerAtasAbsen();
+                }
+            }
+        }
+
+        document.addEventListener("focusin", function (e) {
+            if (adalahKolomIDAkses(e.target)) sorotNotifAbsen(e.target, false);
+        });
+
+        document.addEventListener("input", function (e) {
+            if (adalahKolomIDAkses(e.target)) sorotNotifAbsen(e.target, true);
+        });
+
+        document.addEventListener("DOMContentLoaded", function () {
+            document.querySelectorAll("input").forEach(function (inp) {
+                if (adalahKolomIDAkses(inp)) buatAtauAmbilKotakInline(inp);
+            });
+        });
+    })();
+    /* NOTIF_ID_ABSEN_END */
+
+    /* SESI_NONPERMANEN_START */
+    (function () {
+        const SESSION_ACTIVE_KEY = "sarimbit_app_session_alive";
+        const SESSION_CODE_KEY = "sarimbit_session_kode";
+        const LAST_EXIT_KEY = "sarimbit_last_exit_at";
+        let exitLogged = false;
+
+        function isColdStart() {
+            return sessionStorage.getItem(SESSION_ACTIVE_KEY) !== "1";
+        }
+
+        function markSessionAlive(kode) {
+            sessionStorage.setItem(SESSION_ACTIVE_KEY, "1");
+            if (kode) sessionStorage.setItem(SESSION_CODE_KEY, String(kode).trim().toUpperCase());
+            exitLogged = false;
+        }
+
+        // Saat aplikasi baru dibuka dari kondisi tertutup total (bukan minimize / bukan pindah halaman)
+        if (isColdStart()) {
+            try {
+                localStorage.removeItem("sarimbit_akses_cache");
+                localStorage.removeItem("sarimbit_akses_kode");
+            } catch (e) {}
+            window.aksesAktif = Object.assign({}, BACA_SAJA);
+        }
+
+        // Bungkus simpanSesi agar setiap masuk otomatis menandai sesi aktif & mengirim jam masuk ke Supabase
+        const origSimpanSesi = typeof simpanSesi === "function" ? simpanSesi : null;
+        if (origSimpanSesi && !origSimpanSesi.__wrappedColdSession) {
+            const wrappedSimpanSesi = function (profil) {
+                const kode = profil && profil.kode_akses ? String(profil.kode_akses).trim().toUpperCase() : "";
+                if (kode && profil && profil.aktif !== false && profil.role !== "readonly") {
+                    markSessionAlive(kode);
+                }
+                origSimpanSesi(profil);
+
+                if (kode && profil && profil.aktif !== false && profil.role !== "readonly" && navigator.onLine && typeof SUPABASE_URL !== "undefined") {
+                    const nowIso = new Date().toISOString();
+                    fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
+                        method: "PATCH",
+                        headers: hdr(),
+                        body: JSON.stringify({ last_seen: nowIso, updated_at: nowIso })
+                    }).catch(function () {});
+
+                    if (typeof window.catatLog === "function") {
+                        window.catatLog("MASUK", "AKSES", "Masuk aplikasi (" + (profil.nama || kode) + " [" + kode + "]) jam " + fmtWaktu(nowIso));
+                    }
+                }
+            };
+            wrappedSimpanSesi.__wrappedColdSession = true;
+            try { simpanSesi = wrappedSimpanSesi; } catch (e) {}
+        }
+
+        // Catat waktu saat aplikasi ditutup (menggunakan keepalive agar tetap terkirim saat window ditutup)
+        function catatKeluarAplikasi(alasan) {
+            if (exitLogged) return;
+            const kode = (window.aksesAktif && window.aksesAktif.kode_akses) || sessionStorage.getItem(SESSION_CODE_KEY) || "";
+            if (!kode) return;
+
+            exitLogged = true;
+            const nowIso = new Date().toISOString();
+            try {
+                localStorage.setItem(LAST_EXIT_KEY, JSON.stringify({ kode: kode, waktu: nowIso, alasan: alasan || "close" }));
+            } catch (e) {}
+
+            if (typeof SUPABASE_URL !== "undefined" && typeof SUPABASE_KEY !== "undefined") {
+                try {
+                    fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
+                        method: "PATCH",
+                        keepalive: true,
+                        headers: {
+                            apikey: SUPABASE_KEY,
+                            Authorization: "Bearer " + SUPABASE_KEY,
+                            "Content-Type": "application/json",
+                            "x-sacha-token": typeof tokenPerangkat !== "undefined" ? tokenPerangkat : ""
+                        },
+                        body: JSON.stringify({ last_seen: nowIso, updated_at: nowIso })
+                    }).catch(function () {});
+                } catch (e) {}
+
+                try {
+                    const logPayload = [{
+                        id: Date.now() + Math.floor(Math.random() * 1000),
+                        action: "KELUAR",
+                        module: "AKSES",
+                        detail: "Keluar / tutup aplikasi (" + kode + ") jam " + fmtWaktu(nowIso),
+                        device: localStorage.getItem("sarimbit_device_id") || getDevInfo(),
+                        time: nowIso,
+                        synstatus: 1
+                    }];
+                    fetch(SUPABASE_URL + "/rest/v1/logs", {
+                        method: "POST",
+                        keepalive: true,
+                        headers: {
+                            apikey: SUPABASE_KEY,
+                            Authorization: "Bearer " + SUPABASE_KEY,
+                            "Content-Type": "application/json",
+                            "x-sacha-token": typeof tokenPerangkat !== "undefined" ? tokenPerangkat : ""
+                        },
+                        body: JSON.stringify(logPayload)
+                    }).catch(function () {});
+                } catch (e) {}
+            }
+        }
+
+        // Tampilkan info jam masuk & jam keluar terakhir pada tabel log masuk di Kelola Akses
+        const origRenderKelola = window.renderKelolaAkses;
+        if (typeof origRenderKelola === "function" && !origRenderKelola.__wrappedExitTime) {
+            const wrappedRender = async function (tampilNotif) {
+                await origRenderKelola(tampilNotif);
+                try {
+                    const rawExit = localStorage.getItem(LAST_EXIT_KEY);
+                    const exitInfo = rawExit ? JSON.parse(rawExit) : null;
+                    const tbody = document.getElementById("tbody-pertama-masuk-akses");
+                    if (tbody && exitInfo && exitInfo.kode && exitInfo.waktu) {
+                        const rows = Array.from(tbody.querySelectorAll("tr"));
+                        rows.forEach(function (tr) {
+                            if (tr.textContent && tr.textContent.toUpperCase().indexOf(String(exitInfo.kode).toUpperCase()) !== -1) {
+                                const lastTd = tr.lastElementChild;
+                                if (lastTd && !lastTd.dataset.exitAppended) {
+                                    lastTd.dataset.exitAppended = "1";
+                                    lastTd.innerHTML += '<div class="text-[9.5px] font-bold text-rose-600 mt-0.5 tabular-nums">Keluar: ' + fmtWaktu(exitInfo.waktu) + "</div>";
+                                }
+                            }
+                        });
+                    }
+                } catch (e) {}
+            };
+            wrappedRender.__wrappedExitTime = true;
+            window.renderKelolaAkses = wrappedRender;
+        }
+
+        window.addEventListener("pagehide", function (ev) {
+            if (!ev.persisted) catatKeluarAplikasi("pagehide");
+        });
+        window.addEventListener("beforeunload", function () {
+            catatKeluarAplikasi("beforeunload");
+        });
+        document.addEventListener("visibilitychange", function () {
+            if (document.visibilityState === "hidden") {
+                catatKeluarAplikasi("hidden");
+            } else if (document.visibilityState === "visible") {
+                exitLogged = false;
+            }
+        });
+    })();
+    /* SESI_NONPERMANEN_END */
 })();
