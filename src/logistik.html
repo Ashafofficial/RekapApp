@@ -38,7 +38,7 @@
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
     <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-    <script src="database.js?v=16"></script>
+    <script src="database.js?v=18"></script>
     
     <!-- 4. PANGGIL SCANNER -->
     <script src="vendor/unpkg-com-zxing-library-latest-c2b935b4.js"></script>
@@ -326,7 +326,7 @@
             } else {
                 if(!isSenyap) {
                     document.getElementById('cardsContainer').innerHTML = `<div class="text-center py-10 text-rose-500 bg-white rounded-[1.5rem] border border-rose-200 shadow-sm"><i class="fa-solid fa-triangle-exclamation text-5xl mb-3"></i><p class="text-sm font-bold">Sistem Database Tidak Terdeteksi.</p></div>`;
-                    showToast("❌ File database.js tidak terbaca!", "error");
+                    showToast("❌ File database.js?v=18 tidak terbaca!", "error");
                 }
             }
         }

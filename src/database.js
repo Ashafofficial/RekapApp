@@ -6,7 +6,8 @@ try { localStorage.setItem("sacha_vip_token", "SACHA-VVIP-AUTH-999"); } catch (e
 const SUPABASE_URL = "https://dhrnbqitaxykmufucucv.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRocm5icWl0YXh5a211ZnVjdWN2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxMDI0NzcsImV4cCI6MjA5MzY3ODQ3N30.d88hqsXgANLqvtgr3boAEEYTr5u-Pl0jYb452NCWr5U";
 
-const tokenPerangkat = localStorage.getItem('sarimbit_vip_token') || 'TIDAK-ADA-SERTIFIKAT';
+function getTokenUtama() { return localStorage.getItem('sarimbit_vip_token') || 'TIDAK-ADA-SERTIFIKAT'; }
+const tokenPerangkat = getTokenUtama();
 
 const dbLokal = new Dexie("SarimbitPro_DB");
 dbLokal.version(126).stores({
@@ -45,7 +46,7 @@ async function supabaseFetch(endpoint, options = {}) {
                 "apikey": SUPABASE_KEY, 
                 "Authorization": `Bearer ${SUPABASE_KEY}`, 
                 "Content-Type": "application/json",
-                "x-sacha-token": tokenPerangkat,
+                "x-sacha-token": getTokenUtama(),
                 ...options.headers
             }
         });
@@ -204,7 +205,7 @@ window.DatabaseAPI = {
                 const payloadCloud = dataWithId.map(item => { const { syncstatus, ...dataBersih } = item; return dataBersih; });
                 const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
                     method: "POST",
-                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates", "x-sacha-token": tokenPerangkat },
+                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates", "x-sacha-token": getTokenUtama() },
                     body: JSON.stringify(payloadCloud)
                 });
                 if (res.ok) {
@@ -218,6 +219,8 @@ window.DatabaseAPI = {
 
     syncOfflineData: async function() {
         if (!(await cekInternetAktif())) return;
+        // SKIP_SYNC_NO_VVIP: Jangan menembak POST/PATCH ke Supabase jika sertifikat VVIP belum terpasang
+        if (getTokenUtama() === 'TIDAK-ADA-SERTIFIKAT') return;
         try {
             const pending = await dbLokal.orders.filter(o => o.syncstatus === 0).toArray();
             const deleted = await dbLokal.orders.filter(o => o.syncstatus === -1).toArray();
@@ -229,15 +232,16 @@ window.DatabaseAPI = {
                 for (let i = 0; i < payloadCloud.length; i += 100) {
                     const chunk = payloadCloud.slice(i, i + 100);
                     const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, { 
-                        method: "POST", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates", "x-sacha-token": tokenPerangkat }, body: JSON.stringify(chunk) 
+                        method: "POST", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates", "x-sacha-token": getTokenUtama() }, body: JSON.stringify(chunk) 
                     });
                     if (res.ok) await dbLokal.orders.where('id').anyOf(chunk.map(d => d.id)).modify({ syncstatus: 1 });
+                    else if (res.status === 401 || res.status === 403) break;
                 }
             }
             if (deleted.length > 0) {
                 for (let d of deleted) {
                     const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${d.id}`, { 
-                        method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": tokenPerangkat }, body: JSON.stringify({ syncstatus: -1, updated_at: new Date().toISOString() })
+                        method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": getTokenUtama() }, body: JSON.stringify({ syncstatus: -1, updated_at: new Date().toISOString() })
                     });
                     if (res.ok) await dbLokal.orders.where("id").equals(d.id).delete();
                 }
@@ -301,7 +305,7 @@ window.DatabaseAPI = {
             if (isOnline) {
                 let body = { updated_at: now }; body[field] = nilaiBersih;
                 const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { 
-                    method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": tokenPerangkat }, body: JSON.stringify(body) 
+                    method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": getTokenUtama() }, body: JSON.stringify(body) 
                 });
                 if (!res.ok) await dbLokal.orders.where("idcustomer").equals(idCustomer).modify({ syncstatus: 0 });
             }
@@ -314,7 +318,7 @@ window.DatabaseAPI = {
         const isOnline = await cekInternetAktif();
         await dbLokal.orders.where("id").equals(idBaris).modify({ syncstatus: -1, updated_at: now });
         if (isOnline) {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${idBaris}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": tokenPerangkat }, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${idBaris}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": getTokenUtama() }, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
             if (res.ok) await dbLokal.orders.where("id").equals(idBaris).delete();
         }
         if (onSuccess) onSuccess();
@@ -325,7 +329,7 @@ window.DatabaseAPI = {
         const isOnline = await cekInternetAktif();
         await dbLokal.orders.where("idcustomer").equals(idCustomer).modify({ syncstatus: -1, updated_at: now });
         if (isOnline) {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": tokenPerangkat }, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": getTokenUtama() }, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
             if (res.ok) await dbLokal.orders.where("idcustomer").equals(idCustomer).delete();
         }
         if (onSuccess) onSuccess("Dihapus");
@@ -340,7 +344,7 @@ window.DatabaseAPI = {
             if (await cekInternetAktif()) {
                 const res = await fetch(`${SUPABASE_URL}/rest/v1/setoran_pusat?on_conflict=id`, {
                     method: "POST",
-                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates", "x-sacha-token": tokenPerangkat },
+                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates", "x-sacha-token": getTokenUtama() },
                     body: JSON.stringify([payload])
                 });
                 if (res.ok) await dbLokal.setoran_pusat.update(id_koleksi, { syncstatus: 1 });
@@ -425,7 +429,7 @@ window.catatLog = async function(action, module, detail) {
                     "apikey": SUPABASE_KEY,
                     "Authorization": `Bearer ${SUPABASE_KEY}`,
                     "Content-Type": "application/json",
-                    "x-sacha-token": tokenPerangkat
+                    "x-sacha-token": getTokenUtama()
                 },
                 body: JSON.stringify([logDataSupabase])
             }).catch(e => console.warn("Kirim log ke server tertunda."));
@@ -448,7 +452,7 @@ async function cekKapasitasSupabase() {
                 "apikey": SUPABASE_KEY,
                 "Authorization": `Bearer ${SUPABASE_KEY}`,
                 "Content-Type": "application/json",
-                "x-sacha-token": tokenPerangkat
+                "x-sacha-token": getTokenUtama()
             }
         });
         
@@ -721,7 +725,10 @@ window.gabungkanStokSachaKeMaster = function(listMasterAsli) {
 
     const hasilGabungan = masterPoBersih.concat(tambahanSacha);
     if (!Array.isArray(listMasterAsli) && typeof masterData !== "undefined" && Array.isArray(masterData)) {
-        masterData.splice(0, masterData.length, ...hasilGabungan);
+        masterData.length = 0;
+        for (let i = 0; i < hasilGabungan.length; i++) {
+            masterData.push(hasilGabungan[i]);
+        }
     }
     return hasilGabungan;
 };
@@ -838,7 +845,6 @@ if (window.DatabaseAPI && !window.DatabaseAPI.__sachaIntegrated) {
         const out = await _origGetAllData.call(this, wrappedSuccess, onFailure);
         await window.muatMasterStokSachaOtomatis(true);
         if (typeof masterData !== "undefined" && Array.isArray(masterData)) {
-            window.gabungkanStokSachaKeMaster();
             if (typeof updateGlobalFilters === "function") updateGlobalFilters();
         }
         return out;

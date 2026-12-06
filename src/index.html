@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=17"></script>
+ <script src="database.js?v=18"></script>
   <script src="initial-sync-popup.js?v=2"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -405,23 +405,28 @@
   <link rel="stylesheet" href="android-slip.css?v=5">
 
   <style id="style-notif-stack-2">
-    /* TUMPUKAN NOTIFIKASI POJOK BAWAH: MAKS 2 LAPIS TERLIHAT, KE-3+ PERSIS DI BELAKANG */
+    /* TUMPUKAN NOTIFIKASI POJOK BAWAH: MAKS 2 LAPIS, TANPA BADGE ANGKA */
     .glass-notif {
-      background: rgba(255, 255, 255, 0.78) !important;
+      background: rgba(255, 255, 255, 0.82) !important;
       backdrop-filter: blur(20px) saturate(180%);
       -webkit-backdrop-filter: blur(20px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.9) !important;
-      box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.18) !important;
+      border: 1px solid rgba(255, 255, 255, 0.92) !important;
+      box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.16) !important;
+    }
+    body.theme-dark .glass-notif {
+      background: rgba(30, 41, 59, 0.92) !important;
+      border-color: rgba(51, 65, 85, 0.9) !important;
+      box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.48) !important;
     }
     #wadah-notif-produksi {
       pointer-events: auto !important;
       overflow: visible !important;
       padding-top: 0 !important;
-      padding-bottom: 10px !important;
+      padding-bottom: 8px !important;
     }
     #wadah-notif-produksi::-webkit-scrollbar { width: 0px; }
 
-    /* Mode ringkas (default): hanya kartu #1 & #2 terlihat, kartu #3 dst persis di belakang kartu #2 */
+    /* Mode ringkas (default): hanya kartu #1 & #2 terlihat, kartu #3+ persis di belakang kartu #2 */
     #wadah-notif-produksi:not(:hover):not(.notif-expanded) {
       display: grid !important;
       grid-template-columns: 1fr !important;
@@ -432,7 +437,7 @@
     #wadah-notif-produksi:not(:hover):not(.notif-expanded) > .notif-item {
       grid-area: 1 / 1 !important;
       margin: 0 !important;
-      transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease, filter 0.28s ease !important;
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, filter 0.25s ease !important;
     }
     #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:first-of-type {
       z-index: 30 !important;
@@ -443,29 +448,29 @@
     }
     #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:nth-of-type(2) {
       z-index: 20 !important;
-      transform: translateY(9px) scale(0.93) !important;
-      opacity: 0.92 !important;
+      transform: translateY(7px) scale(0.93) !important;
+      opacity: 0.9 !important;
       filter: brightness(0.93) !important;
       pointer-events: none !important;
     }
     #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:nth-of-type(n+3) {
       z-index: 10 !important;
-      transform: translateY(9px) scale(0.93) !important;
+      transform: translateY(7px) scale(0.93) !important;
       opacity: 0 !important;
       box-shadow: none !important;
       pointer-events: none !important;
     }
 
-    /* Mode terbuka (hover di laptop atau tap lencana di HP) */
+    /* Mode terbuka (hover di Windows/Laptop atau tap di Android/HP) */
     #wadah-notif-produksi:hover,
     #wadah-notif-produksi.notif-expanded {
       display: flex !important;
       flex-direction: column !important;
       justify-content: flex-start !important;
-      gap: 6px !important;
-      max-height: 55vh !important;
+      gap: 5px !important;
+      max-height: 50vh !important;
       overflow-y: auto !important;
-      padding-top: 24px !important;
+      padding-top: 4px !important;
       padding-bottom: 4px !important;
     }
     #wadah-notif-produksi:hover > .notif-item,
@@ -479,42 +484,78 @@
     }
     .notif-item {
       pointer-events: auto;
-      animation: slideMasukNotif 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-      max-height: 120px;
+      animation: slideMasukNotif 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      max-height: 110px;
       overflow: hidden;
       flex-shrink: 0;
       transform-origin: bottom center;
     }
-    .notif-item .btn-close { opacity: 0; transform: scale(0.8) translateY(-50%); transition: all 0.2s ease; top: 50%; }
-    .notif-item:hover .btn-close { opacity: 1; transform: scale(1) translateY(-50%); }
+    .notif-item .btn-close {
+      opacity: 0;
+      transform: scale(0.8) translateY(-50%);
+      transition: all 0.2s ease;
+      top: 50%;
+    }
+    .notif-item:hover .btn-close,
+    #wadah-notif-produksi.notif-expanded .notif-item .btn-close {
+      opacity: 0.9;
+      transform: scale(1) translateY(-50%);
+    }
     @keyframes slideMasukNotif {
-      0% { opacity: 0; transform: translate(20px, 10px) scale(0.95); }
+      0% { opacity: 0; transform: translate(16px, 8px) scale(0.95); }
       100% { opacity: 1; transform: translate(0, 0) scale(1); }
     }
-    #btn-toggle-stack-notif {
-      position: absolute;
-      top: -10px;
-      right: -4px;
-      z-index: 45;
-      height: 20px;
-      padding: 0 7px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #4f46e5, #2563eb);
-      color: #fff;
-      font-size: 9px;
-      font-weight: 900;
-      letter-spacing: 0.03em;
-      border: 1.5px solid #fff;
-      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35);
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      cursor: pointer;
-    }
-    #wadah-notif-produksi.notif-expanded #btn-toggle-stack-notif {
-      top: 0px;
-      right: 2px;
-      background: #1e293b;
+
+    /* KHUSUS ANDROID / LAYAR HP: PERKECIL NOTIF LEBIH MUNGIL LAGI */
+    @media (max-width: 767px) {
+      #wadah-notif-produksi {
+        width: 106px !important;
+        right: 10px !important;
+        bottom: 22px !important;
+        padding-bottom: 6px !important;
+      }
+      #wadah-notif-produksi:hover,
+      #wadah-notif-produksi.notif-expanded {
+        gap: 4px !important;
+        max-height: 36vh !important;
+      }
+      #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:nth-of-type(2),
+      #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:nth-of-type(n+3) {
+        transform: translateY(5px) scale(0.92) !important;
+      }
+      #wadah-notif-produksi .notif-item {
+        padding: 4px 7px !important;
+        gap: 5px !important;
+        border-radius: 999px !important;
+      }
+      #wadah-notif-produksi .notif-item > div:first-child {
+        width: 5px !important;
+        height: 5px !important;
+      }
+      #wadah-notif-produksi .notif-item > div:nth-child(2) {
+        padding-right: 12px !important;
+        line-height: 1.15 !important;
+      }
+      #wadah-notif-produksi .notif-item span {
+        font-size: 6px !important;
+        line-height: 1.1 !important;
+      }
+      #wadah-notif-produksi .notif-item p,
+      #wadah-notif-produksi .notif-item h4,
+      #wadah-notif-produksi .notif-item div.truncate {
+        font-size: 7.5px !important;
+        line-height: 1.15 !important;
+      }
+      #wadah-notif-produksi .notif-item p:last-child,
+      #wadah-notif-produksi .notif-item div:last-child:not(:first-child) {
+        font-size: 6.5px !important;
+      }
+      #wadah-notif-produksi .notif-item .btn-close {
+        width: 15px !important;
+        height: 15px !important;
+        right: 5px !important;
+        font-size: 7px !important;
+      }
     }
   </style>
 </head>
@@ -5509,7 +5550,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=17
+       // Memanggil API Sentral di database.js?v=18
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];
@@ -14227,59 +14268,35 @@ window.pilihFilterTanggalLog = function(mode) {
 
   <script id="script-notif-stack-2">
     (function () {
-      function segarkanLencanaNotif() {
-        const wadah = document.getElementById("wadah-notif-produksi");
-        if (!wadah) return;
-        const items = wadah.querySelectorAll("div.notif-item");
-        let btn = document.getElementById("btn-toggle-stack-notif");
-        if (items.length <= 1) {
-          if (btn) btn.remove();
-          wadah.classList.remove("notif-expanded");
-          return;
-        }
-        if (!btn) {
-          btn = document.createElement("button");
-          btn.type = "button";
-          btn.id = "btn-toggle-stack-notif";
-          btn.onclick = function (e) {
-            e.stopPropagation();
-            wadah.classList.toggle("notif-expanded");
-            perbaruiTeksBtn(btn, wadah, items.length);
-          };
-          wadah.appendChild(btn);
-        }
-        perbaruiTeksBtn(btn, wadah, items.length);
+      function isMobileTouch() {
+        return window.innerWidth < 768 || (window.matchMedia && window.matchMedia("(hover: none)").matches);
       }
-
-      function perbaruiTeksBtn(btn, wadah, total) {
-        if (!btn) return;
-        if (wadah.classList.contains("notif-expanded")) {
-          btn.innerHTML = '<i class="fa-solid fa-chevron-down text-[8px]"></i> Ringkas';
-        } else {
-          btn.innerHTML = total + ' <i class="fa-solid fa-layer-group text-[8px]"></i>';
-        }
-      }
-
-      document.addEventListener("click", function (e) {
-        const wadah = document.getElementById("wadah-notif-produksi");
-        if (wadah && wadah.classList.contains("notif-expanded") && !wadah.contains(e.target)) {
-          wadah.classList.remove("notif-expanded");
-          segarkanLencanaNotif();
-        }
-      });
 
       document.addEventListener("DOMContentLoaded", function () {
         const wadah = document.getElementById("wadah-notif-produksi");
         if (!wadah) return;
-        let syncing = false;
-        const obs = new MutationObserver(function () {
-          if (syncing) return;
-          syncing = true;
-          segarkanLencanaNotif();
-          setTimeout(function () { syncing = false; }, 0);
+
+        // Pastikan tidak ada badge angka sisa
+        const oldBadge = document.getElementById("btn-toggle-stack-notif");
+        if (oldBadge) oldBadge.remove();
+
+        // Di Android/HP: ketuk pertama pada tumpukan (>1 notif) untuk membuka daftar, ketuk kedua membuka sarimbit
+        wadah.addEventListener("click", function (e) {
+          if (!isMobileTouch()) return;
+          const items = wadah.querySelectorAll("div.notif-item");
+          if (items.length > 1 && !wadah.classList.contains("notif-expanded")) {
+            e.preventDefault();
+            e.stopPropagation();
+            wadah.classList.add("notif-expanded");
+          }
+        }, true);
+
+        // Ketuk di luar tumpukan untuk meringkas kembali
+        document.addEventListener("click", function (e) {
+          if (wadah.classList.contains("notif-expanded") && !wadah.contains(e.target)) {
+            wadah.classList.remove("notif-expanded");
+          }
         });
-        obs.observe(wadah, { childList: true });
-        segarkanLencanaNotif();
       });
     })();
   </script>
