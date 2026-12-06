@@ -1,0 +1,75 @@
+beforeSettings { settings ->
+    settings.pluginManagement {
+        repositories {
+            google()
+            mavenCentral()
+            def portal = gradlePluginPortal()
+            portal.content {
+                excludeGroupByRegex("com\\.android.*")
+                excludeGroupByRegex("androidx\\..*")
+                excludeGroupByRegex("com\\.google.*")
+                excludeGroupByRegex("org\\.jetbrains\\.kotlin.*")
+            }
+            all { repo ->
+                if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+                    def u = repo.url ? repo.url.toString() : ""
+                    if (u.contains("plugins.gradle.org")) {
+                        try {
+                            repo.content {
+                                excludeGroupByRegex("com\\.android.*")
+                                excludeGroupByRegex("androidx\\..*")
+                                excludeGroupByRegex("com\\.google.*")
+                                excludeGroupByRegex("org\\.jetbrains\\.kotlin.*")
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
+            }
+        }
+    }
+}
+
+allprojects {
+    buildscript {
+        repositories {
+            google()
+            mavenCentral()
+            all { repo ->
+                if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+                    def u = repo.url ? repo.url.toString() : ""
+                    if (u.contains("plugins.gradle.org")) {
+                        try {
+                            repo.content {
+                                excludeGroupByRegex("com\\.android.*")
+                                excludeGroupByRegex("androidx\\..*")
+                                excludeGroupByRegex("com\\.google.*")
+                                excludeGroupByRegex("org\\.jetbrains\\.kotlin.*")
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
+            }
+        }
+    }
+    try {
+        repositories {
+            google()
+            mavenCentral()
+            all { repo ->
+                if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+                    def u = repo.url ? repo.url.toString() : ""
+                    if (u.contains("plugins.gradle.org")) {
+                        try {
+                            repo.content {
+                                excludeGroupByRegex("com\\.android.*")
+                                excludeGroupByRegex("androidx\\..*")
+                                excludeGroupByRegex("com\\.google.*")
+                                excludeGroupByRegex("org\\.jetbrains\\.kotlin.*")
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
+            }
+        }
+    } catch (Exception ignored) {}
+}

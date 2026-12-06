@@ -29,6 +29,22 @@ jobs:
           distribution: 'zulu'
           java-version: '17'
 
+      - name: Cache Gradle Android
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-android-v1
+          restore-keys: |
+            ${{ runner.os }}-gradle-android-
+
+      - name: Bypass Rate Limit plugins.gradle.org (Anti-429)
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/fix-429.gradle ~/.gradle/init.d/fix-429.gradle
+
       - name: Set up Android SDK & NDK
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
