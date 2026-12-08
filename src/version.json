@@ -1,7 +1,7 @@
 {
-  "version": "0.1.29-mxevii50-1796744885143",
+  "version": "0.1.29-mxewn1w8-1796746776944",
   "appVersion": "0.1.29",
-  "commit": "mxevii50",
-  "notes": "Pasang tombol Unduh PDF statis di Statistik Master & percepat update cache SW",
-  "builtAt": "2026-12-08T15:48:05.143Z"
+  "commit": "mxewn1w8",
+  "notes": "Hapus sisa blok script rusak di index.html baris 15681",
+  "builtAt": "2026-12-08T16:19:36.944Z"
 }
