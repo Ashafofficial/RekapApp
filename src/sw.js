@@ -1,4 +1,4 @@
-const CACHE_NAME = "sarimbit-pro-v-0.1.29-mxf8op63-1796767009157";
+const CACHE_NAME = "sarimbit-pro-v-0.1.29-mxf96lkf-1796767844294";
 const ASSETS_TO_CACHE = [
   "./",
   "./LOGISTIK.PNG",

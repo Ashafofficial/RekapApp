@@ -1,7 +1,7 @@
 {
-  "version": "0.1.29-mxf8op63-1796767009157",
+  "version": "0.1.29-mxf96lkf-1796767844294",
   "appVersion": "0.1.29",
-  "commit": "mxf8op63",
-  "notes": "Perkuat ota-updater agar pembaruan tidak gagal saat SW timeout",
-  "builtAt": "2026-12-08T21:56:49.157Z"
+  "commit": "mxf96lkf",
+  "notes": "Bypass offline-engine fetch dengan XHR pada ota-updater",
+  "builtAt": "2026-12-08T22:10:44.294Z"
 }
