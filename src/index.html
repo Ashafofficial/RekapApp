@@ -15431,5 +15431,47 @@ window.pilihFilterTanggalLog = function(mode) {
 })();
 </script>
   <script src="ota-updater.js"></script>
+<style id="style-android-slip-center-btns">
+  html.is-apk-android #page-slip .slip-header-actions {
+    justify-content: center !important;
+  }
+  @media (max-width: 767px) {
+    html.is-apk-android #page-slip .slip-header-actions {
+      width: 100% !important;
+      justify-content: center !important;
+    }
+  }
+</style>
+<script id="script-android-slip-center-btns">
+(function () {
+  var ua = navigator.userAgent || '';
+  var isAndroid = /android/i.test(ua);
+  var isApkAndroid = isAndroid && !!(
+    window.__TAURI__ ||
+    window.__TAURI_INTERNALS__ ||
+    /;\s*wv\)/i.test(ua)
+  );
+  if (!isApkAndroid) return;
+
+  document.documentElement.classList.add('is-apk-android');
+
+  function tandaiWadahTombolSlip() {
+    var pageSlip = document.getElementById('page-slip');
+    if (!pageSlip) return;
+    var btn = pageSlip.querySelector(
+      'button[onclick*="bukaModalStatistik"], button[onclick*="arsipPerSarimbit"], button[onclick*="modalFilterLanjutan"]'
+    );
+    if (btn && btn.parentElement) {
+      btn.parentElement.classList.add('slip-header-actions');
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', tandaiWadahTombolSlip);
+  } else {
+    tandaiWadahTombolSlip();
+  }
+})();
+</script>
 </body>
 </html>
