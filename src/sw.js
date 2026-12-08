@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sarimbit-pro-v-0.1.28-mxekodvc-1796726683727';
+const CACHE_NAME = "sarimbit-pro-v-0.1.29-mxevii50-1796744885143";
 const ASSETS_TO_CACHE = [
   "./",
   "./LOGISTIK.PNG",
@@ -27,6 +27,7 @@ const ASSETS_TO_CACHE = [
   "./offline-engine.js",
   "./onboarding-tour.js",
   "./ota-updater.js",
+  "./pdf-stat-master.js",
   "./pembukuan.html",
   "./perf-fix.js",
   "./simulasidatabse.html",
@@ -70,14 +71,25 @@ const ASSETS_TO_CACHE = [
   "./widget-kpi.html"
 ];
 
-self.addEventListener('install', (event) => {
+function isStaticVendorOrMedia(relPath) {
+  return /(^.?/vendor/|.(png|jpe?g|webp|svg|ico|woff2?|ttf|eot)$)/i.test(relPath);
+}
+
+self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       await Promise.allSettled(
         ASSETS_TO_CACHE.map(async (relPath) => {
           try {
             const url = new URL(relPath, self.location.href).href;
-            const res = await fetch(url, { cache: 'reload' });
+            if (isStaticVendorOrMedia(relPath)) {
+              const existing = await caches.match(url);
+              if (existing) {
+                await cache.put(url, existing.clone());
+                return;
+              }
+            }
+            const res = await fetch(url, { cache: "reload" });
             if (res && res.ok) await cache.put(url, res);
           } catch (e) {}
         })
@@ -86,13 +98,13 @@ self.addEventListener('install', (event) => {
   );
 });
 
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
   }
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.map((k) => (k !== CACHE_NAME ? caches.delete(k) : null))))
@@ -100,16 +112,47 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-self.addEventListener('fetch', (event) => {
+async function fetchWithTimeout(req, ms) {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(req, { cache: "no-cache", signal: ctrl.signal });
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
+  if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Biarkan API eksternal (Supabase, pengecekan sinyal, dll.) langsung ke jaringan
   if (url.origin !== self.location.origin) return;
-  // version.json wajib selalu cek langsung ke server (tidak pernah di-cache)
-  if (url.pathname.endsWith('/version.json') || url.pathname === '/version.json') {
-    event.respondWith(fetch(req, { cache: 'no-store' }));
+  if (url.pathname.endsWith("/version.json") || url.pathname === "/version.json") {
+    event.respondWith(fetch(req, { cache: "no-store" }));
+    return;
+  }
+
+  const isCoreAppFile = req.mode === "navigate" || (/.(html|js|css)$/i.test(url.pathname) && !url.pathname.includes("/vendor/"));
+  if (isCoreAppFile) {
+    event.respondWith(
+      fetchWithTimeout(req, 4500)
+        .then((netRes) => {
+          if (netRes && netRes.ok) {
+            const clone = netRes.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+          }
+          return netRes;
+        })
+        .catch(async () => {
+          const cached = (await caches.match(req, { ignoreSearch: false })) || (await caches.match(req, { ignoreSearch: true }));
+          if (cached) return cached;
+          if (req.mode === "navigate") {
+            return caches.match(new URL("./index.html", self.location.href).href);
+          }
+          throw new Error("Offline");
+        })
+    );
     return;
   }
 
@@ -118,20 +161,12 @@ self.addEventListener('fetch', (event) => {
       if (cached) return cached;
       const cachedNoQuery = await caches.match(req, { ignoreSearch: true });
       if (cachedNoQuery) return cachedNoQuery;
-
-      try {
-        const netRes = await fetch(req);
-        if (netRes && netRes.ok) {
-          const clone = netRes.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
-        }
-        return netRes;
-      } catch (err) {
-        if (req.mode === 'navigate') {
-          return caches.match(new URL('./index.html', self.location.href).href);
-        }
-        throw err;
+      const netRes = await fetch(req);
+      if (netRes && netRes.ok) {
+        const clone = netRes.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
       }
+      return netRes;
     })
   );
 });
