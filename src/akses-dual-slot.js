@@ -55,6 +55,18 @@
         return "other";
     }
 
+    /* MACBOOK_BYPASS_START */
+    function isMacBookMasterBypass() {
+        try {
+            if (localStorage.getItem("sarimbit_macbook_bypass") === "0") return false;
+            if (localStorage.getItem("sarimbit_macbook_bypass") === "1") return true;
+        } catch (e) {}
+        const ua = (navigator.userAgent || "").toLowerCase();
+        const isMobileOrTablet = /android|iphone|ipad|ipod/.test(ua) || (typeof navigator.maxTouchPoints === "number" && navigator.maxTouchPoints > 1);
+        return !isMobileOrTablet && (ua.includes("macintosh") || ua.includes("mac os"));
+    }
+    /* MACBOOK_BYPASS_END */
+
     function parseSlots(row) {
         const s = { win: null, and: null };
         if (!row || !row.device_uid) return s;
@@ -103,12 +115,118 @@
         }, extra || {});
     }
 
+    
+    /* SILVI_KELOLA_HELPER_START */
+    function isAdminSilvi() {
+        const elN = document.getElementById("pengaturan-nama-akses");
+        const elD = document.getElementById("pengaturan-detail-akses");
+        const elB = document.getElementById("pengaturan-badge-status");
+        const domNama = elN ? String(elN.textContent || "").trim() : "";
+        const domDet = elD ? String(elD.textContent || "").trim() : "";
+        const domBadge = elB ? String(elB.textContent || "").trim() : "";
+
+        // 1. Cek prioritas dari status aktif yang tampil di UI (kebal dari cache/cold-start)
+        const domOwner = /\bowner\b/i.test(domBadge) || /hmr01rahman/i.test(domNama + " " + domDet);
+        if (domOwner) return false;
+        const domBacaSaja = /baca\s*saja/i.test(domBadge) || (/mode\s*baca\s*saja|tamu/i.test(domNama) && !/hmrsilvi/i.test(domNama));
+        if (!domBacaSaja && (/\bhmrsilvi\b/i.test(domNama + " " + domDet) || /(?:^|[^a-z])silvi(?:$|[^a-z])/i.test(domNama))) {
+            return true;
+        }
+
+        // 2. Cadangan dari window.aksesAktif & localStorage
+        let kode = "";
+        let nama = "";
+        let role = "";
+        if (window.aksesAktif && typeof window.aksesAktif === "object") {
+            kode = String(window.aksesAktif.kode_akses || "").trim();
+            nama = String(window.aksesAktif.nama || "").trim();
+            role = String(window.aksesAktif.role || "").trim().toLowerCase();
+        }
+        try {
+            if (!kode) kode = String(localStorage.getItem("sarimbit_akses_kode") || "").trim();
+            const c = JSON.parse(localStorage.getItem("sarimbit_akses_cache") || "null");
+            if (c && typeof c === "object") {
+                if (!kode) kode = String(c.kode_akses || "").trim();
+                if (!nama) nama = String(c.nama || "").trim();
+                if (!role || role === "readonly") role = String(c.role || "").trim().toLowerCase();
+            }
+        } catch (e) {}
+
+        if (role === "owner" || /^hmr01rahman$/i.test(kode)) return false;
+        return /^hmrsilvi$/i.test(kode) || /hmr[0-9_-]*silvi/i.test(kode) || /(?:^|[^a-z])silvi(?:$|[^a-z])/i.test(nama);
+    }
+
+    function bolehDikelolaSilvi(u) {
+        if (!u) return false;
+        if (String(u.role || "").trim().toLowerCase() === "owner") return false;
+        const nama = String(u.nama || "").trim();
+        const kode = String(u.kode_akses || "").trim();
+        return /(?:^|[^a-z])(iman|zidan|silvi)(?:$|[^a-z])/i.test(nama) || /hmr[0-9_-]*(iman|zidan|silvi)/i.test(kode);
+    }
+
+    function bolehKodeDikelolaSilvi(kodeStr, namaStr) {
+        const k = String(kodeStr || "").trim();
+        const n = String(namaStr || "").trim();
+        return /hmr[0-9_-]*(iman|zidan|silvi)/i.test(k) || /(?:^|[^a-z])(iman|zidan|silvi)(?:$|[^a-z])/i.test(n);
+    }
+
+    function sinkronNavKelolaSilvi() {
+        const isSilvi = isAdminSilvi();
+        const nav = document.getElementById("nav-kelolaakses");
+        const panelSesi = document.getElementById("panel-riwayat-masuk-keluar-akses");
+        const panelPertama = document.getElementById("panel-pertama-masuk-akses");
+        const btnTambah = document.querySelector('#page-kelolaakses button[onclick*="bukaModalTambahAkses"]');
+        const subDesc = document.querySelector("#page-kelolaakses p");
+
+        if (isSilvi) {
+            if (nav) {
+                nav.classList.remove("hidden");
+                nav.style.setProperty("display", "flex", "important");
+                nav.style.setProperty("visibility", "visible", "important");
+                nav.style.setProperty("opacity", "1", "important");
+            }
+            if (panelSesi) {
+                panelSesi.classList.add("hidden");
+                panelSesi.style.setProperty("display", "none", "important");
+            }
+            if (panelPertama) {
+                panelPertama.classList.add("hidden");
+                panelPertama.style.setProperty("display", "none", "important");
+            }
+            if (btnTambah) {
+                btnTambah.classList.add("hidden");
+                btnTambah.style.setProperty("display", "none", "important");
+            }
+            if (subDesc && !subDesc.dataset.origDesc) subDesc.dataset.origDesc = subDesc.textContent;
+            if (subDesc) subDesc.textContent = "Kelola izin menu & perangkat terbatas khusus ID Iman, Zidan, dan Silvi.";
+        } else {
+            if (panelSesi) {
+                panelSesi.classList.remove("hidden");
+                panelSesi.style.removeProperty("display");
+            }
+            if (panelPertama) {
+                panelPertama.classList.remove("hidden");
+                panelPertama.style.removeProperty("display");
+            }
+            if (btnTambah) {
+                btnTambah.classList.remove("hidden");
+                btnTambah.style.removeProperty("display");
+            }
+            if (subDesc && subDesc.dataset.origDesc) subDesc.textContent = subDesc.dataset.origDesc;
+        }
+    }
+
+    window.adalahAdminSilvi = isAdminSilvi;
+    window.sinkronNavKelolaSilvi = sinkronNavKelolaSilvi;
+    /* SILVI_KELOLA_HELPER_END */
+
     function simpanSesi(profil) {
         window.aksesAktif = profil;
         localStorage.setItem("sarimbit_akses_cache", JSON.stringify(profil));
         localStorage.setItem("sarimbit_akses_kode", profil.kode_akses || "");
         localStorage.setItem("sarimbit_device_id", (profil.nama || "TAMU (BACA SAJA)").toUpperCase());
         if (typeof window.terapkanHakAksesKeUI === "function") window.terapkanHakAksesKeUI();
+        /* SILVI_SYNC_IN_SIMPANSESI */ sinkronNavKelolaSilvi(); setTimeout(sinkronNavKelolaSilvi, 150); setTimeout(sinkronNavKelolaSilvi, 500);
     }
 
     function buatSaklarHTML(attrs, checked, disabled, warnaAktif) {
@@ -180,7 +298,9 @@
             const isOwner = String(row.role || "").trim().toLowerCase() === "owner";
             const now = new Date().toISOString();
 
-            if (!isOwner) {
+            const isMacBypass = isMacBookMasterBypass();
+
+            if (!isOwner && !isMacBypass) {
                 const sk = getSlotKey();
                 if (sk === "other") {
                     simpanSesi(BACA_SAJA);
@@ -222,7 +342,7 @@
                         body: JSON.stringify({ device_uid: ser.device_uid, device_info: ser.device_info, first_login_at: row.first_login_at || now, last_seen: now })
                     }).catch(function () {});
                 }
-            } else {
+            } else if (isOwner) {
                 fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
                     method: "PATCH",
                     headers: hdr(),
@@ -247,7 +367,7 @@
     };
 
     window.renderKelolaAkses = async function (tampilNotif) {
-        if (!window.cekIzinMenu("kelolaakses")) return;
+        if (!window.cekIzinMenu("kelolaakses") && !isAdminSilvi()) return;
         const wadah = document.getElementById("wadah-list-kelola-akses");
         if (!wadah) return;
         if (!navigator.onLine) { wadah.innerHTML = '<div class="py-12 text-center text-rose-500 font-bold text-xs">Anda sedang offline. Sambungkan internet untuk mengelola akses tim.</div>'; return; }
@@ -257,7 +377,9 @@
         try {
             const res = await fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?select=*&order=role.asc,nama.asc", { headers: hdr() });
             if (!res.ok) throw new Error("Gagal");
-            const list = await res.json();
+            let list = await res.json();
+            const modeTerbatasSilvi = isAdminSilvi();
+            if (modeTerbatasSilvi) list = list.filter(bolehDikelolaSilvi);
             list.sort(function (a, b) {
                 if (a.role === "owner" && b.role !== "owner") return -1;
                 if (b.role === "owner" && a.role !== "owner") return 1;
@@ -312,7 +434,7 @@
 
                 const btnLepasWin = (!isOwn && s.win) ? '<button type="button" onclick="lepasPerangkatAkses(\'' + kodeEnc + '\', \'' + namaJs + '\', \'win\')" class="h-8 px-3 rounded-full bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200 text-[10px] font-black transition-all flex items-center gap-1"><i class="fa-solid fa-link-slash"></i> Lepas Windows</button>' : "";
                 const btnLepasAnd = (!isOwn && s.and) ? '<button type="button" onclick="lepasPerangkatAkses(\'' + kodeEnc + '\', \'' + namaJs + '\', \'and\')" class="h-8 px-3 rounded-full bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-200 text-[10px] font-black transition-all flex items-center gap-1"><i class="fa-solid fa-link-slash"></i> Lepas Android</button>' : "";
-                const swAktif = !isOwn ? '<div class="inline-flex items-center gap-2 bg-slate-50 px-3 h-8 rounded-full border border-slate-200"><span class="text-[9.5px] font-black text-slate-500 uppercase">Status</span>' + buatSaklarHTML('data-aktif="1" onchange="if(this.closest(\'label\')){var sp=this.closest(\'label\').querySelector(\'[data-sw-lbl]\');if(sp){sp.textContent=this.checked?\'ON\':\'OFF\';sp.className=\'text-[9.5px] font-black uppercase w-6 text-left \'+(this.checked?\'text-emerald-600\':\'text-slate-400\');}}"', u.aktif !== false, false, "emerald") + '</div><button type="button" onclick="hapusIDAkses(\'' + kodeEnc + '\', \'' + namaJs + '\')" title="Hapus ID" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-200 flex items-center justify-center text-xs"><i class="fa-solid fa-trash-can"></i></button>' : "";
+                const swAktif = !isOwn ? '<div class="inline-flex items-center gap-2 bg-slate-50 px-3 h-8 rounded-full border border-slate-200"><span class="text-[9.5px] font-black text-slate-500 uppercase">Status</span>' + buatSaklarHTML('data-aktif="1" onchange="if(this.closest(\'label\')){var sp=this.closest(\'label\').querySelector(\'[data-sw-lbl]\');if(sp){sp.textContent=this.checked?\'ON\':\'OFF\';sp.className=\'text-[9.5px] font-black uppercase w-6 text-left \'+(this.checked?\'text-emerald-600\':\'text-slate-400\');}}"', u.aktif !== false, false, "emerald") + '</div>' + (modeTerbatasSilvi ? "" : '<button type="button" onclick="hapusIDAkses(\'' + kodeEnc + '\', \'' + namaJs + '\')" title="Hapus ID" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-200 flex items-center justify-center text-xs"><i class="fa-solid fa-trash-can"></i></button>') + '' : "";
 
                 const rowsHTML = MENU_ROWS.map(function (m) {
                     const menuOn = isOwn || mObj[m.key] === true || m.locked === true;
@@ -330,7 +452,8 @@
                         }).join("") + "</div>";
                     }
 
-                    return '<tr class="hover:bg-slate-50/70 transition-colors">' +
+                    const hideDashSilvi = modeTerbatasSilvi && m.key === "dashboard";
+                    return '<tr class="hover:bg-slate-50/70 transition-colors' + (hideDashSilvi ? ' hidden' : '') + '"' + (hideDashSilvi ? ' style="display:none !important" data-silvi-hidden-row="1"' : '') + '>' +
                         '<td class="px-3.5 py-2.5 align-top whitespace-nowrap"><div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center text-[10px] shrink-0"><i class="fa-solid ' + m.icon + '"></i></span><span class="font-bold text-slate-800 text-xs">' + m.label + "</span></div></td>" +
                         '<td class="px-3 py-2.5 align-top text-center whitespace-nowrap border-l border-slate-100">' + swMenu + "</td>" +
                         '<td class="px-3.5 py-2.5 align-top border-l border-slate-100">' + rincianHTML + "</td>" +
@@ -367,6 +490,7 @@
                 return '<div id="card-akses-' + idSafe + '" class="bg-white/85 backdrop-blur-md p-4 md:p-5 rounded-[1.8rem] border border-white shadow-[0_6px_24px_rgba(0,0,0,0.04)] space-y-4"><div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3.5"><div class="flex items-start gap-3 min-w-0"><div class="w-10 h-10 rounded-full ' + (isOwn ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600") + ' flex items-center justify-center font-black text-sm shrink-0">' + escapeHTML((u.nama || "?").charAt(0).toUpperCase()) + '</div><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="font-black text-sm md:text-base text-slate-800">' + escapeHTML(u.nama) + '</span><span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200 tracking-wider">' + escapeHTML(u.kode_akses) + "</span>" + (isOwn ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-800 uppercase">Owner</span>' : "") + '</div><div class="flex items-center gap-1.5 flex-wrap mt-1.5"><span class="text-[11px] font-semibold text-slate-500 mr-1">' + escapeHTML(u.jabatan || "-") + "</span>" + stDev + '</div></div></div><div class="flex items-center gap-1.5 flex-wrap">' + btnLepasWin + btnLepasAnd + swAktif + "</div></div>" + bodyCard + "</div>";
             }).join("");
 
+            /* SILVI_SYNC_AFTER_RENDER */ sinkronNavKelolaSilvi();
             if (tampilNotif && typeof showToast === "function") showToast("Daftar akses tersinkronisasi.");
         } catch (err) {
             wadah.innerHTML = '<div class="py-12 text-center text-rose-500 font-bold text-xs">Gagal memuat tabel akses_perangkat.</div>';
@@ -374,8 +498,9 @@
     };
 
     window.lepasPerangkatAkses = async function (kodeEnc, nama, targetSlot) {
-        if (!window.cekIzinMenu("kelolaakses")) return;
+        if (!window.cekIzinMenu("kelolaakses") && !isAdminSilvi()) return;
         const kode = decodeURIComponent(kodeEnc);
+        /* SILVI_GUARD_LEPAS */ if (isAdminSilvi() && !bolehKodeDikelolaSilvi(kode, nama)) { if (typeof showToast === "function") showToast("⚠️ Akses Anda terbatas hanya untuk ID Iman, Zidan, dan Silvi."); return; }
         const slot = targetSlot || "all";
         const lbl = slot === "win" ? "Windows" : (slot === "and" ? "Android" : "semua perangkat");
         if (!confirm("Lepas ikatan slot " + lbl + " untuk " + nama + " (" + kode + ")?")) return;
@@ -404,8 +529,9 @@
     };
 
     window.simpanIzinKaryawan = async function (kodeEnc, idSafe) {
-        if (!window.cekIzinMenu("kelolaakses")) return;
+        if (!window.cekIzinMenu("kelolaakses") && !isAdminSilvi()) return;
         const kode = decodeURIComponent(kodeEnc);
+        /* SILVI_GUARD_SIMPAN */ if (isAdminSilvi() && !bolehKodeDikelolaSilvi(kode, "")) { if (typeof showToast === "function") showToast("⚠️ Akses Anda terbatas hanya untuk ID Iman, Zidan, dan Silvi."); return; }
         const card = document.getElementById("card-akses-" + idSafe);
         if (!card) return;
 
@@ -644,7 +770,7 @@
                 }
                 origSimpanSesi(profil);
 
-                if (kode && profil && profil.aktif !== false && profil.role !== "readonly" && navigator.onLine && typeof SUPABASE_URL !== "undefined") {
+                if (kode && profil && profil.aktif !== false && profil.role !== "readonly" && !(isMacBookMasterBypass() && String(profil.role || "").trim().toLowerCase() !== "owner") && navigator.onLine && typeof SUPABASE_URL !== "undefined") {
                     const nowIso = new Date().toISOString();
                     fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
                         method: "PATCH",
@@ -666,6 +792,7 @@
             if (exitLogged) return;
             const kode = (window.aksesAktif && window.aksesAktif.kode_akses) || sessionStorage.getItem(SESSION_CODE_KEY) || "";
             if (!kode) return;
+            /* MACBOOK_SKIP_EXIT */ if (isMacBookMasterBypass() && (!window.aksesAktif || String(window.aksesAktif.role || "").trim().toLowerCase() !== "owner")) return;
 
             exitLogged = true;
             const nowIso = new Date().toISOString();
@@ -755,4 +882,129 @@
         });
     })();
     /* SESI_NONPERMANEN_END */
+
+    /* SILVI_KELOLA_HOOK_START */
+    (function () {
+        let navObserver = null;
+
+        function bukaTabKelolaAksesUntukSilvi() {
+            const pageEl = document.getElementById("page-kelolaakses");
+            const navBtn = document.getElementById("nav-kelolaakses");
+            if (!pageEl) return;
+
+            document.querySelectorAll(".page").forEach(function (p) { p.classList.remove("active"); });
+            document.querySelectorAll(".nav-btn").forEach(function (b) { b.classList.remove("active-link"); });
+
+            pageEl.classList.remove("hidden");
+            pageEl.style.display = "";
+            pageEl.classList.add("active");
+            if (navBtn) {
+                navBtn.classList.remove("hidden");
+                navBtn.style.display = "flex";
+                navBtn.classList.add("active-link");
+            }
+
+            // Tutup sidebar mobile jika sedang terbuka
+            const aside = document.getElementById("main-sidebar");
+            const overlay = document.getElementById("sidebar-overlay");
+            if (aside && window.innerWidth < 768 && !aside.classList.contains("-translate-x-full")) {
+                aside.classList.add("-translate-x-full");
+                if (overlay) overlay.classList.add("hidden");
+            }
+
+            const mainEl = document.querySelector("main");
+            if (mainEl) mainEl.scrollTop = 0;
+
+            sinkronNavKelolaSilvi();
+            if (typeof window.renderKelolaAkses === "function") {
+                window.renderKelolaAkses(false);
+            }
+        }
+
+        function pasangSemuaHookSilvi() {
+            // A. MutationObserver pada #nav-kelolaakses: kebal dari script mana pun yang menyembunyikannya lagi
+            const nav = document.getElementById("nav-kelolaakses");
+            if (nav && !navObserver) {
+                navObserver = new MutationObserver(function () {
+                    if (isAdminSilvi() && (nav.classList.contains("hidden") || nav.style.display === "none")) {
+                        sinkronNavKelolaSilvi();
+                    }
+                });
+                navObserver.observe(nav, { attributes: true, attributeFilter: ["class", "style"] });
+            }
+
+            // B. Izinkan cekIzinMenu('kelolaakses') untuk Silvi
+            if (typeof window.cekIzinMenu === "function" && !window.cekIzinMenu.__silviAllowV3) {
+                const origCek = window.cekIzinMenu;
+                window.cekIzinMenu = function (menuKey) {
+                    if (String(menuKey || "").toLowerCase() === "kelolaakses" && isAdminSilvi()) return true;
+                    return origCek.apply(this, arguments);
+                };
+                window.cekIzinMenu.__silviAllowV3 = true;
+            }
+
+            // C. Paksa sinkron setiap terapkanHakAksesKeUI dipanggil
+            if (typeof window.terapkanHakAksesKeUI === "function" && !window.terapkanHakAksesKeUI.__silviAllowV3) {
+                const origTerapkan = window.terapkanHakAksesKeUI;
+                window.terapkanHakAksesKeUI = function () {
+                    const res = origTerapkan.apply(this, arguments);
+                    sinkronNavKelolaSilvi();
+                    return res;
+                };
+                window.terapkanHakAksesKeUI.__silviAllowV3 = true;
+            }
+
+            // D. Pastikan klik tombol Kelola Akses langsung membuka halaman tanpa ditolak
+            if (typeof window.switchTab === "function" && !window.switchTab.__silviAllowV3) {
+                const origSwitch = window.switchTab;
+                window.switchTab = function (t) {
+                    if (String(t || "").toLowerCase() === "kelolaakses" && isAdminSilvi()) {
+                        bukaTabKelolaAksesUntukSilvi();
+                        return;
+                    }
+                    const res = origSwitch.apply(this, arguments);
+                    sinkronNavKelolaSilvi();
+                    return res;
+                };
+                window.switchTab.__silviAllowV3 = true;
+            }
+
+            // E. Cegah pemuatan tabel riwayat masuk/keluar saat Silvi aktif
+            if (typeof window.muatRiwayatMasukKeluarAkses === "function" && !window.muatRiwayatMasukKeluarAkses.__silviAllowV3) {
+                const origMuat = window.muatRiwayatMasukKeluarAkses;
+                window.muatRiwayatMasukKeluarAkses = function () {
+                    sinkronNavKelolaSilvi();
+                    if (isAdminSilvi()) return Promise.resolve();
+                    return origMuat.apply(this, arguments);
+                };
+                window.muatRiwayatMasukKeluarAkses.__silviAllowV3 = true;
+            }
+
+            // F. Blokir modal Tambah ID baru untuk Silvi
+            if (typeof window.bukaModalTambahAkses === "function" && !window.bukaModalTambahAkses.__silviAllowV3) {
+                const origTambah = window.bukaModalTambahAkses;
+                window.bukaModalTambahAkses = function () {
+                    if (isAdminSilvi()) {
+                        if (typeof showToast === "function") showToast("⚠️ Akses Anda terbatas hanya untuk ID Iman, Zidan, dan Silvi.");
+                        return;
+                    }
+                    return origTambah.apply(this, arguments);
+                };
+                window.bukaModalTambahAkses.__silviAllowV3 = true;
+            }
+
+            sinkronNavKelolaSilvi();
+        }
+
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", pasangSemuaHookSilvi);
+        } else {
+            pasangSemuaHookSilvi();
+        }
+        window.addEventListener("load", pasangSemuaHookSilvi);
+        setTimeout(pasangSemuaHookSilvi, 400);
+        setTimeout(pasangSemuaHookSilvi, 1200);
+    })();
+    /* SILVI_KELOLA_HOOK_END */
+
 })();
