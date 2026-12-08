@@ -15473,5 +15473,344 @@ window.pilihFilterTanggalLog = function(mode) {
   }
 })();
 </script>
+<script id="script-pdf-statistik-master">
+(function () {
+  function ambilInfoFilterStatMaster() {
+    var mode = window.filterStatMasterAktif || 'semua';
+    if (mode === 'lewat') {
+      return {
+        mode: 'lewat',
+        labelPendek: 'Lewat Ready',
+        judulPdf: 'DAFTAR SARIMBIT SUDAH LEWAT READY',
+        subLabel: 'Sudah Lewat Ready (Tanggal ready sudah terlewat)',
+        slug: 'Lewat_Ready',
+        warnaRgb: [225, 29, 72],
+        btnClass: 'bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white shadow-md shadow-rose-500/25'
+      };
+    }
+    if (mode === 'aktif') {
+      return {
+        mode: 'aktif',
+        labelPendek: 'Masih Digunakan',
+        judulPdf: 'DAFTAR SARIMBIT MASIH DIGUNAKAN',
+        subLabel: 'Masih Digunakan (Belum melewati tanggal ready)',
+        slug: 'Masih_Digunakan',
+        warnaRgb: [5, 150, 105],
+        btnClass: 'bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600 text-white shadow-md shadow-emerald-500/25'
+      };
+    }
+    return {
+      mode: 'semua',
+      labelPendek: 'Semua',
+      judulPdf: 'DA SEMUA SARIMBIT MASTER BARANG',
+      subLabel: 'Semua Koleksi Sarimbit (Masih Digunakan & Lewat Ready)',
+      slug: 'Semua',
+      warnaRgb: [30, 41, 59],
+      btnClass: 'bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-white shadow-md shadow-slate-900/25'
+    };
+  }
+
+  function ambilDataStatMasterTerfilter() {
+    var mode = window.filterStatMasterAktif || 'semua';
+    var inp = document.getElementById('cari-stat-mst-sarimbit');
+    var q = inp ? String(inp.value || '').trim().toLowerCase() : '';
+    var src = Array.isArray(window.dataStatistikMasterList) ? window.dataStatistikMasterList : [];
+
+    if (src.length > 0) {
+      return src.filter(function (item) {
+        if (mode === 'aktif' && item.isLewatReady) return false;
+        if (mode === 'lewat' && !item.isLewatReady) return false;
+        if (q) {
+          var srm = String(item.sarimbit || '').toLowerCase();
+          var brd = String(item.brandLabel || item.brand || '').toLowerCase();
+          if (srm.indexOf(q) === -1 && brd.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+    }
+
+    // Cadangan: baca langsung baris yang tampil di tabel
+    var rows = [];
+    var tbody = document.getElementById('tbody-stat-master-sarimbit');
+    if (tbody) {
+      Array.from(tbody.querySelectorAll('tr')).forEach(function (tr) {
+        var tds = tr.querySelectorAll('td');
+        if (tds.length < 5) return;
+        var divs = tds[1].querySelectorAll('div');
+        var srm = divs[0] ? divs[0].textContent.trim() : tds[1].textContent.trim();
+        var brd = divs[1] ? divs[1].textContent.trim() : '-';
+        var jml = Number(String(tds[2].textContent || '0').replace(/[^\d]/g, '')) || 0;
+        var tgl = tds[3].textContent.trim() || '-';
+        var stTxt = tds[4].textContent.trim();
+        rows.push({
+          sarimbit: srm,
+          brandLabel: brd,
+          jumlahBarang: jml,
+          tglReadyTampil: tgl,
+          isLewatReady: /lewat/i.test(stTxt)
+        });
+      });
+    }
+    return rows;
+  }
+
+  function pastikanTombolPdfStatMaster() {
+    var modal = document.getElementById('modalStatistikMaster');
+    if (!modal) return null;
+
+    var btn = document.getElementById('btn-unduh-pdf-stat-master');
+    if (btn) return btn;
+
+    var inputCari = document.getElementById('cari-stat-mst-sarimbit');
+    if (!inputCari || !inputCari.parentElement) return null;
+
+    var cariWrap = inputCari.parentElement;
+    var toolbar = cariWrap.parentElement;
+    if (!toolbar) return null;
+
+    var actionGroup = document.createElement('div');
+    actionGroup.id = 'group-cari-pdf-stat-master';
+    actionGroup.className = 'flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto';
+
+    toolbar.insertBefore(actionGroup, cariWrap);
+    cariWrap.classList.remove('sm:w-52');
+    cariWrap.classList.add('sm:w-44');
+    actionGroup.appendChild(cariWrap);
+
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'btn-unduh-pdf-stat-master';
+    btn.onclick = function () { window.unduhPdfStatistikMaster(); };
+    btn.innerHTML = '<i class="fa-solid fa-file-pdf text-xs"></i> <span id="lbl-btn-pdf-stat-master">Unduh PDF</span>';
+    actionGroup.appendChild(btn);
+
+    return btn;
+  }
+
+  function sinkronTombolPdfStatMaster() {
+    var btn = pastikanTombolPdfStatMaster();
+    if (!btn) return;
+
+    var info = ambilInfoFilterStatMaster();
+    var daftar = ambilDataStatMasterTerfilter();
+    var jml = daftar.length;
+
+    btn.className = 'h-8 px-3.5 rounded-full text-[10.5px] font-black transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ' + info.btnClass;
+    var lbl = document.getElementById('lbl-btn-pdf-stat-master');
+    if (lbl) {
+      lbl.textContent = 'Unduh PDF • ' + info.labelPendek + ' (' + jml + ')';
+    }
+  }
+
+  window.unduhPdfStatistikMaster = async function () {
+    if (typeof window.cekIzinAksi === 'function' && !window.cekIzinAksi('unduh')) {
+      if (typeof showToast === 'function') showToast('⚠️ Anda tidak memiliki izin Unduh & Cetak PDF.');
+      return;
+    }
+
+    var jspdfLib = window.jspdf;
+    if (!jspdfLib || !jspdfLib.jsPDF) {
+      if (typeof showToast === 'function') showToast('⚠️ Library PDF (jsPDF) belum siap.');
+      return;
+    }
+
+    var list = ambilDataStatMasterTerfilter();
+    if (!list.length) {
+      if (typeof showToast === 'function') showToast('⚠️ Tidak ada daftar sarimbit pada filter ini untuk diunduh.');
+      return;
+    }
+
+    var info = ambilInfoFilterStatMaster();
+    var inp = document.getElementById('cari-stat-mst-sarimbit');
+    var q = inp ? String(inp.value || '').trim() : '';
+
+    var totalBarang = 0;
+    var bran();
+    list.forEach(function (item) {
+      totalBarang += Number(item.jumlahBarang) || 0;
+      var b = String(item.brandLabel || item.brand || '').trim().toLowerCase();
+      if (b && b !== '-') brandSet.add(b);
+    });
+
+    try {
+      var jsPDF = jspdfLib.jsPDF;
+      var doc = new jsPDF('p', 'mm', 'a4');
+      var pageW = doc.internal.pageSize.getWidth();
+      var pageH = doc.internal.pageSize.getHeight();
+      var now = new Date();
+      var tglCetak = now.toLocaleString('id-ID', {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+
+      // Aksen garis atas sesuai warna filter aktif
+      doc.setFillColor(info.warnaRgb[0], info.warnaRgb[1], info.warnaRgb[2]);
+      doc.rect(0, 0, pageW, 4, 'F');
+
+      // Judul & Subjudul
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text(info.judulPdf, 14, 15);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(71, 85, 105);
+      doc.text('Filter Aktif: ' + info.subLabel + (q ? '  |  Pencarian: "' + q + '"' : ''), 14, 21);
+      doc.text('Dicetak pada: ' + tglCetak, 14, 26);
+
+      // Kotak ringkasan data yang terunduh
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(14, 29.5, pageW - 28, 10, 2, 2, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 41, 59);
+      var ringkasan = 'Sarimbit: ' + list.length.toLocaleString('id-ID') + ' Koleksi    •    Brand / Pusat: ' + brandSet.size.toLocaleString('id-ID') + ' Brand    •    Total Barang: ' + totalBarang.toLocaleString('id-ID') + ' Item';
+      doc.text(ringkasan, 18, 35.8);
+
+      var bodyRows = list.map(function (item, idx) {
+        return [
+          String(idx + 1),
+          String(item.sarimbit || '-'),
+          String(item.brandLabel || item.brand || '-'),
+          (Number(item.jumlahBarang) || 0).toLocaleString('id-ID'),
+          String(item.tglReadyTampil || '-'),
+          item.isLewatReady ? 'Lewat Ready' : 'Masih Digunakan'
+        ];
+      });
+
+      doc.autoTable({
+        head: [['No', 'Nama Sarimbit', 'Brand / Pusat', 'Barang', 'Tgl Ready', 'Status']],
+        body: bodyRows,
+        startY: 43,
+        theme: 'grid',
+        margin: { left: 14, right: 14, bottom: 16 },
+        headStyles: {
+          fillColor: info.warnaRgb,
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          fontSize: 8.5,
+          halign: 'center'
+        },
+        styles: {
+          font: 'helvetica',
+          fontSize: 8,
+          cellPadding: 2.8,
+          valign: 'middle',
+          textColor: [30, 41, 59],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.2
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 10, halign: 'center' },
+          1: { cellWidth: 'auto', fontStyle: 'bold' },
+          2: { cellWidth: 38 },
+          3: { cellWidth: 20, halign: 'center' },
+          4: { cellWidth: 26, ha: 'center' },
+          5: { cellWidth: 30, halign: 'center', fontStyle: 'bold' }
+        },
+        didParseCell: function (data) {
+          if (data.section === 'body') {
+            var isLewat = data.row.raw && data.row.raw[5] === 'Lewat Ready';
+            if (data.column.index === 5) {
+              data.cell.styles.textColor = isLewat ? [190, 18, 60] : [4, 120, 87];
+              data.cell.styles.fillColor = isLewat ? [255, 241, 242] : [236, 253, 245];
+            } else if (data.column.index === 4 && isLewat) {
+              data.cell.styles.textColor = [190, 18, 60];
+            }
+          }
+        }
+      });
+
+      // Nomor halaman di footer setiap halaman
+      var totalPages = doc.internal.getNumberOfPages();
+      for (var p = 1; p <= totalPages; p++) {
+        doc.setPage(p);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text('Sarimbit Pro • Statistik Master Barang (' + info.labelPendek + ')', 14, pageH - 8);
+        doc.text('Halaman ' + p + ' dari ' + totalPages, pageW - 14, pageH - 8, { align: 'right' });
+      }
+
+      var dd = String(now.getDate()).padStart(2, '0');
+      var mm = String(now.getMonth() + 1).padStart(2, '0');
+      var yyyy = now.getFullYear();
+      var filename = 'Statistik_Master_' + info.slug + '_' + dd + '-' + mm + '-' + yyyy + '.pdf';
+
+      var isTauri = !!(window.__TAURI__ || window.__TAURI_INTERNALS__);
+      if (isTauri && typeof window.simpanKeTauriData === 'function') {
+        var uint8Array = new Uint8Array(doc.output('arraybuffer'));
+        await window.simpanKeTauriData(uint8Array, filename);
+      } else {
+        doc.save(filename);
+        if (typeof showToast === 'function') {
+          showToast('✅ PDF ' + info.labelPendek + ' (' + list.length + ' sarimbit) berhasil diunduh.');
+        }
+      }
+
+      try {
+        if (typeof window.catatLog === 'function') {
+          window.catatLog('DOWNLOAD', 'MASTER', 'Mengunduh PDF Statistik Master (' + info.labelPendek + ', ' + list.length + ' sarimbit)');
+        }
+      } catch (e) {}
+    } catch (err) {
+      console.error('Gagal membuat PDF Statistik Master:', err);
+      if (typeof showToast === 'function') showToast('❌ Gagal membuat PDF: ' + (err && err.message ? err.message : err));
+    }
+  };
+
+  function pasangHookStatMaster() {
+    pastikanTombolPdfStatMaster();
+
+    if (typeof window.renderTabelStatistikMaster === 'function' && !window.renderTabelStatistikMaster.__pdfHooked) {
+      var origRender = windoerTabelStatistikMaster;
+      window.renderTabelStatistikMaster = function () {
+        var res = origRender.apply(this, arguments);
+        sinkronTombolPdfStatMaster();
+        return res;
+      };
+      window.renderTabelStatistikMaster.__pdfHooked = true;
+    }
+
+    if (typeof window.setFilterStatMaster === 'function' && !window.setFilterStatMaster.__pdfHooked) {
+      var origFilter = window.setFilterStatMaster;
+      window.setFilterStatMaster = function () {
+        var res = origFilter.apply(this, arguments);
+        sinkronTombolPdfStatMaster();
+        return res;
+      };
+      window.setFilterStatMaster.__pdfHooked = true;
+    }
+
+    if (typeof window.bukaModalStatistikMaster === 'function' && !window.bukaModalStatistikMaster.__pdfHooked) {
+      var origBuka = window.bukaModalStatistikMaster;
+      window.bukaModalStatistikMaster = async function () {
+        var res = await origBuka.apply(this, arguments);
+        sinkronTombolPdfStatMaster();
+        return res;
+      };
+      window.bukaModalStatistikMaster.__pdfHooked = true;
+    }
+
+    var inpCari = document.getElementById('cari-stat-mst-sarimbit');
+    if (inpCari && !inpCari.dataset.pdfListener) {
+      inpCari.dataset.pdfListener = '1';
+      inpCari.addEventListener('input', sinkronTombolPdfStatMaster);
+    }
+
+    sinkronTombolPdfStatMaster();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', pasangHookStatMaster);
+  } else {
+    pasangHookStatMaster();
+  }
+  window.addEventListener('load', pasangHookStatMaster);
+})();
+</script>
 </body>
 </html>
