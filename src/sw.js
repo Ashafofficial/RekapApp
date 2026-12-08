@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sarimbit-pro-v1796601205911';
+const CACHE_NAME = 'sarimbit-pro-v-0.1.28-mxekodvc-1796726683727';
 const ASSETS_TO_CACHE = [
   "./",
   "./LOGISTIK.PNG",
@@ -8,16 +8,14 @@ const ASSETS_TO_CACHE = [
   "./android-slip.js",
   "./audit-ceklis.js",
   "./batch-resi-ocr.js",
+  "./cloud-storage-modal.js",
   "./dashboard.html",
   "./database.js",
   "./databsejs.html",
   "./datadouble.html",
   "./dexie.js",
   "./index.html",
-  "./cloud-storage-modal.js",
   "./initial-sync-popup.js",
-  "./onboarding-tour.js",
-  "./swipe-back.js",
   "./kunci-rahasia.html",
   "./log-diff.js",
   "./logistik.html",
@@ -27,10 +25,13 @@ const ASSETS_TO_CACHE = [
   "./manifest.json",
   "./manifest_logistik.json",
   "./offline-engine.js",
+  "./onboarding-tour.js",
+  "./ota-updater.js",
   "./pembukuan.html",
   "./perf-fix.js",
   "./simulasidatabse.html",
   "./stok-sacha.html",
+  "./swipe-back.js",
   "./universal-download.js",
   "./vendor/cdn-jsdelivr-net-npm-chart-js-3-7-0-dist-c-1a424ce5.js",
   "./vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js",
@@ -71,47 +72,66 @@ const ASSETS_TO_CACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => Promise.allSettled(
-      ASSETS_TO_CACHE.map((url) => cache.add(url).catch(() => {}))
-    )).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.allSettled(
+        ASSETS_TO_CACHE.map(async (relPath) => {
+          try {
+            const url = new URL(relPath, self.location.href).href;
+            const res = await fetch(url, { cache: 'reload' });
+            if (res && res.ok) await cache.put(url, res);
+          } catch (e) {}
+        })
+      );
+    })
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((names) => Promise.all(
-      names.map((c) => (c !== CACHE_NAME ? caches.delete(c) : null))
-    )).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.map((k) => (k !== CACHE_NAME ? caches.delete(k) : null))))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const u = event.request.url;
-  if (u.includes('supabase.co') || u.includes('api.telegram.org')) return;
+  const req = event.request;
+  if (req.method !== 'GET') return;
 
-  if (event.request.mode === 'navigate' || u.endsWith('.html')) {
-    event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
-          return res;
-        })
-        .catch(() => caches.match(event.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html')))
-    );
+  const url = new URL(req.url);
+  // Biarkan API eksternal (Supabase, pengecekan sinyal, dll.) langsung ke jaringan
+  if (url.origin !== self.location.origin) return;
+  // version.json wajib selalu cek langsung ke server (tidak pernah di-cache)
+  if (url.pathname.endsWith('/version.json') || url.pathname === '/version.json') {
+    event.respondWith(fetch(req, { cache: 'no-store' }));
     return;
   }
 
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
-      return cached || fetch(event.request).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
+    caches.match(req, { ignoreSearch: false }).then(async (cached) => {
+      if (cached) return cached;
+      const cachedNoQuery = await caches.match(req, { ignoreSearch: true });
+      if (cachedNoQuery) return cachedNoQuery;
+
+      try {
+        const netRes = await fetch(req);
+        if (netRes && netRes.ok) {
+          const clone = netRes.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
         }
-        return res;
-      }).catch(() => new Response('', { status: 204 }));
+        return netRes;
+      } catch (err) {
+        if (req.mode === 'navigate') {
+          return caches.match(new URL('./index.html', self.location.href).href);
+        }
+        throw err;
+      }
     })
   );
 });

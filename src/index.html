@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json">
   <script>
     if ("serviceWorker" in navigator) {
-      if (window.__TAURI__ || window.__TAURI_INTERNALS__ || location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+      if (location.protocol !== 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
         Promise.all([
           navigator.serviceWorker.getRegistrations().then(r => Promise.all(r.map(x => x.unregister()))),
           "caches" in window ? caches.keys().then(k => Promise.all(k.map(c => caches.delete(c)))) : Promise.resolve()
@@ -15430,5 +15430,6 @@ window.pilihFilterTanggalLog = function(mode) {
     setInterval(window.paksaSinkronMenuKelolaSilvi, 400);
 })();
 </script>
+  <script src="ota-updater.js"></script>
 </body>
 </html>
