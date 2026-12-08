@@ -1,15 +1,39 @@
 (function () {
-  var KEY_V = 'sarimbit_ota_version';
-  var KEY_T = 'sarimbit_ota_dismissed';
-  var infoAktif = null;
-  var sedangCek = false;
+  var KV = 'sarimbit_ota_version', KT = 'sarimbit_ota_dismissed';
+  var BASE = 'https://ashafofficial.github.io/RekapApp/';
+  var info = null, cek = false;
 
-  function bolehOTA() {
+  if (location.search.indexOf('ota=') !== -1 && history.replaceState) {
+    try {
+      var cu = new URL(location.href);
+      cu.searchParams.delete('ota');
+      history.replaceState(null, '', cu.pathname + cu.search + cu.hash);
+    } catch (e) {}
+  }
+
+  function boleh() {
     return location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost';
   }
 
-  function urlVersi() {
-    return new URL('./version.json?t=' + Date.now(), location.href).href;
+  function ambilVersi() {
+    var base = location.href.split('?')[0].split('#')[0];
+    if (!base.endsWith('/') && !/\.html?$/i.test(base)) base += '/';
+    var url = BASE + 'version.json?t=' + Date.now();
+    try { url = new URL('version.json?t=' + Date.now(), base).href; } catch (e) {}
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('GET', url, true);
+      x.timeout = 10000;
+      x.onload = function () {
+        if (x.status >= 200 && x.status < 300) {
+          try { resolve(JSON.parse(x.responseText)); }
+          catch (e) { reject(new Error('JSON tidak valid')); }
+        } else { reject(new Error('HTTP ' + x.status)); }
+      };
+      x.onerror = function () { reject(new Error('Jaringan terputus')); };
+      x.ontimeout = function () { reject(new Error('Timeout')); };
+      x.send();
+    });
   }
 
   function buatModal() {
@@ -32,86 +56,74 @@
       '</div>';
     document.body.appendChild(m);
     document.getElementById('btn-ota-nanti').onclick = function () {
-      if (infoAktif && infoAktif.version) sessionStorage.setItem(KEY_T, infoAktif.version);
+      if (info && info.version) sessionStorage.setItem(KT, info.version);
       m.classList.add('hidden');
     };
-    document.getElementById('btn-ota-perbarui').onclick = terapkanUpdate;
+    document.getElementById('btn-ota-perbarui').onclick = terapkan;
     return m;
   }
 
-  async function terapkanUpdate() {
+  async function terapkan() {
     if (!navigator.onLine) {
       if (typeof showToast === 'function') showToast('⚠️ Koneksi terputus. Coba lagi saat ada sinyal.');
       return;
     }
-    var btn = document.getElementById('btn-ota-perbarui');
-    var btnN = document.getElementById('btn-ota-nanti');
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Memperbarui...'; }
-    if (btnN) btnN.disabled = true;
-
+    var b = document.getElementById('btn-ota-perbarui');
+    var bn = document.getElementById('btn-ota-nanti');
+    if (b) { b.disabled = true; b.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Memperbarui...'; }
+    if (bn) bn.disabled = true;
     try {
-      var res = await fetch(urlVersi(), { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      var remote = await res.json();
-
-      // 1. Coba perbarui Service Worker tanpa membatalkan proses jika SW gagal/timeout
+      var r = await ambilVersi();
       if ('serviceWorker' in navigator) {
         try {
-          var reg = (await navigator.serviceWorker.getRegistration('./')) || (await navigator.serviceWorker.register('./sw.js'));
-          if (reg) {
-            await reg.update().catch(function () {});
-            if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-          }
+          var regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(function (rg) { return rg.unregister(); }));
         } catch (e) {}
       }
-
-      // 2. Bersihkan cache HTML/JS lama agar reload pasti menarik versi terbaru (server sudah pasti aktif)
       if ('caches' in window) {
         try {
-          var keys = await caches.keys();
-          await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          var ks = await caches.keys();
+          await Promise.all(ks.map(function (k) { return caches.delete(k); }));
         } catch (e) {}
       }
-
-      var verBaru = (remote && remote.version) || (infoAktif && infoAktif.version);
-      if (verBaru) localStorage.setItem(KEY_V, verBaru);
-      sessionStorage.removeItem(KEY_T);
-      location.reload();
+      var v = (r && r.version) || (info && info.version);
+      if (v) localStorage.setItem(KV, v);
+      sessionStorage.removeItem(KT);
+      var u = new URL(location.href);
+      u.searchParams.set('ota', String(Date.now()));
+      location.replace(u.href);
     } catch (err) {
-      console.error('OTA update error:', err);
-      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-rotate"></i> Coba Lagi'; }
-      if (btnN) btnN.disabled = false;
+      if (b) { b.disabled = false; b.innerHTML = '<i class="fa-solid fa-rotate"></i> Coba Lagi'; }
+      if (bn) bn.disabled = false;
       if (typeof showToast === 'function') showToast('⚠️ Gagal memuat pembaruan (' + (err.message || 'jaringan') + ').');
     }
   }
 
   window.cekUpdateAplikasi = async function (paksa) {
-    if (!paksa && !bolehOTA()) return;
-    if (!navigator.onLine || sedangCek) return;
-    sedangCek = true;
+    if (!paksa && !boleh()) return;
+    if (!navigator.onLine || cek) return;
+    cek = true;
     try {
-      var res = await fetch(urlVersi(), { cache: 'no-store' });
-      if (!res.ok) return;
-      var remote = await res.json();
-      if (!remote || !remote.version) return;
-      var lokal = localStorage.getItem(KEY_V);
+      var r = await ambilVersi();
+      if (!r || !r.version) return;
+      var lokal = localStorage.getItem(KV);
       if (!lokal) {
-        localStorage.setItem(KEY_V, remote.version);
+        localStorage.setItem(KV, r.version);
         if (!paksa) return;
       }
-      if (paksa || (remote.version !== lokal && sessionStorage.getItem(KEY_T) !== remote.version)) {
-        infoAktif = remote;
+      if (paksa || (r.version !== lokal && sessionStorage.getItem(KT) !== r.version)) {
+        info = r;
         var m = buatModal();
         var elV = document.getElementById('ota-versi-label');
         var elC = document.getElementById('ota-catatan-box');
-        if (elV) elV.textContent = 'Versi ' + (remote.appVersion || '-') + ' (' + (remote.commit || 'baru') + ')';
-        if (elC) elC.textContent = remote.notes || 'Pembaruan sistem terbaru telah siap.';
+        if (elV) elV.textContent = 'Versi ' + (r.appVersion || '-') + ' (' + (r.commit || 'baru') + ')';
+        if (elC) elC.textContent = r.notes || 'Pembaruan sistem terbaru telah siap.';
         m.classList.remove('hidden');
       }
-    } catch (e) {} finally { sedangCek = false; }
+    } catch (e) {} finally { cek = false; }
   };
 
-  if ('serviceWorker' in navigator && bolehOTA()) {
+  if ('serviceWorker' in navigator && boleh()) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
   }
   window.addEventListener('load', function () { setTimeout(function () { window.cekUpdateAplikasi(false); }, 2500); });

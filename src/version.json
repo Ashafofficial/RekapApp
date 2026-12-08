@@ -1,7 +1,7 @@
 {
-  "version": "0.1.29-mxewn1w8-1796746776944",
+  "version": "0.1.29-mxf8op63-1796767009157",
   "appVersion": "0.1.29",
-  "commit": "mxewn1w8",
-  "notes": "Hapus sisa blok script rusak di index.html baris 15681",
-  "builtAt": "2026-12-08T16:19:36.944Z"
+  "commit": "mxf8op63",
+  "notes": "Perkuat ota-updater agar pembaruan tidak gagal saat SW timeout",
+  "builtAt": "2026-12-08T21:56:49.157Z"
 }
