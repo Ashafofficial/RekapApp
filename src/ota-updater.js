@@ -94,7 +94,7 @@
             await new Promise((resolve) => {
               let selesai = false;
               const done = () => { if (!selesai) { selesai = true; resolve(); } };
-              setTimeout(done, 15000);
+              setTimeout(done, 25000);
               navigator.serviceWorker.addEventListener('controllerchange', done, { once: true });
 
               const triggerSkip = (w) => {
@@ -123,6 +123,7 @@
         localStorage.setItem(KEY_VERSI_LOKAL, infoUpdateAktif.version);
       }
       sessionStorage.removeItem(KEY_TUNDA_SESI);
+      try { await fetch('./index.html', { cache: 'reload' }); } catch (e) {}
       location.reload();
     } catch (err) {
       console.error('Gagal memperbarui aplikasi:', err);
