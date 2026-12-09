@@ -1,7 +1,8 @@
 {
-  "version": "0.1.29-mxf96lkf-1796767844294",
+  "version": "0.1.29-ec0d042-1796788289873",
   "appVersion": "0.1.29",
-  "commit": "mxf96lkf",
+  "commit": "ec0d042",
+  "channel": "stable",
   "notes": "Bypass offline-engine fetch dengan XHR pada ota-updater",
-  "builtAt": "2026-12-08T22:10:44.294Z"
+  "builtAt": "2026-12-09T03:51:29.874Z"
 }
