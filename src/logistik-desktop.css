@@ -1,0 +1,230 @@
+/* =========================================================
+   LOGISTIK DESKTOP TABLE MODE (KHUSUS WINDOWS / LAPTOP)
+   Android tetap 100% memakai layout kartu mobile bawaan
+   ========================================================= */
+html.is-logistik-desktop .ld-wide-wrap {
+  max-width: 1440px !important;
+  width: 100% !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+/* Header Desktop 1 Baris Penuh */
+html.is-logistik-desktop .ld-header-inner {
+  max-width: 1440px !important;
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  padding: 12px 24px !important;
+}
+html.is-logistik-desktop .ld-header-inner > * {
+  margin: 0 !important;
+}
+html.is-logistik-desktop .ld-header-title-row {
+  width: auto !important;
+  flex-shrink: 0 !important;
+  gap: 12px !important;
+}
+html.is-logistik-desktop .ld-header-filter-row {
+  flex: 1 !important;
+  max-width: 680px !important;
+  width: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+}
+html.is-logistik-desktop .ld-desktop-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+html:not(.is-logistik-desktop) .ld-desktop-badge,
+html:not(.is-logistik-desktop) #ld-table-header {
+  display: none !important;
+}
+
+/* Header Tabel Sticky (4 Kolom) */
+html.is-logistik-desktop #ld-table-header {
+  display: grid;
+  grid-template-columns: minmax(250px, 1.35fr) minmax(220px, 1.15fr) 150px minmax(340px, 1.55fr);
+  align-items: center;
+  background: rgba(248, 250, 252, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid #e2e8f0;
+  border-bottom: 2px solid #cbd5e1;
+  border-radius: 18px 18px 0 0;
+  position: sticky;
+  top: 66px;
+  z-index: 25;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+html.is-logistik-desktop #ld-table-header > div {
+  padding: 11px 14px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+html.is-logistik-desktop #ld-table-header > div:nth-child(3) {
+  text-align: center;
+}
+
+/* Wadah Baris Tabel */
+html.is-logistik-desktop #cardsContainer {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #e2e8f0;
+  border-top: none;
+  border-radius: 0 0 18px 18px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+}
+
+/* Setiap Kartu Berubah Menjadi Baris Tabel 4 Kolom */
+html.is-logistik-desktop #cardsContainer > .ld-row {
+  display: grid !important;
+  grid-template-columns: minmax(250px, 1.35fr) minmax(220px, 1.15fr) 150px minmax(340px, 1.55fr) !important;
+  align-items: stretch !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #ffffff !important;
+  transition: background-color 0.15s ease;
+}
+html.is-logistik-desktop #cardsContainer > .ld-row:last-child {
+  border-bottom: none !important;
+}
+html.is-logistik-desktop #cardsContainer > .ld-row:hover {
+  background: #f8fafc !important;
+}
+
+/* 4 Kolom di Dalam Baris */
+html.is-logistik-desktop .ld-cell {
+  padding: 12px 14px !important;
+  border-right: 1px solid #f1f5f9;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+html.is-logistik-desktop .ld-cell:last-child {
+  border-right: none;
+}
+
+/* Kolom 1: Pelanggan & Alamat */
+html.is-logistik-desktop .ld-col-cust {
+  justify-content: flex-start;
+}
+html.is-logistik-desktop .ld-col-cust .ld-kurir-inline {
+  position: static !important;
+  inset: auto !important;
+  margin-bottom: 2px;
+  align-self: flex-start;
+  display: inline-flex !important;
+}
+
+/* Kolom 2: Pengirim & Order */
+html.is-logistik-desktop .ld-col-order {
+  justify-content: flex-start;
+  gap: 6px;
+}
+html.is-logistik-desktop .ld-col-order > * {
+  margin: 0 !important;
+  padding: 6px 8px !important;
+  border-radius: 10px !important;
+  background: #f8fafc !important;
+  border: 1px solid #f1f5f9 !important;
+}
+
+/* Kolom 3: Timbangan */
+html.is-logistik-desktop .ld-col-berat {
+  align-items: stretch;
+  justify-content: center;
+}
+html.is-logistik-desktop .ld-col-berat > * {
+  margin: 0 !important;
+  padding: 8px !important;
+  border-radius: 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+  text-align: center !important;
+}
+html.is-logistik-desktop .ld-col-berat input[id^="berat-aktual-"] {
+  width: 100% !important;
+  text-align: center !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+}
+
+/* Kolom 4: 3 Slot Bukti Kirim Ringkas */
+html.is-logistik-desktop .ld-col-bukti {
+  gap: 5px;
+  justify-content: center;
+}
+html.is-logistik-desktop .ld-bukti-item {
+  margin: 0 !important;
+  padding: 5px 8px !important;
+  border-radius: 10px !important;
+  border: 1px solid #e2e8f0 !important;
+  background: #ffffff !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+html.is-logistik-desktop .ld-bukti-item > div:first-child {
+  margin: 0 !important;
+  flex: 1 1 auto !important;
+  min-width: 115px;
+}
+html.is-logistik-desktop .ld-bukti-item > div:last-child {
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex-shrink: 0 !important;
+  width: auto !important;
+}
+html.is-logistik-desktop .ld-bukti-item label {
+  padding: 5px 10px !important;
+  height: 28px !important;
+  font-size: 10px !important;
+  border-radius: 999px !important;
+  white-space: nowrap !important;
+}
+html.is-logistik-desktop .ld-bukti-item label.ld-btn-kamera {
+  padding: 5px 8px !important;
+  opacity: 0.9;
+}
+html.is-logistik-desktop .ld-bukti-item label.ld-btn-galeri {
+  background: #eff6ff !important;
+  border-color: #bfdbfe !important;
+  color: #1d4ed8 !important;
+  font-weight: 800 !important;
+}
+html.is-logistik-desktop .ld-bukti-item label.ld-btn-galeri:hover {
+  background: #dbeafe !important;
+}
