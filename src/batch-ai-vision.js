@@ -18,8 +18,7 @@
         c.width = w; c.height = h;
         c.getContext('2d').drawImage(img, 0, 0, w, h);
         URL.revokeObjectURL(url);
-        var dataUrl = c.toDataURL('image/jpeg', 0.78);
-        resolve(dataUrl.split(',')[1] || '');
+        resolve((c.toDataURL('image/jpeg', 0.78).split(',')[1]) || '');
       };
       img.onerror = function () { URL.revokeObjectURL(url); resolve(''); };
       img.src = url;
@@ -97,8 +96,7 @@
           activeModel = mdl;
           var txt = res.json.candidates && res.json.candidates[0] && res.json.candidates[0].content && res.json.candidates[0].content.parts && res.json.candidates[0].content.parts[0] && res.json.candidates[0].content.parts[0].text;
           if (!txt) return null;
-          var clean = String(txt).replace(/```json|```/gi, '').trim();
-          var obj = JSON.parse(clean);
+          var obj = JSON.parse(String(txt).replace(/```json|```/gi, '').trim());
           return {
             ok: true,
             penerima: String(obj.penerima || '').trim(),
@@ -113,6 +111,33 @@
       } catch (e) { return null; }
     }
     return null;
+  };
+
+  window.jalankanAIVisionItem = async function (item, getGroups, hitungBeratKg, cariKecocokanCustomer) {
+    var srmAktif = document.getElementById('batch-resi-filter-srm')?.value || '';
+    var aiRes = await window.bacaResiDenganGeminiAI(item.file, srmAktif, item.noResi);
+    if (!aiRes || !aiRes.ok) return false;
+    if (!item.noResi && aiRes.noResi) { item.noResi = aiRes.noResi; item.resiSource = 'ai'; }
+    var teksAI = [aiRes.penerima, aiRes.telepon, aiRes.alamat, aiRes.noResi].filter(Boolean).join('\n');
+    item.ocrText = teksAI;
+    var hasilAI = cariKecocokanCustomer(teksAI, srmAktif, item.noResi);
+    item.saran = hasilAI.saran;
+    item.ocrSnippet = aiRes.penerima ? ('AI: ' + aiRes.penerima + (aiRes.telepon ? ' • ' + aiRes.telepon : '')) : (hasilAI.cuplikan || '');
+    var aiGrp = aiRes.matchedId ? getGroups().find(function (g) { return String(g.idCustomer) === String(aiRes.matchedId); }) : null;
+    if (!item.selectedId && aiGrp && aiRes.confidence !== 'low') {
+      item.selectedId = String(aiGrp.idCustomer);
+      item.selectedGroup = aiGrp;
+      item.berat = hitungBeratKg(aiGrp);
+      item.matchReason = '✨ AI Vision' + (aiRes.catatan ? ' (' + aiRes.catatan + ')' : '');
+    } else if (!item.selectedId && hasilAI.auto) {
+      item.selectedId = String(hasilAI.auto.idCustomer);
+      item.selectedGroup = hasilAI.auto;
+      item.berat = hitungBeratKg(hasilAI.auto);
+      item.matchReason = '✨ AI • ' + (hasilAI.alasan || 'Cocok');
+    } else if (!item.selectedId) {
+      item.matchReason = hasilAI.saran.length ? 'AI: Perlu konfirmasi (pilih saran)' : ('AI: ' + (aiRes.penerima || 'Pilih customer manual'));
+    }
+    return true;
   };
 
   function buatModalKunci() {
@@ -145,7 +170,7 @@
     document.getElementById('btn-tutup-ai-key').onclick = function () { m.classList.add('hidden'); m.classList.remove('flex'); };
     document.getElementById('btn-hapus-ai-key').onclick = function () {
       localStorage.removeItem(KEY_STORE);
-      perbaruiTombolAI();
+      perbaruiSemuaTombolAI();
       m.classList.add('hidden'); m.classList.remove('flex');
       if (typeof showToast === 'function') showToast('ℹ️ Kunci AI dihapus. Kembali ke OCR lokal.', 'success');
     };
@@ -156,7 +181,7 @@
         return;
       }
       if (v) localStorage.setItem(KEY_STORE, v); else localStorage.removeItem(KEY_STORE);
-      perbaruiTombolAI();
+      perbaruiSemuaTombolAI();
       m.classList.add('hidden'); m.classList.remove('flex');
       if (typeof showToast === 'function') showToast(v ? '✅ AI Vision (Gemini Flash) aktif!' : 'ℹ️ Mode OCR lokal aktif.', 'success');
     };
@@ -170,39 +195,44 @@
     m.classList.remove('hidden'); m.classList.add('flex');
   };
 
-  function perbaruiTombolAI() {
-    var btn = document.getElementById('btn-atur-ai-vision');
-    if (!btn) return;
+  function perbaruiSemuaTombolAI() {
     var aktif = window.getGeminiApiKey().length > 15;
-    btn.className = aktif
-      ? 'h-8 px-3 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10.5px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm'
-      : 'h-8 px-3 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[10.5px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm';
-    btn.innerHTML = aktif ? '<i class="fa-solid fa-wand-magic-sparkles"></i> AI Aktif' : '<i class="fa-solid fa-key"></i> Kunci AI';
+    ['btn-header-ai-vision', 'btn-atur-ai-vision'].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (!btn) return;
+      btn.className = aktif
+        ? 'h-10 px-3.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm'
+        : 'h-10 px-3.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm';
+      btn.innerHTML = aktif ? '<i class="fa-solid fa-wand-magic-sparkles"></i> AI Aktif' : '<i class="fa-solid fa-key"></i> Kunci AI';
+    });
   }
 
-  function pasangTombolDiModalBatch() {
-    if (document.getElementById('btn-atur-ai-vision')) return;
+  function pasangTombolAI() {
+    var refBtn = document.querySelector('header [onclick*="ambilDataSupabase"]');
+    if (refBtn && refBtn.parentElement && !document.getElementById('btn-header-ai-vision')) {
+      var hb = document.createElement('button');
+      hb.type = 'button';
+      hb.id = 'btn-header-ai-vision';
+      hb.onclick = window.bukaModalKunciAIVision;
+      refBtn.parentElement.insertBefore(hb, refBtn);
+    }
     var box = document.getElementById('modalBatchCustContent');
-    if (!box) return;
-    var closeBtn = box.querySelector('button[onclick*="tutupModalBatchResiCust"]') || box.querySelector('button');
-    if (!closeBtn || !closeBtn.parentElement) return;
-
-    var wrap = document.createElement('div');
-    wrap.className = 'flex items-center gap-2 shrink-0';
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'btn-atur-ai-vision';
-    btn.onclick = window.bukaModalKunciAIVision;
-
-    closeBtn.parentElement.insertBefore(wrap, closeBtn);
-    wrap.appendChild(btn);
-    wrap.appendChild(closeBtn);
-    perbaruiTombolAI();
+    if (box && !document.getElementById('btn-atur-ai-vision')) {
+      var closeBtn = box.querySelector('button[onclick*="tutupModalBatchResiCust"]') || box.querySelector('button');
+      if (closeBtn && closeBtn.parentElement) {
+        var mb = document.createElement('button');
+        mb.type = 'button';
+        mb.id = 'btn-atur-ai-vision';
+        mb.onclick = window.bukaModalKunciAIVision;
+        closeBtn.parentElement.insertBefore(mb, closeBtn);
+      }
+    }
+    perbaruiSemuaTombolAI();
   }
 
   function init() {
-    pasangTombolDiModalBatch();
-    new MutationObserver(pasangTombolDiModalBatch).observe(document.body, { childList: true, subtree: true });
+    pasangTombolAI();
+    new MutationObserver(pasangTombolAI).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
