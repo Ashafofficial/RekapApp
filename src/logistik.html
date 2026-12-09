@@ -85,6 +85,7 @@
                 </h1>
             </div>
             <div class="flex gap-2 shrink-0">
+                <button type="button" id="btn-header-ai-vision" onclick="window.bukaModalKunciAIVision && window.bukaModalKunciAIVision()" class="h-10 px-3.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm"><i class="fa-solid fa-key"></i> Kunci AI</button>
                 <div class="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-50 to-indigo-100 text-indigo-600 flex items-center justify-center hover:from-indigo-100 hover:to-indigo-200 hover:text-indigo-700 transition-all active:scale-95 border border-white shadow-sm cursor-pointer group" onclick="ambilDataSupabase()" title="Refresh Data">
                     <i class="fa-solid fa-rotate-right group-hover:rotate-180 transition-transform duration-500 text-xs"></i>
                 </div>
@@ -974,8 +975,8 @@
         };
     </script>
     <script src="vendor/tesseract/tesseract.min.js"></script>
-    <script src="batch-ai-vision.js?v=3"></script>
-    <script src="batch-resi-ocr.js?v=9"></script>
+    <script src="batch-ai-vision.js?v=5"></script>
+    <script src="batch-resi-ocr.js?v=10"></script>
 
     <!-- MODAL DETAIL RINCIAN ORDERAN (BACKGROUND KACA TRANSPARAN) -->
     <div id="modalPopupRincianOrder" onclick="if(event.target===this) tutupPopupRincianOrder()" class="fixed inset-0 z-[75] bg-slate-900/35 hidden items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity duration-200 opacity-0 pointer-events-none">

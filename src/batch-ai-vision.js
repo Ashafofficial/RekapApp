@@ -18,7 +18,7 @@
         c.width = w; c.height = h;
         c.getContext('2d').drawImage(img, 0, 0, w, h);
         URL.revokeObjectURL(url);
-        resolve((c.toDataURL('image/jpeg', 0.78).split(',')[1]) || '');
+        resolve((c.toDataURL('image/jpeg', 0.8).split(',')[1]) || '');
       };
       img.onerror = function () { URL.revokeObjectURL(url); resolve(''); };
       img.src = url;
@@ -49,7 +49,7 @@
       return (g.items || []).some(function (i) { return String(i.sarimbit || '').trim().toLowerCase() === f; });
     }) : all;
     if (!list.length) list = all;
-    return list.slice(0, 400).map(function (g) {
+    return list.slice(0, 450).map(function (g) {
       var tel = String(g.telepon || '').replace(/\D/g, '').slice(-8);
       var alm = String(g.alamat || '').replace(/\s+/g, ' ').trim().slice(0, 42);
       return String(g.idCustomer) + '|' + String(g.customer || '').trim() + '|' + tel + '|' + alm;
@@ -140,6 +140,18 @@
     return true;
   };
 
+  window.perbaruiTombolAIVision = function () {
+    var aktif = window.getGeminiApiKey().length > 15;
+    ['btn-header-ai-vision', 'btn-modal-ai-vision'].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (!btn) return;
+      btn.className = aktif
+        ? 'h-9 px-3 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10.5px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm'
+        : 'h-9 px-3 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[10.5px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm';
+      btn.innerHTML = aktif ? '<i class="fa-solid fa-wand-magic-sparkles"></i> AI Aktif' : '<i class="fa-solid fa-key"></i> Kunci AI';
+    });
+  };
+
   function buatModalKunci() {
     var m = document.getElementById('modalKunciAIVision');
     if (m) return m;
@@ -170,7 +182,7 @@
     document.getElementById('btn-tutup-ai-key').onclick = function () { m.classList.add('hidden'); m.classList.remove('flex'); };
     document.getElementById('btn-hapus-ai-key').onclick = function () {
       localStorage.removeItem(KEY_STORE);
-      perbaruiSemuaTombolAI();
+      window.perbaruiTombolAIVision();
       m.classList.add('hidden'); m.classList.remove('flex');
       if (typeof showToast === 'function') showToast('ℹ️ Kunci AI dihapus. Kembali ke OCR lokal.', 'success');
     };
@@ -181,7 +193,7 @@
         return;
       }
       if (v) localStorage.setItem(KEY_STORE, v); else localStorage.removeItem(KEY_STORE);
-      perbaruiSemuaTombolAI();
+      window.perbaruiTombolAIVision();
       m.classList.add('hidden'); m.classList.remove('flex');
       if (typeof showToast === 'function') showToast(v ? '✅ AI Vision (Gemini Flash) aktif!' : 'ℹ️ Mode OCR lokal aktif.', 'success');
     };
@@ -195,44 +207,7 @@
     m.classList.remove('hidden'); m.classList.add('flex');
   };
 
-  function perbaruiSemuaTombolAI() {
-    var aktif = window.getGeminiApiKey().length > 15;
-    ['btn-header-ai-vision', 'btn-atur-ai-vision'].forEach(function (id) {
-      var btn = document.getElementById(id);
-      if (!btn) return;
-      btn.className = aktif
-        ? 'h-10 px-3.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm'
-        : 'h-10 px-3.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm';
-      btn.innerHTML = aktif ? '<i class="fa-solid fa-wand-magic-sparkles"></i> AI Aktif' : '<i class="fa-solid fa-key"></i> Kunci AI';
-    });
-  }
-
-  function pasangTombolAI() {
-    var refBtn = document.querySelector('header [onclick*="ambilDataSupabase"]');
-    if (refBtn && refBtn.parentElement && !document.getElementById('btn-header-ai-vision')) {
-      var hb = document.createElement('button');
-      hb.type = 'button';
-      hb.id = 'btn-header-ai-vision';
-      hb.onclick = window.bukaModalKunciAIVision;
-      refBtn.parentElement.insertBefore(hb, refBtn);
-    }
-    var box = document.getElementById('modalBatchCustContent');
-    if (box && !document.getElementById('btn-atur-ai-vision')) {
-      var closeBtn = box.querySelector('button[onclick*="tutupModalBatchResiCust"]') || box.querySelector('button');
-      if (closeBtn && closeBtn.parentElement) {
-        var mb = document.createElement('button');
-        mb.type = 'button';
-        mb.id = 'btn-atur-ai-vision';
-        mb.onclick = window.bukaModalKunciAIVision;
-        closeBtn.parentElement.insertBefore(mb, closeBtn);
-      }
-    }
-    perbaruiSemuaTombolAI();
-  }
-
-  function init() {
-    pasangTombolAI();
-    new MutationObserver(pasangTombolAI).observe(document.body, { childList: true, subtree: true });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.perbaruiTombolAIVision);
+  else window.perbaruiTombolAIVision();
+  window.addEventListener('load', window.perbaruiTombolAIVision);
 })();
