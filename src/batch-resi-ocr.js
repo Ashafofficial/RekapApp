@@ -275,7 +275,7 @@
         if (ocrRunning) return;
         ocrRunning = true;
         try {
-            const worker = await getOcrWorker();
+            let worker = null;
             while (true) {
                 const item = batchItems.find((x) => x.ocrState === "pending");
                 if (!item) break;
@@ -284,7 +284,37 @@
                 renderBatchCustomerList();
                 try {
                     try { const bc = await scanBarcodeResiTerbaik(item.file); if (bc) { item.noResi = bc; item.resiSource = "barcode"; } } catch (e) {}
-                    let teksOcr = "";
+                    const srmAktifAI = document.getElementById("batch-resi-filter-srm")?.value || "";
+        let pakaiAI = false;
+        if (typeof window.bacaResiDenganGeminiAI === "function" && window.isGeminiVisionAktif && window.isGeminiVisionAktif()) {
+          const aiRes = await window.bacaResiDenganGeminiAI(item.file, srmAktifAI, item.noResi);
+          if (aiRes && aiRes.ok) {
+            pakaiAI = true;
+            if (!item.noResi && aiRes.noResi) { item.noResi = aiRes.noResi; item.resiSource = "ai"; }
+            const teksAI = [aiRes.penerima, aiRes.telepon, aiRes.alamat, aiRes.noResi].filter(Boolean).join("\n");
+            item.ocrText = teksAI;
+            const hasilAI = cariKecocokanCustomer(teksAI, srmAktifAI, item.noResi);
+            item.saran = hasilAI.saran;
+            item.ocrSnippet = aiRes.penerima ? ("AI: " + aiRes.penerima + (aiRes.telepon ? " • " + aiRes.telepon : "")) : (hasilAI.cuplikan || "");
+            const aiGrp = aiRes.matchedId ? getGroups().find((g) => String(g.idCustomer) === String(aiRes.matchedId)) : null;
+            if (!item.selectedId && aiGrp && aiRes.confidence !== "low") {
+              item.selectedId = String(aiGrp.idCustomer);
+              item.selectedGroup = aiGrp;
+              item.berat = hitungBeratKg(aiGrp);
+              item.matchReason = "✨ AI Vision" + (aiRes.catatan ? " (" + aiRes.catatan + ")" : "");
+            } else if (!item.selectedId && hasilAI.auto) {
+              item.selectedId = String(hasilAI.auto.idCustomer);
+              item.selectedGroup = hasilAI.auto;
+              item.berat = hitungBeratKg(hasilAI.auto);
+              item.matchReason = "✨ AI • " + (hasilAI.alasan || "Cocok");
+            } else if (!item.selectedId) {
+              item.matchReason = hasilAI.saran.length ? "AI: Perlu konfirmasi (pilih saran)" : ("AI: " + (aiRes.penerima || "Pilih customer manual"));
+            }
+          }
+        }
+        if (!pakaiAI) {
+          if (!worker) worker = await getOcrWorker();
+          let teksOcr = "";
                     if (worker) {
                         try {
                             const cvs = await siapkanCanvasOCR(item.file, 0);
@@ -309,7 +339,8 @@
                     } else {
                         item.matchReason = hasil.saran.length ? "Perlu konfirmasi (pilih saran)" : "Pilih customer manual";
                     }
-                } catch (errItem) {
+                        }
+      } catch (errItem) {
                     console.error("Gagal OCR item:", errItem);
                     item.matchReason = "Pilih customer manual";
                 } finally {

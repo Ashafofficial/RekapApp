@@ -86,7 +86,7 @@
         var res = await xhrPost(url, payload);
         if (res.status === 404) continue;
         if (res.status === 400 || res.status === 401 || res.status === 403) {
-          if (typeof showToast === 'function') showToast('⚠️ Kunci API Gemini tidak valid. Cek menu AI Vision.', 'error');
+          if (typeof showToast === 'function') showToast('⚠️ Kunci API Gemini tidak valid. Cek tombol Kunci AI.', 'error');
           return null;
         }
         if (res.status === 429) {
@@ -120,7 +120,7 @@
     if (m) return m;
     m = document.createElement('div');
     m.id = 'modalKunciAIVision';
-    m.className = 'fixed inset-0 z-[95] bg-slate-900/55 backdrop-blur-sm hidden items-center justify-center px-4';
+    m.className = 'fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center px-4';
     m.onclick = function (e) { if (e.target === m) { m.classList.add('hidden'); m.classList.remove('flex'); } };
     m.innerHTML =
       '<div class="bg-white/95 backdrop-blur-2xl w-full max-w-sm rounded-[2rem] p-5 shadow-2xl border border-white space-y-4">' +
@@ -129,7 +129,7 @@
             '<span class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm"><i class="fa-solid fa-wand-magic-sparkles"></i></span>' +
             '<div><h4 class="font-black text-sm text-slate-800">AI Vision (Gemini Flash)</h4><p class="text-[10px] font-bold text-slate-500">Deteksi penerima otomatis saat kirim banyak foto</p></div>' +
           '</div>' +
-          '<button type="button" id="btn-tutup-ai-key" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-xs"><i class="fa-solid fa-xmark font-bold"></i></button>' +
+          '<button type="button" id="btn-tutup-ai-key" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-xs cursor-pointer"><i class="fa-solid fa-xmark font-bold"></i></button>' +
         '</div>' +
         '<div class="space-y-2">' +
           '<label class="text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 block">Gemini API Key (Google AI Studio)</label>' +
@@ -137,8 +137,8 @@
           '<p class="text-[10px] text-slate-400 font-medium px-2 leading-relaxed">Disimpan aman hanya di perangkat ini (tidak masuk GitHub). Kosongkan jika ingin kembali ke OCR lokal offline.</p>' +
         '</div>' +
         '<div class="flex gap-2">' +
-          '<button type="button" id="btn-hapus-ai-key" class="h-10 px-4 rounded-full bg-rose-50 text-rose-600 font-bold text-xs">Hapus</button>' +
-          '<button type="button" id="btn-simpan-ai-key" class="flex-1 h-10 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-black text-xs uppercase tracking-wider shadow-md">Simpan &amp; Aktifkan</button>' +
+          '<button type="button" id="btn-hapus-ai-key" class="h-10 px-4 rounded-full bg-rose-50 text-rose-600 font-bold text-xs cursor-pointer">Hapus</button>' +
+          '<button type="button" id="btn-simpan-ai-key" class="flex-1 h-10 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-black text-xs uppercase tracking-wider shadow-md cursor-pointer">Simpan &amp; Aktifkan</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(m);
@@ -160,7 +160,10 @@
       m.classList.add('hidden'); m.classList.remove('flex');
       if (typeof showToast === 'function') showToast(v ? '✅ AI Vision (Gemini Flash) aktif!' : 'ℹ️ Mode OCR lokal aktif.', 'success');
     };
-    retukaModalKunciAIVision = function () {
+    return m;
+  }
+
+  window.bukaModalKunciAIVision = function () {
     var m = buatModalKunci();
     var inp = document.getElementById('input-gemini-api-key');
     if (inp) inp.value = window.getGeminiApiKey();
@@ -172,19 +175,28 @@
     if (!btn) return;
     var aktif = window.getGeminiApiKey().length > 15;
     btn.className = aktif
-      ? 'h-7 px-2.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer shrink-0 transition-all'
-      : 'h-7 px-2.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer shrink-0 transition-all';
+      ? 'h-8 px-3 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10.5px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm'
+      : 'h-8 px-3 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[10.5px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm';
     btn.innerHTML = aktif ? '<i class="fa-solid fa-wand-magic-sparkles"></i> AI Aktif' : '<i class="fa-solid fa-key"></i> Kunci AI';
   }
 
   function pasangTombolDiModalBatch() {
-    var st = document.getElementById('batch-resi-ocr-status');
-    if (!st || document.getElementById('btn-atur-ai-vision')) return;
+    if (document.getElementById('btn-atur-ai-vision')) return;
+    var box = document.getElementById('modalBatchCustContent');
+    if (!box) return;
+    var closeBtn = box.querySelector('button[onclick*="tutupModalBatchResiCust"]') || box.querySelector('button');
+    if (!closeBtn || !closeBtn.parentElement) return;
+
+    var wrap = document.createElement('div');
+    wrap.className = 'flex items-center gap-2 shrink-0';
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'btn-atur-ai-vision';
     btn.onclick = window.bukaModalKunciAIVision;
-    st.parentElement.appendChild(btn);
+
+    closeBtn.parentElement.insertBefore(wrap, closeBtn);
+    wrap.appendChild(btn);
+    wrap.appendChild(closeBtn);
     perbaruiTombolAI();
   }
 
