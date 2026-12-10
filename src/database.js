@@ -32,9 +32,19 @@ function generateNumericID() {
 async function cekInternetAktif() {
     if (!navigator.onLine) return false;
     try {
-        const __ac = typeof AbortController !== 'undefined' ? new AbortController() : null; const __tm = __ac ? setTimeout(() => __ac.abort(), 2500) : null; try { await fetch('https://www.google.com/favicon.ico', { mode: 'no-cors', cache: 'no-store', signal: __ac ? __ac.signal : undefined }); } finally { if (__tm) clearTimeout(__tm); }
-        return true;
-    } catch (e) { return false; }
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 5000);
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/`, {
+            method: 'HEAD',
+            headers: { "apikey": SUPABASE_KEY },
+            cache: 'no-store',
+            signal: ctrl.signal
+        });
+        clearTimeout(t);
+        return Boolean(res);
+    } catch (e) {
+        return navigator.onLine;
+    }
 }
 
 async function supabaseFetch(endpoint, options = {}) {
@@ -958,3 +968,12 @@ if (typeof window !== "undefined" && !window.__autoLoadSachaDone) {
         }
     }, 900);
 }
+
+// Auto-kirim ulang data lokal yang tertahan (syncstatus === 0) setiap 25 detik
+window.__autoRetryPendingSync = setInterval(async () => {
+    try {
+        if (!navigator.onLine || typeof window.DatabaseAPI === 'undefined') return;
+        const jmlPending = await dbLokal.orders.where('syncstatus').equals(0).count();
+        if (jmlPending > 0) await window.DatabaseAPI.syncOfflineData();
+    } catch (e) {}
+}, 25000);
