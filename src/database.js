@@ -1033,9 +1033,9 @@ window.__autoRetryPendingSync = setInterval(async () => {
     } catch (e) {}
 }, 25000);
 
-//== PATCH_SYNC_ANTI_GAGAL_V29_START ===
+// === PATCH_SYNC_ANTI_GAGAL_V32_START ===
 (function() {
-  const CACHE_SKEMA_PREFIX = 'supabase_valid_cols_v29_';
+  const CACHE_SKEMA_PREFIX = 'supabase_valid_cols_v32_';
   const FALLBACK_KOLOM = {
     orders: [
       'id', 'idcustomer', 'customer', 'telepon', 'alamat',
@@ -1047,11 +1047,13 @@ window.__autoRetryPendingSync = setInterval(async () => {
       'riwayat_pembayaran', 'isarchived', 'syncstatus', 'updated_at'
     ],
     master: [
-      'id', 'pusat', 'sarimbit', 'barang', 'varian', 'size', 'harga', 'berat', 'stok', 'updated_at'
+      'id', 'pusat', 'sarimbit', 'barang', 'varian', 'size', 'harga', 'berat', 'updated_at'
     ],
     pembukuan: [
-      'id', 'brand', 'pusat', 'sarimbit', 'close', 'c1', 'c2', 'lunas', 'Lunas',
-      'ready', 'dp', 'bayar', 'isarchived', 'isPrinted', 'isInformed', 'updated_at'
+      'id', 'sarimbit', 'brand', 'total', 'close', 'ready',
+      'c1', 'c2', 'Lunas', 'dp', 'bayar',
+      'statusKirim', 'statusAlamat', 'isarchived',
+      'isPrinted', 'isInformed', 'omset', 'updated_at'
     ],
     setoran_pusat: [
       'id', 'disetor', 'updated_at'
@@ -1060,11 +1062,30 @@ window.__autoRetryPendingSync = setInterval(async () => {
 
   window.__supabaseTableCols = window.__supabaseTableCols || {};
 
-  window.muatSkemaTabelSupabase = async function(namaTabel, paksa = false) {
+  async function fetchDenganTimeout(url, options, timeoutMs) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs || 20000);
+    try {
+      return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function angkaBulatAman(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.round(n) : 0;
+  }
+
+  function angkaAman(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  window.muatSkemaTabelSupabase = async function(namaTabel, paksa) {
     if (!paksa && window.__supabaseTableCols[namaTabel] && window.__supabaseTableCols[namaTabel].size > 0) {
       return window.__supabaseTableCols[namaTabel];
     }
-
     if (!paksa) {
       try {
         const cached = JSON.parse(localStorage.getItem(CACHE_SKEMA_PREFIX + namaTabel) || 'null');
@@ -1074,33 +1095,31 @@ window.__autoRetryPendingSync = setInterval(async () => {
         }
       } catch (e) {}
     }
-
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/`, {
+      const res = await fetchDenganTimeout(SUPABASE_URL + '/rest/v1/', {
         headers: {
-          "apikey": SUPABASE_KEY,
-          "Authorization": `Bearer ${SUPABASE_KEY}`
+          apikey: SUPABASE_KEY,
+          Authorization: 'Bearer ' + SUPABASE_KEY
         }
-      });
+      }, 10000);
       if (res.ok) {
         const spec = await res.json();
-        const defs = spec?.definitions || spec?.components?.schemas || {};
+        const defs = (spec && (spec.definitions || (spec.components && spec.components.schemas))) || {};
         Object.keys(defs).forEach(tbl => {
-          const props = defs[tbl]?.properties;
+          const props = defs[tbl] && defs[tbl].properties;
           if (props && typeof props === 'object') {
             const cols = Object.keys(props);
             if (cols.length > 0) {
               window.__supabaseTableCols[tbl] = new Set(cols);
-              localStorage.setItem(CACHE_SKEMA_PREFIX + tbl, JSON.stringify(cols));
+              try { localStorage.setItem(CACHE_SKEMA_PREFIX + tbl, JSON.stringify(cols)); } catch (e) {}
             }
           }
         });
-        if (window.__supabaseTableCols[namaTabel]) {
+        if (window.__supabaseTableCols[namaTabel] && window.__supabaseTableCols[namaTabel].size > 0) {
           return window.__supabaseTableCols[namaTabel];
         }
       }
     } catch (e) {}
-
     const fallback = FALLBACK_KOLOM[namaTabel] || [];
     window.__supabaseTableCols[namaTabel] = new Set(fallback);
     return window.__supabaseTableCols[namaTabel];
@@ -1110,95 +1129,126 @@ window.__autoRetryPendingSync = setInterval(async () => {
     if (!validCols || validCols.size === 0) return obj;
     const out = {};
     Object.keys(obj).forEach(k => {
-      if (validCols.has(k) && obj[k] !== undefined) {
-        out[k] = obj[k];
-      }
+      if (validCols.has(k) && obj[k] !== undefined) out[k] = obj[k];
     });
     return out;
+  }
+
+  function ekstrakKolomTidakValid(errText) {
+    if (!errText) return null;
+    const m1 = errText.match(/Could not find the '([^']+)' column/i);
+    if (m1 && m1[1]) return m1[1];
+    const m2 = errText.match(/column "([^"]+)" of relation/i);
+    if (m2 && m2[1]) return m2[1];
+    return null;
+  }
+
+  function hapusKolomDariCacheSkema(namaTabel, badCol) {
+    if (window.__supabaseTableCols[namaTabel]) {
+      window.__supabaseTableCols[namaTabel].delete(badCol);
+      try {
+        localStorage.setItem(
+          CACHE_SKEMA_PREFIX + namaTabel,
+          JSON.stringify(Array.from(window.__supabaseTableCols[namaTabel]))
+        );
+      } catch (e) {}
+    }
   }
 
   window.bersihkanOrderUntukSupabase = function(o) {
     const validCols = window.__supabaseTableCols.orders || new Set(FALLBACK_KOLOM.orders);
     const numId = Number(o.id);
-    const cleanId = (!isNaN(numId) && numId > 0) ? Math.floor(numId) : generateNumericID();
-
+    const cleanId = (Number.isFinite(numId) && numId > 0) ? Math.floor(numId) : generateNumericID();
     let tglValid = o.tanggal;
-    if (tglValid && isNaN(new Date(tglValid).getTime())) tglValid = new Date().toISOString();
-
+    if (!tglValid || isNaN(new Date(tglValid).getTime())) tglValid = new Date().toISOString();
+    else tglValid = new Date(tglValid).toISOString();
     let updValid = o.updated_at;
     if (!updValid || isNaN(new Date(updValid).getTime())) updValid = new Date().toISOString();
+    else updValid = new Date(updValid).toISOString();
+
+    let riwayatBersih = [];
+    if (Array.isArray(o.riwayat_pembayaran)) {
+      riwayatBersih = o.riwayat_pembayaran
+        .filter(b => b && typeof b === 'object')
+        .map(b => ({ nominal: angkaBulatAman(b.nominal), tgl: String(b.tgl || '') }));
+    }
 
     const base = {
-      ...o,
       id: cleanId,
-      idcustomer: String(o.idcustomer || o.idCustomer || `CUST-RECOVERY-${cleanId}`).trim(),
+      idcustomer: String(o.idcustomer || o.idCustomer || ('CUST-RECOVERY-' + cleanId)).trim(),
       customer: String(o.customer || '').trim(),
-      telepon: String(o.telepon || '').trim(),
+      telepon: String(o.telepon || o.telp || '').trim(),
       alamat: String(o.alamat || '').trim(),
       ekspedisi: String(o.ekspedisi || '').trim(),
       asal_order: String(o.asal_order || '').trim(),
       toko: String(o.toko || '').trim(),
-      tanggal: tglValid || new Date().toISOString(),
+      tanggal: tglValid,
       pusat: String(o.pusat || '').trim(),
       sarimbit: String(o.sarimbit || '').trim(),
       barang: String(o.barang || '').trim(),
       varian: String(o.varian || '').trim(),
       size: String(o.size || '').trim(),
-      harga: Number(o.harga) || 0,
-      jumlah: Number(o.jumlah) || 0,
-      total: Number(o.total) || 0,
-      berat: Number(o.berat) || 0,
+      harga: angkaBulatAman(o.harga),
+      jumlah: angkaBulatAman(o.jumlah),
+      total: angkaBulatAman(o.total),
+      berat: angkaBulatAman(o.berat),
       diskonTipe: String(o.diskonTipe || 'none'),
-      diskonNilai: Number(o.diskonNilai) || 0,
-      cicilan1: Number(o.cicilan1) || 0,
-      cicilan2: Number(o.cicilan2) || 0,
-      cicilan3: Number(o.cicilan3) || 0,
-      ongkir: Number(o.ongkir) || 0,
+      diskonNilai: angkaAman(o.diskonNilai),
+      cicilan1: angkaBulatAman(o.cicilan1),
+      cicilan2: angkaBulatAman(o.cicilan2),
+      cicilan3: angkaBulatAman(o.cicilan3),
+      ongkir: angkaBulatAman(o.ongkir),
       resi: String(o.resi || '').trim(),
-      riwayat_pembayaran: Array.isArray(o.riwayat_pembayaran) ? o.riwayat_pembayaran : [],
+      riwayat_pembayaran: riwayatBersih,
       isarchived: Boolean(o.isarchived === true || o.isArchived === true),
       syncstatus: o.syncstatus === -1 ? -1 : 1,
       updated_at: updValid
     };
-
-    delete base.isArchived;
-    delete base.idCustomer;
-    delete base._wkt;
     return filterKolomSah(base, validCols);
   };
 
   window.bersihkanMasterUntukSupabase = function(m, waktuSekarang) {
     const validCols = window.__supabaseTableCols.master || new Set(FALLBACK_KOLOM.master);
     const numId = Number(m.id);
-    if (isNaN(numId) || numId <= 0) return null;
+    if (!Number.isFinite(numId) || numId <= 0) return null;
     const base = {
-      ...m,
       id: Math.floor(numId),
       pusat: String(m.pusat || '').trim(),
       sarimbit: String(m.sarimbit || '').trim(),
       barang: String(m.barang || '').trim(),
       varian: String(m.varian || '').trim(),
       size: String(m.size || '').trim(),
-      harga: Number(m.harga) || 0,
-      berat: Number(m.berat) || 0,
+      harga: angkaBulatAman(m.harga),
+      berat: angkaBulatAman(m.berat),
       updated_at: waktuSekarang || m.updated_at || new Date().toISOString()
     };
-    Object.keys(base).forEach(k => { if (k.startsWith('_')) delete base[k]; });
     return filterKolomSah(base, validCols);
   };
 
   window.bersihkanPembukuanUntukSupabase = function(p, waktuSekarang) {
     const validCols = window.__supabaseTableCols.pembukuan || new Set(FALLBACK_KOLOM.pembukuan);
     const numId = Number(p.id);
-    if (isNaN(numId) || numId <= 0) return null;
+    if (!Number.isFinite(numId) || numId <= 0) return null;
     const base = {
-      ...p,
       id: Math.floor(numId),
+      sarimbit: String(p.sarimbit || '').trim(),
+      brand: String(p.brand || p.pusat || '').trim(),
+      total: angkaBulatAman(p.total),
+      close: String(p.close || ''),
+      ready: String(p.ready || ''),
+      c1: String(p.c1 || ''),
+      c2: String(p.c2 || ''),
+      Lunas: String(p.Lunas || p.lunas || ''),
+      dp: angkaBulatAman(p.dp),
+      bayar: angkaBulatAman(p.bayar),
+      statusKirim: String(p.statusKirim || p.statuskirim || ''),
+      statusAlamat: String(p.statusAlamat || p.statusalamat || ''),
       isarchived: Boolean(p.isarchived === true || p.isArchived === true),
+      isPrinted: Boolean(p.isPrinted === true || p.isprinted === true),
+      isInformed: Boolean(p.isInformed === true || p.isinformed === true),
+      omset: angkaBulatAman(p.omset),
       updated_at: waktuSekarang || p.updated_at || new Date().toISOString()
     };
-    delete base.isArchived;
-    Object.keys(base).forEach(k => { if (k.startsWith('_')) delete base[k]; });
     return filterKolomSah(base, validCols);
   };
 
@@ -1207,159 +1257,265 @@ window.__autoRetryPendingSync = setInterval(async () => {
     if (!s || !s.id) return null;
     const base = {
       id: String(s.id),
-      disetor: Number(s.disetor) || 0,
+      disetor: angkaBulatAman(s.disetor),
       updated_at: waktuSekarang || s.updated_at || new Date().toISOString()
     };
     return filterKolomSah(base, validCols);
   };
 
-  window.kirimBatchTabelAman = async function(namaTabel, cleanedRows) {
-    let payload = window.samakanKunciBatch(cleanedRows.filter(Boolean));
-    if (payload.length === 0) return { ok: true, suksesIds: [], gagalList: [], lastError: '' };
+  window.kirimBatchTabelAman = async function(namaTabel, cleanedRows, origKeys) {
+    const headers = {
+      apikey: SUPABASE_KEY,
+      Authorization: 'Bearer ' + SUPABASE_KEY,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates'
+    };
 
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/${namaTabel}?on_conflict=id`, {
-        method: "POST",
-        headers: {
-          "apikey": SUPABASE_KEY,
-          "Authorization": `Bearer ${SUPABASE_KEY}`,
-          "Content-Type": "application/json",
-          "Prefer": "resolution=merge-duplicates"
-        },
-        body: JSON.stringify(payload)
-      });
+    const mapUnik = new Map();
+    cleanedRows.forEach((row, idx) => {
+      if (!row || row.id === undefined || row.id === null) return;
+      const k = String(row.id);
+      const origKey = Array.isArray(origKeys) ? origKeys[idx] : row.id;
+      if (!mapUnik.has(k)) {
+        mapUnik.set(k, { payload: row, origKeys: [origKey] });
+      } else {
+        mapUnik.get(k).origKeys.push(origKey);
+      }
+    });
+
+    const entries = Array.from(mapUnik.values());
+    if (entries.length === 0) {
+      return { ok: true, suksesIds: [], suksesOrigKeys: [], gagalList: [], lastError: '' };
+    }
+
+    let payload = window.samakanKunciBatch(entries.map(e => e.payload));
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+      let res;
+      try {
+        res = await fetchDenganTimeout(SUPABASE_URL + '/rest/v1/' + namaTabel + '?on_conflict=id', {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(payload)
+        }, 25000);
+      } catch (errNet) {
+        const msg = errNet.name === 'AbortError' ? 'Timeout koneksi (>25 detik)' : (errNet.message || 'Jaringan terputus');
+        return { ok: false, suksesIds: [], suksesOrigKeys: [], gagalList: entries.map(e => ({ id: e.payload.id, error: msg })), lastError: msg };
+      }
 
       if (res.ok) {
-        return { ok: true, suksesIds: payload.map(p => p.id), gagalList: [], lastError: '' };
+        const allOrig = [];
+        entries.forEach(e => e.origKeys.forEach(ok => allOrig.push(ok)));
+        return {
+          ok: true,
+          suksesIds: payload.map(p => p.id),
+          suksesOrigKeys: allOrig,
+          gagalList: [],
+          lastError: ''
+        };
       }
 
       const errText = await res.text().catch(() => '');
-      const matchCol = errText.match(/Could not find the '([^']+)' column/i);
-      if (matchCol && matchCol[1]) {
-        const badCol = matchCol[1];
-        if (window.__supabaseTableCols[namaTabel]) {
-          window.__supabaseTableCols[namaTabel].delete(badCol);
-          localStorage.setItem(CACHE_SKEMA_PREFIX + namaTabel, JSON.stringify(Array.from(window.__supabaseTableCols[namaTabel])));
-        }
+      const badCol = ekstrakKolomTidakValid(errText);
+      if (badCol) {
+        hapusKolomDariCacheSkema(namaTabel, badCol);
         payload = payload.map(item => {
-          const copy = { ...item };
+          const copy = Object.assign({}, item);
           delete copy[badCol];
           return copy;
         });
         continue;
       }
 
-      if (payload.length > 1) {
-        const suksesIds = [];
-        const gagalList = [];
-        let lastError = `HTTP ${res.status}: ${errText.slice(0, 140)}`;
-
-        for (const singleItem of payload) {
-          try {
-            const rSingle = await fetch(`${SUPABASE_URL}/rest/v1/${namaTabel}?on_conflict=id`, {
-              method: "POST",
-              headers: {
-                "apikey": SUPABASE_KEY,
-                "Authorization": `Bearer ${SUPABASE_KEY}`,
-                "Content-Type": "application/json",
-                "Prefer": "resolution=merge-duplicates"
-              },
-              body: JSON.stringify([singleItem])
-            });
-            if (rSingle.ok) {
-              suksesIds.push(singleItem.id);
-            } else {
-              const eSingle = await rSingle.text().catch(() => '');
-              lastError = `HTTP ${rSingle.status}: ${eSingle.slice(0, 140)}`;
-              gagalList.push({ id: singleItem.id, error: lastError });
-            }
-          } catch (errNet) {
-            lastError = errNet.message || 'Koneksi terputus';
-            gagalList.push({ id: singleItem.id, error: lastError });
-          }
-        }
-        return { ok: gagalList.length === 0, suksesIds, gagalList, lastError };
+      if (res.status === 401 || res.status === 403) {
+        const authErr = 'HTTP ' + res.status + ' (Akses/RLS ditolak): ' + errText.slice(0, 140);
+        return { ok: false, suksesIds: [], suksesOrigKeys: [], gagalList: entries.map(e => ({ id: e.payload.id, error: authErr })), lastError: authErr };
       }
 
-      return {
-        ok: false,
-        suksesIds: [],
-        gagalList: [{ id: payload[0]?.id, error: `HTTP ${res.status}: ${errText.slice(0, 140)}` }],
-        lastError: `HTTP ${res.status}: ${errText.slice(0, 140)}`
-      };
+      if (payload.length > 1) {
+        const suksesIds = [];
+        const suksesOrigKeys = [];
+        const gagalList = [];
+        let lastError = 'HTTP ' + res.status + ': ' + errText.slice(0, 150);
+
+        for (let idx = 0; idx < payload.length; idx++) {
+          let itemSatu = Object.assign({}, payload[idx]);
+          let berhasil = false;
+          let errSatuMsg = '';
+
+          for (let trySatu = 0; trySatu < 5; trySatu++) {
+            try {
+              const rSingle = await fetchDenganTimeout(SUPABASE_URL + '/rest/v1/' + namaTabel + '?on_conflict=id', {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify([itemSatu])
+              }, 15000);
+              if (rSingle.ok) {
+                berhasil = true;
+                break;
+              }
+              const eSingle = await rSingle.text().catch(() => '');
+              const colSatu = ekstrakKolomTidakValid(eSingle);
+              if (colSatu && Object.prototype.hasOwnProperty.call(itemSatu, colSatu)) {
+                hapusKolomDariCacheSkema(namaTabel, colSatu);
+                delete itemSatu[colSatu];
+                continue;
+              }
+              errSatuMsg = 'ID ' + itemSatu.id + ' HTTP ' + rSingle.status + ': ' + eSingle.slice(0, 140);
+              break;
+            } catch (errNetSatu) {
+              errSatuMsg = 'ID ' + itemSatu.id + ': ' + (errNetSatu.name === 'AbortError' ? 'Timeout' : (errNetSatu.message || 'Jaringan terputus'));
+              break;
+            }
+          }
+
+          if (berhasil) {
+            suksesIds.push(itemSatu.id);
+            entries[idx].origKeys.forEach(ok => suksesOrigKeys.push(ok));
+          } else {
+            lastError = errSatuMsg || lastError;
+            gagalList.push({ id: itemSatu.id, error: lastError });
+          }
+        }
+        return { ok: gagalList.length === 0, suksesIds: suksesIds, suksesOrigKeys: suksesOrigKeys, gagalList: gagalList, lastError: lastError };
+      }
+
+      const singleErr = 'ID ' + (payload[0] && payload[0].id) + ' HTTP ' + res.status + ': ' + errText.slice(0, 150);
+      return { ok: false, suksesIds: [], suksesOrigKeys: [], gagalList: [{ id: payload[0] && payload[0].id, error: singleErr }], lastError: singleErr };
     }
 
-    return { ok: false, suksesIds: [], gagalList: [], lastError: 'Gagal sinkronisasi setelah percobaan ulang.' };
+    return { ok: false, suksesIds: [], suksesOrigKeys: [], gagalList: [], lastError: 'Gagal sinkronisasi setelah 8 percobaan kolom.' };
   };
 
   window.kirimBatchOrdersAman = async function(rawRows) {
     await window.muatSkemaTabelSupabase('orders', false);
+    const origKeys = rawRows.map(r => r.id);
     const cleaned = rawRows.map(r => window.bersihkanOrderUntukSupabase(r));
-    return await window.kirimBatchTabelAman('orders', cleaned);
+    return await window.kirimBatchTabelAman('orders', cleaned, origKeys);
   };
 
   window.segarkanTampilanSemuaHalaman = function(res) {
     if (!res) return;
     const mainElement = document.querySelector('main');
     const posisiScrollAsli = mainElement ? mainElement.scrollTop : 0;
-
     if (typeof masterData !== 'undefined') {
       masterData = res.master || [];
       window.cacheBeratMaster = null;
     }
     if (typeof orderData !== 'undefined') orderData = res.orders || [];
     if (typeof pembukuanData !== 'undefined') pembukuanData = res.pembukuan || [];
-
     if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
     if (typeof renderSlip === 'function') renderSlip();
     if (typeof renderRekap === 'function') renderRekap();
     if (typeof renderMaster === 'function') renderMaster();
     if (typeof muatDataPembukuan === 'function') muatDataPembukuan();
-
     if (mainElement) {
       setTimeout(() => { mainElement.scrollTop = posisiScrollAsli; }, 20);
     }
   };
 
+  async function tandaiOrdersLokalTerkirim(origKeys, waktuUpdate) {
+    if (!Array.isArray(origKeys) || origKeys.length === 0) return;
+    for (const k of origKeys) {
+      try {
+        const updateObj = waktuUpdate ? { syncstatus: 1, updated_at: waktuUpdate } : { syncstatus: 1 };
+        const n = await dbLokal.orders.update(k, updateObj);
+        if (!n) {
+          const numK = Number(k);
+          if (Number.isFinite(numK)) await dbLokal.orders.update(numK, updateObj);
+        }
+      } catch (e) {}
+    }
+  }
+
+  async function kirimAntreanHapusOrders(deletedRows) {
+    let sukses = 0;
+    let gagal = 0;
+    let lastError = '';
+    for (const d of deletedRows) {
+      try {
+        const res = await fetchDenganTimeout(SUPABASE_URL + '/rest/v1/orders?id=eq.' + encodeURIComponent(d.id), {
+          method: 'PATCH',
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: 'Bearer ' + SUPABASE_KEY,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ syncstatus: -1, updated_at: new Date().toISOString() })
+        }, 15000);
+        if (res.ok) {
+          await dbLokal.orders.delete(d.id);
+          sukses++;
+        } else {
+          const txt = await res.text().catch(() => '');
+          lastError = 'Hapus ID ' + d.id + ' HTTP ' + res.status + ': ' + txt.slice(0, 120);
+          gagal++;
+        }
+      } catch (e) {
+        lastError = 'Hapus ID ' + d.id + ': ' + (e.message || 'Gagal koneksi');
+        gagal++;
+      }
+    }
+    return { sukses, gagal, lastError };
+  }
+
   if (window.DatabaseAPI) {
     window.DatabaseAPI.saveOrders = async function(items, onSuccess, onFailure) {
       const now = new Date().toISOString();
       const baseId = Date.now();
-      const dataWithId = items.map((it, idx) => {
+      const mutasi = [];
+      const dataWithId = [];
+
+      for (let idx = 0; idx < (items || []).length; idx++) {
+        const it = items[idx];
+        const qtyBaru = angkaBulatAman(it.jumlah);
+        let qtyLama = 0;
+        if (it.id && typeof dbLokal !== 'undefined' && dbLokal.orders) {
+          try {
+            const lama = await dbLokal.orders.get(it.id);
+            if (lama && lama.syncstatus !== -1) qtyLama = angkaBulatAman(lama.jumlah);
+          } catch (e) {}
+        }
+        const delta = qtyBaru - qtyLama;
+        if (delta !== 0) mutasi.push({ item: it, deltaQty: delta });
+
         const numId = Number(it.id);
-        return {
-          ...it,
-          id: (!isNaN(numId) && numId > 0) ? Math.floor(numId) : (baseId + idx),
+        dataWithId.push(Object.assign({}, it, {
+          id: (Number.isFinite(numId) && numId > 0) ? Math.floor(numId) : (baseId + idx),
           updated_at: now,
           syncstatus: 0,
-          harga: Number(it.harga) || 0,
-          jumlah: Number(it.jumlah) || 0,
-          total: Number(it.total) || 0,
-          berat: Number(it.berat) || 0,
-          cicilan1: Number(it.cicilan1) || 0,
-          cicilan2: Number(it.cicilan2) || 0,
-          cicilan3: Number(it.cicilan3) || 0,
-          ongkir: Number(it.ongkir) || 0,
-          diskonNilai: Number(it.diskonNilai) || 0,
+          harga: angkaBulatAman(it.harga),
+          jumlah: qtyBaru,
+          total: angkaBulatAman(it.total),
+          berat: angkaBulatAman(it.berat),
+          cicilan1: angkaBulatAman(it.cicilan1),
+          cicilan2: angkaBulatAman(it.cicilan2),
+          cicilan3: angkaBulatAman(it.cicilan3),
+          ongkir: angkaBulatAman(it.ongkir),
+          diskonNilai: angkaAman(it.diskonNilai),
           riwayat_pembayaran: Array.isArray(it.riwayat_pembayaran) ? it.riwayat_pembayaran : []
-        };
-      });
+        }));
+      }
 
+      const namaCust = (items && items[0] && items[0].customer) ? items[0].customer : '';
       try {
         await dbLokal.orders.bulkPut(dataWithId);
+        if (mutasi.length > 0 && typeof prosesPotongStokKeduanya === 'function') {
+          prosesPotongStokKeduanya(mutasi, namaCust);
+        }
         if (navigator.onLine) {
           const hasilKirim = await window.kirimBatchOrdersAman(dataWithId);
-          if (hasilKirim.suksesIds.length > 0) {
-            await dbLokal.orders.where('id').anyOf(hasilKirim.suksesIds).modify({ syncstatus: 1 });
+          if (hasilKirim.suksesOrigKeys.length > 0) {
+            await tandaiOrdersLokalTerkirim(hasilKirim.suksesOrigKeys, null);
           }
           if (!hasilKirim.ok) {
-            if (onSuccess) onSuccess(`Tersimpan lokal (Cloud tertunda: ${hasilKirim.lastError})`);
+            if (onSuccess) onSuccess('Tersimpan lokal (Cloud tertunda: ' + hasilKirim.lastError + ')');
             return;
           }
         }
-        if (onSuccess) onSuccess("Data Berhasil Disimpan!");
+        if (onSuccess) onSuccess('Data Berhasil Disimpan!');
       } catch (e) {
-        if (onSuccess) onSuccess("Tersimpan secara Offline.");
+        if (onSuccess) onSuccess('Tersimpan secara Offline.');
       }
     };
 
@@ -1368,151 +1524,91 @@ window.__autoRetryPendingSync = setInterval(async () => {
       try {
         const pending = await dbLokal.orders.filter(o => o.syncstatus === 0).toArray();
         const deleted = await dbLokal.orders.filter(o => o.syncstatus === -1).toArray();
-
         if (pending.length > 0) {
           const waktuKirimSekarang = new Date().toISOString();
           const antrean = pending
             .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))
-            .map(o => ({ ...o, updated_at: waktuKirimSekarang }));
-          for (let i = 0; i < antrean.length; i += 50) {
-            const chunk = antrean.slice(i, i + 50);
+            .map(o => Object.assign({}, o, { updated_at: waktuKirimSekarang }));
+          for (let i = 0; i < antrean.length; i += 40) {
+            const chunk = antrean.slice(i, i + 40);
             const hasil = await window.kirimBatchOrdersAman(chunk);
-            if (hasil.suksesIds.length > 0) {
-              await dbLokal.orders.where('id').anyOf(hasil.suksesIds).modify({ syncstatus: 1, updated_at: waktuKirimSekarang });
+            if (hasil.suksesOrigKeys.length > 0) {
+              await tandaiOrdersLokalTerkirim(hasil.suksesOrigKeys, waktuKirimSekarang);
             }
           }
         }
-
         if (deleted.length > 0) {
-          for (const d of deleted) {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${d.id}`, {
-              method: "PATCH",
-              headers: {
-                "apikey": SUPABASE_KEY,
-                "Authorization": `Bearer ${SUPABASE_KEY}`,
-                "Content-Type": "application/json"
-              },
-              body: JSON.stringify({ syncstatus: -1, updated_at: new Date().toISOString() })
-            });
-            if (res.ok) await dbLokal.orders.where("id").equals(d.id).delete();
-          }
+          await kirimAntreanHapusOrders(deleted);
         }
       } catch (e) {}
     };
   }
 
-  // =========================================================================
-  // POP-UP PILIHAN DORONG DATA KE SUPABASE PER MENU
-  // =========================================================================
   let sedangProsesDorong = false;
 
   function buatModalPilihanDorong() {
     let modal = document.getElementById('modalPilihanDorongSupabase');
     if (modal) return modal;
-
     modal = document.createElement('div');
     modal.id = 'modalPilihanDorongSupabase';
     modal.className = 'hidden fixed inset-0 z-[150] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center px-4';
     modal.onclick = function(e) {
       if (e.target === modal && !sedangProsesDorong) modal.classList.add('hidden');
     };
-
     modal.innerHTML = `
       <div class="ios-glass bg-white/95 rounded-[2rem] w-full max-w-lg shadow-[0_25px_60px_rgba(0,0,0,0.25)] border border-white/80 overflow-hidden flex flex-col animate-fade-in-up">
         <div class="px-6 py-4 border-b border-slate-200/70 flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-red-500 text-white flex items-center justify-center shadow-md">
-              <i class="fa-solid fa-cloud-arrow-up"></i>
-            </div>
-            <div>
-              <h3 class="font-black text-base text-slate-800 leading-tight">Dorong Data ke Supabase</h3>
-              <p class="text-[10.5px] font-bold text-slate-500 mt-0.5">Pilih menu yang ingin dikirim agar lebih cepat & ringan</p>
-            </div>
+            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-red-500 text-white flex items-center justify-center shadow-md"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+            <div><h3 class="font-black text-base text-slate-800 leading-tight">Dorong Data ke Supabase</h3><p class="text-[10.5px] font-bold text-slate-500 mt-0.5">Pilih menu yang ingin dikirim agar lebih cepat &amp; ringan</p></div>
           </div>
-          <button type="button" id="btnCloseModalDorong" onclick="if(!window.__sedangDorongSupabase) document.getElementById('modalPilihanDorongSupabase').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-all">
-            <i class="fa-solid fa-xmark text-xs font-bold"></i>
-          </button>
+          <button type="button" id="btnCloseModalDorong" onclick="if(!window.__sedangDorongSupabase) document.getElementById('modalPilihanDorongSupabase').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-all"><i class="fa-solid fa-xmark text-xs font-bold"></i></button>
         </div>
-
         <div class="p-5 space-y-2.5 max-h-[65vh] overflow-y-auto custom-scrollbar">
           <button type="button" onclick="jalankanDorongPilihan('orders_pending')" class="btn-opsi-dorong w-full p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border border-emerald-200/80 flex items-center justify-between text-left transition-all active:scale-[0.99] shadow-sm">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm"><i class="fa-solid fa-bolt"></i></div>
-              <div class="min-w-0">
-                <div class="text-xs font-black text-emerald-900">Hanya Data Pending / Baru (Tercepat)</div>
-                <div class="text-[10px] font-semibold text-emerald-700 truncate">Mengirim orderan baru/editan yang tertahan saja</div>
-              </div>
+              <div class="min-w-0"><div class="text-xs font-black text-emerald-900">Hanya Data Pending / Baru (Tercepat)</div><div class="text-[10px] font-semibold text-emerald-700 truncate">Mengirim orderan baru/editan yang tertahan saja</div></div>
             </div>
             <span id="badge-dorong-pending" class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-black shrink-0 tabular-nums">0</span>
           </button>
-
           <button type="button" onclick="jalankanDorongPilihan('orders_7hari')" class="btn-opsi-dorong w-full p-3.5 rounded-2xl bg-white hover:bg-blue-50/70 border border-slate-200/80 flex items-center justify-between text-left transition-all active:scale-[0.99] shadow-sm">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-users"></i></div>
-              <div class="min-w-0">
-                <div class="text-xs font-black text-slate-800">Rincian Customer (7 Hari Terakhir)</div>
-                <div class="text-[10px] font-semibold text-slate-500 truncate">Dorong ulang seluruh orderan minggu ini</div>
-              </div>
+              <div class="min-w-0"><div class="text-xs font-black text-slate-800">Rincian Customer (7 Hari Terakhir)</div><div class="text-[10px] font-semibold text-slate-500 truncate">Dorong ulang seluruh orderan minggu ini</div></div>
             </div>
             <span id="badge-dorong-orders7" class="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 text-[10px] font-black shrink-0 tabular-nums">0</span>
           </button>
-
           <button type="button" onclick="jalankanDorongPilihan('orders_all')" class="btn-opsi-dorong w-full p-3.5 rounded-2xl bg-white hover:bg-rose-50/60 border border-slate-200/80 flex items-center justify-between text-left transition-all active:scale-[0.99] shadow-sm">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-database"></i></div>
-              <div class="min-w-0">
-                <div class="text-xs font-black text-slate-800">Rincian Customer (Semua Data)</div>
-                <div class="text-[10px] font-semibold text-slate-500 truncate">Urutan terbaru dikirim lebih dulu</div>
-              </div>
+              <div class="min-w-0"><div class="text-xs font-black text-slate-800">Rincian Customer (Semua Data)</div><div class="text-[10px] font-semibold text-slate-500 truncate">Urutan terbaru dikirim lebih dulu</div></div>
             </div>
             <span id="badge-dorong-ordersall" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black shrink-0 tabular-nums">0</span>
           </button>
-
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
             <button type="button" onclick="jalankanDorongPilihan('master')" class="btn-opsi-dorong p-3 rounded-2xl bg-white hover:bg-indigo-50/70 border border-slate-200/80 flex flex-col items-start justify-between text-left transition-all active:scale-[0.98] shadow-sm">
-              <div class="flex items-center justify-between w-full mb-1.5">
-                <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs"><i class="fa-solid fa-box-open"></i></span>
-                <span id="badge-dorong-master" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[9.5px] font-black tabular-nums">0</span>
-              </div>
+              <div class="flex items-center justify-between w-full mb-1.5"><span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs"><i class="fa-solid fa-box-open"></i></span><span id="badge-dorong-master" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[9.5px] font-black tabular-nums">0</span></div>
               <div class="text-[11px] font-black text-slate-800">Master Barang</div>
             </button>
-
             <button type="button" onclick="jalankanDorongPilihan('setoran')" class="btn-opsi-dorong p-3 rounded-2xl bg-white hover:bg-emerald-50/70 border border-slate-200/80 flex flex-col items-start justify-between text-left transition-all active:scale-[0.98] shadow-sm">
-              <div class="flex items-center justify-between w-full mb-1.5">
-                <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs"><i class="fa-solid fa-list-check"></i></span>
-                <span id="badge-dorong-setoran" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[9.5px] font-black tabular-nums">0</span>
-              </div>
+              <div class="flex items-center justify-between w-full mb-1.5"><span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs"><i class="fa-solid fa-list-check"></i></span><span id="badge-dorong-setoran" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[9.5px] font-black tabular-nums">0</span></div>
               <div class="text-[11px] font-black text-slate-800">Rekap Setoran</div>
             </button>
-
             <button type="button" onclick="jalankanDorongPilihan('pembukuan')" class="btn-opsi-dorong p-3 rounded-2xl bg-white hover:bg-orange-50/70 border border-slate-200/80 flex flex-col items-start justify-between text-left transition-all active:scale-[0.98] shadow-sm">
-              <div class="flex items-center justify-between w-full mb-1.5">
-                <span class="w-7 h-7 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center text-xs"><i class="fa-solid fa-chart-pie"></i></span>
-                <span id="badge-dorong-pembukuan" class="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[9.5px] font-black tabular-nums">0</span>
-              </div>
+              <div class="flex items-center justify-between w-full mb-1.5"><span class="w-7 h-7 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center text-xs"><i class="fa-solid fa-chart-pie"></i></span><span id="badge-dorong-pembukuan" class="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[9.5px] font-black tabular-nums">0</span></div>
               <div class="text-[11px] font-black text-slate-800">Pembukuan</div>
             </button>
           </div>
-
-          <button type="button" onclick="jalankanDorongPilihan('semua')" class="btn-opsi-dorong w-full py-3 px-4 rounded-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 mt-1">
-            <i class="fa-solid fa-layer-group"></i> Dorong Semua Menu Sekaligus
-          </button>
-
-          <!-- PANEL PROGRES PENGIRIMAN -->
+          <button type="button" onclick="jalankanDorongPilihan('semua')" class="btn-opsi-dorong w-full py-3 px-4 rounded-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 mt-1"><i class="fa-solid fa-layer-group"></i> Dorong Semua Menu Sekaligus</button>
           <div id="panel-progres-dorong" class="hidden mt-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-            <div class="flex justify-between items-center text-[11px] font-black text-slate-700">
-              <span id="label-status-dorong">Menyiapkan data...</span>
-              <span id="persen-status-dorong" class="text-orange-600 tabular-nums">0%</span>
-            </div>
-            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-              <div id="bar-status-dorong" class="h-full bg-gradient-to-r from-orange-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
-            </div>
-            <div id="detail-hasil-dorong" class="text-[10.5px] font-bold text-slate-500 leading-relaxed"></div>
+            <div class="flex justify-between items-center text-[11px] font-black text-slate-700"><span id="label-status-dorong">Menyiapkan data...</span><span id="persen-status-dorong" class="text-orange-600 tabular-nums">0%</span></div>
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden"><div id="bar-status-dorong" class="h-full bg-gradient-to-r from-orange-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div></div>
+            <div id="detail-hasil-dorong" class="text-[10.5px] font-bold text-slate-500 leading-relaxed break-words"></div>
           </div>
         </div>
       </div>
     `;
-
     document.body.appendChild(modal);
     return modal;
   }
@@ -1521,17 +1617,17 @@ window.__autoRetryPendingSync = setInterval(async () => {
     try {
       const batas7Hari = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
       const allOrders = await dbLokal.orders.toArray();
+      const aktifOrders = allOrders.filter(o => o.syncstatus !== -1);
       const pendingCount = allOrders.filter(o => o.syncstatus === 0 || o.syncstatus === -1).length;
-      const recentCount = allOrders.filter(o => (o.updated_at || o.tanggal || '') >= batas7Hari).length;
+      const recentCount = aktifOrders.filter(o => (o.updated_at || o.tanggal || '') >= batas7Hari).length;
       const masterRows = await dbLokal.master.toArray();
       const masterCount = masterRows.filter(m => !m._isSachaOnly && !String(m.id || '').startsWith('sacha-')).length;
       const setoranCount = await dbLokal.setoran_pusat.count();
       const bukuCount = await dbLokal.pembukuan.count();
-
       const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = Number(val).toLocaleString('id-ID'); };
       setTxt('badge-dorong-pending', pendingCount);
       setTxt('badge-dorong-orders7', recentCount);
-      setTxt('badge-dorong-ordersall', allOrders.length);
+      setTxt('badge-dorong-ordersall', aktifOrders.length);
       setTxt('badge-dorong-master', masterCount);
       setTxt('badge-dorong-setoran', setoranCount);
       setTxt('badge-dorong-pembukuan', bukuCount);
@@ -1544,7 +1640,6 @@ window.__autoRetryPendingSync = setInterval(async () => {
       if (typeof showToast === 'function') showToast('⚠️ Perangkat sedang offline!');
       return;
     }
-
     sedangProsesDorong = true;
     window.__sedangDorongSupabase = true;
     document.querySelectorAll('.btn-opsi-dorong').forEach(b => { b.disabled = true; b.classList.add('opacity-60', 'cursor-not-allowed'); });
@@ -1554,14 +1649,13 @@ window.__autoRetryPendingSync = setInterval(async () => {
     const pct = document.getElementById('persen-status-dorong');
     const bar = document.getElementById('bar-status-dorong');
     const det = document.getElementById('detail-hasil-dorong');
-
     if (panel) panel.classList.remove('hidden');
     if (det) det.innerText = '';
 
     const updateProgres = (teks, persen) => {
       if (lbl) lbl.innerText = teks;
-      if (pct) pct.innerText = `${Math.round(persen)}%`;
-      if (bar) bar.style.width = `${Math.min(100, Math.max(0, persen))}%`;
+      if (pct) pct.innerText = Math.round(persen) + '%';
+      if (bar) bar.style.width = Math.min(100, Math.max(0, persen)) + '%';
     };
 
     let totalSukses = 0;
@@ -1572,33 +1666,38 @@ window.__autoRetryPendingSync = setInterval(async () => {
     const dorongOrders = async (filterMode) => {
       updateProgres('Memeriksa struktur tabel orders...', 5);
       await window.muatSkemaTabelSupabase('orders', true);
-      let rows = await dbLokal.orders.toArray();
+      const semuaRows = await dbLokal.orders.toArray();
+      const rowsHapus = semuaRows.filter(o => o.syncstatus === -1);
+      let rowsAktif = semuaRows.filter(o => o.syncstatus !== -1);
       const batas7Hari = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
       if (filterMode === 'pending') {
-        rows = rows.filter(o => o.syncstatus === 0 || o.syncstatus === -1);
+        rowsAktif = rowsAktif.filter(o => o.syncstatus === 0);
       } else if (filterMode === '7hari') {
-        rows = rows.filter(o => o.syncstatus === 0 || (o.updated_at || o.tanggal || '') >= batas7Hari);
+        rowsAktif = rowsAktif.filter(o => o.syncstatus === 0 || (o.updated_at || o.tanggal || '') >= batas7Hari);
       }
 
-      // Urutkan ID terbesar (data terbaru seperti Merfiana) diurutan PERTAMA
-      rows.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+      rowsAktif.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
 
-      if (rows.length === 0) return;
-      for (let i = 0; i < rows.length; i += 50) {
-        const chunk = rows.slice(i, i + 50).map(o => ({ ...o, updated_at: waktuSekarang }));
-        const persen = 10 + ((i / rows.length) * 85);
-        updateProgres(`Mengirim Orders (${Math.min(i + 50, rows.length)}/${rows.length})...`, persen);
+      for (let i = 0; i < rowsAktif.length; i += 40) {
+        const chunk = rowsAktif.slice(i, i + 40).map(o => Object.assign({}, o, { updated_at: waktuSekarang }));
+        const persen = 10 + ((i / Math.max(1, rowsAktif.length)) * 80);
+        updateProgres('Mengirim Orders (' + Math.min(i + 40, rowsAktif.length) + '/' + rowsAktif.length + ')...', persen);
         const hasil = await window.kirimBatchOrdersAman(chunk);
         totalSukses += hasil.suksesIds.length;
         totalGagal += hasil.gagalList.length;
         if (hasil.lastError) errorTerakhir = hasil.lastError;
-        if (hasil.suksesIds.length > 0) {
-          await dbLokal.orders.where('id').anyOf(hasil.suksesIds).modify({
-            syncstatus: 1,
-            updated_at: waktuSekarang
-          });
+        if (hasil.suksesOrigKeys.length > 0) {
+          await tandaiOrdersLokalTerkirim(hasil.suksesOrigKeys, waktuSekarang);
         }
+      }
+
+      if (rowsHapus.length > 0) {
+        updateProgres('Menyinkronkan ' + rowsHapus.length + ' data terhapus...', 94);
+        const resHapus = await kirimAntreanHapusOrders(rowsHapus);
+        totalSukses += resHapus.sukses;
+        totalGagal += resHapus.gagal;
+        if (resHapus.lastError) errorTerakhir = resHapus.lastError;
       }
     };
 
@@ -1606,19 +1705,23 @@ window.__autoRetryPendingSync = setInterval(async () => {
       updateProgres('Mengirim Master Barang...', 25);
       await window.muatSkemaTabelSupabase('master', true);
       const raw = await dbLokal.master.toArray();
-      const cleaned = raw
-        .filter(m => !m._isSachaOnly && !String(m.id || '').startsWith('sacha-'))
-        .map(m => window.bersihkanMasterUntukSupabase(m, waktuSekarang))
-        .filter(Boolean);
+      const filtered = raw.filter(m => !m._isSachaOnly && !String(m.id || '').startsWith('sacha-'));
+      const origKeys = [];
+      const cleaned = [];
+      filtered.forEach(m => {
+        const c = window.bersihkanMasterUntukSupabase(m, waktuSekarang);
+        if (c) { cleaned.push(c); origKeys.push(m.id); }
+      });
       for (let i = 0; i < cleaned.length; i += 100) {
         const chunk = cleaned.slice(i, i + 100);
-        updateProgres(`Mengirim Master (${Math.min(i + 100, cleaned.length)}/${cleaned.length})...`, 30 + ((i / Math.max(1, cleaned.length)) * 60));
-        const hasil = await window.kirimBatchTabelAman('master', chunk);
+        const keysChunk = origKeys.slice(i, i + 100);
+        updateProgres('Mengirim Master (' + Math.min(i + 100, cleaned.length) + '/' + cleaned.length + ')...', 30 + ((i / Math.max(1, cleaned.length)) * 60));
+        const hasil = await window.kirimBatchTabelAman('master', chunk, keysChunk);
         totalSukses += hasil.suksesIds.length;
         totalGagal += hasil.gagalList.length;
         if (hasil.lastError) errorTerakhir = hasil.lastError;
-        if (hasil.suksesIds.length > 0) {
-          await dbLokal.master.where('id').anyOf(hasil.suksesIds).modify({ updated_at: waktuSekarang });
+        for (const k of hasil.suksesOrigKeys) {
+          try { await dbLokal.master.update(k, { updated_at: waktuSekarang }); } catch (e) {}
         }
       }
     };
@@ -1627,15 +1730,21 @@ window.__autoRetryPendingSync = setInterval(async () => {
       updateProgres('Mengirim Rekap Setoran Pusat...', 50);
       await window.muatSkemaTabelSupabase('setoran_pusat', true);
       const raw = await dbLokal.setoran_pusat.toArray();
-      const cleaned = raw.map(s => window.bersihkanSetoranUntukSupabase(s, waktuSekarang)).filter(Boolean);
+      const origKeys = [];
+      const cleaned = [];
+      raw.forEach(s => {
+        const c = window.bersihkanSetoranUntukSupabase(s, waktuSekarang);
+        if (c) { cleaned.push(c); origKeys.push(s.id); }
+      });
       for (let i = 0; i < cleaned.length; i += 100) {
         const chunk = cleaned.slice(i, i + 100);
-        const hasil = await window.kirimBatchTabelAman('setoran_pusat', chunk);
+        const keysChunk = origKeys.slice(i, i + 100);
+        const hasil = await window.kirimBatchTabelAman('setoran_pusat', chunk, keysChunk);
         totalSukses += hasil.suksesIds.length;
         totalGagal += hasil.gagalList.length;
         if (hasil.lastError) errorTerakhir = hasil.lastError;
-        if (hasil.suksesIds.length > 0) {
-          await dbLokal.setoran_pusat.where('id').anyOf(hasil.suksesIds).modify({ syncstatus: 1, updated_at: waktuSekarang });
+        for (const k of hasil.suksesOrigKeys) {
+          try { await dbLokal.setoran_pusat.update(k, { syncstatus: 1, updated_at: waktuSekarang }); } catch (e) {}
         }
       }
     };
@@ -1644,15 +1753,21 @@ window.__autoRetryPendingSync = setInterval(async () => {
       updateProgres('Mengirim Pembukuan...', 70);
       await window.muatSkemaTabelSupabase('pembukuan', true);
       const raw = await dbLokal.pembukuan.toArray();
-      const cleaned = raw.map(p => window.bersihkanPembukuanUntukSupabase(p, waktuSekarang)).filter(Boolean);
+      const origKeys = [];
+      const cleaned = [];
+      raw.forEach(p => {
+        const c = window.bersihkanPembukuanUntukSupabase(p, waktuSekarang);
+        if (c) { cleaned.push(c); origKeys.push(p.id); }
+      });
       for (let i = 0; i < cleaned.length; i += 50) {
         const chunk = cleaned.slice(i, i + 50);
-        const hasil = await window.kirimBatchTabelAman('pembukuan', chunk);
+        const keysChunk = origKeys.slice(i, i + 50);
+        const hasil = await window.kirimBatchTabelAman('pembukuan', chunk, keysChunk);
         totalSukses += hasil.suksesIds.length;
         totalGagal += hasil.gagalList.length;
         if (hasil.lastError) errorTerakhir = hasil.lastError;
-        if (hasil.suksesIds.length > 0) {
-          await dbLokal.pembukuan.where('id').anyOf(hasil.suksesIds).modify({ updated_at: waktuSekarang });
+        for (const k of hasil.suksesOrigKeys) {
+          try { await dbLokal.pembukuan.update(k, { syncstatus: 1, updated_at: waktuSekarang }); } catch (e) {}
         }
       }
     };
@@ -1670,21 +1785,20 @@ window.__autoRetryPendingSync = setInterval(async () => {
         await dorongSetoran();
         await dorongPembukuan();
       }
-
       updateProgres('Selesai!', 100);
       await segarkanAngkaModalDorong();
-
       if (totalGagal === 0) {
-        if (det) det.innerHTML = `<span class="text-emerald-600">✅ Sukses mengirim <b>${totalSukses.toLocaleString('id-ID')}</b> baris data ke Supabase.</span>`;
-        if (typeof showToast === 'function') showToast(`✅ Berhasil mengirim ${totalSukses} data ke Supabase!`);
+        if (det) det.innerHTML = '<span class="text-emerald-600">✅ Sukses mengirim <b>' + totalSukses.toLocaleString('id-ID') + '</b> baris data ke Supabase.</span>';
+        if (typeof showToast === 'function') showToast('✅ Berhasil mengirim ' + totalSukses + ' data ke Supabase!');
       } else {
-        if (det) det.innerHTML = `<span class="text-amber-700">⚠️ Terkirim: <b>${totalSukses}</b>, Gagal: <b>${totalGagal}</b>.<br>Penyebab: ${errorTerakhir}</span>`;
-        if (typeof showToast === 'function') showToast(`⚠️ Terkirim: ${totalSukses}, Gagal: ${totalGagal}`);
+        if (det) det.innerHTML = '<span class="text-amber-700">⚠️ Terkirim: <b>' + totalSukses + '</b>, Gagal: <b>' + totalGagal + '</b>.<br>Penyebab: ' + errorTerakhir + '</span>';
+        if (typeof showToast === 'function') showToast('⚠️ Terkirim: ' + totalSukses + ', Gagal: ' + totalGagal + ' (' + errorTerakhir.slice(0, 70) + ')');
       }
     } catch (err) {
       updateProgres('Terjadi Kesalahan', 100);
-      if (det) det.innerHTML = `<span class="text-rose-600">❌ ${err.message}</span>`;
-      if (typeof showToast === 'function') showToast(`⚠️ Gagal: ${err.message}`);
+      const errMsg = (err && err.message) ? err.message : String(err || 'Error tidak diketahui');
+      if (det) det.innerHTML = '<span class="text-rose-600">❌ ' + errMsg + '</span>';
+      if (typeof showToast === 'function') showToast('⚠️ Gagal: ' + errMsg);
     } finally {
       sedangProsesDorong = false;
       window.__sedangDorongSupabase = false;
@@ -1692,35 +1806,32 @@ window.__autoRetryPendingSync = setInterval(async () => {
     }
   };
 
-  const pasangFungsiSinkronPenuh = () => {
-    window.eksekusiDorongDataPaksa = async function() {
-      buatModalPilihanDorong();
-      await segarkanAngkaModalDorong();
-      document.getElementById('modalPilihanDorongSupabase').classList.remove('hidden');
-    };
+  window.bukaModalDorongSupabase = async function() {
+    buatModalPilihanDorong();
+    await segarkanAngkaModalDorong();
+    document.getElementById('modalPilihanDorongSupabase').classList.remove('hidden');
+  };
 
+  const pasangFungsiSinkronPenuh = () => {
+    window.eksekusiDorongDataPaksa = window.bukaModalDorongSupabase;
     window.tarikPenuhDariSupabase = async function() {
       try {
         if (!navigator.onLine) {
           if (typeof showToast === 'function') showToast('⚠️ Perangkat sedang offline!');
           return;
         }
-
         await dbLokal.metadata.bulkDelete(['last_sync_order', 'last_sync_master', 'last_sync_pembukuan']);
-
-        if (typeof window.DatabaseAPI?.getAllData === 'function') {
-          awailData(window.segarkanTampilanSemuaHalaman);
+        if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
+          await window.DatabaseAPI.getAllData(window.segarkanTampilanSemuaHalaman);
         }
-
         const totalOrderAktif = await dbLokal.orders
           .filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true)
           .count();
-
         if (typeof showToast === 'function') {
-          showToast(`✅ Tarik ulang selesai! ${totalOrderAktif.toLocaleString('id-ID')} data order aktif dimuat.`);
+          showToast('✅ Tarik ulang selesai! ' + totalOrderAktif.toLocaleString('id-ID') + ' data order aktif dimuat.');
         }
       } catch (err) {
-        if (typeof showToast === 'function') showToast(`⚠️ Gagal menarik data: ${err.message}`);
+        if (typeof showToast === 'function') showToast('⚠️ Gagal menarik data: ' + (err && err.message ? err.message : err));
       }
     };
   };
@@ -1729,6 +1840,5 @@ window.__autoRetryPendingSync = setInterval(async () => {
   window.addEventListener('DOMContentLoaded', pasangFungsiSinkronPenuh);
   window.addEventListener('load', pasangFungsiSinkronPenuh);
 })();
-// === PATCH_SYNC_ANTI_GAGAL_V29_END ===
+// === PATCH_SYNC_ANTI_GAGAL_V32_END ===
 
-const fixTarik=()=>{window.tarikPenuhDariSupabase=async function(){try{if(!navigator.onLine)return showToast&&showToast("Offline!");await dbLokal.metadata.bulkDelete(["last_sync_order","last_sync_master","last_sync_pembukuan"]);await window.DatabaseAPI.getAllData(window.segarkanTampilanSemuaHalaman);const n=await dbLokal.orders.filter(o=>o.syncstatus!==-1&&!o.isarchived&&!o.isArchived).count();showToast&&showToast("✅ Tarik ulang selesai ("+n+" order)");}catch(e){showToast&&showToast("⚠️ Gagal: "+e.message);}};};fixTarik();window.addEventListener("DOMContentLoaded",fixTarik);window.addEventListener("load",fixTarik);
