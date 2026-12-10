@@ -33,7 +33,7 @@ async function cekInternetAktif() {
     if (!navigator.onLine) return false;
     try {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 5000);
+        const t = setTimeout(() => ctrl.abort(), 12000);
         const res = await fetch(`${SUPABASE_URL}/rest/v1/master?select=id&limit=1`, {
             method: 'GET',
             headers: {
@@ -1032,3 +1032,345 @@ window.__autoRetryPendingSync = setInterval(async () => {
         if (jmlPending > 0) await window.DatabaseAPI.syncOfflineData();
     } catch (e) {}
 }, 25000);
+
+// === PATCH_SYNC_ANTI_GAGAL_V27_START ===
+(function() {
+  const CACHE_SKEMA_ORDERS = 'supabase_orders_valid_cols_v27';
+  const KOLOM_WAJIB_ORDERS = [
+    'id', 'idcustomer', 'customer', 'telepon', 'alamat',
+    'ekspedisi', 'asal_order', 'toko', 'tanggal',
+    'pusat', 'sarimbit', 'barang', 'varian', 'size',
+    'harga', 'jumlah', 'total', 'berat',
+    'diskonTipe', 'diskonNilai',
+    'cicilan1', 'cicilan2', 'cicilan3', 'ongkir', 'resi',
+    'riwayat_pembayaran', 'isarchived', 'syncstatus', 'updated_at'
+  ];
+
+  window.__validOrderColumns = null;
+  try {
+    const savedCols = JSON.parse(localStorage.getItem(CACHE_SKEMA_ORDERS) || 'null');
+    if (Array.isArray(savedCols) && savedCols.length > 0) {
+      window.__validOrderColumns = new Set(savedCols);
+    }
+  } catch (e) {}
+
+  window.muatSkemaKolomOrders = async function(paksa = false) {
+    if (!paksa && window.__validOrderColumns && window.__validOrderColumns.size > 0) {
+      return window.__validOrderColumns;
+    }
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/`, {
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": `Bearer ${SUPABASE_KEY}`
+        }
+      });
+      if (res.ok) {
+        const spec = await res.json();
+        const props = spec?.definitions?.orders?.properties || spec?.components?.schemas?.orders?.properties;
+        if (props && typeof props === 'object') {
+          const cols = Object.keys(props);
+          if (cols.length > 0) {
+            window.__validOrderColumns = new Set(cols);
+            localStorage.setItem(CACHE_SKEMA_ORDERS, JSON.stringify(cols));
+            return window.__validOrderColumns;
+          }
+        }
+      }
+    } catch (e) {}
+
+    if (!window.__validOrderColumns) {
+      window.__validOrderColumns = new Set(KOLOM_WAJIB_ORDERS);
+    }
+    return window.__validOrderColumns;
+  };
+
+  // Override pembersih payload agar hanya kolom sah Supabase yang dikirim (anti data kotor)
+  window.bersihkanOrderUntukSupabase = function(o) {
+    const validCols = window.__validOrderColumns || new Set(KOLOM_WAJIB_ORDERS);
+    const numId = Number(o.id);
+    const cleanId = (!isNaN(numId) && numId > 0) ? Math.floor(numId) : generateNumericID();
+
+    let tglValid = o.tanggal;
+    if (tglValid && isNaN(new Date(tglValid).getTime())) {
+      tglValid = new Date().toISOString();
+    }
+
+    let updValid = o.updated_at;
+    if (!updValid || isNaN(new Date(updValid).getTime())) {
+      updValid = new Date().toISOString();
+    }
+
+    const base = {
+      ...o,
+      id: cleanId,
+      idcustomer: String(o.idcustomer || o.idCustomer || `CUST-RECOVERY-${cleanId}`).trim(),
+      customer: String(o.customer || '').trim(),
+      telepon: String(o.telepon || '').trim(),
+      alamat: String(o.alamat || '').trim(),
+      ekspedisi: String(o.ekspedisi || '').trim(),
+      asal_order: String(o.asal_order || '').trim(),
+      toko: String(o.toko || '').trim(),
+      tanggal: tglValid || new Date().toISOString(),
+      pusat: String(o.pusat || '').trim(),
+      sarimbit: String(o.sarimbit || '').trim(),
+      barang: String(o.barang || '').trim(),
+      varian: String(o.varian || '').trim(),
+      size: String(o.size || '').trim(),
+      harga: Number(o.harga) || 0,
+      jumlah: Number(o.jumlah) || 0,
+      total: Number(o.total) || 0,
+      berat: Number(o.berat) || 0,
+      diskonTipe: String(o.diskonTipe || 'none'),
+      diskonNilai: Number(o.diskonNilai) || 0,
+      cicilan1: Number(o.cicilan1) || 0,
+      cicilan2: Number(o.cicilan2) || 0,
+      cicilan3: Number(o.cicilan3) || 0,
+      ongkir: Number(o.ongkir) || 0,
+      resi: String(o.resi || '').trim(),
+      riwayat_pembayaran: Array.isArray(o.riwayat_pembayaran) ? o.riwayat_pembayaran : [],
+      isarchived: Boolean(o.isarchived === true || o.isArchived === true),
+      syncstatus: o.syncstatus === -1 ? -1 : 1,
+      updated_at: updValid
+    };
+
+    delete base.isArchived;
+    delete base.idCustomer;
+    delete base._wkt;
+
+    const hasil = {};
+    Object.keys(base).forEach(k => {
+      if (validCols.has(k) && base[k] !== undefined) {
+        hasil[k] = base[k];
+      }
+    });
+    return hasil;
+  };
+
+  // Mesin kirim batch anti-gagal: auto-strip kolom asing (PGRST204) + fallback satuan
+  window.kirimBatchOrdersAman = async function(rawRows) {
+    await window.muatSkemaKolomOrders(false);
+    let payload = window.samakanKunciBatch(rawRows.map(r => window.bersihkanOrderUntukSupabase(r)));
+    if (payload.length === 0) return { ok: true, suksesIds: [], gagalList: [], lastError: '' };
+
+    // Maksimal 5 kali percobaan otomatis jika ada nama kolom yang ditolak PostgREST
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
+        method: "POST",
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": `Bearer ${SUPABASE_KEY}`,
+          "Content-Type": "application/json",
+          "Prefer": "resolution=merge-duplicates"
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        return { ok: true, suksesIds: payload.map(p => p.id), gagalList: [], lastError: '' };
+      }
+
+      const errText = await res.text().catch(() => '');
+      const matchCol = errText.match(/Could not find the '([^']+)' column/i);
+      if (matchCol && matchCol[1]) {
+        const badCol = matchCol[1];
+        console.warn(`⚠️ Menghapus kolom tidak dikenal '${badCol}' dan mencoba ulang...`);
+        if (window.__validOrderColumns) {
+          window.__validOrderColumns.delete(badCol);
+          localStorage.setItem(CACHE_SKEMA_ORDERS, JSON.stringify(Array.from(window.__validOrderColumns)));
+        }
+        payload = payload.map(item => {
+          const copy = { ...item };
+          delete copy[badCol];
+          return copy;
+        });
+        continue;
+      }
+
+      // Jika bukan error nama kolom dan batch berisi > 1 baris, pecah kirim 1-per-1 agar data sehat tetap masuk
+      if (payload.length > 1) {
+        const suksesIds = [];
+        const gagalList = [];
+        let lastError = `HTTP ${res.status}: ${errText.slice(0, 140)}`;
+
+        for (const singleItem of payload) {
+          try {
+            const rSingle = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
+              method: "POST",
+              headers: {
+                "apikey": SUPABASE_KEY,
+                "Authorization": `Bearer ${SUPABASE_KEY}`,
+                "Content-Type": "application/json",
+                "Prefer": "resolution=merge-duplicates"
+              },
+              body: JSON.stringify([singleItem])
+            });
+            if (rSingle.ok) {
+              suksesIds.push(singleItem.id);
+            } else {
+              const eSingle = await rSingle.text().catch(() => '');
+              lastError = `HTTP ${rSingle.status}: ${eSingle.slice(0, 140)}`;
+              gagalList.push({ id: singleItem.id, customer: singleItem.customer, error: lastError });
+            }
+          } catch (errNet) {
+            lastError = errNet.message || 'Koneksi terputus';
+            gagalList.push({ id: singleItem.id, customer: singleItem.customer, error: lastError });
+          }
+        }
+        return { ok: gagalList.length === 0, suksesIds, gagalList, lastError };
+      }
+
+      return {
+        ok: false,
+        suksesIds: [],
+        gagalList: [{ id: payload[0]?.id, customer: payload[0]?.customer, error: `HTTP ${res.status}: ${errText.slice(0, 140)}` }],
+        lastError: `HTTP ${res.status}: ${errText.slice(0, 140)}`
+      };
+    }
+
+    return { ok: false, suksesIds: [], gagalList: [], lastError: 'Gagal sinkronisasi setelah percobaan ulang.' };
+  };
+
+  if (window.DatabaseAPI) {
+    window.DatabaseAPI.saveOrders = async function(items, onSuccess, onFailure) {
+      const now = new Date().toISOString();
+      const baseId = Date.now();
+      const dataWithId = items.map((it, idx) => {
+        const numId = Number(it.id);
+        return {
+          ...it,
+          id: (!isNaN(numId) && numId > 0) ? Math.floor(numId) : (baseId + idx),
+          updated_at: now,
+          syncstatus: 0,
+          harga: Number(it.harga) || 0,
+          jumlah: Number(it.jumlah) || 0,
+          total: Number(it.total) || 0,
+          berat: Number(it.berat) || 0,
+          cicilan1: Number(it.cicilan1) || 0,
+          cicilan2: Number(it.cicilan2) || 0,
+          cicilan3: Number(it.cicilan3) || 0,
+          ongkir: Number(it.ongkir) || 0,
+          diskonNilai: Number(it.diskonNilai) || 0,
+          riwayat_pembayaran: Array.isArray(it.riwayat_pembayaran) ? it.riwayat_pembayaran : []
+        };
+      });
+
+      try {
+        await dbLokal.orders.bulkPut(dataWithId);
+        if (navigator.onLine) {
+          const hasilKirim = await window.kirimBatchOrdersAman(dataWithId);
+          if (hasilKirim.suksesIds.length > 0) {
+            await dbLokal.orders.where('id').anyOf(hasilKirim.suksesIds).modify({ syncstatus: 1 });
+          }
+          if (!hasilKirim.ok) {
+            console.error('❌ Sebagian/semua order gagal ke Supabase:', hasilKirim.lastError);
+            if (onSuccess) onSuccess(`Tersimpan lokal (Cloud tertunda: ${hasilKirim.lastError})`);
+            return;
+          }
+        }
+        if (onSuccess) onSuccess("Data Berhasil Disimpan!");
+      } catch (e) {
+        console.error('❌ Error saveOrders:', e);
+        if (onSuccess) onSuccess("Tersimpan secara Offline.");
+      }
+    };
+
+    window.DatabaseAPI.syncOfflineData = async function() {
+      if (!navigator.onLine) return;
+      try {
+        const pending = await dbLokal.orders.filter(o => o.syncstatus === 0).toArray();
+        const deleted = await dbLokal.orders.filter(o => o.syncstatus === -1).toArray();
+
+        if (pending.length > 0) {
+          const waktuKirimSekarang = new Date().toISOString();
+          const antrean = pending.map(o => ({ ...o, updated_at: waktuKirimSekarang }));
+          for (let i = 0; i < antrean.length; i += 50) {
+            const chunk = antrean.slice(i, i + 50);
+            const hasil = await window.kirimBatchOrdersAman(chunk);
+            if (hasil.suksesIds.length > 0) {
+              await dbLokal.orders.where('id').anyOf(hasil.suksesIds).modify({ syncstatus: 1, updated_at: waktuKirimSekarang });
+            }
+          }
+        }
+
+        if (deleted.length > 0) {
+          for (const d of deleted) {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${d.id}`, {
+              method: "PATCH",
+              headers: {
+                "apikey": SUPABASE_KEY,
+                "Authorization": `Bearer ${SUPABASE_KEY}`,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({ syncstatus: -1, updated_at: new Date().toISOString() })
+            });
+            if (res.ok) await dbLokal.orders.where("id").equals(d.id).delete();
+          }
+        }
+      } catch (e) {
+        console.error("Gagal Auto-Sync:", e);
+      }
+    };
+  }
+
+  // Upgrade tombol "Dorong Semua Data ke Supabase" agar anti-gagal dan tampilkan error spesifik
+  const pasangDorongDataAman = () => {
+    window.eksekusiDorongDataPaksa = async function() {
+      const btn = document.getElementById('btnForceSync');
+      const txt = document.getElementById('textForceSync');
+      if (btn) btn.disabled = true;
+      if (txt) txt.innerText = 'MENGIRIM DATA KE SUPABASE...';
+
+      try {
+        if (!navigator.onLine) {
+          throw new Error('Perangkat sedang offline / tidak ada koneksi internet.');
+        }
+
+        await window.muatSkemaKolomOrders(true);
+        const semuaOrders = await dbLokal.orders.toArray();
+        const aktifOrders = semuaOrders.filter(o => o && o.id);
+
+        let totalSukses = 0;
+        let totalGagal = 0;
+        let detailError = '';
+
+        for (let i = 0; i < aktifOrders.length; i += 50) {
+          const chunk = aktifOrders.slice(i, i + 50);
+          if (txt) txt.innerText = `MENGIRIM (${Math.min(i + 50, aktifOrders.length)}/${aktifOrders.length})...`;
+          const hasil = await window.kirimBatchOrdersAman(chunk);
+          totalSukses += hasil.suksesIds.length;
+          totalGagal += hasil.gagalList.length;
+          if (hasil.lastError) detailError = hasil.lastError;
+          if (hasil.suksesIds.length > 0) {
+            await dbLokal.orders.where('id').anyOf(hasil.suksesIds).modify({ syncstatus: 1 });
+          }
+        }
+
+        if (typeof window.DatabaseAPI?.getAllData === 'function') {
+          await window.DatabaseAPI.getAllData();
+        }
+
+        if (totalGagal === 0) {
+          if (typeof showToast === 'function') showToast(`✅ Berhasil mendorong ${totalSukses} data ke Supabase!`);
+        } else {
+          console.error('Detail gagal dorong data:', detailError);
+          if (typeof showToast === 'function') showToast(`⚠️ Terkirim: ${totalSukses}, Gagal: ${totalGagal} (${detailError})`);
+        }
+      } catch (err) {
+        console.error('Gagal mendorong data:', err);
+        if (typeof showToast === 'function') showToast(`⚠️ Gagal mendorong data: ${err.message}`);
+      } finally {
+        if (btn) btn.disabled = false;
+        if (txt) txt.innerText = 'Dorong Semua Data ke Supabase';
+      }
+    };
+  };
+
+  pasangDorongDataAman();
+  window.addEventListener('DOMContentLoaded', () => {
+    pasangDorongDataAman();
+    window.muatSkemaKolomOrders(true);
+  });
+  window.addEventListener('load', pasangDorongDataAman);
+})();
+// === PATCH_SYNC_ANTI_GAGAL_V27_END ===
