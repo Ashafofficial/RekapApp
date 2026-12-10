@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=29"></script>
+ <script src="database.js?v=31"></script>
   <script src="initial-sync-popup.js?v=2"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -5869,7 +5869,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=29
+       // Memanggil API Sentral di database.js?v=31
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];

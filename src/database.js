@@ -1730,3 +1730,5 @@ window.__autoRetryPendingSync = setInterval(async () => {
   window.addEventListener('load', pasangFungsiSinkronPenuh);
 })();
 // === PATCH_SYNC_ANTI_GAGAL_V29_END ===
+
+const fixTarik=()=>{window.tarikPenuhDariSupabase=async function(){try{if(!navigator.onLine)return showToast&&showToast("Offline!");await dbLokal.metadata.bulkDelete(["last_sync_order","last_sync_master","last_sync_pembukuan"]);await window.DatabaseAPI.getAllData(window.segarkanTampilanSemuaHalaman);const n=await dbLokal.orders.filter(o=>o.syncstatus!==-1&&!o.isarchived&&!o.isArchived).count();showToast&&showToast("✅ Tarik ulang selesai ("+n+" order)");}catch(e){showToast&&showToast("⚠️ Gagal: "+e.message);}};};fixTarik();window.addEventListener("DOMContentLoaded",fixTarik);window.addEventListener("load",fixTarik);
