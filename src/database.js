@@ -93,6 +93,41 @@ async function bacaDbLokalAman(fnBaca) {
         }
     }
 }
+
+window.bersihkanOrderUntukSupabase = function(o) {
+    const p = {
+        ...o,
+        idcustomer: String(o.idcustomer || o.idCustomer || `CUST-RECOVERY-${o.id}`),
+        syncstatus: o.syncstatus === -1 ? -1 : 1,
+        harga: Number(o.harga) || 0,
+        jumlah: Number(o.jumlah) || 0,
+        total: Number(o.total) || 0,
+        berat: Number(o.berat) || 0,
+        cicilan1: Number(o.cicilan1) || 0,
+        cicilan2: Number(o.cicilan2) || 0,
+        cicilan3: Number(o.cicilan3) || 0,
+        ongkir: Number(o.ongkir) || 0,
+        diskonNilai: Number(o.diskonNilai) || 0,
+        riwayat_pembayaran: Array.isArray(o.riwayat_pembayaran) ? o.riwayat_pembayaran : []
+    };
+    delete p.isArchived;
+    delete p.idCustomer;
+    delete p._wkt;
+    return p;
+};
+
+window.samakanKunciBatch = function(arr) {
+    if (!Array.isArray(arr) || arr.length === 0) return [];
+    const semuaKunci = new Set();
+    arr.forEach(item => Object.keys(item).forEach(k => semuaKunci.add(k)));
+    const daftarKunci = Array.from(semuaKunci);
+    return arr.map(item => {
+        const obj = {};
+        daftarKunci.forEach(k => { obj[k] = item[k] === undefined ? null : item[k]; });
+        return obj;
+    });
+};
+
 window.DatabaseAPI = {
     getAllData: async function(onSuccess, onFailure) {
         // 1. RENDER LOKAL TERLEBIH DAHULU (BENTENG OFFLINE)
@@ -217,7 +252,7 @@ window.DatabaseAPI = {
         try {
             await dbLokal.orders.bulkPut(dataWithId); 
             if (await cekInternetAktif()) {
-                const payloadCloud = dataWithId.map(item => { const { syncstatus, ...dataBersih } = item; return dataBersih; });
+                const payloadCloud = window.samakanKunciBatch(dataWithId.map(item => window.bersihkanOrderUntukSupabase(item)));
                 const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
                     method: "POST",
                     headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"},
@@ -234,22 +269,18 @@ window.DatabaseAPI = {
 
     syncOfflineData: async function() {
         if (!(await cekInternetAktif())) return;
-        // SKIP_SYNC_NO_VVIP: Jangan menembak POST/PATCH ke Supabase jika sertifikat VVIP belum terpasang
-        if (getTokenUtama() === 'TIDAK-ADA-SERTIFIKAT') return;
         try {
             const pending = await dbLokal.orders.filter(o => o.syncstatus === 0).toArray();
             const deleted = await dbLokal.orders.filter(o => o.syncstatus === -1).toArray();
             if (pending.length > 0) {
-                const payloadCloud = pending.map(o => {
-                    const p = { ...o, idcustomer: o.idCustomer || o.idcustomer || `CUST-RECOVERY-${o.id}`, syncstatus: 1 };
-                    delete p.isArchived; delete p.idCustomer; return p;
-                });
+                const waktuKirimSekarang = new Date().toISOString();
+                const payloadCloud = window.samakanKunciBatch(pending.map(o => window.bersihkanOrderUntukSupabase({ ...o, updated_at: waktuKirimSekarang })));
                 for (let i = 0; i < payloadCloud.length; i += 100) {
                     const chunk = payloadCloud.slice(i, i + 100);
                     const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, { 
                         method: "POST", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"}, body: JSON.stringify(chunk) 
                     });
-                    if (res.ok) await dbLokal.orders.where('id').anyOf(chunk.map(d => d.id)).modify({ syncstatus: 1 });
+                    if (res.ok) await dbLokal.orders.where('id').anyOf(chunk.map(d => d.id)).modify({ syncstatus: 1, updated_at: waktuKirimSekarang });
                     else if (res.status === 401 || res.status === 403) break;
                 }
             }
@@ -315,16 +346,38 @@ window.DatabaseAPI = {
     updateFieldKeSheet: async function(idCustomer, field, nilaiBersih, onSuccess, onFailure) {
         try {
             const now = new Date().toISOString();
-            const isOnline = await cekInternetAktif();
-            await dbLokal.orders.where("idcustomer").equals(idCustomer).modify({ [field]: nilaiBersih, updated_at: now, syncstatus: isOnline ? 1 : 0 });
-            if (isOnline) {
-                let body = { updated_at: now }; body[field] = nilaiBersih;
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { 
-                    method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, body: JSON.stringify(body) 
+            const idStr = String(idCustomer || '').trim();
+            const cocokCust = (o) => String(o.idcustomer || o.idCustomer || '').trim() === idStr;
+
+            await dbLokal.orders.filter(cocokCust).modify({
+                [field]: nilaiBersih,
+                updated_at: now,
+                syncstatus: 0
+            });
+
+            if (navigator.onLine) {
+                let body = { updated_at: now };
+                body[field] = nilaiBersih;
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idStr)}`, {
+                    method: "PATCH",
+                    headers: {
+                        "apikey": SUPABASE_KEY,
+                        "Authorization": `Bearer ${SUPABASE_KEY}`,
+                        "Content-Type": "application/json",
+                        "Prefer": "return=representation"
+                    },
+                    body: JSON.stringify(body)
                 });
-                if (!res.ok) await dbLokal.orders.where("idcustomer").equals(idCustomer).modify({ syncstatus: 0 });
+                if (res.ok) {
+                    const updatedRows = await res.json().catch(() => []);
+                    if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+                        await dbLokal.orders.filter(cocokCust).modify({ syncstatus: 1 });
+                    } else if (typeof this.syncOfflineData === 'function') {
+                        await this.syncOfflineData();
+                    }
+                }
             }
-            if (onSuccess) onSuccess(); 
+            if (onSuccess) onSuccess();
         } catch(e) { if(onFailure) onFailure(e); }
     },
 
