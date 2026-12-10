@@ -10745,10 +10745,6 @@ function pilihProdukModal(metaString) {
     </button>
 </div>
 
-<!-- TOMBOL SCROLL TO TOP MELAYANG (KANAN BAWAH, MUNCUL SAAT SCROLL) -->
-<button id="btn-scroll-top" onclick="document.querySelector('main').scrollTo({ top: 0, behavior: 'smooth' })" class="fixed bottom-6 right-6 md:bottom-8 md:right-8 z-[150] w-10 h-10 bg-white/80 backdrop-blur-md text-slate-500 rounded-full shadow-md border border-slate-200 hover:bg-white hover:text-blue-600 transition-all duration-500 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90">
-    <i class="fa-solid fa-arrow-up text-sm"></i>
-</button>
 <!-- ========================================================================= -->
 <!-- SCRIPT SUNTIK PAKSA: PERBAIKAN TOTAL QTY, STRUK & MEMORI POP-UP (FINAL)   -->
 <!-- ========================================================================= -->
@@ -15490,5 +15486,54 @@ window.pilihFilterTanggalLog = function(mode) {
 
   <script src="pdf-stat-master.js"></script>
   <script src="ota-rollout.js"></script>
+
+<!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH, MUNCUL SAAT SCROLL) -->
+<button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[150] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
+    <i class="fa-solid fa-arrow-up text-sm"></i>
+</button>
+<script id="script-scroll-top-center">
+(function () {
+  var lastTarget = null;
+  function getScrollPos(el) {
+    if (!el || el === window || el === document || el === document.body || el === document.documentElement) {
+      return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+    }
+    return el.scrollTop || 0;
+  }
+  function updateScrollBtn(target) {
+    var btn = document.getElementById('btn-scroll-top');
+    if (!btn) return;
+    if (target) lastTarget = target;
+    var simpanBar = document.getElementById('wadah-simpan-pesanan');
+    var simpanAktif = simpanBar && simpanBar.classList.contains('opacity-100');
+    var mainEl = document.querySelector('main');
+    var pos = Math.max(getScrollPos(lastTarget), getScrollPos(mainEl), getScrollPos(window));
+    if (pos > 220 && !simpanAktif) {
+      btn.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+      btn.classList.add('opacity-100', 'pointer-events-auto', 'translate-y-0');
+    } else {
+      btn.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+      btn.classList.remove('opacity-100', 'pointer-events-auto', 'translate-y-0');
+    }
+  }
+  window.scrollToTopUniversal = function () {
+    var mainEl = document.querySelector('main');
+    [lastTarget, mainEl].forEach(function (el) {
+      if (el && typeof el.scrollTo === 'function') {
+        try { el.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { el.scrollTop = 0; }
+      }
+    });
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    setTimeout(function () { updateScrollBtn(null); }, 450);
+  };
+  document.addEventListener('scroll', function (e) {
+    var t = e.target;
+    if (t && (t === document || t === document.documentElement || t === document.body || t.matches && t.matches('main, .page, [data-scroll-top]'))) {
+      updateScrollBtn(t);
+    }
+  }, true);
+  window.addEventListener('scroll', function () { updateScrollBtn(window); }, { passive: true });
+})();
+</script>
 </body>
 </html>
