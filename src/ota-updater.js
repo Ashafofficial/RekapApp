@@ -7,12 +7,19 @@
 
   var isBetaPage = function () { return location.pathname.indexOf('/beta/') !== -1; };
   var boleh = function () { return location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost'; };
+  var isStaticAsset = function (p) { return /(^\.?\/vendor\/|\.(png|jpe?g|webp|svg|ico|woff2?|ttf|eot)$)/i.test(p); };
+
+  function formatUkuran(bytes) {
+    var b = Number(bytes) || 0;
+    if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(2) + ' MB';
+    if (b >= 1024) return Math.round(b / 1024) + ' KB';
+    return b + ' B';
+  }
 
   if (location.search.indexOf('ota=') !== -1 && history.replaceState) {
     try { var cu = new URL(location.href); cu.searchParams.delete('ota'); history.replaceState(null, '', cu.pathname + cu.search + cu.hash); } catch (e) {}
   }
 
-  // Jika perangkat sudah di jalur Pengujian/Update Baru, langsung arahkan saat boot (termasuk saat OFFLINE)
   if (boleh() && !isBetaPage() && localStorage.getItem(KC) === 'beta' && localStorage.getItem(KA) === '1') {
     var fname = /\.html?$/i.test(location.pathname) ? location.pathname.split('/').pop() : '';
     location.replace(location.origin + BETA_PATH + fname + location.search + location.hash);
@@ -23,15 +30,15 @@
     return new Promise(function (resolve, reject) {
       var x = new XMLHttpRequest();
       x.open('GET', url, true);
-      x.timeout = 10000;
+      x.timeout = 12000;
       if (headers) Object.keys(headers).forEach(function (k) { x.setRequestHeader(k, headers[k]); });
       x.onload = function () {
         if (x.status >= 200 && x.status < 300) {
-          try { resolve(JSON.parse(x.responseText)); } catch (e) { reject(new Error('JSON tidak valid')); }
+          try { resolve(JSON.parse(x.responseText)); } catch (e) { reject(new Error('Format data tidak valid')); }
         } else reject(new Error('HTTP ' + x.status));
       };
       x.onerror = function () { reject(new Error('Jaringan terputus')); };
-      x.ontimeout = function () { reject(new Error('Timeout')); };
+      x.ontimeout = function () { reject(new Error('Koneksi timeout')); };
       x.send();
     });
   }
@@ -50,7 +57,6 @@
     if (p.isOwner) { localStorage.setItem(KA, '1'); return { allowed: true, isOwner: true }; }
     if (!p.kode) { localStorage.setItem(KA, '0'); return { allowed: false, isOwner: false }; }
     try {
-      var tok = localStorage.getItem('sarimbit_vip_token') || 'TIDAK-ADA-SERTIFIKAT';
       var rows = await xhrJson(SUPA_URL + '/rest/v1/akses_perangkat?kode_akses=eq.' + encodeURIComponent(p.kode) + '&select=kode_akses,role,aktif,izin_aksi', {
         apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY
       });
@@ -73,14 +79,24 @@
     m.id = 'modal-ota-update-sarimbit';
     m.className = 'hidden fixed inset-0 z-[999999] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center px-4';
     m.innerHTML =
-      '<div style="background:rgba(255,255,255,0.94);backdrop-filter:blur(24px);" class="w-full max-w-sm rounded-[2rem] border border-white shadow-2xl p-6 text-center">' +
-        '<div class="w-14 h-14 mx-auto mb-3.5 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-xl shadow-lg"><i class="fa-solid fa-cloud-arrow-down"></i></div>' +
+      '<div style="background:rgba(255,255,255,0.95);backdrop-filter:blur(24px);" class="w-full max-w-sm rounded-[2rem] border border-white shadow-2xl p-6 text-center">' +
+        '<div id="ota-icon-box" class="w-14 h-14 mx-auto mb-3.5 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-xl shadow-lg"><i class="fa-solid fa-cloud-arrow-down"></i></div>' +
         '<span id="ota-badge-jalur" class="inline-block px-2.5 py-0.5 mb-2 rounded-full text-[9px] font-black uppercase tracking-widest bg-indigo-100 text-indigo-700">Pembaruan</span>' +
         '<h3 id="ota-judul-modal" class="text-lg font-black text-slate-800">Pembaruan Tersedia</h3>' +
         '<p id="ota-versi-label" class="text-[11px] font-bold text-indigo-600 mt-1"></p>' +
         '<div id="ota-catatan-box" class="mt-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px] font-semibold text-slate-600 max-h-28 overflow-y-auto text-left"></div>' +
-        '<p class="text-[10px] font-bold text-slate-400 mt-3">Data lokal &amp; login Anda tetap aman.</p>' +
-        '<div class="mt-5 flex flex-col gap-2">' +
+        '<div id="ota-progress-wrap" class="hidden mt-3.5 p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-left space-y-2">' +
+          '<div class="flex items-center justify-between">' +
+            '<span id="ota-prog-label" class="text-[10.5px] font-black text-slate-700 truncate pr-2">Menyiapkan unduhan...</span>' +
+            '<span id="ota-prog-pct" class="text-sm font-black text-indigo-600 tabular-nums shrink-0">0%</span>' +
+          '</div>' +
+          '<div class="w-full h-2.5 rounded-full bg-slate-200/90 overflow-hidden">' +
+            '<div id="ota-prog-bar" class="h-full rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-200" style="width:0%"></div>' +
+          '</div>' +
+          '<div id="ota-prog-detail" class="text-[10px] font-bold text-slate-500 leading-snug break-words">Menghitung ukuran file...</div>' +
+        '</div>' +
+        '<p id="ota-safe-note" class="text-[10px] font-bold text-slate-400 mt-3">Data lokal &amp; login Anda tetap aman.</p>' +
+        '<div class="mt-4 flex flex-col gap-2">' +
           '<button type="button" id="btn-ota-perbarui" class="w-full h-11 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer"><i class="fa-solid fa-rotate"></i> Perbarui Sekarang</button>' +
           '<button type="button" id="btn-ota-nanti" class="w-full h-10 rounded-full bg-slate-100 text-slate-600 font-bold text-xs cursor-pointer">Nanti Saja</button>' +
         '</div>' +
@@ -94,30 +110,163 @@
     return m;
   }
 
+  function setOtaProgres(pct, label, detail, isError, isDone) {
+    var wrap = document.getElementById('ota-progress-wrap');
+    var elPct = document.getElementById('ota-prog-pct');
+    var elBar = document.getElementById('ota-prog-bar');
+    var elLbl = document.getElementById('ota-prog-label');
+    var elDet = document.getElementById('ota-prog-detail');
+    var ic = document.getElementById('ota-icon-box');
+    if (wrap) wrap.classList.remove('hidden');
+    var p = Math.max(0, Math.min(100, Math.round(pct)));
+    if (elPct) elPct.textContent = p + '%';
+    if (elBar) {
+      elBar.style.width = p + '%';
+      elBar.className = isError
+        ? 'h-full rounded-full bg-gradient-to-r from-rose-500 to-red-600 transition-all duration-200'
+        : (isDone ? 'h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-200' : 'h-full rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-200');
+    }
+    if (elLbl) elLbl.textContent = label || '';
+    if (elDet) elDet.textContent = detail || '';
+    if (ic) {
+      if (isError) {
+        ic.className = 'w-14 h-14 mx-auto mb-3.5 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white flex items-center justify-center text-xl shadow-lg';
+        ic.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+      } else if (isDone) {
+        ic.className = 'w-14 h-14 mx-auto mb-3.5 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center text-xl shadow-lg';
+        ic.innerHTML = '<i class="fa-solid fa-check"></i>';
+      } else {
+        ic.className = 'w-14 h-14 mx-auto mb-3.5 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-xl shadow-lg';
+        ic.innerHTML = '<i class="fa-solid fa-cloud-arrow-down animate-bounce"></i>';
+      }
+    }
+  }
+
+  async function fetchFileDenganTimeout(url, timeoutMs) {
+    var ac = new AbortController();
+    var t = setTimeout(function () { ac.abort(); }, timeoutMs || 15000);
+    try {
+      return await fetch(url, { cache: 'reload', signal: ac.signal });
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
   async function terapkan() {
-    if (!navigator.onLine) { if (typeof showToast === 'function') showToast('⚠️ Koneksi terputus.'); return; }
+    if (!navigator.onLine) {
+      setOtaProgres(0, 'Gagal mengunduh pembaruan', 'Perangkat sedang offline. Sambungkan internet lalu coba lagi.', true, false);
+      if (typeof showToast === 'function') showToast('❌ Gagal memperbarui: perangkat sedang offline.');
+      return;
+    }
     var b = document.getElementById('btn-ota-perbarui'), bn = document.getElementById('btn-ota-nanti');
-    if (b) { b.disabled = true; b.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Memperbarui...'; }
+    if (b) { b.disabled = true; b.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Mengunduh Pembaruan...'; }
     if (bn) bn.disabled = true;
+
     try {
       var basePath = targetCh === 'beta' ? BETA_PATH : ROOT_PATH;
+      setOtaProgres(2, 'Memeriksa daftar file pembaruan...', 'Mengambil version.json dari server...', false, false);
       var r = await xhrJson(location.origin + basePath + 'version.json?t=' + Date.now());
+      if (!r || !r.version) throw new Error('Informasi versi tidak ditemukan');
+
+      var daftarAset = Array.isArray(r.assets) && r.assets.length > 0
+        ? r.assets
+        : [
+            { path: './index.html', size: 0 },
+            { path: './database.js', size: 0 },
+            { path: './pembukuan.html', size: 0 },
+            { path: './ota-updater.js', size: 0 },
+            { path: './initial-sync-popup.js', size: 0 }
+          ];
+
+      var totalFile = daftarAset.length;
+      var totalBytes = daftarAset.reduce(function (s, a) { return s + (Number(a.size) || 0); }, 0);
+      var selesaiFile = 0;
+      var selesaiBytes = 0;
+      var gagalInti = [];
+
+      var newCacheName = 'sarimbit-' + targetCh + '-v-' + r.version;
+      var newCache = ('caches' in window) ? await caches.open(newCacheName) : null;
+
+      for (var i = 0; i < daftarAset.length; i++) {
+        var item = daftarAset[i];
+        var relPath = String(item.path || '').replace(/^\.\//, '');
+        var namaSingkat = relPath.split('/').pop() || relPath;
+        var fullUrl = location.origin + basePath + relPath;
+        var isStatic = isStaticAsset(item.path);
+
+        var pctNow = Math.min(96, 5 + Math.round((selesaiFile / Math.max(1, totalFile)) * 90));
+        var infoUkuran = totalBytes > 0 ? (' • ' + formatUkuran(selesaiBytes) + ' / ' + formatUkuran(totalBytes)) : '';
+        setOtaProgres(
+          pctNow,
+          'Mengunduh: ' + namaSingkat,
+          'File ' + (selesaiFile + 1) + ' dari ' + totalFile + infoUkuran,
+          false,
+          false
+        );
+
+        try {
+          var cachedHit = (isStatic && 'caches' in window) ? await caches.match(fullUrl) : null;
+          if (cachedHit && newCache) {
+            await newCache.put(fullUrl, cachedHit.clone());
+            selesaiFile++;
+            selesaiBytes += (Number(item.size) || 0);
+            continue;
+          }
+
+          var res = await fetchFileDenganTimeout(fullUrl, 15000);
+          if (!res || !res.ok) {
+            throw new Error('HTTP ' + (res ? res.status : 'Error'));
+          }
+          var blob = await res.clone().blob();
+          if (newCache) await newCache.put(fullUrl, res);
+          selesaiFile++;
+          selesaiBytes += (Number(item.size) || blob.size || 0);
+        } catch (errFile) {
+          if (!isStatic) {
+            gagalInti.push(namaSingkat + ' (' + (errFile.message || 'gagal') + ')');
+          }
+          selesaiFile++;
+        }
+      }
+
+      if (gagalInti.length > 0) {
+        throw new Error('Gagal mengunduh file inti: ' + gagalInti.slice(0, 2).join(', '));
+      }
+
+      setOtaProgres(98, 'Membersihkan cache versi lama...', 'Menyiapkan tampilan versi terbaru...', false, false);
       if ('caches' in window) {
         try {
           var pref = 'sarimbit-' + targetCh + '-v-';
           var ks = await caches.keys();
-          await Promise.all(ks.map(function (k) { return (k.startsWith(pref) || k.startsWith('sarimbit-pro-v-')) ? caches.delete(k) : null; }));
+          await Promise.all(ks.map(function (k) {
+            return (k !== newCacheName && (k.startsWith(pref) || k.startsWith('sarimbit-pro-v-'))) ? caches.delete(k) : null;
+          }));
         } catch (e) {}
       }
+
       localStorage.setItem(KC, targetCh);
-      if (r && r.version) localStorage.setItem(KV, r.version);
+      localStorage.setItem(KV, r.version);
       sessionStorage.removeItem(KT);
-      var fname = /\.html?$/i.test(location.pathname) ? location.pathname.split('/').pop() : '';
-      location.replace(location.origin + basePath + fname + '?ota=' + Date.now());
+
+      setOtaProgres(
+        100,
+        'Pembaruan selesai diunduh!',
+        totalFile + ' file (' + formatUkuran(selesaiBytes || totalBytes) + ') siap diterapkan. Memuat ulang...',
+        false,
+        true
+      );
+      if (typeof showToast === 'function') showToast('✅ Pembaruan berhasil diunduh! Memuat ulang aplikasi...');
+
+      setTimeout(function () {
+        var fname = /\.html?$/i.test(location.pathname) ? location.pathname.split('/').pop() : '';
+        location.replace(location.origin + basePath + fname + '?ota=' + Date.now());
+      }, 700);
     } catch (err) {
+      var errMsg = (err && err.message) ? err.message : 'Koneksi terputus';
+      setOtaProgres(0, 'Gagal mengunduh pembaruan', errMsg, true, false);
       if (b) { b.disabled = false; b.innerHTML = '<i class="fa-solid fa-rotate"></i> Coba Lagi'; }
       if (bn) bn.disabled = false;
-      if (typeof showToast === 'function') showToast('⚠️ Gagal memuat pembaruan (' + (err.message || 'jaringan') + ').');
+      if (typeof showToast === 'function') showToast('❌ Gagal mengunduh pembaruan: ' + errMsg);
     }
   }
 
@@ -156,9 +305,13 @@
       if (paksa || (perluUpdate && sessionStorage.getItem(KT) !== remote.version)) {
         targetInfo = remote; targetCh = ch;
         var m = buatModal();
+        var wrapProg = document.getElementById('ota-progress-wrap');
+        if (wrapProg) wrapProg.classList.add('hidden');
         document.getElementById('ota-badge-jalur').textContent = (ch === 'beta' && izin.isOwner) ? 'Uji Coba Khusus Owner' : 'Pembaruan Resmi';
         document.getElementById('ota-judul-modal').textContent = (ch === 'beta' && izin.isOwner) ? 'Pembaruan Pengujian Siap' : 'Pembaruan Tersedia';
-        document.getElementById('ota-versi-label').textContent = 'Versi ' + (remote.appVersion || '-') + ' (' + (remote.commit || 'baru') + ')';
+        var infoSize = remote.totalBytes ? (' • ' + formatUkuran(remote.totalBytes)) : '';
+        var infoFiles = remote.totalFiles ? (' • ' + remote.totalFiles + ' file') : '';
+        document.getElementById('ota-versi-label').textContent = 'Versi ' + (remote.appVersion || '-') + ' (' + (remote.commit || 'baru') + ')' + infoFiles + infoSize;
         document.getElementById('ota-catatan-box').textContent = remote.notes || 'Pembaruan sistem terbaru telah siap.';
         m.classList.remove('hidden');
       }

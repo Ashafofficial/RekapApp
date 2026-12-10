@@ -372,13 +372,22 @@ window.DatabaseAPI = {
                     const updatedRows = await res.json().catch(() => []);
                     if (Array.isArray(updatedRows) && updatedRows.length > 0) {
                         await dbLokal.orders.filter(cocokCust).modify({ syncstatus: 1 });
+                        if (typeof showToast === 'function') showToast('✅ Perubahan berhasil terkirim ke awan!');
                     } else if (typeof this.syncOfflineData === 'function') {
                         await this.syncOfflineData();
                     }
+                } else {
+                    if (typeof showToast === 'function') showToast('❌ Gagal kirim perubahan ke awan (HTTP ' + res.status + ').');
                 }
             }
+            if (!navigator.onLine) {
+                if (typeof showToast === 'function') showToast('⚠️ Offline: gagal kirim ke awan (tersimpan di lokal).');
+            }
             if (onSuccess) onSuccess();
-        } catch(e) { if(onFailure) onFailure(e); }
+        } catch(e) {
+            if (typeof showToast === 'function') showToast('❌ Gagal kirim perubahan ke awan.');
+            if(onFailure) onFailure(e);
+        }
     },
 
     hapusSatuBaris: async function(idBaris, onSuccess) {
@@ -415,7 +424,11 @@ window.DatabaseAPI = {
                     headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"},
                     body: JSON.stringify([payload])
                 });
-                if (res.ok) await dbLokal.setoran_pusat.update(id_koleksi, { syncstatus: 1 });
+                if (res.ok) {
+                    await dbLokal.setoran_pusat.update(id_koleksi, { syncstatus: 1 });
+                } else if (typeof showToast === 'function') {
+                    showToast('❌ Gagal kirim setoran ke awan (HTTP ' + res.status + ').');
+                }
             }
         } catch (e) { console.error("Gagal simpan setoran:", e); }
     },
@@ -1431,13 +1444,15 @@ window.__autoRetryPendingSync = setInterval(async () => {
             await tandaiOrdersLokalTerkirim(hasilKirim.suksesOrigKeys, null);
           }
           if (!hasilKirim.ok) {
-            if (onSuccess) onSuccess('Tersimpan lokal (Cloud tertunda: ' + hasilKirim.lastError + ')');
+            if (onSuccess) onSuccess('❌ Gagal kirim ke awan: ' + hasilKirim.lastError + ' (tersimpan di lokal)');
             return;
           }
+          if (onSuccess) onSuccess('✅ Data berhasil terkirim ke awan!');
+        } else {
+          if (onSuccess) onSuccess('⚠️ Offline: gagal kirim ke awan (tersimpan di lokal).');
         }
-        if (onSuccess) onSuccess('Data Berhasil Disimpan!');
       } catch (e) {
-        if (onSuccess) onSuccess('Tersimpan secara Offline.');
+        if (onSuccess) onSuccess('❌ Gagal kirim ke awan: ' + (e.message || 'koneksi terputus') + ' (tersimpan di lokal)');
       }
     };
 
@@ -1733,21 +1748,16 @@ window.__autoRetryPendingSync = setInterval(async () => {
     window.tarikPenuhDariSupabase = async function() {
       try {
         if (!navigator.onLine) {
-          if (typeof showToast === 'function') showToast('⚠️ Perangkat sedang offline!');
+          if (typeof showToast === 'function') showToast('❌ Gagal mengunduh data: perangkat sedang offline!');
           return;
         }
         await dbLokal.metadata.bulkDelete(['last_sync_order', 'last_sync_master', 'last_sync_pembukuan']);
+        if (typeof window.__resetCekBootPopupSync === 'function') window.__resetCekBootPopupSync();
         if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
           await window.DatabaseAPI.getAllData(window.segarkanTampilanSemuaHalaman);
         }
-        const totalOrderAktif = await dbLokal.orders
-          .filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true)
-          .count();
-        if (typeof showToast === 'function') {
-          showToast('✅ Tarik ulang selesai! ' + totalOrderAktif.toLocaleString('id-ID') + ' data order aktif dimuat.');
-        }
       } catch (err) {
-        if (typeof showToast === 'function') showToast('⚠️ Gagal menarik data: ' + (err && err.message ? err.message : err));
+        if (typeof showToast === 'function') showToast('❌ Gagal mengunduh data: ' + (err && err.message ? err.message : err));
       }
     };
   };

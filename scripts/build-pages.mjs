@@ -25,11 +25,24 @@ function copyClean(from, to) {
 copyClean(srcDir, outDir);
 
 const assets = ['./'];
+const assetManifest = [];
+let totalBytes = 0;
+
 function collect(dir, base = '') {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     if (['.nojekyll', 'sw.js', 'version.json', 'beta'].includes(ent.name)) continue;
-    const rel = base ? base + '/' + ent.name : ent.name, full = path.join(dir, ent.name);
-    if (ent.isDirectory()) collect(full, rel); else assets.push('./' + rel);
+    const rel = base ? base + '/' + ent.name : ent.name;
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      collect(full, rel);
+    } else {
+      const p = './' + rel;
+      assets.push(p);
+      let size = 0;
+      try { size = fs.statSync(full).size; } catch (e) {}
+      totalBytes += size;
+      assetManifest.push({ path: p, size });
+    }
   }
 }
 collect(outDir);
@@ -44,7 +57,15 @@ try { notes = execSync('git log -1 --pretty=%s', { cwd: gitDir, encoding: 'utf8'
 
 const versionId = `${appVersion}-${sha}-${Date.now()}`;
 fs.writeFileSync(path.join(outDir, 'version.json'), JSON.stringify({
-  version: versionId, appVersion, commit: sha, channel, notes, builtAt: new Date().toISOString()
+  version: versionId,
+  appVersion,
+  commit: sha,
+  channel,
+  notes,
+  builtAt: new Date().toISOString(),
+  totalFiles: assetManifest.length,
+  totalBytes,
+  assets: assetManifest
 }, null, 2) + '\n');
 if (channel === 'stable') fs.writeFileSync(path.join(outDir, '.nojekyll'), '');
 
@@ -63,4 +84,4 @@ const sw = [
 ].join('\n') + '\n';
 
 fs.writeFileSync(path.join(outDir, 'sw.js'), sw);
-console.log(`✅ [${channel.toUpperCase()}] siap | ${versionId} | ${assets.length} aset`);
+console.log(`✅ [${channel.toUpperCase()}] siap | ${versionId} | ${assets.length} aset (${(totalBytes / 1024).toFixed(0)} KB)`);
