@@ -8971,29 +8971,70 @@ async function prosesKirimResi(inputElement, idCustomer) {
 // FUNGSI PINTAR: DORONG DATA PAKSA (SMART FORCE SYNC) + ARSIP PEMBUKUAN
 // ==============================================================
 async function eksekusiDorongDataPaksa() {
+    if (!navigator.onLine) {
+        if (typeof showToast === 'function') showToast("⚠️ Harus terhubung ke internet untuk menyinkronkan data!", "error");
+        return;
+    }
     const btn = document.getElementById('btnForceSync');
     const txt = document.getElementById('textForceSync');
-    
-    btn.disabled = true;
-    btn.classList.add('opacity-60', 'cursor-not-allowed');
-    txt.innerHTML = "Menyodok Data ke Server...";
-    
-    if (typeof showToast === 'function') showToast("⏳ Memaksa sinkronisasi ke Supabase...", "info");
+    const labelAsli = txt ? txt.innerText : 'Dorong Semua Data ke Supabase';
+
+    if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-60', 'cursor-not-allowed');
+    }
+    if (txt) txt.innerHTML = "Membandingkan Tanggal & Jam Server...";
+    if (typeof showToast === 'function') showToast("🕒 Mengecek waktu data terbaru di Supabase...", "info");
 
     try {
-        const headersJSON = { 
-            "apikey": SUPABASE_KEY, 
-            "Authorization": `Bearer ${SUPABASE_KEY}`, 
-            "Content-Type": "application/json", 
+        const headersJSON = {
+            "apikey": SUPABASE_KEY,
+            "Authorization": `Bearer ${SUPABASE_KEY}`,
+            "Content-Type": "application/json",
             "Prefer": "resolution=merge-duplicates",
-            "x-sacha-token": tokenPerangkat // <-- TAMBAHAN VVIP
+            "x-sacha-token": tokenPerangkat
         };
-        
-        // 1. DORONG PAKSA PEMBUKUAN (CETAK BIRU MUTLAK)
-        let suksesBuku = 0;
+
+        const ambilPetaWaktuServer = async (tabel) => {
+            const peta = new Map();
+            let offset = 0;
+            while (true) {
+                const rows = await supabaseFetch(`/rest/v1/${tabel}?select=id,updated_at&limit=1000&offset=${offset}`);
+                if (!Array.isArray(rows) || rows.length === 0) break;
+                rows.forEach(r => peta.set(String(r.id), new Date(r.updated_at || 0).getTime()));
+                if (rows.length < 1000) break;
+                offset += 1000;
+            }
+            return peta;
+        };
+
+        const [serverBuku, serverOrders, serverMaster] = await Promise.all([
+            ambilPetaWaktuServer('pembukuan'),
+            ambilPetaWaktuServer('orders'),
+            ambilPetaWaktuServer('master')
+        ]);
+
+        const lebihBaruDariServer = (lokal, petaServer) => {
+            const wServer = petaServer.get(String(lokal.id));
+            if (wServer === undefined) return true;
+            const wLokal = new Date(lokal.updated_at || 0).getTime();
+            return wLokal > wServer;
+        };
+
         const semuaBukuLokal = await dbLokal.pembukuan.toArray();
-        if (semuaBukuLokal.length > 0) {
-            const payloadBukuBersih = semuaBukuLokal.map(b => {
+        const bukuLebihBaru = semuaBukuLokal.filter(b => lebihBaruDariServer(b, serverBuku));
+
+        const semuaOrdersLokal = await dbLokal.orders.filter(o => o.syncstatus !== -1).toArray();
+        const ordersLebihBaru = semuaOrdersLokal.filter(o => lebihBaruDariServer(o, serverOrders));
+
+        const semuaMasterLokal = await dbLokal.master.toArray();
+        const masterLebihBaru = semuaMasterLokal.filter(m => lebihBaruDariServer(m, serverMaster));
+
+        const totalKirim = bukuLebihBaru.length + ordersLebihBaru.length + masterLebihBaru.length;
+        if (txt) txt.innerHTML = `Mengirim ${totalKirim} Data Terbaru...`;
+
+        if (bukuLebihBaru.length > 0) {
+            const payloadBukuBersih = bukuLebihBaru.map(b => {
                 // Semua 18 kolom WAJIB ADA agar Supabase tidak teriak "Keys must match"
                 return {
                     id: b.id,
@@ -9019,78 +9060,54 @@ async function eksekusiDorongDataPaksa() {
                     omset: Number(b.omset) || 0
                 };
             });
-
-            const chunkSizeBuku = 100;
-            for (let i = 0; i < payloadBukuBersih.length; i += chunkSizeBuku) {
-                const chunk = payloadBukuBersih.slice(i, i + chunkSizeBuku);
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/pembukuan?on_conflict=id`, { 
-                    method: "POST", headers: headersJSON, body: JSON.stringify(chunk) 
-                });
-                if (!res.ok) throw new Error("Tabel Pembukuan Ditolak: " + await res.text());
-            }
-            suksesBuku = payloadBukuBersih.length;
+            const resB = await fetch(`${SUPABASE_URL}/rest/v1/pembukuan?on_conflict=id`, {
+                method: "POST", headers: headersJSON, body: JSON.stringify(payloadBukuBersih)
+            });
+            if (!resB.ok) throw new Error("Gagal mengirim data pembukuan");
         }
 
-        // 2. DORONG PAKSA ORDERAN (CETAK BIRU MUTLAK)
-        let suksesOrder = 0;
-        const semuaOrderLokal = await dbLokal.orders.filter(o => o.syncstatus !== -1).toArray();
-        if (semuaOrderLokal.length > 0) {
-            const payloadOrderBersih = semuaOrderLokal.map(o => {
-                return {
-                    id: o.id,
-                    idcustomer: o.idCustomer || o.idcustomer || `CUST-RECOVERY-${o.id}`,
-                    customer: o.customer || "",
-                    telepon: o.telepon || "",
-                    alamat: o.alamat || "",
-                    pusat: o.pusat || "",
-                    sarimbit: o.sarimbit || "",
-                    barang: o.barang || "",
-                    varian: o.varian || "",
-                    size: o.size || "",
-                    harga: Number(o.harga) || 0,
-                    jumlah: Number(o.jumlah) || 0,
-                    total: Number(o.total) || 0,
-                    berat: Number(o.berat) || 0,
-                    cicilan1: Number(o.cicilan1) || 0,
-                    cicilan2: Number(o.cicilan2) || 0,
-                    cicilan3: Number(o.cicilan3) || 0,
-                    ongkir: Number(o.ongkir) || 0,
-                    diskonNilai: Number(o.diskonNilai) || 0,
-                    ekspedisi: o.ekspedisi || "",
-                    resi: o.resi || "",
-                    tanggal: o.tanggal || new Date().toISOString(),
-                    toko: o.toko || "",
-                    asal_order: o.asal_order || "", 
-                    riwayat_pembayaran: o.riwayat_pembayaran || [], // REVISI POIN 3: Kirim array ke Supabase
-                    syncstatus: o.syncstatus !== undefined ? o.syncstatus : 1,
-                    diskonTipe: o.diskonTipe || "none",
-                    isarchived: (o.isArchived === true || o.isarchived === true),
-                    updated_at: o.updated_at || new Date().toISOString()
-                };
+        if (ordersLebihBaru.length > 0) {
+            const payloadOrders = ordersLebihBaru.map(o => {
+                const p = { ...o, idcustomer: o.idCustomer || o.idcustomer || `CUST-RECOVERY-${o.id}`, syncstatus: 1 };
+                delete p.isArchived;
+                delete p.idCustomer;
+                return p;
             });
-
-            const chunkSize = 100;
-            for (let i = 0; i < payloadOrderBersih.length; i += chunkSize) {
-                const chunk = payloadOrderBersih.slice(i, i + chunkSize);
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
+            for (let i = 0; i < payloadOrders.length; i += 100) {
+                const chunk = payloadOrders.slice(i, i + 100);
+                const resO = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
                     method: "POST", headers: headersJSON, body: JSON.stringify(chunk)
                 });
-                if (!res.ok) throw new Error("Tabel Orderan Ditolak: " + await res.text());
+                if (!resO.ok) throw new Error("Gagal mengirim batch orders");
+                await dbLokal.orders.where('id').anyOf(chunk.map(d => d.id)).modify({ syncstatus: 1 });
             }
-            suksesOrder = payloadOrderBersih.length;
         }
 
-        if (typeof loadAllData === 'function') loadAllData();
-        if (typeof showToast === 'function') showToast(`🚀 Sukses! ${suksesOrder} Order & ${suksesBuku} Pembukuan disinkronkan.`);
-        
-    } catch (error) {
-        console.error("Error Force Sync:", error);
-        alert("GAGAL MENGIRIM DATA!\n\nAlasan penolakan dari Server:\n" + error.message);
-        if (typeof showToast === 'function') showToast("❌ Gagal menyodok data. Cek pesan Pop-up!");
+        if (masterLebihBaru.length > 0) {
+            for (let i = 0; i < masterLebihBaru.length; i += 200) {
+                const chunkM = masterLebihBaru.slice(i, i + 200);
+                const resM = await fetch(`${SUPABASE_URL}/rest/v1/master?on_conflict=id`, {
+                    method: "POST", headers: headersJSON, body: JSON.stringify(chunkM)
+                });
+                if (!resM.ok) throw new Error("Gagal mengirim batch master");
+            }
+        }
+
+        if (typeof showToast === 'function') {
+            showToast(totalKirim > 0
+                ? `✅ ${totalKirim} data yang lebih baru berhasil dikirim ke Supabase!`
+                : "✅ Semua data di Supabase sudah versi terbaru!", "success");
+        }
+        if (typeof jalankanPenyegaranLayarWindows === 'function') jalankanPenyegaranLayarWindows();
+    } catch (err) {
+        console.error("Gagal Smart Force Push:", err);
+        if (typeof showToast === 'function') showToast("⚠️ Gagal mendorong data: " + (err.message || "Cek koneksi internet"), "error");
     } finally {
-        btn.disabled = false;
-        btn.classList.remove('opacity-60', 'cursor-not-allowed');
-        txt.innerHTML = "Dorong Semua Data ke Supabase";
+        if (btn) {
+            btn.disabled = false;
+            btn.classList.remove('opacity-60', 'cursor-not-allowed');
+        }
+        if (txt) txt.innerHTML = labelAsli;
     }
 }
 // FUNGSI BARU: Menyimpan angka "Sudah Disetor" dari Laci Akordeon & Sinkron ke Supabase
