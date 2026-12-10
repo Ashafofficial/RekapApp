@@ -34,16 +34,19 @@ async function cekInternetAktif() {
     try {
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 5000);
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/`, {
-            method: 'HEAD',
-            headers: { "apikey": SUPABASE_KEY },
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/master?select=id&limit=1`, {
+            method: 'GET',
+            headers: {
+                "apikey": SUPABASE_KEY,
+                "Authorization": `Bearer ${SUPABASE_KEY}`
+            },
             cache: 'no-store',
             signal: ctrl.signal
         });
         clearTimeout(t);
-        return Boolean(res);
+        return res.ok;
     } catch (e) {
-        return navigator.onLine;
+        return false;
     }
 }
 
