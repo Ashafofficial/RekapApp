@@ -6463,13 +6463,18 @@ async function handleOrderSubmit(e) {
                                     "Content-Type": "application/json", 
                                     "Prefer": "resolution=merge-duplicates" 
                                 };
-                                // Potong per 100 data agar tidak memberatkan server
+                                const bersihTerdampak = typeof window.bersihkanOrderUntukSupabase === 'function'
+                                    ? window.samakanKunciBatch(orderTerdampak.map(o => window.bersihkanOrderUntukSupabase(o)))
+                                    : orderTerdampak;
                                 const chunkSize = 100;
-                                for (let i = 0; i < orderTerdampak.length; i += chunkSize) {
-                                    const chunk = orderTerdampak.slice(i, i + chunkSize);
-                                    await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
+                                for (let i = 0; i < bersihTerdampak.length; i += chunkSize) {
+                                    const chunk = bersihTerdampak.slice(i, i + chunkSize);
+                                    const resSync = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
                                         method: "POST", headers: headersJSON, body: JSON.stringify(chunk)
                                     });
+                                    if (resSync.ok) {
+                                        await dbLokal.orders.where('id').anyOf(chunk.map(d => d.id)).modify({ syncstatus: 1 });
+                                    }
                                 }
                             }
                             console.log(`✅ Berhasil menyinkronkan ${orderTerdampak.length} orderan lama dengan master baru.`);
@@ -11718,23 +11723,30 @@ function pilihProdukModal(metaString) {
                     const now = new Date().toISOString();
                     const statusOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
 
+                    const idCustStr = String(idCustomer || '').trim();
+                    const cocokBayarCust = (o) => String(o.idcustomer || o.idCustomer || '').trim() === idCustStr;
+
                     if (typeof dbLokal !== 'undefined') {
-                        await dbLokal.orders.where("idcustomer").equals(idCustomer).modify(o => {
-                            o.riwayat_pembayaran = riwayat; o.cicilan1 = c1; o.cicilan2 = c2; o.cicilan3 = c3; o.updated_at = now; o.syncstatus = statusOnline ? 1 : 0;
+                        await dbLokal.orders.filter(cocokBayarCust).modify(o => {
+                            o.riwayat_pembayaran = riwayat; o.cicilan1 = c1; o.cicilan2 = c2; o.cicilan3 = c3; o.updated_at = now; o.syncstatus = 0;
                         });
                     }
 
                     if (statusOnline && typeof SUPABASE_URL !== 'undefined') {
                         const body = { riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now };
-                        fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { 
+                        fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idCustStr)}`, { 
                             method: "PATCH", 
-                            headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, 
+                            headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "return=representation" }, 
                             body: JSON.stringify(body) 
-                        }).catch(e => {
-                            if (typeof dbLokal !== 'undefined') {
-                                 dbLokal.orders.where("idcustomer").equals(idCustomer).modify({ syncstatus: 0 });
+                        }).then(async res => {
+                            if (!res.ok) throw new Error('HTTP ' + res.status);
+                            const rows = await res.json().catch(() => []);
+                            if (typeof dbLokal !== 'undefined' && Array.isArray(rows) && rows.length > 0) {
+                                await dbLokal.orders.filter(cocokBayarCust).modify({ syncstatus: 1 });
+                            } else if (typeof window.DatabaseAPI !== 'undefined') {
+                                await window.DatabaseAPI.syncOfflineData();
                             }
-                        });
+                        }).catch(() => {});
                     }
 
                     if(typeof showToast === 'function') showToast("✅ Pembayaran Disimpan!");
