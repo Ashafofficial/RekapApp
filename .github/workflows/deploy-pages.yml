@@ -2,7 +2,7 @@ name: Deploy Web ke GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "stable"]
   workflow_dispatch:
     inputs:
       promote_to_stable:
@@ -39,16 +39,23 @@ jobs:
 
       - name: Bangun Jalur Stabil (/) dan Jalur Pengujian (/beta/)
         run: |
+          git fetch origin main:refs/remotes/origin/main || true
           git fetch origin stable:refs/remotes/origin/stable || true
-          rm -rf _stable_repo
+          rm -rf _stable_repo _beta_repo
           if git show-ref --verify --quiet refs/remotes/origin/stable; then
             git worktree add --detach _stable_repo refs/remotes/origin/stable
           else
             git worktree add --detach _stable_repo HEAD
           fi
+          if git show-ref --verify --quiet refs/remotes/origin/main; then
+            git worktree add --detach _beta_repo refs/remotes/origin/main
+          else
+            git worktree add --detach _beta_repo HEAD
+          fi
           node scripts/build-pages.mjs --src=_stable_repo/src --out=_site --channel=stable --gitdir=_stable_repo
-          node scripts/build-pages.mjs --src=src --out=_site/beta --channel=beta --gitdir=.
+          node scripts/build-pages.mjs --src=_beta_repo/src --out=_site/beta --channel=beta --gitdir=_beta_repo
           git worktree remove --force _stable_repo
+          git worktree remove --force _beta_repo
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
