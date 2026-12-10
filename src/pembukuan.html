@@ -40,7 +40,7 @@
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
   <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-  <script src="database.js?v=18"></script>
+  <script src="database.js?v=26"></script>
 
  <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -734,10 +734,11 @@ let rawSummary = [];
       // Pengecekan Paling Akurat via Fetch Bantuan
       let isOnline = false;
       if (navigator.onLine) {
-          try {
-              await fetch('https://www.google.com/favicon.ico', { mode: 'no-cors', cache: 'no-store' });
+          if (typeof cekInternetAktif === 'function') {
+              isOnline = await cekInternetAktif();
+          } else {
               isOnline = true;
-          } catch (e) { isOnline = false; }
+          }
       }
 
       // Terapkan Gaya untuk pembukuan.html
@@ -782,7 +783,7 @@ let rawSummary = [];
             
             let dataServerBuku = [];
             if (typeof supabaseFetch === 'function') {
-                const resServer = await supabaseFetch('/rest/v1/pembukuan?select=id,updated_at');
+                const resServer = await supabaseFetch('/rest/v1/pembukuan?select=id,updated_at&limit=5000');
                 if (resServer) dataServerBuku = resServer;
             }
 
@@ -791,7 +792,7 @@ let rawSummary = [];
 
             semuaBukuLokal.forEach(lokal => {
                 const serverMatch = dataServerBuku.find(s => String(s.id) === String(lokal.id));
-                if (!serverMatch) {
+                if (!serverMatch || lokal.syncstatus === 0) {
                     dataSiapKirimBuku.push(lokal);
                 } else {
                     const waktuLokal = new Date(lokal.updated_at || 0).getTime();
@@ -825,9 +826,14 @@ let rawSummary = [];
                     };
                 });
                 
-                await supabaseFetch('/rest/v1/pembukuan?on_conflict=id', {
-                    method: "POST", headers: headersJSON, body: JSON.stringify(payloadBukuBersih)
+                const resSyncBuku = await supabaseFetch('/rest/v1/pembukuan?on_conflict=id', {
+                    method: "POST",
+                    headers: { ...headersJSON, "Prefer": "return=representation,resolution=merge-duplicates" },
+                    body: JSON.stringify(payloadBukuBersih)
                 });
+                if (resSyncBuku && !resSyncBuku.error) {
+                    await dbLokal.pembukuan.where('id').anyOf(payloadBukuBersih.map(x => x.id)).modify({ syncstatus: 1 });
+                }
                 console.log(`✅ Smart Auto-Sync: Berhasil menembakkan ${payloadBukuBersih.length} data Pembukuan ke Supabase.`);
             } else {
                 console.log("✅ Smart Auto-Sync: Pembukuan Selesai. Tidak ada data yang tertinggal.");
@@ -950,14 +956,25 @@ let rawSummary = [];
             olahDanGambarTabel(localPembukuan);
 
             if (navigator.onLine) {
-                const lastSync = (await dbLokal.metadata.get("last_sync_pembukuan"))?.value || "1970-01-01T00:00:00Z";
-                const cloudData = await supabaseFetch(`/rest/v1/pembukuan?select=*&updated_at=gt.${encodeURIComponent(lastSync)}`);
-                if (cloudData && cloudData.length > 0) {
-                    await dbLokal.pembukuan.bulkPut(cloudData);
-                    const maxUpdate = cloudData.reduce((max, p) => p.updated_at > max ? p.updated_at : max, lastSync);
-                    await dbLokal.metadata.put({ key: "last_sync_pembukuan", value: maxUpdate });
-                    const newLocalPembukuan = await dbLokal.pembukuan.toArray(); 
-                    olahDanGambarTabel(newLocalPembukuan);
+                await sinkronisasiSenyap();
+                if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === 'function') {
+                    await window.DatabaseAPI.syncOfflineData();
+                }
+                const cloudData = await supabaseFetch('/rest/v1/pembukuan?select=*&order=updated_at.asc&limit=5000');
+                if (Array.isArray(cloudData) && cloudData.length > 0) {
+                    const mapLokalBuku = new Map();
+                    (await dbLokal.pembukuan.toArray()).forEach(l => mapLokalBuku.set(String(l.id), l));
+                    const dataBaruDariCloud = cloudData.filter(cb => {
+                        const lb = mapLokalBuku.get(String(cb.id));
+                        if (!lb) return true;
+                        if (lb.syncstatus === 0) return false;
+                        return new Date(cb.updated_at || 0).getTime() > new Date(lb.updated_at || 0).getTime();
+                    });
+                    if (dataBaruDariCloud.length > 0) {
+                        await dbLokal.pembukuan.bulkPut(dataBaruDariCloud.map(cb => ({ ...cb, syncstatus: 1 })));
+                        const newLocalPembukuan = await dbLokal.pembukuan.toArray();
+                        olahDanGambarTabel(newLocalPembukuan);
+                    }
                 }
             }
         } catch(e) {
@@ -1222,11 +1239,11 @@ let rawSummary = [];
                         <div class="bg-slate-50 rounded-2xl border border-slate-200 overflow-hidden">
                             <div class="flex items-center px-4 py-3 border-b border-slate-200/60">
                                 <span class="w-16 text-[10px] text-slate-500 font-bold">Close</span>
-                                <input type="date" id="close-${idAman}-mobile" value="${item.close || ''}" ${autoSave} class="flex-1 text-[11px] font-bold bg-transparent outline-none focus:ring-0 focus:outline-none appearance-none border-none p-0 m-0 shadow-none">
+                                <input type="date" id="close-${idAman}-mobile" value="${item.close || ''}" onchange="updateKirimHp('${idAman}', 'close', this.value, '${safeSarimbitJS}')" class="flex-1 text-[11px] font-bold bg-transparent outline-none focus:ring-0 focus:outline-none appearance-none border-none p-0 m-0 shadow-none">
                             </div>
                             <div class="flex items-center px-4 py-3">
                                 <span class="w-16 text-[10px] text-slate-500 font-bold">Ready</span>
-                                <input type="date" id="ready-${idAman}-mobile" value="${item.ready || ''}" ${autoSave} class="flex-1 text-[11px] font-bold bg-transparent outline-none focus:ring-0 focus:outline-none appearance-none border-none p-0 m-0 shadow-none">
+                                <input type="date" id="ready-${idAman}-mobile" value="${item.ready || ''}" onchange="updateKirimHp('${idAman}', 'ready', this.value, '${safeSarimbitJS}')" class="flex-1 text-[11px] font-bold bg-transparent outline-none focus:ring-0 focus:outline-none appearance-none border-none p-0 m-0 shadow-none">
                             </div>
                         </div>
                     </div>
@@ -1656,24 +1673,25 @@ let rawSummary = [];
       if (loader) loader.classList.remove('hidden');
       
       try {
-        let resServer = null;
-        let suksesKeAwan = false; 
-
-        if (navigator.onLine) {
-            // Minta Supabase memberikan bukti balasan (return=representation) agar tidak dianggap gagal
-            resServer = await supabaseFetch('/rest/v1/pembukuan?on_conflict=id', { 
-                method: 'POST', 
-                headers: { "Content-Type": "application/json", "Prefer": "return=representation,resolution=merge-duplicates" },
-                body: JSON.stringify([payloadSupabase]) 
-            });
-            if (resServer === null || resServer.error) {
-                throw new Error("Ditolak Server");
-            } else {
-                suksesKeAwan = true;
-            }
+        await dbLokal.pembukuan.put({ ...dataToSave, syncstatus: 0 });
+        if (activeData) {
+            Object.assign(activeData, dataToSave, { Lunas: dataToSave.lunas });
         }
 
-        await dbLokal.pembukuan.put(dataToSave);
+        let resServer = null;
+        let suksesKeAwan = false;
+
+        if (navigator.onLine) {
+            resServer = await supabaseFetch('/rest/v1/pembukuan?on_conflict=id', {
+                method: 'POST',
+                headers: { "Content-Type": "application/json", "Prefer": "return=representation,resolution=merge-duplicates" },
+                body: JSON.stringify([payloadSupabase])
+            });
+            if (resServer !== null && !resServer.error) {
+                suksesKeAwan = true;
+                await dbLokal.pembukuan.update(idValidTarget, { syncstatus: 1 });
+            }
+        }
         if (activeData) {
             Object.assign(activeData, dataToSave, { Lunas: dataToSave.lunas });
         }
@@ -1692,7 +1710,8 @@ let rawSummary = [];
                 device: namaPerangkat,
                 action: 'UPDATE',
                 module: 'PEMBUKUAN',
-                detail: `Pembukuan ${sarimbit}${brandBaru ? ` (${brandBaru})` : ''}: ${daftarPerubahan.join(' | ')} [KEY: ${sarimbit}${brandBaru ? `||${brandBaru}` : ''}]`
+                detail: `Pembukuan ${sarimbit}${brandBaru ? ` (${brandBaru})` : ''}: ${daftarPerubahan.join(' | ')} [KEY: ${sarimbit}${brandBaru ? `||${brandBaru}` : ''}]`,
+                synstatus: 1
             };
             await dbLokal.logs.put(logPembukuan);
             if (navigator.onLine && typeof SUPABASE_URL !== 'undefined') {
@@ -1713,7 +1732,7 @@ let rawSummary = [];
       } catch (e) {
         if (loader) loader.classList.add('hidden');
         if (idle) idle.classList.remove('hidden');
-        showToast("⚠️ Gagal ke Cloud. Pastikan internet stabil!");
+        showToast("💾 Tersimpan lokal, akan otomatis terkirim saat sinyal stabil.");
       }
     }
 
@@ -1782,7 +1801,7 @@ let rawSummary = [];
         if (row.id && row.id.endsWith('-mobile')) return; // Mencegah Data Ganda/Error dari HP
         if (row.style.display !== 'none') {
           dataForExcel.push([
-            i + 1, 
+            dataForExcel.length, 
             row.querySelector('.sarimbit-name').innerText.replace('Diarsip','').trim(), 
             row.querySelector('.brand-name').value, 
             row.querySelector('.val-total-pcs').innerText,
@@ -1820,6 +1839,7 @@ let rawSummary = [];
         doc.setFontSize(16); doc.text("LAPORAN PEMBUKUAN PO", 14, 15); doc.setFontSize(10); doc.text(`Tanggal Cetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
         const visibleRows = [];
         document.querySelectorAll('.item-row').forEach((row) => {
+          if (row.id && row.id.endsWith('-mobile')) return;
           if (row.style.display === 'none') return;
           const elNama = row.querySelector('.sarimbit-name');
           if (!elNama) return;
@@ -2231,6 +2251,19 @@ window.bukaModalDetailMobile = function(namaSarimbit, brand, htmlForm) {
     
     // Suntikkan form input khusus HP yang sudah dibuat di baris HTML
     document.getElementById('wadah-form-detail-mobile').innerHTML = decodeURIComponent(htmlForm);
+
+    // Sinkronkan isi form HP dengan nilai terbaru dari kolom utama
+    const idAman = buatIdAmanBuku(namaSarimbit, brand);
+    ['close', 'ready', 'c1', 'c2', 'lunas', 'dp', 'bayar', 'kirim', 'alamat'].forEach(f => {
+        const src = document.getElementById(`${f}-${idAman}`);
+        const dst = document.getElementById(`${f}-${idAman}-mobile`);
+        if (src && dst) dst.value = src.value;
+    });
+    ['print', 'info'].forEach(f => {
+        const src = document.getElementById(`${f}-${idAman}`);
+        const dst = document.getElementById(`${f}-${idAman}-mobile`);
+        if (src && dst) dst.checked = src.checked;
+    });
     
     modal.classList.remove('hidden');
     setTimeout(() => {
@@ -2249,6 +2282,23 @@ window.tutupModalDetailMobile = function() {
     konten.classList.add('translate-y-full');
     
     setTimeout(() => { modal.classList.add('hidden'); }, 300);
+};
+
+window.updateTagihanHp = function(idAman, field, value, sarimbit) {
+    const target = document.getElementById(`${field}-${idAman}`);
+    if (target) {
+        if (target._flatpickr) target._flatpickr.setDate(value, false);
+        else target.value = value;
+        if (typeof simpanRow === 'function') simpanRow(idAman, sarimbit);
+    }
+};
+
+window.updateBayarHp = function(idAman, field, value, sarimbit) {
+    const target = document.getElementById(`${field}-${idAman}`);
+    if (target) {
+        target.value = value;
+        if (typeof simpanRow === 'function') simpanRow(idAman, sarimbit);
+    }
 };
 
 window.updateKirimHp = function(idAman, field, value, sarimbit) {
@@ -2417,5 +2467,37 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
   <script src="swipe-back.js?v=1"></script>
   <script src="onboarding-tour.js?v=7"></script>
   <script src="ota-updater.js"></script>
+<!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH) -->
+<button type="button" id="btn-scroll-top" onclick="window.scrollToTopPembukuan()" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[150] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
+    <i class="fa-solid fa-arrow-up text-sm"></i>
+</button>
+<script>
+(function() {
+  function cekScrollBuku() {
+    var btn = document.getElementById('btn-scroll-top');
+    var tblWrap = document.querySelector('#table-pembukuan')?.parentElement;
+    if (!btn) return;
+    var pos = Math.max(tblWrap ? tblWrap.scrollTop : 0, window.scrollY || 0);
+    if (pos > 220) {
+      btn.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+      btn.classList.add('opacity-100', 'pointer-events-auto', 'translate-y-0');
+    } else {
+      btn.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+      btn.classList.remove('opacity-100', 'pointer-events-auto', 'translate-y-0');
+    }
+  }
+  window.scrollToTopPembukuan = function() {
+    var tblWrap = document.querySelector('#table-pembukuan')?.parentElement;
+    if (tblWrap) tblWrap.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(cekScrollBuku, 450);
+  };
+  document.addEventListener('DOMContentLoaded', function() {
+    var tblWrap = document.querySelector('#table-pembukuan')?.parentElement;
+    if (tblWrap) tblWrap.addEventListener('scroll', cekScrollBuku, { passive: true });
+    window.addEventListener('scroll', cekScrollBuku, { passive: true });
+  });
+})();
+</script>
 </body>
 </html>
