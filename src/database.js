@@ -53,13 +53,15 @@ async function cekInternetAktif() {
 async function supabaseFetch(endpoint, options = {}) {
     try {
         if (!navigator.onLine) return null;
+        const baseHeaders = {
+            "apikey": SUPABASE_KEY,
+            "Authorization": `Bearer ${SUPABASE_KEY}`
+        };
+        if (options.body) baseHeaders["Content-Type"] = "application/json";
         const res = await fetch(`${SUPABASE_URL}${endpoint}`, {
             ...options,
-            headers: { 
-                "apikey": SUPABASE_KEY, 
-                "Authorization": `Bearer ${SUPABASE_KEY}`, 
-                "Content-Type": "application/json",
-                "x-sacha-token": getTokenUtama(),
+            headers: {
+                ...baseHeaders,
                 ...options.headers
             }
         });
@@ -218,7 +220,7 @@ window.DatabaseAPI = {
                 const payloadCloud = dataWithId.map(item => { const { syncstatus, ...dataBersih } = item; return dataBersih; });
                 const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
                     method: "POST",
-                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates", "x-sacha-token": getTokenUtama() },
+                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"},
                     body: JSON.stringify(payloadCloud)
                 });
                 if (res.ok) {
@@ -245,7 +247,7 @@ window.DatabaseAPI = {
                 for (let i = 0; i < payloadCloud.length; i += 100) {
                     const chunk = payloadCloud.slice(i, i + 100);
                     const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, { 
-                        method: "POST", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates", "x-sacha-token": getTokenUtama() }, body: JSON.stringify(chunk) 
+                        method: "POST", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"}, body: JSON.stringify(chunk) 
                     });
                     if (res.ok) await dbLokal.orders.where('id').anyOf(chunk.map(d => d.id)).modify({ syncstatus: 1 });
                     else if (res.status === 401 || res.status === 403) break;
@@ -254,7 +256,7 @@ window.DatabaseAPI = {
             if (deleted.length > 0) {
                 for (let d of deleted) {
                     const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${d.id}`, { 
-                        method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": getTokenUtama() }, body: JSON.stringify({ syncstatus: -1, updated_at: new Date().toISOString() })
+                        method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, body: JSON.stringify({ syncstatus: -1, updated_at: new Date().toISOString() })
                     });
                     if (res.ok) await dbLokal.orders.where("id").equals(d.id).delete();
                 }
@@ -318,7 +320,7 @@ window.DatabaseAPI = {
             if (isOnline) {
                 let body = { updated_at: now }; body[field] = nilaiBersih;
                 const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { 
-                    method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": getTokenUtama() }, body: JSON.stringify(body) 
+                    method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, body: JSON.stringify(body) 
                 });
                 if (!res.ok) await dbLokal.orders.where("idcustomer").equals(idCustomer).modify({ syncstatus: 0 });
             }
@@ -331,7 +333,7 @@ window.DatabaseAPI = {
         const isOnline = await cekInternetAktif();
         await dbLokal.orders.where("id").equals(idBaris).modify({ syncstatus: -1, updated_at: now });
         if (isOnline) {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${idBaris}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": getTokenUtama() }, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${idBaris}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
             if (res.ok) await dbLokal.orders.where("id").equals(idBaris).delete();
         }
         if (onSuccess) onSuccess();
@@ -342,7 +344,7 @@ window.DatabaseAPI = {
         const isOnline = await cekInternetAktif();
         await dbLokal.orders.where("idcustomer").equals(idCustomer).modify({ syncstatus: -1, updated_at: now });
         if (isOnline) {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": getTokenUtama() }, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
             if (res.ok) await dbLokal.orders.where("idcustomer").equals(idCustomer).delete();
         }
         if (onSuccess) onSuccess("Dihapus");
@@ -357,7 +359,7 @@ window.DatabaseAPI = {
             if (await cekInternetAktif()) {
                 const res = await fetch(`${SUPABASE_URL}/rest/v1/setoran_pusat?on_conflict=id`, {
                     method: "POST",
-                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates", "x-sacha-token": getTokenUtama() },
+                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"},
                     body: JSON.stringify([payload])
                 });
                 if (res.ok) await dbLokal.setoran_pusat.update(id_koleksi, { syncstatus: 1 });
@@ -441,8 +443,7 @@ window.catatLog = async function(action, module, detail) {
                 headers: {
                     "apikey": SUPABASE_KEY,
                     "Authorization": `Bearer ${SUPABASE_KEY}`,
-                    "Content-Type": "application/json",
-                    "x-sacha-token": getTokenUtama()
+                    "Content-Type": "application/json"
                 },
                 body: JSON.stringify([logDataSupabase])
             }).catch(e => console.warn("Kirim log ke server tertunda."));
@@ -464,8 +465,7 @@ async function cekKapasitasSupabase() {
             headers: {
                 "apikey": SUPABASE_KEY,
                 "Authorization": `Bearer ${SUPABASE_KEY}`,
-                "Content-Type": "application/json",
-                "x-sacha-token": getTokenUtama()
+                "Content-Type": "application/json"
             }
         });
         
@@ -683,8 +683,7 @@ function getHeadersSacha() {
     return {
         "apikey": SACHA_SUPABASE_KEY,
         "Authorization": "Bearer " + SACHA_SUPABASE_KEY,
-        "Content-Type": "application/json",
-        "x-sacha-token": tok
+        "Content-Type": "application/json"
     };
 }
 

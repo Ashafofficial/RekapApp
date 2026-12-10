@@ -153,8 +153,7 @@
                 headers: {
                     apikey: SUPABASE_KEY,
                     Authorization: "Bearer " + SUPABASE_KEY,
-                    Prefer: "count=exact",
-                    "x-sacha-token": typeof tokenPerangkat !== "undefined" ? tokenPerangkat : ""
+                    Prefer: "count=exact"
                 }
             });
             const cr = res.headers.get("content-range") || "";

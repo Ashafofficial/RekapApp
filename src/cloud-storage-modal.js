@@ -48,8 +48,7 @@
         return {
             apikey: typeof SUPABASE_KEY !== "undefined" ? SUPABASE_KEY : "",
             Authorization: "Bearer " + (typeof SUPABASE_KEY !== "undefined" ? SUPABASE_KEY : ""),
-            "Content-Type": "application/json",
-            "x-sacha-token": tok
+            "Content-Type": "application/json"
         };
     }
 

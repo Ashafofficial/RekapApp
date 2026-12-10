@@ -52,7 +52,7 @@
     try {
       var tok = localStorage.getItem('sarimbit_vip_token') || 'TIDAK-ADA-SERTIFIKAT';
       var rows = await xhrJson(SUPA_URL + '/rest/v1/akses_perangkat?kode_akses=eq.' + encodeURIComponent(p.kode) + '&select=kode_akses,role,aktif,izin_aksi', {
-        apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY, 'x-sacha-token': tok
+        apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY
       });
       var r = Array.isArray(rows) ? rows[0] : null;
       if (!r || r.aktif === false) { localStorage.setItem(KA, '0'); return { allowed: false, isOwner: false }; }

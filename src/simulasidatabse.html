@@ -4589,8 +4589,7 @@ async function eksekusiDorongDataPaksa() {
             "apikey": SUPABASE_KEY, 
             "Authorization": `Bearer ${SUPABASE_KEY}`, 
             "Content-Type": "application/json", 
-            "Prefer": "resolution=merge-duplicates",
-            "x-sacha-token": tokenPerangkat // <-- TAMBAHAN VVIP
+            "Prefer": "resolution=merge-duplicates"
         };
         
         // 1. DORONG PAKSA PEMBUKUAN (CETAK BIRU MUTLAK)

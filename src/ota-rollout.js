@@ -22,7 +22,7 @@
   }
 
   function hdrSupa(extra) {
-    var h = { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json', 'x-sacha-token': localStorage.getItem('sarimbit_vip_token') || 'TIDAK-ADA-SERTIFIKAT' };
+    var h = { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json'};
     if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
     return h;
   }

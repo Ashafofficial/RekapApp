@@ -110,8 +110,7 @@
         return Object.assign({
             apikey: SUPABASE_KEY,
             Authorization: "Bearer " + SUPABASE_KEY,
-            "Content-Type": "application/json",
-            "x-sacha-token": typeof tokenPerangkat !== "undefined" ? tokenPerangkat : ""
+            "Content-Type": "application/json"
         }, extra || {});
     }
 
@@ -808,8 +807,7 @@
                         headers: {
                             apikey: SUPABASE_KEY,
                             Authorization: "Bearer " + SUPABASE_KEY,
-                            "Content-Type": "application/json",
-                            "x-sacha-token": typeof tokenPerangkat !== "undefined" ? tokenPerangkat : ""
+                            "Content-Type": "application/json"
                         },
                         body: JSON.stringify({ last_seen: nowIso, updated_at: nowIso })
                     }).catch(function () {});
@@ -831,8 +829,7 @@
                         headers: {
                             apikey: SUPABASE_KEY,
                             Authorization: "Bearer " + SUPABASE_KEY,
-                            "Content-Type": "application/json",
-                            "x-sacha-token": typeof tokenPerangkat !== "undefined" ? tokenPerangkat : ""
+                            "Content-Type": "application/json"
                         },
                         body: JSON.stringify(logPayload)
                     }).catch(function () {});

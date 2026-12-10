@@ -549,8 +549,7 @@
                         headers: {
                             "apikey": k,
                             "Authorization": "Bearer " + k,
-                            "Content-Type": "application/json",
-                            "x-sacha-token": localStorage.getItem("sarimbit_vip_token") || "TIDAK-ADA-SERTIFIKAT"
+                            "Content-Type": "application/json"
                         },
                         body: JSON.stringify([{
                             id: logObj.id, action: logObj.action, module: logObj.module,

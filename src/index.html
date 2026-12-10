@@ -8991,8 +8991,7 @@ async function eksekusiDorongDataPaksa() {
             "apikey": SUPABASE_KEY,
             "Authorization": `Bearer ${SUPABASE_KEY}`,
             "Content-Type": "application/json",
-            "Prefer": "resolution=merge-duplicates",
-            "x-sacha-token": tokenPerangkat
+            "Prefer": "resolution=merge-duplicates"
         };
 
         const ambilPetaWaktuServer = async (tabel) => {
@@ -11706,7 +11705,7 @@ function pilihProdukModal(metaString) {
                         const body = { riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now };
                         fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { 
                             method: "PATCH", 
-                            headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "x-sacha-token": typeof tokenPerangkat !== 'undefined' ? tokenPerangkat : '' }, 
+                            headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, 
                             body: JSON.stringify(body) 
                         }).catch(e => {
                             if (typeof dbLokal !== 'undefined') {
@@ -13497,7 +13496,6 @@ window.pilihFilterTanggalLog = function(mode) {
             "apikey": SUPABASE_KEY,
             "Authorization": `Bearer ${SUPABASE_KEY}`,
             "Content-Type": "application/json",
-            "x-sacha-token": typeof tokenPerangkat !== 'undefined' ? tokenPerangkat : '',
             ...extra
         };
     }
@@ -15000,8 +14998,7 @@ window.pilihFilterTanggalLog = function(mode) {
                 var res = await fetch(SUPABASE_URL + '/rest/v1/logs?select=*&order=time.desc&limit=400', {
                     headers: {
                         'apikey': SUPABASE_KEY,
-                        'Authorization': 'Bearer ' + SUPABASE_KEY,
-                        'x-sacha-token': tok
+                        'Authorization': 'Bearer ' + SUPABASE_KEY
                     }
                 });
                 if (res.ok) {

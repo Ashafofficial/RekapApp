@@ -44,7 +44,7 @@ async function supabaseFetch(endpoint, options = {}) {
                 "apikey": SUPABASE_KEY, 
                 "Authorization": `Bearer ${SUPABASE_KEY}`, 
                 "Content-Type": "application/json",
-                "x-sacha-token": tokenPerangkat, // <-- TAMBAHAN VVIP
+                
                 ...options.headers
             }
         });
@@ -262,8 +262,7 @@ hapusDataCustomer: async function(idCustomer) {
                 headers: { 
                     "apikey": SUPABASE_KEY, 
                     "Authorization": `Bearer ${SUPABASE_KEY}`,
-                    "Content-Type": "application/json",
-                    "x-sacha-token": tokenPerangkat // <-- TAMBAHAN VVIP
+                    "Content-Type": "application/json"
                 },
                 body: JSON.stringify({ syncstatus: -1, updated_at: now })
             });
@@ -287,8 +286,7 @@ hapusDataCustomer: async function(idCustomer) {
                         headers: { 
                             "apikey": SUPABASE_KEY, 
                             "Authorization": `Bearer ${SUPABASE_KEY}`,
-                            "Content-Type": "application/json",
-                            "x-sacha-token": tokenPerangkat // <-- TAMBAHAN VVIP
+                            "Content-Type": "application/json"
                         },
                         body: JSON.stringify({ syncstatus: -1, updated_at: now })
                     });
@@ -312,8 +310,7 @@ hapusSarimbitMaster: async function(namaSarimbit) {
                 method: "DELETE",
                 headers: { 
                     "apikey": SUPABASE_KEY, 
-                    "Authorization": `Bearer ${SUPABASE_KEY}`,
-                    "x-sacha-token": tokenPerangkat // <-- TAMBAHAN VVIP
+                    "Authorization": `Bearer ${SUPABASE_KEY}`
                 }
             });
         }
@@ -351,8 +348,7 @@ hapusSarimbitMaster: async function(namaSarimbit) {
                         headers: {
                             "apikey": SUPABASE_KEY, 
                             "Authorization": `Bearer ${SUPABASE_KEY}`,
-                            "Content-Type": "application/json",
-                            "x-sacha-token": tokenPerangkat // <-- TAMBAHAN VVIP
+                            "Content-Type": "application/json"
                         },
                         body: JSON.stringify(body) 
                     });
@@ -423,8 +419,7 @@ syncOfflineData: async function() {
                         "apikey": SUPABASE_KEY, 
                         "Authorization": `Bearer ${SUPABASE_KEY}`, 
                         "Content-Type": "application/json", 
-                        "Prefer": "resolution=merge-duplicates",
-                        "x-sacha-token": tokenPerangkat // <-- TAMBAHAN VVIP
+                        "Prefer": "resolution=merge-duplicates"
                     },
                     body: JSON.stringify(chunk) 
                 });
@@ -446,8 +441,7 @@ syncOfflineData: async function() {
                     headers: { 
                         "apikey": SUPABASE_KEY, 
                         "Authorization": `Bearer ${SUPABASE_KEY}`,
-                        "Content-Type": "application/json",
-                        "x-sacha-token": tokenPerangkat // <-- TAMBAHAN VVIP
+                        "Content-Type": "application/json"
                     },
                     body: JSON.stringify({ syncstatus: -1, updated_at: new Date().toISOString() })
                 });
@@ -608,19 +602,19 @@ async function bersihkanLogLama() {
                 // Eksekusi Pembersihan Log di Supabase (> 14 hari)
                 await fetch(`${SUPABASE_URL}/rest/v1/logs?time=lt.${encodeURIComponent(batasLogStr)}`, {
                     method: "DELETE",
-                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "x-sacha-token": tokenPerangkat }
+                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`}
                 });
 
                 // Eksekusi Pembersihan Data Ghost (syncstatus -1) di Supabase (> 7 Hari)
                 await fetch(`${SUPABASE_URL}/rest/v1/orders?syncstatus=eq.-1&updated_at=lt.${encodeURIComponent(batasSampahStr)}`, {
                     method: "DELETE",
-                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "x-sacha-token": tokenPerangkat }
+                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`}
                 });
                 
                 // Eksekusi Pembersihan Permanen Data Arsip di Supabase (> 7 Hari)
                 await fetch(`${SUPABASE_URL}/rest/v1/orders?isarchived=eq.true&updated_at=lt.${encodeURIComponent(batasSampahStr)}`, {
                     method: "DELETE",
-                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "x-sacha-token": tokenPerangkat }
+                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`}
                 });
             } catch (netErr) {
                 // Abaikan error jaringan di latar belakang agar tidak mengganggu operasional admin
@@ -665,8 +659,7 @@ window.catatLog = async function(action, module, detail) {
                 headers: { 
                     "apikey": SUPABASE_KEY, 
                     "Authorization": `Bearer ${SUPABASE_KEY}`, 
-                    "Content-Type": "application/json",
-                    "x-sacha-token": tokenPerangkat // <-- TAMBAHAN VVIP
+                    "Content-Type": "application/json"
                 },
                 body: JSON.stringify([dataBersih])
             });

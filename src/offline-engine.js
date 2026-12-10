@@ -175,6 +175,15 @@
         if (!isSupaRest) {
             return rawFetch(input, init);
         }
+        // __stripSachaToken: cegah blokir CORS Safari pada Supabase REST
+        if (init && init.headers) {
+            if (typeof Headers !== "undefined" && init.headers instanceof Headers) {
+                init.headers.delete("x-sacha-token");
+            } else if (typeof init.headers === "object") {
+                delete init.headers["x-sacha-token"];
+                delete init.headers["X-Sacha-Token"];
+            }
+        }
 
         // 1. GET Supabase REST -> Cache-First saat offline, Network-with-Fallback saat online
         if (method === "GET") {
