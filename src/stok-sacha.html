@@ -406,15 +406,7 @@
             return 'SACHA-VVIP-AUTH-999';
         }
 
-        const _supabase = supabase.createClient(SACHA_SUPABASE_URL, SACHA_SUPABASE_ANON_KEY, {
-            global: {
-                fetch: (url, options = {}) => {
-                    const headers = new Headers(options.headers || {});
-                    headers.set('x-sacha-token', getTokenSachaVVIP());
-                    return fetch(url, { ...options, headers });
-                }
-            }
-        });
+        const _supabase = supabase.createClient(SACHA_SUPABASE_URL, SACHA_SUPABASE_ANON_KEY);
 
         
 

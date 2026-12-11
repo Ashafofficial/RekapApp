@@ -745,7 +745,6 @@ function normSachaTeks(v) {
 }
 
 function getHeadersSacha() {
-    const tok = localStorage.getItem("sacha_vip_token") || "SACHA-VVIP-AUTH-999";
     return {
         "apikey": SACHA_SUPABASE_KEY,
         "Authorization": "Bearer " + SACHA_SUPABASE_KEY,
