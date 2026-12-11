@@ -556,7 +556,7 @@
                         <tr>
                             <th class="pl-3.5 rounded-tl-lg">Sarimbit Induk</th>
                             <th class="text-center">Batch</th>
-                            <th class="text-center">PCS</th>
+                            <th class="text-center text-indigo-700">PCS <i class="fa-solid fa-arrow-down-wide-short ml-0.5"></i></th>
                             <th class="text-right">Omset Netto</th>
                             <th class="text-right">Dana Masuk</th>
                             <th class="text-right">Piutang</th>
@@ -2149,7 +2149,7 @@
                 let masukAktif = 0;
                 g.custAktif.forEach(v => masukAktif += v);
                 const piutang = Math.max(0, g.netAktif - masukAktif);
-                const daftarBatch = Array.from(g.batchSet).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+                const daftarBatch = Array.from(g.batchSet).sort((a, b) => ((Number(b.pcs) || 0) - (Number(a.pcs) || 0)) || ((Number(b.omset) || 0) - (Number(a.omset) || 0)));
                 const labelBatchSingkat = daftarBatch.map(b => {
                     const sisa = b.toUpperCase().startsWith(g.namaInduk) ? b.slice(g.namaInduk.length).replace(/^[\s\-_.:\/]+/, '').trim() : b;
                     return sisa || 'Utama';
@@ -2212,7 +2212,7 @@
                             <td class="text-center whitespace-nowrap">
                                 <span class="px-2 py-0.5 rounded-full text-[8.5px] font-extrabold ${it.jumlahBatch > 1 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-500'}">${it.jumlahBatch}</span>
                             </td>
-                            <td class="text-center font-bold text-slate-700 whitespace-nowrap">${formatTitik(it.pcs)}</td>
+                            <td class="text-center font-black text-indigo-700 whitespace-nowrap">${formatTitik(it.pcs)}</td>
                             <td class="text-right font-black text-brand-600 whitespace-nowrap">${formatRp(it.omset)}</td>
                             <td class="text-right font-bold text-emerald-600 whitespace-nowrap">${formatRp(it.danaMasuk)}</td>
                             <td class="text-right font-bold whitespace-nowrap ${it.piutang > 0 ? 'text-rose-500' : 'text-slate-400'}">${formatRp(it.piutang)}</td>
@@ -2274,7 +2274,7 @@
 
                 const { jsPDF } = window.jspdf;
                 const doc = new jsPDF('l', 'mm', 'a4');
-                buatHeaderPdfDash(doc, "REKAP GABUNGAN SARIMBIT (KONSOLIDASI BATCH & FINAL)", q ? `Cari: ${q}` : `${list.length} Koleksi Induk`);
+                buatHeaderPdfDash(doc, "REKAP GABUNGAN SARIMBIT (KONSOLIDASI BATCH & FINAL)", (q ? `Cari: ${q}  |  ` : `${list.length} Koleksi Induk  |  `) + "Urutan: PCS Terbanyak");
 
                 let gtPcs = 0, gtOmset = 0, gtMasuk = 0, gtPiutang = 0, gtProvite = 0, gtBatch = 0;
                 const rows = list.map((it, i) => {
