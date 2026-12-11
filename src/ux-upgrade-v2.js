@@ -471,34 +471,81 @@
     return modal;
   }
 
+  let qsCloseTimer = null;
+  let qsHoverLeaveTimer = null;
+  let qsHoverCooldownUntil = 0;
+  let qsOpenedByHover = false;
+  let qsOpenedAt = 0;
+
+  function jadwalkanTutupHover() {
+    if (!qsOpenedByHover) return;
+    if (Date.now() - qsOpenedAt < 180) return;
+    const inp = document.getElementById("input-quick-search-global");
+    if (inp && inp.value.trim().length > 0) return;
+    if (qsHoverLeaveTimer) clearTimeout(qsHoverLeaveTimer);
+    qsHoverLeaveTimer = setTimeout(function () {
+      const inpNow = document.getElementById("input-quick-search-global");
+      if (inpNow && inpNow.value.trim().length > 0) return;
+      window.tutupQuickSearch();
+    }, 300);
+  }
+
+  function pasangHoverAutoTutupModal() {
+    const m = document.getElementById("modal-quick-search-global");
+    const box = m ? m.firstElementChild : null;
+    if (!m || !box || box.__qsHoverBound) return;
+    box.__qsHoverBound = true;
+
+    box.addEventListener("pointerenter", function () {
+      if (qsHoverLeaveTimer) { clearTimeout(qsHoverLeaveTimer); qsHoverLeaveTimer = null; }
+    });
+    box.addEventListener("pointerleave", function (ev) {
+      if (ev.pointerType && ev.pointerType !== "mouse") return;
+      jadwalkanTutupHover();
+    });
+    m.addEventListener("pointermove", function (ev) {
+      if (ev.pointerType && ev.pointerType !== "mouse") return;
+      if (ev.target === m && !qsHoverLeaveTimer) jadwalkanTutupHover();
+    });
+  }
+
   function pasangTombolQuickSearch() {
-    if (document.getElementById('hmr-quick-search-btn') || !document.body) return;
-    const btn = document.createElement('button');
-    btn.id = 'hmr-quick-search-btn';
-    btn.type = 'button';
-    btn.title = 'Pencarian Cepat Lintas Menu (Cmd+K / Ctrl+K)';
-    btn.onclick = () => window.bukaQuickSearch();
+    if (document.getElementById("hmr-quick-search-btn") || !document.body) return;
+    const btn = document.createElement("button");
+    btn.id = "hmr-quick-search-btn";
+    btn.type = "button";
+    btn.title = "Pencarian Cepat (Dekatkan kursor atau Cmd+K / Ctrl+K)";
+    btn.onclick = () => window.bukaQuickSearch(false);
+    btn.addEventListener("pointerenter", function (ev) {
+      if (ev.pointerType && ev.pointerType !== "mouse") return;
+      if (Date.now() < qsHoverCooldownUntil) return;
+      const m = document.getElementById("modal-quick-search-global");
+      if (m && m.classList.contains("hmr-qs-open")) return;
+      window.bukaQuickSearch(true);
+    });
     btn.innerHTML = '<i class="fa-solid fa-magnifying-glass text-blue-600 text-xs"></i><span class="hidden sm:inline">Cari Cepat</span>';
     document.body.appendChild(btn);
 
-    document.addEventListener('keydown', function (e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        window.bukaQuickSearch();
-      } else if (e.key === 'Escape') {
+    document.addEventListener("keydown", function (ev) {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") {
+        ev.preventDefault();
+        window.bukaQuickSearch(false);
+      } else if (ev.key === "Escape") {
         window.tutupQuickSearch();
       }
     });
   }
 
-  let qsCloseTimer = null;
-
-  window.bukaQuickSearch = async function () {
+  window.bukaQuickSearch = async function (dariHover) {
     buatModalQuickSearch();
+    pasangHoverAutoTutupModal();
     const m = document.getElementById("modal-quick-search-global");
     const inp = document.getElementById("input-quick-search-global");
     const btn = document.getElementById("hmr-quick-search-btn");
+    qsOpenedByHover = dariHover === true;
+    qsOpenedAt = Date.now();
     if (qsCloseTimer) { clearTimeout(qsCloseTimer); qsCloseTimer = null; }
+    if (qsHoverLeaveTimer) { clearTimeout(qsHoverLeaveTimer); qsHoverLeaveTimer = null; }
     if (btn) btn.classList.add("hmr-qs-btn-hidden");
     if (m) {
       m.classList.remove("hidden");
@@ -506,13 +553,19 @@
       requestAnimationFrame(() => m.classList.add("hmr-qs-open"));
     }
     await siapkanDataQuickSearch();
-    if (inp) { inp.focus(); inp.select(); }
+    if (inp) {
+      inp.focus();
+      if (!qsOpenedByHover) inp.select();
+    }
     window.jalankanQuickSearchGlobal();
   };
 
   window.tutupQuickSearch = function () {
     const m = document.getElementById("modal-quick-search-global");
     const btn = document.getElementById("hmr-quick-search-btn");
+    qsOpenedByHover = false;
+    qsHoverCooldownUntil = Date.now() + 450;
+    if (qsHoverLeaveTimer) { clearTimeout(qsHoverLeaveTimer); qsHoverLeaveTimer = null; }
     if (btn) btn.classList.remove("hmr-qs-btn-hidden");
     if (!m || m.classList.contains("hidden")) return;
     m.classList.remove("hmr-qs-open");
@@ -520,7 +573,7 @@
     qsCloseTimer = setTimeout(() => {
       if (!m.classList.contains("hmr-qs-open")) m.classList.add("hidden");
       qsCloseTimer = null;
-    }, 240);
+    }, 280);
   };
 
   window.lompatDariQuickSearch = function (tipe, nilai) {
