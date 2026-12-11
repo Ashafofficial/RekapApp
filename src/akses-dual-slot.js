@@ -537,6 +537,7 @@
         const izin_menu = {};
         card.querySelectorAll("input[data-menu]").forEach(function (cb) { izin_menu[cb.dataset.menu] = cb.checked; });
         izin_menu.pengaturan = true;
+        if (typeof window.__ambilCustomBottomBarCard === "function") { const __bb = window.__ambilCustomBottomBarCard(card); if (__bb && __bb.length) izin_menu._bottom_bar = __bb; }
 
         const izin_aksi = {};
         card.querySelectorAll("input[data-aksi]").forEach(function (cb) { izin_aksi[cb.dataset.aksi] = cb.checked; });
@@ -608,6 +609,7 @@
                     btn.innerHTML = origHtml;
                 }, 1800);
             }
+            if (window.aksesAktif && String(window.aksesAktif.kode_akses || "").toUpperCase() === kode.toUpperCase()) { window.aksesAktif.izin_menu = izin_menu; try { localStorage.setItem("sarimbit_akses_cache", JSON.stringify(window.aksesAktif)); } catch (e) {} if (typeof window.renderBottomBarHmr === "function") window.renderBottomBarHmr(); }
             if (typeof showToast === "function") showToast("Izin untuk " + kode + " berhasil disimpan!");
         } catch (e) {
             if (btn) {
@@ -1196,5 +1198,153 @@
         window.addEventListener("load", pasangHookGantiIDPutus);
     })();
     /* GANTI_ID_PUTUS_OTOMATIS_END */
+
+
+    /* CUSTOM_BOTTOM_BAR_AKSES_START */
+    (function () {
+      const BB_DEF = ["order", "slip", "rekap"];
+      const BB_OPSI = [
+        { key: "order", label: "Order", icon: "fa-cart-plus" },
+        { key: "slip", label: "Customer", icon: "fa-users" },
+        { key: "rekap", label: "Rekap", icon: "fa-layer-group" },
+        { key: "master", label: "Master", icon: "fa-boxes-stacked" },
+        { key: "dashboard", label: "Dashboard", icon: "fa-chart-line" },
+        { key: "logistik", label: "Logistik", icon: "fa-truck-fast" },
+        { key: "pembukuan", label: "Buku", icon: "fa-book" },
+        { key: "stoksacha", label: "Stok", icon: "fa-cubes" },
+        { key: "datadouble", label: "Audit", icon: "fa-clone" },
+        { key: "pengaturan", label: "Atur", icon: "fa-gear" }
+      ];
+      function normBB(arr) {
+        if (!Array.isArray(arr) || !arr.length) return BB_DEF.slice();
+        const valid = BB_OPSI.map(function (x) { return x.key; }), out = [];
+        arr.forEach(function (k) {
+          const s = String(k || "").trim().toLowerCase();
+          if (valid.indexOf(s) !== -1 && out.indexOf(s) === -1 && out.length < 4) out.push(s);
+        });
+        return out.length ? out : BB_DEF.slice();
+      }
+      window.__ambilCustomBottomBarCard = function (card) {
+        if (!card || !card.dataset || !card.dataset.bottomBar) return null;
+        try { return normBB(JSON.parse(card.dataset.bottomBar)); } catch (e) { return null; }
+      };
+      function renderBoxBB(card, kode, idSafe, isOwn, modeSilvi) {
+        const box = card.querySelector('[data-bb-editor="1"]');
+        if (!box) return;
+        const sel = normBB(window.__ambilCustomBottomBarCard(card));
+        card.dataset.bottomBar = JSON.stringify(sel);
+        const kodeEnc = encodeURIComponent(kode).replace(/'/g, "%27");
+        const chips = BB_OPSI.filter(function (o) { return !(modeSilvi && o.key === "dashboard"); }).map(function (o) {
+          const pos = sel.indexOf(o.key), on = pos !== -1;
+          return '<button type="button" onclick="toggleChipBottomBarAkses(\'' + idSafe + '\',\'' + o.key + '\')" class="h-7 px-2.5 rounded-full text-[10px] font-black inline-flex items-center gap-1.5 border transition-all active:scale-95 cursor-pointer ' +
+            (on ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300 hover:text-blue-600') + '">' +
+            (on ? '<span class="w-4 h-4 rounded-full bg-white/25 text-[9px] flex items-center justify-center">' + (pos + 1) + '</span>' : '<i class="fa-solid ' + o.icon + ' text-[9px] opacity-75"></i>') +
+            '<span>' + o.label + '</span></button>';
+        }).join("");
+        const prev = sel.map(function (k, i) {
+          const o = BB_OPSI.find(function (x) { return x.key === k; }) || { label: k, icon: "fa-circle" };
+          return '<div class="flex-1 min-w-0 py-1 px-1 rounded-full flex flex-col items-center gap-0.5 ' + (i === 0 ? 'bg-blue-600 text-white' : 'text-slate-500') + '"><i class="fa-solid ' + o.icon + ' text-[10px]"></i><span class="text-[8px] font-black truncate max-w-full">' + o.label + '</span></div>';
+        }).join("") + '<div class="flex-1 min-w-0 py-1 px-1 rounded-full flex flex-col items-center gap-0.5 text-slate-500"><i class="fa-solid fa-bars text-[10px]"></i><span class="text-[8px] font-black">Lainnya</span></div>';
+        box.innerHTML =
+          '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+            '<div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] shrink-0"><i class="fa-solid fa-mobile-screen-button"></i></span>' +
+            '<div><div class="text-[11px] font-black text-slate-800">Menu Bar Bawah HP (Custom)</div><div class="text-[9.5px] font-semibold text-slate-400">Pilih 1–4 pintasan sesuai urutan + Lainnya di kanan</div></div></div>' +
+            '<div class="flex items-center gap-1.5">' +
+              '<button type="button" onclick="resetBottomBarAkses(\'' + idSafe + '\')" class="h-7 px-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-[9.5px] font-black cursor-pointer">Reset</button>' +
+              '<button type="button" data-btn-simpan-bb="1" onclick="simpanBottomBarIDAkses(\'' + kodeEnc + '\',\'' + idSafe + '\')" class="h-7 px-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[9.5px] font-black shadow-sm active:scale-95 cursor-pointer inline-flex items-center gap-1"><i class="fa-solid fa-check"></i> Simpan Bar</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1.5 pt-2">' + chips + '</div>' +
+          '<div class="pt-2 flex items-center gap-2"><span class="text-[9px] font-black text-slate-400 uppercase shrink-0">Pratinjau:</span><div class="flex-1 max-w-[290px] bg-white border border-slate-200 rounded-full p-1 flex items-center gap-1 shadow-sm">' + prev + '</div></div>';
+      }
+      window.toggleChipBottomBarAkses = function (idSafe, key) {
+        const card = document.getElementById("card-akses-" + idSafe);
+        if (!card) return;
+        const arr = normBB(window.__ambilCustomBottomBarCard(card)), idx = arr.indexOf(key);
+        if (idx !== -1) {
+          if (arr.length <= 1) { if (typeof showToast === "function") showToast("⚠️ Minimal 1 menu pintasan."); return; }
+          arr.splice(idx, 1);
+        } else {
+          if (arr.length >= 4) { if (typeof showToast === "function") showToast("⚠️ Maksimal 4 pintasan (+ Lainnya)."); return; }
+          arr.push(key);
+        }
+        card.dataset.bottomBar = JSON.stringify(arr);
+        renderBoxBB(card, card.dataset.bbKode || "", idSafe, card.dataset.bbOwn === "1", isAdminSilvi());
+      };
+      window.resetBottomBarAkses = function (idSafe) {
+        const card = document.getElementById("card-akses-" + idSafe);
+        if (!card) return;
+        card.dataset.bottomBar = JSON.stringify(BB_DEF.slice());
+        renderBoxBB(card, card.dataset.bbKode || "", idSafe, card.dataset.bbOwn === "1", isAdminSilvi());
+      };
+      window.simpanBottomBarIDAkses = async function (kodeEnc, idSafe) {
+        if (!window.cekIzinMenu("kelolaakses") && !isAdminSilvi()) return;
+        const kode = decodeURIComponent(kodeEnc);
+        if (isAdminSilvi() && !bolehKodeDikelolaSilvi(kode, "")) { if (typeof showToast === "function") showToast("⚠️ Akses terbatas."); return; }
+        const card = document.getElementById("card-akses-" + idSafe);
+        if (!card) return;
+        const arrBaru = normBB(window.__ambilCustomBottomBarCard(card));
+        const btn = card.querySelector('[data-btn-simpan-bb="1"]'), orig = btn ? btn.innerHTML : "";
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+        try {
+          const g = await fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode) + "&select=izin_menu", { headers: hdr() });
+          if (!g.ok) throw new Error();
+          const rows = await g.json();
+          const izin = (Array.isArray(rows) && rows[0] && rows[0].izin_menu) ? Object.assign({}, rows[0].izin_menu) : { pengaturan: true };
+          izin._bottom_bar = arrBaru;
+          const p = await fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
+            method: "PATCH", headers: hdr({ Prefer: "return=representation" }),
+            body: JSON.stringify({ izin_menu: izin, updated_at: new Date().toISOString() })
+          });
+          if (!p.ok) throw new Error();
+          if (window.aksesAktif && String(window.aksesAktif.kode_akses || "").toUpperCase() === kode.toUpperCase()) {
+            window.aksesAktif.izin_menu = izin;
+            try { localStorage.setItem("sarimbit_akses_cache", JSON.stringify(window.aksesAktif)); } catch (e) {}
+            if (typeof window.renderBottomBarHmr === "function") window.renderBottomBarHmr();
+          }
+          if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Tersimpan'; setTimeout(function () { btn.innerHTML = orig; }, 1500); }
+          if (typeof showToast === "function") showToast("✅ Menu Bar HP untuk " + kode + " tersimpan!");
+        } catch (e) {
+          if (btn) { btn.disabled = false; btn.innerHTML = orig; }
+          if (typeof showToast === "function") showToast("❌ Gagal menyimpan Menu Bar HP.");
+        }
+      };
+      const origRender = window.renderKelolaAkses;
+      if (typeof origRender === "function" && !origRender.__wrappedCustomBB) {
+        const wrapped = async function () {
+          await origRender.apply(this, arguments);
+          try {
+            if (!navigator.onLine || typeof SUPABASE_URL === "undefined") return;
+            const res = await fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?select=kode_akses,role,izin_menu", { headers: hdr() });
+            if (!res.ok) return;
+            const list = await res.json();
+            if (!Array.isArray(list)) return;
+            const silvi = isAdminSilvi();
+            list.forEach(function (u) {
+              const idSafe = String(u.kode_akses || "").replace(/[^a-zA-Z0-9_-]/g, "");
+              const card = document.getElementById("card-akses-" + idSafe);
+              if (!card) return;
+              card.dataset.bottomBar = JSON.stringify(normBB(u.izin_menu && u.izin_menu._bottom_bar));
+              card.dataset.bbKode = u.kode_akses;
+              card.dataset.bbOwn = u.role === "owner" ? "1" : "0";
+              let box = card.querySelector('[data-bb-editor="1"]');
+              if (!box) {
+                box = document.createElement("div");
+                box.dataset.bbEditor = "1";
+                box.className = "rounded-2xl border border-blue-200/70 bg-blue-50/40 p-3 space-y-1";
+                const sb = card.querySelector('button[onclick*="simpanIzinKaryawan"]');
+                const sw = sb ? sb.parentElement : null;
+                if (sw && sw.parentElement) sw.parentElement.insertBefore(box, sw);
+                else card.appendChild(box);
+              }
+              renderBoxBB(card, u.kode_akses, idSafe, u.role === "owner", silvi);
+            });
+          } catch (e) {}
+        };
+        wrapped.__wrappedCustomBB = true;
+        window.renderKelolaAkses = wrapped;
+      }
+    })();
+    /* CUSTOM_BOTTOM_BAR_AKSES_END */
 
 })();
