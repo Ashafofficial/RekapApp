@@ -211,7 +211,6 @@ html.theme-dark #hmr-quick-search-btn {
     display: none !important;
   }
 }
-
 /* 4. POP-UP CARI CEPAT TRANSPARAN (GLASSMORPHISM) */
 #modal-quick-search-global {
   background: rgba(15, 23, 42, 0.24) !important;
@@ -251,26 +250,4 @@ html.theme-dark #modal-quick-search-global #hasil-quick-search-global .bg-slate-
 }
 html.theme-dark #modal-quick-search-global #hasil-quick-search-global .bg-slate-50:hover {
   background: rgba(255, 255, 255, 0.14) !important;
-}
-
-/* 5. BACKGROUND SIDEBAR / BOTTOM BAR TRANSPARAN (MODE TERANG & SAMSUNG DARK) */
-#hmr-mobile-bottom-bar {
-  background: rgba(255, 255, 255, 0.42) !important;
-  backdrop-filter: blur(22px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.65) !important;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.10) !important;
-}
-#hmr-mobile-bottom-bar .hmr-bb-item:not(.active) {
-  color: #1e293b !important;
-}
-html.theme-dark #hmr-mobile-bottom-bar {
-  background: rgba(23, 23, 26, 0.46) !important;
-  backdrop-filter: blur(22px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55) !important;
-}
-html.theme-dark #hmr-mobile-bottom-bar .hmr-bb-item:not(.active) {
-  color: #f4f4f6 !important;
 }
