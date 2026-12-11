@@ -1,0 +1,201 @@
+/* ==========================================================================
+   UX UPGRADE V2: BOTTOM BAR HP + KARTU CUSTOMER BUKA-TUTUP + QUICK SEARCH
+   ========================================================================== */
+
+/* 1. TOMBOL QUICK SEARCH GLOBAL DI ATAS TENGAH */
+#hmr-quick-search-btn {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 125;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+#hmr-quick-search-btn:hover {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.16);
+}
+#hmr-quick-search-btn:active {
+  transform: translateX(-50%) scale(0.95);
+}
+@media (max-width: 767px) {
+  #hmr-quick-search-btn {
+    top: 8px;
+    height: 30px;
+    padding: 0 11px;
+    font-size: 10px;
+  }
+}
+html.theme-dark #hmr-quick-search-btn {
+  background: rgba(28, 28, 33, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f4f4f6 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* 2. BILAH NAVIGASI BAWAH (BOTTOM BAR) KHUSUS HP (< 768px) */
+#hmr-mobile-bottom-bar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  /* Sembunyikan tombol bulat melayang lama agar tidak bentrok dengan Bottom Bar */
+  #fab-menu-android {
+    display: none !important;
+  }
+
+  main {
+    padding-bottom: 92px !important;
+  }
+
+  /* Angkat bar simpan pesanan & tombol scroll-top di atas Bottom Bar */
+  #wadah-simpan-pesanan {
+    bottom: 82px !important;
+  }
+  #btn-scroll-top {
+    bottom: 84px !important;
+  }
+  #wadah-notif-produksi {
+    bottom: 84px !important;
+  }
+
+  #hmr-mobile-bottom-bar {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 145;
+    height: 62px;
+    padding: 5px 6px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: center;
+    gap: 4px;
+  }
+
+  #hmr-mobile-bottom-bar .hmr-bb-item {
+    height: 100%;
+    border-radius: 9999px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: #64748b;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #hmr-mobile-bottom-bar .hmr-bb-item i {
+    font-size: 15px;
+    line-height: 1;
+  }
+  #hmr-mobile-bottom-bar .hmr-bb-item.active {
+    background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+  }
+  #hmr-mobile-bottom-bar .hmr-bb-item:active {
+    transform: scale(0.94);
+  }
+
+  html.theme-dark #hmr-mobile-bottom-bar {
+    background: rgba(23, 23, 26, 0.94) !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85) !important;
+  }
+  html.theme-dark #hmr-mobile-bottom-bar .hmr-bb-item {
+    color: #9a9aa3 !important;
+  }
+  html.theme-dark #hmr-mobile-bottom-bar .hmr-bb-item.active {
+    background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+    color: #ffffff !important;
+  }
+}
+
+/* 3. KARTU CUSTOMER RINGKAS BUKA-TUTUP KHUSUS HP (< 768px) */
+.hmr-slip-compact-head {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .hmr-slip-compact-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    border-radius: 18px;
+    transition: background 0.18s ease;
+  }
+  .hmr-slip-compact-head:active {
+    background: rgba(37, 99, 235, 0.05);
+  }
+
+  /* Saat terlipat: sembunyikan isi detail di td pertama & seluruh td berikutnya */
+  tr.hmr-slip-collapsed > td:first-child {
+    padding: 4px !important;
+  }
+  tr.hmr-slip-collapsed > td:first-child > *:not(.hmr-slip-compact-head) {
+    display: none !important;
+  }
+  tr.hmr-slip-collapsed > td:not(:first-child) {
+    display: none !important;
+  }
+
+  /* Saat terbuka: beri garis tipis pemisah antara header ringkas & isi detail */
+  tr.hmr-slip-expanded > td:first-child > .hmr-slip-compact-head {
+    margin-bottom: 10px;
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.35);
+    border-radius: 14px 14px 0 0;
+    background: rgba(37, 99, 235, 0.04);
+  }
+  tr.hmr-slip-expanded .hmr-slip-chev {
+    transform: rotate(180deg);
+  }
+
+  html.theme-dark tr.hmr-slip-expanded > td:first-child > .hmr-slip-compact-head {
+    background: rgba(255, 255, 255, 0.03) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.10) !important;
+  }
+}
+
+@media print {
+  #hmr-mobile-bottom-bar,
+  #hmr-quick-search-btn,
+  #modal-quick-search-global,
+  .hmr-slip-compact-head {
+    display: none !important;
+  }
+}
