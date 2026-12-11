@@ -563,3 +563,33 @@ html.hmr-android-device [data-hmr-mobile-title="1"] {
     gap: 6px !important;
   }
 }
+
+/* 12. CEGAH TOMBOL UNDUH, EDIT, HAPUS RINCIAN CUSTOMER TERTUTUP SIDEBAR HP */
+@media (max-width: 767px) {
+  #page-slip,
+  #page-slip > div:last-child,
+  #slip-table-body {
+    padding-bottom: 125px !important;
+  }
+
+  [id*="modal"]:not(#modal-quick-search-global),
+  [id*="Modal"],
+  .fixed.inset-0:not(#hmr-subpage-host):not(#sidebar-overlay):not(#modal-quick-search-global) {
+    z-index: 180 !important;
+  }
+
+  [data-hmr-above-bar="modal"] {
+    z-index: 185 !important;
+  }
+
+  [data-hmr-above-bar="bar"] {
+    bottom: 84px !important;
+    z-index: 162 !important;
+  }
+
+  html.hmr-mobile-overlay-open #hmr-mobile-bottom-bar {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}

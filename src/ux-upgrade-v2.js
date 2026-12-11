@@ -949,4 +949,102 @@
   })();
   /* HIDE_MOBILE_MENU_TITLES_END */
 
+
+  /* FIX_SLIP_MOBILE_SIDEBAR_START */
+  (function () {
+    const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-quick-search-btn, #hmr-subpage-host, #main-sidebar, #sidebar-overlay, #modal-quick-search-global, #btn-scroll-top, #wadah-notif-produksi, #hmr-subpage-more-sheet';
+    const RX_AKSI = /\b(unduh|download|edit|ubah|hapus|delete|nota|invoice|simpan)\b/i;
+    let rafId = null;
+
+    function sinkronPosisiAksiHp() {
+      rafId = null;
+      if (window.innerWidth >= 768) {
+        document.documentElement.classList.remove("hmr-mobile-overlay-open");
+        document.querySelectorAll("[data-hmr-above-bar]").forEach(function (el) {
+          el.removeAttribute("data-hmr-above-bar");
+        });
+        return;
+      }
+
+      const vh = window.innerHeight || 0;
+      const vw = window.innerWidth || 0;
+      let adaOverlay = false;
+
+      document.querySelectorAll("[data-hmr-above-bar]").forEach(function (el) {
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0 || r.width === 0 || r.height === 0) {
+          el.removeAttribute("data-hmr-above-bar");
+        }
+      });
+
+      const kandidat = document.querySelectorAll(
+        '.fixed, .sticky, [id*="modal"], [id*="Modal"], [id*="sheet"], [id*="Sheet"], [id*="bulk"], [id*="Bulk"], [id*="action"], [id*="aksi"], [class*="bottom-"], [class*="sheet"], [class*="action-bar"], [data-hmr-above-bar]'
+      );
+
+      kandidat.forEach(function (el) {
+        if (!el || el.matches(EXCLUDE_SEL) || el.closest(EXCLUDE_SEL)) return;
+        const cs = getComputedStyle(el);
+        if (cs.position !== "fixed" && cs.position !== "sticky") return;
+        if (cs.display === "none" || cs.visibility === "hidden" || cs.pointerEvents === "none" || parseFloat(cs.opacity) === 0) return;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return;
+
+        const isFullModal = cs.position === "fixed" && r.height >= vh * 0.5 && r.width >= vw * 0.85;
+        const isBottomSheet = cs.position === "fixed"
+          && r.bottom >= vh - 24
+          && r.height >= 150
+          && r.width >= vw * 0.75
+          && RX_AKSI.test(el.textContent || "");
+
+        if (isFullModal || isBottomSheet) {
+          el.setAttribute("data-hmr-above-bar", "modal");
+          adaOverlay = true;
+          return;
+        }
+
+        if (el.closest('[data-hmr-above-bar="modal"]')) return;
+        const dekatBawah = r.bottom >= vh - 96 && r.top >= vh * 0.45 && r.height < 150;
+        const punyaTombolAksi = el.querySelector("button, a") && RX_AKSI.test(el.textContent || "");
+        if (dekatBawah && punyaTombolAksi) {
+          el.setAttribute("data-hmr-above-bar", "bar");
+        }
+      });
+
+      document.documentElement.classList.toggle("hmr-mobile-overlay-open", adaOverlay);
+    }
+
+    function jadwalkanSinkron() {
+      if (rafId) return;
+      rafId = requestAnimationFrame(sinkronPosisiAksiHp);
+    }
+
+    function mulaiPantau() {
+      jadwalkanSinkron();
+      if (document.body) {
+        try {
+          new MutationObserver(jadwalkanSinkron).observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["class", "style", "hidden"]
+          });
+        } catch (e) {}
+      }
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", mulaiPantau);
+    } else {
+      mulaiPantau();
+    }
+    window.addEventListener("load", jadwalkanSinkron);
+    window.addEventListener("resize", jadwalkanSinkron, { passive: true });
+    document.addEventListener("click", function () {
+      jadwalkanSinkron();
+      setTimeout(jadwalkanSinkron, 120);
+    }, true);
+  })();
+  /* FIX_SLIP_MOBILE_SIDEBAR_END */
+
 })();
