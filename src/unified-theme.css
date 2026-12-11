@@ -1,0 +1,46 @@
+/* ==========================================================================
+   UNIFIED DESIGN SYSTEM - BIRU-INDIGO (SERAGAM SEMUA HALAMAN)
+   Ditempatkan SEBELUM samsung-dark.css agar Mode Malam Samsung tetap 100% utuh.
+   ========================================================================== */
+
+:root {
+  --hmr-accent: #2563eb;
+  --hmr-accent-2: #4f46e5;
+  --hmr-accent-soft: #eff6ff;
+  --hmr-accent-border: #bfdbfe;
+  --hmr-radius-card: 1.5rem;
+}
+
+/* Seragamkan nuansa latar terang di Dashboard & halaman lain */
+html:not(.theme-dark) body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Seragamkan tombol aksen utama Dashboard (yang sebelumnya hijau emerald) ke Biru-Indigo */
+html:not(.theme-dark) #dashboard-content .from-emerald-700.to-emerald-900,
+html:not(.theme-dark) nav.glass-header .from-emerald-700.to-emerald-900,
+html:not(.theme-dark) #modalMarginProvite .from-emerald-700.to-emerald-900 {
+  background-image: linear-gradient(90deg, #2563eb 0%, #4f46e5 100%) !important;
+  color: #ffffff !important;
+}
+
+html:not(.theme-dark) #dashboard-content .progress-bar-fill {
+  background: linear-gradient(90deg, #2563eb 0%, #4f46e5 100%) !important;
+}
+
+html:not(.theme-dark) #dashboard-content .glass-input:focus,
+html:not(.theme-dark) #dashboard-content #dateRangeGrafik:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+}
+
+/* Seragamkan radius kartu & tabel antar halaman */
+.glass-panel,
+.glass-card {
+  border-radius: var(--hmr-radius-card);
+}
+
+table.table-cantik th {
+  font-weight: 700 !important;
+  letter-spacing: 0.05em;
+}
