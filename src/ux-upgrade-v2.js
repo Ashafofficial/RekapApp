@@ -491,18 +491,36 @@
     });
   }
 
+  let qsCloseTimer = null;
+
   window.bukaQuickSearch = async function () {
     buatModalQuickSearch();
-    const m = document.getElementById('modal-quick-search-global');
-    const inp = document.getElementById('input-quick-search-global');
-    if (m) m.classList.remove('hidden');
+    const m = document.getElementById("modal-quick-search-global");
+    const inp = document.getElementById("input-quick-search-global");
+    const btn = document.getElementById("hmr-quick-search-btn");
+    if (qsCloseTimer) { clearTimeout(qsCloseTimer); qsCloseTimer = null; }
+    if (btn) btn.classList.add("hmr-qs-btn-hidden");
+    if (m) {
+      m.classList.remove("hidden");
+      void m.offsetWidth;
+      requestAnimationFrame(() => m.classList.add("hmr-qs-open"));
+    }
     await siapkanDataQuickSearch();
     if (inp) { inp.focus(); inp.select(); }
     window.jalankanQuickSearchGlobal();
   };
 
   window.tutupQuickSearch = function () {
-    document.getElementById('modal-quick-search-global')?.classList.add('hidden');
+    const m = document.getElementById("modal-quick-search-global");
+    const btn = document.getElementById("hmr-quick-search-btn");
+    if (btn) btn.classList.remove("hmr-qs-btn-hidden");
+    if (!m || m.classList.contains("hidden")) return;
+    m.classList.remove("hmr-qs-open");
+    if (qsCloseTimer) clearTimeout(qsCloseTimer);
+    qsCloseTimer = setTimeout(() => {
+      if (!m.classList.contains("hmr-qs-open")) m.classList.add("hidden");
+      qsCloseTimer = null;
+    }, 240);
   };
 
   window.lompatDariQuickSearch = function (tipe, nilai) {
