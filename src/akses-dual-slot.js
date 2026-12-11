@@ -1004,4 +1004,197 @@
     })();
     /* SILVI_KELOLA_HOOK_END */
 
+
+    /* GANTI_ID_PUTUS_OTOMATIS_START */
+    (function () {
+        let sedangPutusID = false;
+
+        function bukaModalInputIDAksesBersih() {
+            const modal = document.getElementById("modalNamaPerangkat");
+            const input = document.getElementById("inputNamaPerangkat");
+            const btnTutup = document.getElementById("btn-tutup-modal-akses");
+            const errBox = document.getElementById("pesan-error-akses");
+            if (errBox) {
+                errBox.textContent = "";
+                errBox.classList.add("hidden");
+            }
+            if (input) input.value = "";
+            if (btnTutup) btnTutup.classList.remove("hidden");
+            if (modal) modal.classList.remove("hidden");
+            setTimeout(function () { if (input) input.focus(); }, 100);
+        }
+
+        async function putuskanDanGantiIDAkses() {
+            if (sedangPutusID) return;
+
+            let kodeAktif = "";
+            let namaAktif = "";
+            let roleAktif = "readonly";
+
+            if (window.aksesAktif && typeof window.aksesAktif === "object") {
+                kodeAktif = String(window.aksesAktif.kode_akses || "").trim().toUpperCase();
+                namaAktif = String(window.aksesAktif.nama || "").trim();
+                roleAktif = String(window.aksesAktif.role || "readonly").trim().toLowerCase();
+            }
+            try {
+                if (!kodeAktif) kodeAktif = String(localStorage.getItem("sarimbit_akses_kode") || "").trim().toUpperCase();
+                const cache = JSON.parse(localStorage.getItem("sarimbit_akses_cache") || "null");
+                if (cache && typeof cache === "object") {
+                    if (!kodeAktif) kodeAktif = String(cache.kode_akses || "").trim().toUpperCase();
+                    if (!namaAktif) namaAktif = String(cache.nama || "").trim();
+                    if (roleAktif === "readonly") roleAktif = String(cache.role || "readonly").trim().toLowerCase();
+                }
+            } catch (e) {}
+
+            // Jika sedang di Mode Baca Saja (belum ada ID aktif), langsung buka pop-up input ID
+            if (!kodeAktif || roleAktif === "readonly") {
+                bukaModalInputIDAksesBersih();
+                return;
+            }
+
+            const isOwner = roleAktif === "owner" || /^hmr01rahman$/i.test(kodeAktif);
+            const labelNama = namaAktif ? (namaAktif + " (" + kodeAktif + ")") : kodeAktif;
+            const pesanKonfirmasi = isOwner
+                ? "Keluar dari sesi " + labelNama + " pada perangkat ini untuk mengganti ID akses?"
+                : "Putuskan ID " + labelNama + " dari perangkat ini?\n\nSetelah terputus, ID ini bisa langsung dipakai masuk di perangkat lain.";
+
+            if (!confirm(pesanKonfirmasi)) return;
+
+            // Untuk akun staf/admin (terikat slot perangkat), wajib online agar slot benar-benar terlepas di Supabase
+            if (!isOwner && (!navigator.onLine || typeof SUPABASE_URL === "undefined")) {
+                if (typeof showToast === "function") {
+                    showToast("❌ Gagal memutuskan ID: perangkat sedang offline. Sambungkan internet dulu agar ID bisa dipakai di perangkat lain.");
+                }
+                return;
+            }
+
+            const btnGanti = document.querySelector('#page-pengaturan button[onclick*="bukaModalGantiIDAkses"]');
+            const origBtnHtml = btnGanti ? btnGanti.innerHTML : "";
+            sedangPutusID = true;
+            if (btnGanti) {
+                btnGanti.disabled = true;
+                btnGanti.classList.add("opacity-60", "cursor-not-allowed");
+                btnGanti.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Memutuskan...';
+            }
+
+            try {
+                const nowIso = new Date().toISOString();
+                const uid = getUID();
+                const sk = getSlotKey();
+                const labelSlot = sk === "and" ? "Android" : (sk === "win" ? "Windows" : "Perangkat");
+
+                if (!isOwner && typeof SUPABASE_URL !== "undefined") {
+                    const gRes = await fetch(
+                        SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kodeAktif) + "&select=*",
+                        { headers: hdr() }
+                    );
+                    if (!gRes.ok) throw new Error("Server menolak pengecekan ID (HTTP " + gRes.status + ")");
+                    const rows = await gRes.json();
+                    const row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+
+                    if (row) {
+                        const slots = parseSlots(row);
+                        let adaDiLepas = false;
+                        if (slots.win && slots.win.uid === uid) { slots.win = null; adaDiLepas = true; }
+                        if (slots.and && slots.and.uid === uid) { slots.and = null; adaDiLepas = true; }
+                        if (!adaDiLepas && !isMacBookMasterBypass() && (sk === "win" || sk === "and") && slots[sk]) {
+                            slots[sk] = null;
+                            adaDiLepas = true;
+                        }
+
+                        if (adaDiLepas) {
+                            const ser = serSlots(slots);
+                            const pRes = await fetch(
+                                SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kodeAktif),
+                                {
+                                    method: "PATCH",
+                                    headers: hdr({ Prefer: "return=representation" }),
+                                    body: JSON.stringify({
+                                        device_uid: ser.device_uid,
+                                        device_info: ser.device_info,
+                                        last_seen: nowIso,
+                                        updated_at: nowIso
+                                    })
+                                }
+                            );
+                            if (!pRes.ok) throw new Error("Gagal melepas ikatan perangkat di Supabase (HTTP " + pRes.status + ")");
+                        }
+                    }
+                } else if (isOwner && navigator.onLine && typeof SUPABASE_URL !== "undefined") {
+                    await fetch(
+                        SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kodeAktif),
+                        {
+                            method: "PATCH",
+                            headers: hdr(),
+                            body: JSON.stringify({ last_seen: nowIso, updated_at: nowIso })
+                        }
+                    ).catch(function () {});
+                }
+
+                // Catat aktivitas keluar / putus perangkat ke tabel logs
+                if (navigator.onLine && typeof SUPABASE_URL !== "undefined" && typeof SUPABASE_KEY !== "undefined") {
+                    fetch(SUPABASE_URL + "/rest/v1/logs", {
+                        method: "POST",
+                        headers: {
+                            apikey: SUPABASE_KEY,
+                            Authorization: "Bearer " + SUPABASE_KEY,
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify([{
+                            id: Date.now() + Math.floor(Math.random() * 1000),
+                            action: "KELUAR",
+                            module: "AKSES",
+                            detail: "Putus & Ganti ID (" + labelNama + ") dari slot " + labelSlot + " jam " + fmtWaktu(nowIso),
+                            device: localStorage.getItem("sarimbit_device_id") || getDevInfo(),
+                            time: nowIso,
+                            synstatus: 1
+                        }])
+                    }).catch(function () {});
+                }
+
+                // Bersihkan seluruh sesi login lokal di perangkat ini
+                try {
+                    localStorage.removeItem("sarimbit_akses_cache");
+                    localStorage.removeItem("sarimbit_akses_kode");
+                    sessionStorage.removeItem("sarimbit_app_session_alive");
+                    sessionStorage.removeItem("sarimbit_session_kode");
+                } catch (e) {}
+
+                simpanSesi(Object.assign({}, BACA_SAJA));
+
+                if (typeof showToast === "function") {
+                    showToast(
+                        isOwner
+                            ? "✅ Sesi " + kodeAktif + " telah keluar dari perangkat ini."
+                            : "✅ ID " + kodeAktif + " terputus dari perangkat ini dan siap dipakai di perangkat lain!"
+                    );
+                }
+
+                bukaModalInputIDAksesBersih();
+            } catch (err) {
+                if (typeof showToast === "function") {
+                    showToast("❌ Gagal memutuskan ID: " + ((err && err.message) ? err.message : "cek koneksi internet"));
+                }
+            } finally {
+                sedangPutusID = false;
+                if (btnGanti) {
+                    btnGanti.disabled = false;
+                    btnGanti.classList.remove("opacity-60", "cursor-not-allowed");
+                    btnGanti.innerHTML = origBtnHtml;
+                }
+            }
+        }
+
+        function pasangHookGantiIDPutus() {
+            window.bukaModalGantiIDAkses = putuskanDanGantiIDAkses;
+        }
+
+        pasangHookGantiIDPutus();
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", pasangHookGantiIDPutus);
+        }
+        window.addEventListener("load", pasangHookGantiIDPutus);
+    })();
+    /* GANTI_ID_PUTUS_OTOMATIS_END */
+
 })();
