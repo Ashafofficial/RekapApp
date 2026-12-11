@@ -470,3 +470,13 @@ html.theme-dark #hmr-subpage-host {
     display: none !important;
   }
 }
+
+/* 10. SEMBUNYIKAN JUDUL MENU KHUSUS HP / APK ANDROID */
+@media (max-width: 767px) {
+  [data-hmr-mobile-title="1"] {
+    display: none !important;
+  }
+}
+html.hmr-android-device [data-hmr-mobile-title="1"] {
+  display: none !important;
+}

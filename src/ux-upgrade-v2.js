@@ -888,4 +888,65 @@
   })();
   /* HIDE_MOBILE_BACK_BTN_END */
 
+
+  /* HIDE_MOBILE_MENU_TITLES_START */
+  (function () {
+    if (/android/i.test(navigator.userAgent || "")) {
+      document.documentElement.classList.add("hmr-android-device");
+    }
+
+    const rxJudul = /^(database\s+c[ou]st[ou]mer|formulir\s+pesanan|database\s+master\s+barang|rekapitulasi\s+order|dashboard\s+pembukuan|dashboard\s+sumber\s+orderan)(\b|$)/i;
+
+    function tandaiJudulMenuHp() {
+      document.querySelectorAll('h1, h2, h3, [class*="text-xl"], [class*="text-2xl"], [class*="text-3xl"]').forEach(function (el) {
+        if (el.closest('#hmr-mobile-bottom-bar, #main-sidebar, #modal-quick-search-global, [id*="modal"], [id*="Modal"], .modal, table, button, a')) return;
+        if (el.querySelector("button, a, input, select, textarea, table, form, canvas, ul, ol")) return;
+
+        const teks = String(el.textContent || "").replace(/\s+/g, " ").trim();
+        if (!teks || teks.length > 65 || !rxJudul.test(teks)) return;
+
+        el.setAttribute("data-hmr-mobile-title", "1");
+
+        const p = el.parentElement;
+        const pAman = p
+          && p.tagName === "DIV"
+          && (!p.id || (!p.id.startsWith("page-") && p.id !== "dashboard-content"))
+          && p.children.length <= 3
+          && !p.querySelector("button, a, input, select, textarea, table, form, canvas, nav")
+          && String(p.textContent || "").replace(/\s+/g, " ").trim().length <= 180;
+
+        if (pAman) {
+          p.setAttribute("data-hmr-mobile-title", "1");
+        } else {
+          const next = el.nextElementSibling;
+          if (next && next.tagName === "P" && !next.querySelector("button, a, input, select") && String(next.textContent || "").trim().length <= 140) {
+            next.setAttribute("data-hmr-mobile-title", "1");
+          }
+        }
+      });
+    }
+
+    if (typeof window.switchTab === "function" && !window.switchTab.__hideTitleHooked) {
+      const origSwitch = window.switchTab;
+      window.switchTab = function () {
+        const res = origSwitch.apply(this, arguments);
+        setTimeout(tandaiJudulMenuHp, 30);
+        return res;
+      };
+      window.switchTab.__hideTitleHooked = true;
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", tandaiJudulMenuHp);
+    } else {
+      tandaiJudulMenuHp();
+    }
+    window.addEventListener("load", function () {
+      tandaiJudulMenuHp();
+      setTimeout(tandaiJudulMenuHp, 500);
+      setTimeout(tandaiJudulMenuHp, 1500);
+    });
+  })();
+  /* HIDE_MOBILE_MENU_TITLES_END */
+
 })();
