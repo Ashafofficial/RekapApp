@@ -48,7 +48,7 @@
     <!-- Pondasi Database Lokal & Cloud -->
     <script src="dexie.js"></script>
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-    <script src="database.js?v=18"></script>
+    <script src="database.js?v=33"></script>
 
     <style>
         body { 
@@ -438,6 +438,9 @@
                     <button type="button" id="btn-buku-lunas" onclick="setFilterBukuPO('lunas')" class="flex-1 sm:flex-none h-7 px-3 rounded-full text-[10px] font-extrabold transition-all bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer">
                         Lunas
                     </button>
+                    <button type="button" onclick="downloadPdfPembukuanPO()" class="h-7 px-3 rounded-full text-[10px] font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 flex items-center gap-1 shrink-0 active:scale-95 transition-all cursor-pointer" title="Unduh PDF Pembukuan PO">
+                        <i class="fa-solid fa-file-pdf text-[10px]"></i> PDF
+                    </button>
                 </div>
             </div>
 
@@ -527,6 +530,51 @@
         </div>
 
         <!-- ============================================================== -->
+        <!-- TABEL GABUNGAN SARIMBIT (BATCH 1, 2, 3, FINAL -> SATU)         -->
+        <!-- ============================================================== -->
+        <div class="glass-card p-4 md:p-5 mb-4 animate-enter border border-indigo-100/80">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3 pb-2.5 border-b border-slate-100">
+                <div>
+                    <h3 class="text-xs md:text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-[10px] shrink-0"><i class="fa-solid fa-object-group"></i></span> Rekap Gabungan Sarimbit (Batch &amp; Final)
+                    </h3>
+                    <p class="text-[9px] font-medium text-slate-400 mt-0.5 ml-8">Nama sarimbit sama (Batch 1, 2, 3, Final, Kloter, PO, Susulan, dll.) otomatis digabung menjadi satu</p>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <div class="relative flex-1 sm:w-48">
+                        <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 text-[10px]"></i>
+                        <input type="text" id="searchInputGabungan" placeholder="Cari sarimbit gabungan..." class="glass-input w-full pl-8 pr-3 py-1.5 text-[10px] font-semibold">
+                    </div>
+                    <button type="button" onclick="downloadPdfGabunganSarimbit()" class="h-7 px-3 rounded-full text-[10px] font-extrabold bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white shadow-sm flex items-center gap-1.5 shrink-0 active:scale-95 transition-all cursor-pointer" title="Unduh PDF Gabungan Sarimbit">
+                        <i class="fa-solid fa-file-pdf text-[10px]"></i> PDF
+                    </button>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[580px] table-cantik">
+                    <thead>
+                        <tr>
+                            <th class="pl-3.5 rounded-tl-lg">Sarimbit Induk</th>
+                            <th class="text-center">Batch</th>
+                            <th class="text-center">PCS</th>
+                            <th class="text-right">Omset Netto</th>
+                            <th class="text-right">Dana Masuk</th>
+                            <th class="text-right">Piutang</th>
+                            <th class="text-right pr-3.5 rounded-tr-lg">Provite</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bodyTabelGabungan" class="divide-y divide-slate-100/70"></tbody>
+                    <tfoot id="footTabelGabungan" class="bg-slate-50/90 text-slate-800 font-black border-t-2 border-slate-200"></tfoot>
+                </table>
+            </div>
+            <div id="btn-container-gabungan" class="pt-2.5 text-center border-t border-slate-100 hidden">
+                <button type="button" onclick="toggleTableGabungan()" id="btn-toggle-gabungan" class="text-[10px] font-extrabold text-indigo-700 hover:text-indigo-900 transition-colors">
+                    Lihat Semua Sarimbit Induk
+                </button>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
         <!-- RANKING PENJUALAN & PROVITE SARIMBIT                           -->
         <!-- ============================================================== -->
         <div class="glass-card p-4 md:p-5 mb-4 animate-enter">
@@ -534,9 +582,14 @@
                 <h3 class="text-xs md:text-sm font-extrabold text-slate-800 flex items-center gap-2">
                     <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-[10px] shrink-0"><i class="fa-solid fa-trophy"></i></span> Ranking Sarimbit
                 </h3>
+                <div class="flex items-center gap-1.5">
                 <button onclick="bukaModalMargin()" class="text-[9.5px] font-extrabold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 rounded-full border border-emerald-200 transition-all">
                     <i class="fa-solid fa-pen-to-square mr-1"></i> Margin (%)
                 </button>
+                    <button type="button" onclick="downloadPdfRankingSarimbit()" class="h-7 px-3 rounded-full text-[10px] font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 flex items-center gap-1 active:scale-95 transition-all cursor-pointer" title="Unduh PDF Ranking Sarimbit">
+                        <i class="fa-solid fa-file-pdf text-[10px]"></i> PDF
+                    </button>
+                </div>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse min-w-[480px] table-cantik">
@@ -589,9 +642,14 @@
         <div class="glass-panel overflow-hidden mb-4 animate-enter flex flex-col">
             <div class="p-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <h3 class="text-xs font-extrabold text-slate-800">Rincian Piutang & Dana Masuk (Aktif)</h3>
-                <div class="relative w-full sm:w-52">
-                    <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 text-[10px]"></i>
-                    <input type="text" id="searchInput" placeholder="Cari koleksi aktif..." class="glass-input w-full pl-8 pr-3 py-1.5 text-[10px] font-semibold">
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <div class="relative flex-1 sm:w-52">
+                        <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 text-[10px]"></i>
+                        <input type="text" id="searchInput" placeholder="Cari koleksi aktif..." class="glass-input w-full pl-8 pr-3 py-1.5 text-[10px] font-semibold">
+                    </div>
+                    <button type="button" onclick="downloadPdfTabelPiutang(false)" class="h-7 px-3 rounded-full text-[10px] font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 flex items-center gap-1 shrink-0 active:scale-95 transition-all cursor-pointer" title="Unduh PDF Piutang Aktif">
+                        <i class="fa-solid fa-file-pdf text-[10px]"></i> PDF
+                    </button>
                 </div>
             </div>
             <div class="overflow-x-auto flex-1 p-0">
@@ -619,9 +677,14 @@
         <div class="glass-panel bg-slate-50/90 border-dashed border-slate-200 overflow-hidden mb-6 animate-enter flex flex-col">
             <div class="p-3.5 border-b border-slate-200/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <h3 class="text-xs font-extrabold text-slate-500"><i class="fa-solid fa-box-archive mr-1.5"></i>Koleksi Diarsip</h3>
-                <div class="relative w-full sm:w-52">
-                    <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 text-[10px]"></i>
-                    <input type="text" id="searchInputArsip" placeholder="Cari arsip..." class="glass-input w-full pl-8 pr-3 py-1.5 text-[10px] font-semibold">
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <div class="relative flex-1 sm:w-52">
+                        <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 text-[10px]"></i>
+                        <input type="text" id="searchInputArsip" placeholder="Cari arsip..." class="glass-input w-full pl-8 pr-3 py-1.5 text-[10px] font-semibold">
+                    </div>
+                    <button type="button" onclick="downloadPdfTabelPiutang(true)" class="h-7 px-3 rounded-full text-[10px] font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 flex items-center gap-1 shrink-0 active:scale-95 transition-all cursor-pointer" title="Unduh PDF Koleksi Diarsip">
+                        <i class="fa-solid fa-file-pdf text-[10px]"></i> PDF
+                    </button>
                 </div>
             </div>
             <div class="overflow-x-auto flex-1 p-0">
@@ -1671,6 +1734,7 @@
                 updateChartGlobal(dataSemesta);
                 updateSarimbitChart();
                 renderAnalitikPembukuan();
+                renderTabelGabunganSarimbit();
                 renderTabelGrafik2();
 
                 const dataPlatformMurni = dataSemesta.filter(d => d.toko === 'Habibacollections' || d.toko === 'Masara.hijab');
@@ -2026,11 +2090,336 @@
             });
             if (!klikDalam) tutupSemuaDropdownDash();
         });
+
+        // ==============================================================
+        // GABUNGAN SARIMBIT (BATCH 1, 2, 3, FINAL, KLOTER, PO -> SATU)
+        // ==============================================================
+        let isTableGabunganExpanded = false;
+
+        function getNamaIndukSarimbit(namaAsli) {
+            let s = String(namaAsli || '').replace(/\s+/g, ' ').trim();
+            if (!s || s === '-') return 'TANPA SARIMBIT';
+            let prev = '';
+            while (s !== prev) {
+                prev = s;
+                s = s.replace(/\s*\(\s*(?:(?:batch|b\.?|po|kloter|tahap|part|gelombang|gel\.?|sesi|wave|open|reopen|extend|extended|extra|susulan|tambahan|restock|final|last|closing|terakhir|lanjutan)[\s\-_.:#\/]*(?:\d+|[ivx]+)?[\s\-_.:#\/]*)+\)\s*$/i, '');
+                s = s.replace(/(?:[\s\-_.:\/]+|^)(?:batch|kloter|tahap|part|gelombang|gel\.?|sesi|wave)\s*[-_.:#\/]?\s*(?:\d+|[ivx]+)?\s*$/i, '');
+                s = s.replace(/(?:[\s\-_.:\/]+)(?:(?:open|reopen|last|close|extra)?\s*po\s*[-_.:#\/]?\s*(?:\d+|[ivx]+)?|b\.?\s*\d+)\s*$/i, '');
+                s = s.replace(/(?:[\s\-_.:\/]+)(?:final|susulan|tambahan|extend|extended|extra|reopen|re-open|restock|lanjutan|terakhir|closing|last)\s*$/i, '');
+                s = s.replace(/[\s\-_.:\/(]+$/g, '').trim();
+            }
+            return (s || String(namaAsli || '').trim()).toUpperCase();
+        }
+
+        function kumpulkanDataGabunganSarimbit(searchQuery) {
+            const q = String(searchQuery || '').trim().toLowerCase();
+            const dataSemesta = filterItemByWaktuDanToko([...rawData, ...rawArsip]);
+            const mapGrup = {};
+
+            dataSemesta.forEach(d => {
+                const namaAsli = String(d.sarimbit || 'Lainnya').replace(/\s+/g, ' ').trim();
+                const induk = getNamaIndukSarimbit(namaAsli);
+                if (!mapGrup[induk]) {
+                    mapGrup[induk] = {
+                        namaInduk: induk,
+                        batchSet: new Set(),
+                        pcs: 0,
+                        omset: 0,
+                        provite: 0,
+                        netAktif: 0,
+                        custSemua: new Map(),
+                        custAktif: new Map()
+                    };
+                }
+                const g = mapGrup[induk];
+                g.batchSet.add(namaAsli);
+                g.pcs += (Number(d.pcs) || 0);
+                g.omset += (Number(d.netTotal) || 0);
+                g.provite += hitungProvite(d.netTotal, d.sarimbit);
+                if (!g.custSemua.has(d.idcustomer)) g.custSemua.set(d.idcustomer, Number(d.danaMasukInvoice) || 0);
+                if (!d.isArchived) {
+                    g.netAktif += (Number(d.netTotal) || 0);
+                    if (!g.custAktif.has(d.idcustomer)) g.custAktif.set(d.idcustomer, Number(d.danaMasukInvoice) || 0);
+                }
+            });
+
+            return Object.values(mapGrup).map(g => {
+                let danaMasuk = 0;
+                g.custSemua.forEach(v => danaMasuk += v);
+                let masukAktif = 0;
+                g.custAktif.forEach(v => masukAktif += v);
+                const piutang = Math.max(0, g.netAktif - masukAktif);
+                const daftarBatch = Array.from(g.batchSet).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+                const labelBatchSingkat = daftarBatch.map(b => {
+                    const sisa = b.toUpperCase().startsWith(g.namaInduk) ? b.slice(g.namaInduk.length).replace(/^[\s\-_.:\/]+/, '').trim() : b;
+                    return sisa || 'Utama';
+                });
+                return {
+                    namaInduk: g.namaInduk,
+                    daftarBatch,
+                    labelBatchSingkat,
+                    jumlahBatch: daftarBatch.length,
+                    pcs: g.pcs,
+                    omset: g.omset,
+                    danaMasuk,
+                    piutang,
+                    provite: g.provite
+                };
+            }).filter(item => {
+                if (!q) return true;
+                return item.namaInduk.toLowerCase().includes(q) || item.daftarBatch.some(b => b.toLowerCase().includes(q));
+            }).sort((a, b) => b.omset - a.omset);
+        }
+
+        function toggleTableGabungan() {
+            isTableGabunganExpanded = !isTableGabunganExpanded;
+            renderTabelGabunganSarimbit();
+        }
+
+        function renderTabelGabunganSarimbit() {
+            const tbody = document.getElementById('bodyTabelGabungan');
+            const tfoot = document.getElementById('footTabelGabungan');
+            if (!tbody) return;
+            const q = document.getElementById('searchInputGabungan')?.value || '';
+            const list = kumpulkanDataGabunganSarimbit(q);
+
+            let gtPcs = 0, gtOmset = 0, gtMasuk = 0, gtPiutang = 0, gtProvite = 0;
+            list.forEach(it => {
+                gtPcs += it.pcs;
+                gtOmset += it.omset;
+                gtMasuk += it.danaMasuk;
+                gtPiutang += it.piutang;
+                gtProvite += it.provite;
+            });
+
+            const limit = isTableGabunganExpanded ? 9999 : 8;
+            const tampil = list.slice(0, limit);
+
+            if (tampil.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400 font-bold text-[10px]">Tidak ada data sarimbit gabungan.</td></tr>';
+                if (tfoot) tfoot.innerHTML = '';
+            } else {
+                tbody.innerHTML = tampil.map((it, idx) => {
+                    const subBatch = it.jumlahBatch > 1
+                        ? `<div class="text-[8.5px] font-medium text-indigo-600/80 mt-0.5 whitespace-normal leading-tight">Gabungan: ${it.labelBatchSingkat.join(', ')}</div>`
+                        : '';
+                    return `
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="pl-3.5 font-extrabold text-slate-800 whitespace-nowrap">
+                                <div><span class="text-slate-400 mr-1.5 text-[9px]">${idx + 1}.</span>${it.namaInduk}</div>
+                                ${subBatch}
+                            </td>
+                            <td class="text-center whitespace-nowrap">
+                                <span class="px-2 py-0.5 rounded-full text-[8.5px] font-extrabold ${it.jumlahBatch > 1 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-500'}">${it.jumlahBatch}</span>
+                            </td>
+                            <td class="text-center font-bold text-slate-700 whitespace-nowrap">${formatTitik(it.pcs)}</td>
+                            <td class="text-right font-black text-brand-600 whitespace-nowrap">${formatRp(it.omset)}</td>
+                            <td class="text-right font-bold text-emerald-600 whitespace-nowrap">${formatRp(it.danaMasuk)}</td>
+                            <td class="text-right font-bold whitespace-nowrap ${it.piutang > 0 ? 'text-rose-500' : 'text-slate-400'}">${formatRp(it.piutang)}</td>
+                            <td class="pr-3.5 text-right font-black text-emerald-700 whitespace-nowrap">${formatRp(it.provite)}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                if (tfoot) {
+                    tfoot.innerHTML = `
+                        <tr>
+                            <td class="pl-3.5 py-2.5 uppercase text-[9.5px] font-black text-slate-800">TOTAL (${list.length} Induk)</td>
+                            <td class="text-center py-2.5 text-[9.5px] font-black text-indigo-700">${list.reduce((s, x) => s + x.jumlahBatch, 0)}</td>
+                            <td class="text-center py-2.5 text-[10px] font-black text-slate-800">${formatTitik(gtPcs)}</td>
+                            <td class="text-right py-2.5 text-[10px] font-black text-brand-700">${formatRp(gtOmset)}</td>
+                            <td class="text-right py-2.5 text-[10px] font-black text-emerald-600">${formatRp(gtMasuk)}</td>
+                            <td class="text-right py-2.5 text-[10px] font-black text-rose-600">${formatRp(gtPiutang)}</td>
+                            <td class="pr-3.5 text-right py-2.5 text-[10px] font-black text-emerald-700">${formatRp(gtProvite)}</td>
+                        </tr>
+                    `;
+                }
+            }
+
+            const btnCont = document.getElementById('btn-container-gabungan');
+            const btnTgl = document.getElementById('btn-toggle-gabungan');
+            if (btnCont) btnCont.classList.toggle('hidden', list.length <= 8);
+            if (btnTgl) btnTgl.innerText = isTableGabunganExpanded ? 'Tutup Daftar' : `Lihat Semua (${list.length} Sarimbit Induk)`;
+        }
+
+        document.getElementById('searchInputGabungan')?.addEventListener('keyup', () => renderTabelGabunganSarimbit());
+
+        // ==============================================================
+        // UNDUH PDF UNTUK SETIAP TABEL DI HALAMAN DASHBOARD
+        // ==============================================================
+        function buatHeaderPdfDash(doc, judul, subInfo) {
+            const bln = document.getElementById('filterBulan')?.value || 'Semua';
+            const rng = document.getElementById('dateRangeGrafik')?.value || '';
+            const periode = rng ? rng : bln;
+            doc.setFontSize(13);
+            doc.setTextColor(15, 23, 42);
+            doc.text(judul, 14, 15);
+            doc.setFontSize(8.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text(`Toko: ${currentFilter}  |  Periode: ${periode}  |  Dicetak: ${new Date().toLocaleDateString('id-ID')}${subInfo ? '  |  ' + subInfo : ''}`, 14, 21);
+        }
+
+        function namaFilePdfAman(prefix) {
+            const tgl = new Date().toISOString().slice(0, 10);
+            const tokoSlug = String(currentFilter || 'Semua').replace(/[^a-zA-Z0-9]+/g, '_');
+            return `${prefix}_${tokoSlug}_${tgl}.pdf`;
+        }
+
+        function downloadPdfGabunganSarimbit() {
+            try {
+                if (!window.jspdf || !window.jspdf.jsPDF) return alert("Library PDF belum siap.");
+                const q = document.getElementById('searchInputGabungan')?.value || '';
+                const list = kumpulkanDataGabunganSarimbit(q);
+                if (list.length === 0) return alert("Tidak ada data gabungan sarimbit untuk diunduh.");
+
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF('l', 'mm', 'a4');
+                buatHeaderPdfDash(doc, "REKAP GABUNGAN SARIMBIT (KONSOLIDASI BATCH & FINAL)", q ? `Cari: ${q}` : `${list.length} Koleksi Induk`);
+
+                let gtPcs = 0, gtOmset = 0, gtMasuk = 0, gtPiutang = 0, gtProvite = 0, gtBatch = 0;
+                const rows = list.map((it, i) => {
+                    gtPcs += it.pcs; gtOmset += it.omset; gtMasuk += it.danaMasuk; gtPiutang += it.piutang; gtProvite += it.provite; gtBatch += it.jumlahBatch;
+                    const namaGabung = it.jumlahBatch > 1 ? `${it.namaInduk}\n(${it.labelBatchSingkat.join(', ')})` : it.namaInduk;
+                    return [i + 1, namaGabung, it.jumlahBatch + ' Batch', formatTitik(it.pcs) + ' Pcs', formatRp(it.omset), formatRp(it.danaMasuk), formatRp(it.piutang), formatRp(it.provite)];
+                });
+                rows.push([
+                    { content: `TOTAL (${list.length} Induk)`, colSpan: 2, styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
+                    { content: gtBatch + ' Batch', styles: { fontStyle: 'bold', halign: 'center', fillColor: [241, 245, 249] } },
+                    { content: formatTitik(gtPcs) + ' Pcs', styles: { fontStyle: 'bold', halign: 'center', fillColor: [241, 245, 249] } },
+                    { content: formatRp(gtOmset), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                    { content: formatRp(gtMasuk), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                    { content: formatRp(gtPiutang), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                    { content: formatRp(gtProvite), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } }
+                ]);
+
+                doc.autoTable({
+                    startY: 26,
+                    head: [['No', 'Sarimbit Induk & Batch Digabung', 'Jml Batch', 'PCS', 'Omset Netto', 'Dana Masuk', 'Piutang', 'Provite']],
+                    body: rows,
+                    theme: 'grid',
+                    headStyles: { fillColor: [67, 56, 202] },
+                    styles: { fontSize: 8, valign: 'middle' },
+                    columnStyles: {
+                        0: { halign: 'center', cellWidth: 10 },
+                        2: { halign: 'center', cellWidth: 20 },
+                        3: { halign: 'center', cellWidth: 22 },
+                        4: { halign: 'right' },
+                        5: { halign: 'right' },
+                        6: { halign: 'right' },
+                        7: { halign: 'right' }
+                    }
+                });
+                doc.save(namaFilePdfAman('Rekap_Gabungan_Sarimbit'));
+            } catch (err) {
+                alert("Gagal mengunduh PDF Gabungan Sarimbit: " + err.message);
+            }
+        }
+
+        function downloadPdfPembukuanPO() {
+            try {
+                if (!window.jspdf || !window.jspdf.jsPDF) return alert("Library PDF belum siap.");
+                const filtered = rawPembukuan.filter(item => filterBukuPO === 'semua' ? true : cekStatusBayarItemBuku(item) === filterBukuPO);
+                if (filtered.length === 0) return alert("Tidak ada data pembukuan pada filter ini.");
+
+                const sorted = [...filtered].sort((a, b) => (b.dp + b.bayar) - (a.dp + a.bayar));
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF('p', 'mm', 'a4');
+                buatHeaderPdfDash(doc, "PEMBAYARAN PEMBUKUAN PO (DP & LUNAS)", `Filter: ${filterBukuPO.toUpperCase()}`);
+
+                let gtPcs = 0, gtDP = 0, gtLunas = 0, gtBayar = 0;
+                const rows = sorted.map((it, i) => {
+                    const dp = Number(it.dp) || 0, bayar = Number(it.bayar) || 0, tot = dp + bayar, pcs = Number(it.pcs) || 0;
+                    const st = cekStatusBayarItemBuku(it);
+                    gtPcs += pcs; gtDP += dp; gtLunas += bayar; gtBayar += tot;
+                    return [i + 1, it.sarimbit + (it.isArchived ? ' (Arsip)' : ''), it.brand || '-', formatTitik(pcs), formatRp(dp), formatRp(bayar), formatRp(tot), st.toUpperCase()];
+                });
+                rows.push([
+                    { content: `TOTAL (${sorted.length})`, colSpan: 3, styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
+                    { content: formatTitik(gtPcs), styles: { fontStyle: 'bold', halign: 'center', fillColor: [241, 245, 249] } },
+                    { content: formatRp(gtDP), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                    { content: formatRp(gtLunas), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                    { content: formatRp(gtBayar), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                    { content: '-', styles: { halign: 'center', fillColor: [241, 245, 249] } }
+                ]);
+
+                doc.autoTable({
+                    startY: 26,
+                    head: [['No', 'Sarimbit', 'Brand', 'PCS', 'DP', 'Lunas', 'Terbayar', 'Status']],
+                    body: rows,
+                    theme: 'grid',
+                    headStyles: { fillColor: [37, 99, 235] },
+                    styles: { fontSize: 7.5 },
+                    columnStyles: { 0: { halign: 'center', cellWidth: 9 }, 3: { halign: 'center', cellWidth: 14 }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'center', cellWidth: 16 } }
+                });
+                doc.save(namaFilePdfAman('Pembukuan_PO_' + filterBukuPO.toUpperCase()));
+            } catch (err) {
+                alert("Gagal mengunduh PDF Pembukuan PO: " + err.message);
+            }
+        }
+
+        function downloadPdfRankingSarimbit() {
+            downloadPDF();
+        }
+
+        function downloadPdfTabelPiutang(isArchivedTable) {
+            try {
+                if (!window.jspdf || !window.jspdf.jsPDF) return alert("Library PDF belum siap.");
+                const src = isArchivedTable ? filterItemByWaktuDanToko(rawArsip) : getFilteredData();
+                const searchId = isArchivedTable ? 'searchInputArsip' : 'searchInput';
+                const q = (document.getElementById(searchId)?.value || '').trim().toLowerCase();
+                const filteredStatus = src.filter(d => d.isArchived === isArchivedTable);
+                const names = [...new Set(filteredStatus.map(d => d.sarimbit))].filter(n => !q || n.toLowerCase().includes(q)).sort();
+
+                if (names.length === 0) return alert("Tidak ada data pada tabel ini untuk diunduh.");
+
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF('p', 'mm', 'a4');
+                buatHeaderPdfDash(
+                    doc,
+                    isArchivedTable ? "RINCIAN KOLEKSI DIARSIP" : "RINCIAN PIUTANG & DANA MASUK (AKTIF)",
+                    q ? `Cari: ${q}` : `${names.length} Koleksi`
+                );
+
+                let gtPcs = 0, gtOrder = 0, gtMasuk = 0, gtSisa = 0;
+                const rows = names.map((nama, i) => {
+                    const items = filteredStatus.filter(d => d.sarimbit === nama);
+                    const tPcs = items.reduce((s, x) => s + x.pcs, 0);
+                    const tOrder = items.reduce((s, x) => s + x.netTotal, 0);
+                    const uCust = new Map();
+                    items.forEach(it => { if (!uCust.has(it.idcustomer)) uCust.set(it.idcustomer, it.danaMasukInvoice || 0); });
+                    let tMasuk = 0; uCust.forEach(v => tMasuk += v);
+                    const tSisa = isArchivedTable ? 0 : Math.max(0, tOrder - tMasuk);
+                    gtPcs += tPcs; gtOrder += tOrder; gtMasuk += tMasuk; gtSisa += tSisa;
+                    return [i + 1, nama, formatTitik(tPcs) + ' Pcs', formatRp(tOrder), formatRp(tMasuk), isArchivedTable ? '-' : formatRp(tSisa)];
+                });
+                rows.push([
+                    { content: `TOTAL (${names.length})`, colSpan: 2, styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
+                    { content: formatTitik(gtPcs) + ' Pcs', styles: { fontStyle: 'bold', halign: 'center', fillColor: [241, 245, 249] } },
+                    { content: formatRp(gtOrder), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                    { content: formatRp(gtMasuk), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } },
+                    { content: isArchivedTable ? '-' : formatRp(gtSisa), styles: { fontStyle: 'bold', halign: 'right', fillColor: [241, 245, 249] } }
+                ]);
+
+                doc.autoTable({
+                    startY: 26,
+                    head: [['No', 'Sarimbit', 'PCS', 'Nilai Netto', 'Dana Masuk', 'Piutang']],
+                    body: rows,
+                    theme: 'grid',
+                    headStyles: { fillColor: isArchivedTable ? [71, 85, 105] : [4, 120, 87] },
+                    styles: { fontSize: 8 },
+                    columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 2: { halign: 'center', cellWidth: 22 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } }
+                });
+                doc.save(namaFilePdfAman(isArchivedTable ? 'Koleksi_Diarsip' : 'Rincian_Piutang_Aktif'));
+            } catch (err) {
+                alert("Gagal mengunduh PDF: " + err.message);
+            }
+        }
+
     </script>
 <script src="universal-download.js?v=4"></script>
   <script src="swipe-back.js?v=1"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js"></script>
+  <script src="ota-updater.js?v=2"></script>
 
 <!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH, MUNCUL SAAT SCROLL) -->
 <button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[150] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
