@@ -1347,4 +1347,75 @@
     })();
     /* CUSTOM_BOTTOM_BAR_AKSES_END */
 
+
+    /* SILVI_HIDE_KELOLA_PEMBARUAN_START */
+    (function () {
+      function sembunyikanKelolaPembaruanSilvi() {
+        const isSilvi = typeof adalahAdminSilvi === "function" && adalahAdminSilvi();
+        const pageKelola = document.getElementById("page-kelolaakses");
+        if (!pageKelola) return;
+
+        const targetEls = [];
+        pageKelola.querySelectorAll("*").forEach(function (el) {
+          if (el.id === "wadah-list-kelola-akses" || el.id === "panel-riwayat-masuk-keluar-akses" || el.id === "panel-pertama-masuk-akses") return;
+          if (el.closest("#wadah-list-kelola-akses, #panel-riwayat-masuk-keluar-akses, #panel-pertama-masuk-akses")) return;
+
+          const idOrCls = ((el.id || "") + " " + (typeof el.className === "string" ? el.className : "")).toLowerCase();
+          const teksLangsung = Array.from(el.childNodes || [])
+            .filter(function (n) { return n.nodeType === 3; })
+            .map(function (n) { return n.textContent || ""; })
+            .join(" ")
+            .trim()
+            .toLowerCase();
+
+          const cocokIdentitas = /(kelola[-_ ]?pembaruan|kelola[-_ ]?update|ota[-_ ]?update|pembaruan[-_ ]?aplikasi|versi[-_ ]?aplikasi)/.test(idOrCls);
+          const cocokTeks = /^(kelola pembaruan|kelola update|pembaruan aplikasi|update aplikasi)$/.test(teksLangsung);
+
+          if (cocokIdentitas || cocokTeks) {
+            const box = el.closest("[data-kelola-pembaruan], [id*='pembaruan'], [id*='update'], .glass, .glass-panel, .rounded-2xl, .rounded-3xl") || el;
+            if (box && box !== pageKelola && !box.contains(document.getElementById("wadah-list-kelola-akses"))) {
+              targetEls.push(box);
+            }
+          }
+        });
+
+        targetEls.forEach(function (box) {
+          if (isSilvi) {
+            box.classList.add("hidden");
+            box.dataset.silviHiddenUpdate = "1";
+            box.style.setProperty("display", "none", "important");
+          } else if (box.dataset.silviHiddenUpdate === "1") {
+            box.classList.remove("hidden");
+            delete box.dataset.silviHiddenUpdate;
+            box.style.removeProperty("display");
+          }
+        });
+      }
+
+      if (typeof window.sinkronNavKelolaSilvi === "function" && !window.sinkronNavKelolaSilvi.__hideUpdateHooked) {
+        const origSinkron = window.sinkronNavKelolaSilvi;
+        window.sinkronNavKelolaSilvi = function () {
+          const r = origSinkron.apply(this, arguments);
+          sembunyikanKelolaPembaruanSilvi();
+          return r;
+        };
+        window.sinkronNavKelolaSilvi.__hideUpdateHooked = true;
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", function () {
+          sembunyikanKelolaPembaruanSilvi();
+          setTimeout(sembunyikanKelolaPembaruanSilvi, 400);
+        });
+      } else {
+        sembunyikanKelolaPembaruanSilvi();
+        setTimeout(sembunyikanKelolaPembaruanSilvi, 400);
+      }
+      window.addEventListener("load", function () {
+        sembunyikanKelolaPembaruanSilvi();
+        setTimeout(sembunyikanKelolaPembaruanSilvi, 900);
+      });
+    })();
+    /* SILVI_HIDE_KELOLA_PEMBARUAN_END */
+
 })();
