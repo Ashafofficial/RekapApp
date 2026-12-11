@@ -464,11 +464,7 @@
           </button>
         </div>
 
-        <div id="hasil-quick-search-global" class="p-3.5 overflow-y-auto space-y-3 flex-1 custom-scrollbar">
-          <div class="py-10 text-center text-xs font-semibold text-slate-400">
-            Ketik minimal 2 huruf untuk mencari lintas Customer, Master Barang, dan Rekap Sarimbit.
-          </div>
-        </div>
+        <div id="hasil-quick-search-global" class="hidden p-3 overflow-y-auto space-y-3 max-h-[62vh] custom-scrollbar"></div>
       </div>
     `;
     document.body.appendChild(modal);
@@ -565,7 +561,8 @@
     if (!wadah) return;
 
     if (q.length < 2) {
-      wadah.innerHTML = '<div class="py-10 text-center text-xs font-semibold text-slate-400">Ketik minimal 2 huruf: nama customer, nomor WA, nama sarimbit, atau produk...</div>';
+      wadah.innerHTML = "";
+      wadah.classList.add("hidden");
       return;
     }
 
@@ -653,7 +650,12 @@
       `;
     }
 
-    wadah.innerHTML = html || '<div class="py-10 text-center text-xs font-bold text-slate-400">Tidak ditemukan data yang cocok dengan "' + esc(qRaw) + '".</div>';
+    if (!html) {
+      wadah.innerHTML = '<div class="py-3 text-center text-[11px] font-bold text-slate-500">Tidak ada hasil untuk "' + esc(qRaw) + '"</div>';
+    } else {
+      wadah.innerHTML = html;
+    }
+    wadah.classList.remove("hidden");
   };
 
   function cekLompatanDariHalamanLain() {
