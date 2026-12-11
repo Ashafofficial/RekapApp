@@ -128,9 +128,9 @@ html.theme-dark #hmr-quick-search-btn {
     white-space: nowrap;
   }
   #hmr-mobile-bottom-bar .hmr-bb-item.active {
-    background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+    background: linear-gradient(135deg, #27272a 0%, #09090b 100%);
     color: #ffffff;
-    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.34);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
   }
   #hmr-mobile-bottom-bar .hmr-bb-item:active {
     transform: scale(0.94);
@@ -145,7 +145,7 @@ html.theme-dark #hmr-quick-search-btn {
     color: #9a9aa3 !important;
   }
   html.theme-dark #hmr-mobile-bottom-bar .hmr-bb-item.active {
-    background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+    background: linear-gradient(135deg, #27272a 0%, #09090b 100%); !important;
     color: #ffffff !important;
   }
 
