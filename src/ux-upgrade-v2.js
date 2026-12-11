@@ -766,4 +766,82 @@
     initAll();
     setTimeout(terapkanKartuRingkasSlip, 900);
   });
+
+  /* QS_KEYBOARD_NAV_START */
+  (function () {
+    let qsActiveIdx = -1;
+
+    function ambilDaftarTombolQs() {
+      const wadah = document.getElementById("hasil-quick-search-global");
+      if (!wadah || wadah.classList.contains("hidden")) return [];
+      return Array.from(wadah.querySelectorAll('button[onclick*="lompatDariQuickSearch"]'));
+    }
+
+    function ambilTargetVisualQs(btn) {
+      if (!btn) return null;
+      return (btn.parentElement && btn.parentElement.classList.contains("rounded-2xl"))
+        ? btn.parentElement
+        : btn;
+    }
+
+    function sorotItemQs(idx, autoScroll) {
+      const wadah = document.getElementById("hasil-quick-search-global");
+      if (wadah) {
+        wadah.querySelectorAll(".hmr-qs-kbd-active").forEach(el => el.classList.remove("hmr-qs-kbd-active"));
+      }
+      const items = ambilDaftarTombolQs();
+      if (!items.length) {
+        qsActiveIdx = -1;
+        return;
+      }
+      qsActiveIdx = ((idx % items.length) + items.length) % items.length;
+      const target = ambilTargetVisualQs(items[qsActiveIdx]);
+      if (target) {
+        target.classList.add("hmr-qs-kbd-active");
+        if (autoScroll) target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    }
+
+    if (typeof window.jalankanQuickSearchGlobal === "function" && !window.jalankanQuickSearchGlobal.__kbdWrapped) {
+      const origQs = window.jalankanQuickSearchGlobal;
+      const wrappedQs = function () {
+        const res = origQs.apply(this, arguments);
+        const items = ambilDaftarTombolQs();
+        items.forEach((btn, i) => {
+          const target = ambilTargetVisualQs(btn);
+          if (target && !target.__qsHoverIdxBound) {
+            target.__qsHoverIdxBound = true;
+            target.addEventListener("mouseenter", () => sorotItemQs(i, false));
+          }
+        });
+        sorotItemQs(items.length ? 0 : -1, false);
+        return res;
+      };
+      wrappedQs.__kbdWrapped = true;
+      window.jalankanQuickSearchGlobal = wrappedQs;
+    }
+
+    document.addEventListener("keydown", function (ev) {
+      const m = document.getElementById("modal-quick-search-global");
+      if (!m || m.classList.contains("hidden")) return;
+      if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp" && ev.key !== "Enter") return;
+
+      const items = ambilDaftarTombolQs();
+      if (!items.length) return;
+
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        sorotItemQs(qsActiveIdx < 0 ? 0 : qsActiveIdx + 1, true);
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        sorotItemQs(qsActiveIdx < 0 ? items.length - 1 : qsActiveIdx - 1, true);
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        const pilih = items[qsActiveIdx >= 0 && qsActiveIdx < items.length ? qsActiveIdx : 0];
+        if (pilih) pilih.click();
+      }
+    });
+  })();
+  /* QS_KEYBOARD_NAV_END */
+
 })();

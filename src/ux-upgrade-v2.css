@@ -377,3 +377,25 @@ html.theme-dark #modal-quick-search-global {
   from { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.98); }
   to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
+
+/* 7. HIGHLIGHT NAVIGASI KEYBOARD CARI CEPAT */
+#hasil-quick-search-global .hmr-qs-kbd-active {
+  background: rgba(37, 99, 235, 0.14) !important;
+  border-color: rgba(37, 99, 235, 0.55) !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22) !important;
+}
+#hasil-quick-search-global button.rounded-full.hmr-qs-kbd-active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #2563eb !important;
+}
+html.theme-dark #hasil-quick-search-global .hmr-qs-kbd-active {
+  background: rgba(59, 130, 246, 0.24) !important;
+  border-color: rgba(96, 165, 250, 0.65) !important;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.28) !important;
+}
+html.theme-dark #hasil-quick-search-global button.rounded-full.hmr-qs-kbd-active {
+  background: #3b82f6 !important;
+  color: #ffffff !important;
+  border-color: #60a5fa !important;
+}
