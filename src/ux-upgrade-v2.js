@@ -472,45 +472,34 @@
   }
 
   let qsCloseTimer = null;
-  let qsHoverLeaveTimer = null;
+  let qsBtnShowTimer = null;
   let qsHoverCooldownUntil = 0;
   let qsOpenedByHover = false;
-  let qsOpenedAt = 0;
 
-  function jadwalkanTutupHover() {
+  function onDocPointerMoveHoverQs(ev) {
     if (!qsOpenedByHover) return;
-    if (Date.now() - qsOpenedAt < 180) return;
+    if (ev.pointerType && ev.pointerType !== "mouse") return;
     const inp = document.getElementById("input-quick-search-global");
     if (inp && inp.value.trim().length > 0) return;
-    if (qsHoverLeaveTimer) clearTimeout(qsHoverLeaveTimer);
-    qsHoverLeaveTimer = setTimeout(function () {
-      const inpNow = document.getElementById("input-quick-search-global");
-      if (inpNow && inpNow.value.trim().length > 0) return;
-      window.tutupQuickSearch();
-    }, 300);
-  }
 
-  function pasangHoverAutoTutupModal() {
     const m = document.getElementById("modal-quick-search-global");
     const box = m ? m.firstElementChild : null;
-    if (!m || !box || box.__qsHoverBound) return;
-    box.__qsHoverBound = true;
+    if (!box) return;
 
-    box.addEventListener("pointerenter", function () {
-      if (qsHoverLeaveTimer) { clearTimeout(qsHoverLeaveTimer); qsHoverLeaveTimer = null; }
-    });
-    box.addEventListener("pointerleave", function (ev) {
-      if (ev.pointerType && ev.pointerType !== "mouse") return;
-      jadwalkanTutupHover();
-    });
-    m.addEventListener("pointermove", function (ev) {
-      if (ev.pointerType && ev.pointerType !== "mouse") return;
-      if (ev.target === m && !qsHoverLeaveTimer) jadwalkanTutupHover();
-    });
+    const r = box.getBoundingClientRect();
+    const cx = window.innerWidth / 2;
+    const halfW = Math.max(r.width / 2, Math.min(220, window.innerWidth * 0.46)) + 16;
+    const bottomY = Math.max(r.bottom, 64) + 14;
+
+    if (ev.clientX < cx - halfW || ev.clientX > cx + halfW || ev.clientY > bottomY) {
+      window.tutupQuickSearch();
+    }
   }
 
   function pasangTombolQuickSearch() {
     if (document.getElementById("hmr-quick-search-btn") || !document.body) return;
+    buatModalQuickSearch();
+
     const btn = document.createElement("button");
     btn.id = "hmr-quick-search-btn";
     btn.type = "button";
@@ -536,44 +525,65 @@
     });
   }
 
-  window.bukaQuickSearch = async function (dariHover) {
+  window.bukaQuickSearch = function (dariHover) {
     buatModalQuickSearch();
-    pasangHoverAutoTutupModal();
     const m = document.getElementById("modal-quick-search-global");
     const inp = document.getElementById("input-quick-search-global");
     const btn = document.getElementById("hmr-quick-search-btn");
+
     qsOpenedByHover = dariHover === true;
-    qsOpenedAt = Date.now();
     if (qsCloseTimer) { clearTimeout(qsCloseTimer); qsCloseTimer = null; }
-    if (qsHoverLeaveTimer) { clearTimeout(qsHoverLeaveTimer); qsHoverLeaveTimer = null; }
+    if (qsBtnShowTimer) { clearTimeout(qsBtnShowTimer); qsBtnShowTimer = null; }
+
+    if (qsOpenedByHover) {
+      document.addEventListener("pointermove", onDocPointerMoveHoverQs, { passive: true });
+    } else {
+      document.removeEventListener("pointermove", onDocPointerMoveHoverQs);
+    }
+
     if (btn) btn.classList.add("hmr-qs-btn-hidden");
     if (m) {
       m.classList.remove("hidden");
-      void m.offsetWidth;
-      requestAnimationFrame(() => m.classList.add("hmr-qs-open"));
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => m.classList.add("hmr-qs-open"));
+      });
     }
-    await siapkanDataQuickSearch();
+
+    siapkanDataQuickSearch();
     if (inp) {
-      inp.focus();
+      inp.focus({ preventScroll: true });
       if (!qsOpenedByHover) inp.select();
     }
-    window.jalankanQuickSearchGlobal();
+    if (inp && inp.value.trim().length >= 2) window.jalankanQuickSearchGlobal();
   };
 
   window.tutupQuickSearch = function () {
     const m = document.getElementById("modal-quick-search-global");
     const btn = document.getElementById("hmr-quick-search-btn");
+    const inp = document.getElementById("input-quick-search-global");
+
     qsOpenedByHover = false;
-    qsHoverCooldownUntil = Date.now() + 450;
-    if (qsHoverLeaveTimer) { clearTimeout(qsHoverLeaveTimer); qsHoverLeaveTimer = null; }
-    if (btn) btn.classList.remove("hmr-qs-btn-hidden");
-    if (!m || m.classList.contains("hidden")) return;
+    qsHoverCooldownUntil = Date.now() + 260;
+    document.removeEventListener("pointermove", onDocPointerMoveHoverQs);
+
+    if (inp && document.activeElement === inp) inp.blur();
+    if (!m || m.classList.contains("hidden")) {
+      if (btn) btn.classList.remove("hmr-qs-btn-hidden");
+      return;
+    }
+
     m.classList.remove("hmr-qs-open");
+    if (qsBtnShowTimer) clearTimeout(qsBtnShowTimer);
+    qsBtnShowTimer = setTimeout(() => {
+      if (btn) btn.classList.remove("hmr-qs-btn-hidden");
+      qsBtnShowTimer = null;
+    }, 65);
+
     if (qsCloseTimer) clearTimeout(qsCloseTimer);
     qsCloseTimer = setTimeout(() => {
       if (!m.classList.contains("hmr-qs-open")) m.classList.add("hidden");
       qsCloseTimer = null;
-    }, 280);
+    }, 185);
   };
 
   window.lompatDariQuickSearch = function (tipe, nilai) {

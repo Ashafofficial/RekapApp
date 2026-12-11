@@ -319,52 +319,61 @@ html.theme-dark #modal-quick-search-global #hasil-quick-search-global .bg-slate-
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42) !important;
   }
 }
-/* 6. ANIMASI HALUS MEMBESAR OTOMATIS SAAT KURSOR DIDEKATKAN */
+/* 6. ANIMASI CEPAT & RINGAN (60FPS, TANPA JEDA SAAT KURSOR DIJAUHKAN) */
 #hmr-quick-search-btn {
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, box-shadow 0.2s ease, background 0.2s ease !important;
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.16s ease, box-shadow 0.18s ease !important;
+  will-change: transform, opacity;
 }
 @media (hover: hover) and (pointer: fine) {
   #hmr-quick-search-btn::after {
     content: "";
     position: absolute;
-    inset: -10px -18px;
+    inset: -8px -14px;
     border-radius: 9999px;
   }
 }
 #hmr-quick-search-btn.hmr-qs-btn-hidden {
   opacity: 0 !important;
-  transform: translateX(-50%) scaleX(1.35) scaleY(1.08) !important;
+  transform: translateX(-50%) scaleX(1.22) scaleY(1.04) !important;
   pointer-events: none !important;
 }
 #modal-quick-search-global {
   padding-top: 8px !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   opacity: 0;
-  transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition: opacity 0.16s ease !important;
+}
+html.theme-dark #modal-quick-search-global {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 #modal-quick-search-global.hmr-qs-open {
   opacity: 1;
 }
 #modal-quick-search-global > div {
   opacity: 0;
-  transform: translateY(-2px) scaleX(0.32) scaleY(0.72);
+  transform: translate3d(0, -2px, 0) scaleX(0.42) scaleY(0.82);
   transform-origin: top center;
-  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease !important;
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.15s ease !important;
   will-change: transform, opacity;
 }
 #modal-quick-search-global.hmr-qs-open > div {
   opacity: 1;
-  transform: translateY(0) scaleX(1) scaleY(1);
+  transform: translate3d(0, 0, 0) scaleX(1) scaleY(1);
 }
-#modal-quick-search-global > div > div:first-child button {
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.2s ease !important;
-}
-#modal-quick-search-global > div > div:first-child button:active {
-  transform: scale(0.88) rotate(90deg);
+#modal-quick-search-global > div > div:first-child {
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
 }
 #modal-quick-search-global #hasil-quick-search-global {
-  animation: hmrQsDrop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+  animation: hmrQsDrop 0.16s cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 @keyframes hmrQsDrop {
-  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
