@@ -399,3 +399,64 @@ html.theme-dark #hasil-quick-search-global button.rounded-full.hmr-qs-kbd-active
   color: #ffffff !important;
   border-color: #60a5fa !important;
 }
+
+/* 8. MODE KEEP-ALIVE TANPA REFRESH DI HP */
+html.hmr-in-iframe #hmr-mobile-bottom-bar,
+html.hmr-in-iframe #hmr-subpage-more-sheet,
+html.hmr-in-iframe #hmr-quick-search-btn,
+html.hmr-in-iframe #modal-quick-search-global {
+  display: none !important;
+}
+html.hmr-in-iframe body {
+  padding-bottom: 78px !important;
+}
+#hmr-subpage-host {
+  display: none;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 115;
+  background: #f8fafc;
+}
+html.theme-dark #hmr-subpage-host {
+  background: #000000;
+}
+#hmr-subpage-host .hmr-subpage-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: transparent;
+}
+#hmr-subpage-loader {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #64748b;
+  pointer-events: none;
+}
+.hmr-spa-spin {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 2.5px solid rgba(100, 116, 139, 0.25);
+  border-top-color: #3f3f46;
+  animation: hmrSpaSpin 0.65s linear infinite;
+}
+@keyframes hmrSpaSpin {
+  to { transform: rotate(360deg); }
+}
+@media (max-width: 767px) {
+  #hmr-quick-search-btn { z-index: 155 !important; }
+  #hmr-mobile-bottom-bar { z-index: 160 !important; }
+  #sidebar-overlay { z-index: 162 !important; }
+  #main-sidebar { z-index: 165 !important; }
+  #modal-quick-search-global { z-index: 190 !important; }
+}
