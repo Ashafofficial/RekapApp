@@ -345,277 +345,205 @@
   }
 
   async function buatNotaPNG(inv) {
-    const W = 760;
-    const PAD = 38;
-    const INNER = W - PAD * 2;
-    const SCALE = 2;
+  const W = 794, PAD = 48, INNER = W - PAD * 2, SCALE = 2;
+  const namaTokoUp = String(inv.toko || '').toUpperCase();
+  let fileLogo = 'logo-toko.png';
+  let kontakToko = (typeof appSettings !== 'undefined' && appSettings && appSettings.kontak) ? String(appSettings.kontak) : '08111341234';
+  if (namaTokoUp.includes('MASARA')) { fileLogo = 'logo-masara.png'; kontakToko = '082123846261'; }
+  else if (namaTokoUp.includes('HABIBA')) { fileLogo = 'logo-habiba.png'; kontakToko = '08111341234'; }
 
-    const tmpCanvas = document.createElement('canvas');
-    const tmpCtx = tmpCanvas.getContext('2d');
-    tmpCtx.font = '600 18px "Plus Jakarta Sans", -apple-system, sans-serif';
-    const alamatLines = wrapTeksCanvas(tmpCtx, inv.alamat || '-', INNER - 36);
+  const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const nomorNota = String(inv.idcustomer || '-').substring(0, 22);
+  const catatanUser = (typeof appSettings !== 'undefined' && appSettings && appSettings.catatan) ? String(appSettings.catatan).trim() : 'Mohon videokan unboxing paket.';
+  const teksCatatan = '"Barang PO (Pre-Order) akan dikirimkan sesuai estimasi jadwal ready. ' + catatanUser + '"';
+  const rekText = formatTeksRekening(inv.toko);
 
-    tmpCtx.font = '700 18px "Plus Jakarta Sans", -apple-system, sans-serif';
-    const itemLayouts = inv.rincian.map(it => {
-      const judul = [it.sarimbit, it.barang].filter(Boolean).join(' - ');
-      const sub = [it.varian, it.size ? ('Size ' + it.size) : ''].filter(Boolean).join(' • ');
-      const judulLines = wrapTeksCanvas(tmpCtx, judul, INNER - 250);
-      const hRow = Math.max(46, judulLines.length * 22 + (sub ? 22 : 10) + 14);
-      return { it, judulLines, sub, hRow };
-    });
+  const tmp = document.createElement('canvas').getContext('2d');
+  tmp.font = '500 13.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+  const alamatLines = wrapTeksCanvas(tmp, inv.alamat || '-', INNER - 36);
 
-    const rekText = formatTeksRekening(inv.toko);
-    const catatanKaki = (typeof appSettings !== 'undefined' && appSettings && appSettings.catatan)
-      ? String(appSettings.catatan).trim()
-      : 'Mohon videokan unboxing paket saat barang diterima.';
+  const colNoW = 42, colQtyW = 58, colHargaW = 122, colSubW = 126;
+  const colDescW = INNER - colNoW - colQtyW - colHargaW - colSubW;
 
-    const totalItemsH = itemLayouts.reduce((s, x) => s + x.hRow, 0);
-    const headerH = 148;
-    const infoBoxH = 112 + alamatLines.length * 22;
-    const tableHeadH = 44;
-    const summaryRows = 4 + (inv.diskon > 0 ? 1 : 0) + (inv.riwayat.length > 0 ? inv.riwayat.length : 0);
-    const summaryH = 42 + summaryRows * 30 + 64;
-    const rekBoxH = rekText ? 92 : 0;
-    const footerH = 74;
+  const itemLayouts = inv.rincian.map((it, idx) => {
+    const judul = [it.sarimbit, it.barang].filter(Boolean).join(' - ').toUpperCase();
+    const varianText = 'Varian: ' + (it.varian || '-') + ' / Size: ' + (it.size || '-');
+    tmp.font = '700 13px "Plus Jakarta Sans", -apple-system, sans-serif';
+    const judulLines = wrapTeksCanvas(tmp, judul, colDescW - 22);
+    tmp.font = '500 12px "Plus Jakarta Sans", -apple-system, sans-serif';
+    const varLines = wrapTeksCanvas(tmp, varianText, colDescW - 22);
+    return { idx: idx + 1, it, judulLines, varLines, hRow: Math.max(48, 16 + judulLines.length * 18 + varLines.length * 16 + 10) };
+  });
 
-    const H = PAD + headerH + 18 + infoBoxH + 22 + tableHeadH + totalItemsH + 20 + summaryH + (rekBoxH ? (18 + rekBoxH) : 0) + 18 + footerH + PAD;
+  tmp.font = 'italic 500 12px "Plus Jakarta Sans", -apple-system, sans-serif';
+  const catatanLines = wrapTeksCanvas(tmp, teksCatatan, INNER - 60);
+  const daftarBayar = inv.riwayat.length > 0 ? inv.riwayat : [{ label: 'Pembayaran Masuk (DP/Cicilan 1)', nominal: 0 }];
 
-    const canvas = document.createElement('canvas');
-    canvas.width = W * SCALE;
-    canvas.height = H * SCALE;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(SCALE, SCALE);
+  const headerH = 92, custBoxH = 78 + alamatLines.length * 19, tableHeadH = 38;
+  const totalItemsH = itemLayouts.reduce((s, r) => s + r.hRow, 0);
+  const summaryH = 18 + 24 + (inv.diskon > 0 ? 24 : 0) + 26 + 44 + 12 + daftarBayar.length * 24 + 10 + 52;
+  const rekBoxH = rekText ? 54 : 0;
+  const footerH = 44 + catatanLines.length * 18;
+  const H = PAD + headerH + 20 + custBoxH + 24 + tableHeadH + totalItemsH + 24 + summaryH + (rekBoxH ? (18 + rekBoxH) : 0) + 34 + footerH + PAD;
 
-    // Latar putih bersih
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, W, H);
+  const canvas = document.createElement('canvas');
+  canvas.width = W * SCALE; canvas.height = H * SCALE;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(SCALE, SCALE);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
 
-    let y = PAD;
+  let y = PAD;
+  const rightX = PAD + INNER;
+  const logoSize = 76;
+  const logoImg = (await muatGambarAman(fileLogo)) || (await muatGambarAman('logo-toko.png')) || (await muatGambarAman('logo.png'));
 
-    // Header gradasi elegan sesuai toko
-    const isMasara = inv.tokoKey === 'masara';
-    const grad = ctx.createLinearGradient(PAD, y, PAD + INNER, y + headerH);
-    if (isMasara) {
-      grad.addColorStop(0, '#4f46e5');
-      grad.addColorStop(1, '#7c3aed');
-    } else {
-      grad.addColorStop(0, '#047857');
-      grad.addColorStop(1, '#0f766e');
-    }
-    gambarKotakBulat(ctx, PAD, y, INNER, headerH, 24);
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    // Logo opsional di kiri atas header
-    const logoImg = await muatGambarAman('logo-toko.png');
-    let textStartX = PAD + 26;
-    if (logoImg) {
-      ctx.save();
-      gambarKotakBulat(ctx, PAD + 22, y + 26, 74, 74, 18);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.clip();
-      ctx.drawImage(logoImg, PAD + 26, y + 30, 66, 66);
-      ctx.restore();
-      textStartX = PAD + 112;
-    }
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 28px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillText(inv.toko, textStartX, y + 58);
-
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.font = '700 15px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillText('NOTA PESANAN PRE-ORDER • ' + inv.tanggalStr, textStartX, y + 84);
-
-    // Status pill di pojok kanan bawah header
-    ctx.font = '800 13px "Plus Jakarta Sans", -apple-system, sans-serif';
-    const stW = ctx.measureText(inv.statusLabel).width + 28;
-    gambarKotakBulat(ctx, textStartX, y + 98, stW, 28, 14);
-    ctx.fillStyle = inv.statusBg;
-    ctx.fill();
-    ctx.fillStyle = inv.statusWarna;
-    ctx.fillText(inv.statusLabel, textStartX + 14, y + 117);
-
-    y += headerH + 18;
-
-    // Kotak Info Penerima
-    gambarKotakBulat(ctx, PAD, y, INNER, infoBoxH, 18);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fill();
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.fillStyle = '#64748b';
-    ctx.font = '800 12px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillText('KEPADA YTH.', PAD + 20, y + 28);
-
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '900 22px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillText(inv.nama.toUpperCase(), PAD + 20, y + 56);
-
-    ctx.fillStyle = '#059669';
-    ctx.font = '800 16px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillText('WA: ' + tampilTelp(normTelp(inv.telp)), PAD + 20, y + 82);
-
-    ctx.fillStyle = '#475569';
-    ctx.font = '600 15px "Plus Jakarta Sans", -apple-system, sans-serif';
-    alamatLines.forEach((ln, idx) => {
-      ctx.fillText(ln, PAD + 20, y + 108 + idx * 22);
-    });
-
-    y += infoBoxH + 22;
-
-    // Header Tabel Item
-    gambarKotakBulat(ctx, PAD, y, INNER, tableHeadH, 12);
-    ctx.fillStyle = '#1e293b';
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 13px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillText('PRODUK & VARIAN', PAD + 16, y + 27);
-    ctx.textAlign = 'center';
-    ctx.fillText('QTY', PAD + INNER - 195, y + 27);
-    ctx.textAlign = 'right';
-    ctx.fillText('SUBTOTAL', PAD + INNER - 16, y + 27);
-    ctx.textAlign = 'left';
-
-    y += tableHeadH;
-
-    // Baris Item
-    itemLayouts.forEach((row, idx) => {
-      if (idx % 2 === 1) {
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(PAD, y, INNER, row.hRow);
-      }
-      ctx.fillStyle = '#0f172a';
-      ctx.font = '700 16px "Plus Jakarta Sans", -apple-system, sans-serif';
-      row.judulLines.forEach((ln, li) => {
-        ctx.fillText(ln, PAD + 14, y + 24 + li * 21);
-      });
-      if (row.sub) {
-        ctx.fillStyle = '#64748b';
-        ctx.font = '600 13.5px "Plus Jakarta Sans", -apple-system, sans-serif';
-        ctx.fillText(row.sub + ' • @' + rp(row.it.harga), PAD + 14, y + 24 + row.judulLines.length * 21);
-      }
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#334155';
-      ctx.font = '800 16px "Plus Jakarta Sans", -apple-system, sans-serif';
-      ctx.fillText(row.it.qty + ' pcs', PAD + INNER - 195, y + 28);
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#0f172a';
-      ctx.font = '800 16px "Plus Jakarta Sans", -apple-system, sans-serif';
-      ctx.fillText(rp(row.it.subtotal), PAD + INNER - 14, y + 28);
-      ctx.textAlign = 'left';
-
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(PAD, y + row.hRow);
-      ctx.lineTo(PAD + INNER, y + row.hRow);
-      ctx.stroke();
-
-      y += row.hRow;
-    });
-
-    y += 20;
-
-    // Kotak Ringkasan Keuangan
-    gambarKotakBulat(ctx, PAD, y, INNER, summaryH, 18);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fill();
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    let sy = y + 34;
-    const drawSummaryLine = (lbl, val, warnaVal, bold) => {
-      ctx.font = (bold ? '800 ' : '600 ') + '16px "Plus Jakarta Sans", -apple-system, sans-serif';
-      ctx.fillStyle = bold ? '#0f172a' : '#475569';
-      ctx.fillText(lbl, PAD + 20, sy);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = warnaVal || '#0f172a';
-      ctx.fillText(val, PAD + INNER - 20, sy);
-      ctx.textAlign = 'left';
-      sy += 30;
-    };
-
-    drawSummaryLine(`Subtotal Barang (${inv.totalPcs} Pcs)`, rp(inv.bruto), '#0f172a', false);
-    if (inv.diskon > 0) drawSummaryLine('Diskon', '-' + rp(inv.diskon), '#e11d48', false);
-    drawSummaryLine(
-      'Ongkir' + (inv.ekspedisi ? ' (' + inv.ekspedisi + ')' : ''),
-      inv.ongkir > 0 ? rp(inv.ongkir) : 'Belum ditentukan',
-      inv.ongkir > 0 ? '#0f172a' : '#94a3b8',
-      false
-    );
-    drawSummaryLine('Total Tagihan', rp(inv.totalTagihan), '#0f172a', true);
-
-    if (inv.riwayat.length > 0) {
-      inv.riwayat.forEach(r => {
-        drawSummaryLine(r.label + (r.tgl ? ' (' + r.tgl + ')' : ''), '-' + rp(r.nominal), '#059669', false);
-      });
-    } else {
-      drawSummaryLine('Dana Masuk (DP/Cicilan)', rp(0), '#64748b', false);
-    }
-
-    // Kotak Highlight Sisa Tagihan / Lunas
-    sy += 6;
-    gambarKotakBulat(ctx, PAD + 16, sy, INNER - 32, 48, 14);
-    ctx.fillStyle = inv.sisaTagihan > 0 ? '#fff1f2' : '#ecfdf5';
-    ctx.fill();
-    ctx.strokeStyle = inv.sisaTagihan > 0 ? '#fecdd3' : '#a7f3d0';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.font = '900 18px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillStyle = inv.sisaTagihan > 0 ? '#be123c' : '#047857';
-    ctx.fillText(inv.sisaTagihan > 0 ? 'SISA TAGIHAN' : 'STATUS PEMBAYARAN', PAD + 32, sy + 30);
-    ctx.textAlign = 'right';
-    ctx.fillText(inv.sisaTagihan > 0 ? rp(inv.sisaTagihan) : 'LUNAS ✓', PAD + INNER - 32, sy + 30);
-    ctx.textAlign = 'left';
-
-    y += summaryH;
-
-    // Kotak Rekening (jika diisi)
-    if (rekBoxH > 0) {
-      y += 18;
-      gambarKotakBulat(ctx, PAD, y, INNER, rekBoxH, 18);
-      ctx.fillStyle = '#eff6ff';
-      ctx.fill();
-      ctx.strokeStyle = '#bfdbfe';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = '#1d4ed8';
-      ctx.font = '800 13px "Plus Jakarta Sans", -apple-system, sans-serif';
-      ctx.fillText('REKENING PEMBAYARAN RESMI ' + inv.toko, PAD + 20, y + 32);
-
-      ctx.fillStyle = '#0f172a';
-      ctx.font = '900 20px "Plus Jakarta Sans", -apple-system, sans-serif';
-      ctx.fillText(rekText, PAD + 20, y + 66);
-      y += rekBoxH;
-    }
-
-    // Footer Catatan
-    y += 24;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#64748b';
-    ctx.font = '600 14px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillText(catatanKaki, W / 2, y + 18);
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '700 12px "Plus Jakarta Sans", -apple-system, sans-serif';
-    ctx.fillText('Terima kasih telah berbelanja di ' + inv.toko, W / 2, y + 42);
-    ctx.textAlign = 'left';
-
-    return await new Promise((resolve, reject) => {
-      canvas.toBlob(blob => {
-        if (blob) resolve(blob);
-        else reject(new Error('Gagal membuat gambar PNG'));
-      }, 'image/png', 1.0);
-    });
+  if (logoImg) {
+    ctx.save();
+    gambarKotakBulat(ctx, PAD, y, logoSize, logoSize, 8);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.clip();
+    ctx.drawImage(logoImg, PAD + 2, y + 2, logoSize - 4, logoSize - 4);
+    ctx.restore();
+  } else {
+    gambarKotakBulat(ctx, PAD, y, logoSize, logoSize, 38);
+    ctx.fillStyle = '#f1f5f9'; ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.stroke();
+    ctx.fillStyle = '#94a3b8'; ctx.font = '700 12px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText('LOGO', PAD + logoSize / 2, y + logoSize / 2 + 4); ctx.textAlign = 'left';
   }
+
+  const tokoX = PAD + logoSize + 18;
+  ctx.fillStyle = '#1e293b'; ctx.font = '800 26px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.fillText(namaTokoUp || 'TOKO', tokoX, y + 28);
+  ctx.fillStyle = '#64748b'; ctx.font = '500 13.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.fillText('WA: ' + kontakToko, tokoX, y + 58);
+
+  ctx.textAlign = 'right'; ctx.fillStyle = '#cbd5e1'; ctx.font = '800 30px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.fillText('INVOICE', rightX, y + 28);
+  const lblRightX = rightX - 185;
+  ctx.textAlign = 'left'; ctx.font = '600 12px "Plus Jakarta Sans", -apple-system, sans-serif'; ctx.fillStyle = '#94a3b8';
+  ctx.fillText('Nomor Nota:', lblRightX, y + 50);
+  ctx.fillText('Tanggal Cetak:', lblRightX, y + 68);
+  ctx.textAlign = 'right'; ctx.font = '700 12px "Plus Jakarta Sans", -apple-system, sans-serif'; ctx.fillStyle = '#1e293b';
+  ctx.fillText(nomorNota, rightX, y + 50);
+  ctx.fillText(tglCetak, rightX, y + 68);
+  ctx.textAlign = 'left';
+
+  y += headerH;
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(rightX, y); ctx.stroke();
+  y += 18;
+
+  gambarKotakBulat(ctx, PAD, y, INNER, custBoxH, 10);
+  ctx.fillStyle = '#f8fafc'; ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#94a3b8'; ctx.font = '700 11px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.fillText('TAGIHAN & PENGIRIMAN KEPADA:', PAD + 18, y + 24);
+  ctx.fillStyle = '#1e293b'; ctx.font = '800 17px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.fillText((inv.nama || '-').toUpperCase(), PAD + 18, y + 48);
+  ctx.fillStyle = '#475569'; ctx.font = '500 13px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.fillText('WA: ' + tampilTelp(normTelp(inv.telp)), PAD + 18, y + 68);
+  alamatLines.forEach((ln, i) => ctx.fillText(ln, PAD + 18, y + 88 + i * 19));
+  y += custBoxH + 22;
+
+  const xNo = PAD, xDesc = xNo + colNoW, xQty = xDesc + colDescW, xHarga = xQty + colQtyW, xSub = xHarga + colHargaW;
+  ctx.fillStyle = '#1e293b'; ctx.fillRect(PAD, y, INNER, tableHeadH);
+  ctx.fillStyle = '#ffffff'; ctx.font = '700 12.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.textAlign = 'center'; ctx.fillText('No', xNo + colNoW / 2, y + 23);
+  ctx.textAlign = 'left'; ctx.fillText('Nama Barang & Detail', xDesc + 12, y + 23);
+  ctx.textAlign = 'center'; ctx.fillText('Qty', xQty + colQtyW / 2, y + 23);
+  ctx.textAlign = 'right'; ctx.fillText('Harga Satuan', xHarga + colHargaW - 12, y + 23);
+  ctx.fillText('Subtotal', xSub + colSubW - 12, y + 23);
+  ctx.textAlign = 'left';
+  y += tableHeadH;
+
+  itemLayouts.forEach(row => {
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(PAD, y, INNER, row.hRow);
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.8; ctx.strokeRect(PAD, y, INNER, row.hRow);
+    [xDesc, xQty, xHarga, xSub].forEach(vx => { ctx.beginPath(); ctx.moveTo(vx, y); ctx.lineTo(vx, y + row.hRow); ctx.stroke(); });
+    const midY = y + row.hRow / 2 + 4;
+    ctx.textAlign = 'center'; ctx.fillStyle = '#334155'; ctx.font = '600 13px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.fillText(String(row.idx), xNo + colNoW / 2, midY);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#1e293b'; ctx.font = '700 13px "Plus Jakarta Sans", -apple-system, sans-serif';
+    row.judulLines.forEach((ln, i) => ctx.fillText(ln, xDesc + 12, y + 22 + i * 18));
+    ctx.fillStyle = '#64748b'; ctx.font = '500 12px "Plus Jakarta Sans", -apple-system, sans-serif';
+    row.varLines.forEach((ln, i) => ctx.fillText(ln, xDesc + 12, y + 22 + row.judulLines.length * 18 + i * 16));
+    ctx.textAlign = 'center'; ctx.fillStyle = '#1e293b'; ctx.font = '700 13px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.fillText(String(row.it.qty), xQty + colQtyW / 2, midY);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#334155'; ctx.font = '500 13px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.fillText(rp(row.it.harga), xHarga + colHargaW - 12, midY);
+    ctx.fillStyle = '#1e293b'; ctx.font = '700 13px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.fillText(rp(row.it.subtotal), xSub + colSubW - 12, midY);
+    ctx.textAlign = 'left';
+    y += row.hRow;
+  });
+
+  y += 24;
+  const sumX = PAD + Math.round(INNER * 0.48), sumW = rightX - sumX;
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(sumX, y); ctx.lineTo(rightX, y); ctx.stroke();
+  y += 22;
+
+  const tulisBaris = (lbl, val, cL, cV) => {
+    ctx.font = '500 13px "Plus Jakarta Sans", -apple-system, sans-serif'; ctx.fillStyle = cL || '#64748b'; ctx.fillText(lbl, sumX, y);
+    ctx.textAlign = 'right'; ctx.font = '700 13px "Plus Jakarta Sans", -apple-system, sans-serif'; ctx.fillStyle = cV || '#1e293b'; ctx.fillText(val, rightX, y);
+    ctx.textAlign = 'left'; y += 24;
+  };
+  tulisBaris('Total Belanja Barang (' + inv.totalPcs + ' Pcs)', rp(inv.bruto));
+  if (inv.diskon > 0) tulisBaris('Diskon Order', '- ' + rp(inv.diskon), '#f43f5e', '#f43f5e');
+  tulisBaris('Biaya Ongkos Kirim', rp(inv.ongkir));
+
+  y -= 6;
+  gambarKotakBulat(ctx, sumX, y, sumW, 38, 8);
+  ctx.fillStyle = '#f1f5f9'; ctx.fill(); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#1e293b'; ctx.font = '800 13.5px "Plus Jakarta Sans", -apple-system, sans-serif'; ctx.fillText('GRAND TOTAL', sumX + 14, y + 24);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#2563eb'; ctx.font = '800 15.5px "Plus Jakarta Sans", -apple-system, sans-serif'; ctx.fillText(rp(inv.totalTagihan), rightX - 14, y + 24);
+  ctx.textAlign = 'left';
+  y += 58;
+
+  daftarBayar.forEach((b, idx) => {
+    const lblBayar = (b.label && b.label.toLowerCase().includes('pembayaran')) ? b.label : ('Pembayaran Masuk (' + (idx === 0 ? 'DP/Cicilan 1' : b.label) + ')');
+    ctx.font = '500 12.5px "Plus Jakarta Sans", -apple-system, sans-serif'; ctx.fillStyle = '#64748b'; ctx.fillText(lblBayar, sumX + 12, y);
+    ctx.textAlign = 'right'; ctx.font = '700 12.5px "Plus Jakarta Sans", -apple-system, sans-serif'; ctx.fillStyle = '#059669'; ctx.fillText('- ' + rp(b.nominal), rightX - 12, y);
+    ctx.textAlign = 'left'; y += 24;
+  });
+
+  y += 4;
+  const isLunas = inv.sisaTagihan <= 0;
+  gambarKotakBulat(ctx, sumX, y, sumW, 48, 8);
+  ctx.fillStyle = isLunas ? '#ecfdf5' : '#fff1f2'; ctx.fill();
+  ctx.strokeStyle = isLunas ? '#10b981' : '#f43f5e'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = isLunas ? '#047857' : '#e11d48'; ctx.font = '800 13.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.fillText(isLunas ? 'STATUS PEMBAYARAN' : 'SISA TAGIHAN', sumX + 14, y + 29);
+  ctx.textAlign = 'right'; ctx.font = '800 19px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.fillText(isLunas ? 'LUNAS' : rp(inv.sisaTagihan), rightX - 14, y + 30);
+  ctx.textAlign = 'left';
+  y += 56;
+
+  if (rekBoxH > 0) {
+    y += 12;
+    gambarKotakBulat(ctx, PAD, y, INNER, rekBoxH, 10);
+    ctx.fillStyle = '#f8fafc'; ctx.fill(); ctx.strokeStyle = '#dbeafe'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#2563eb'; ctx.font = '700 11px "Plus Jakarta Sans", -apple-system, sans-serif'; ctx.fillText('TRANSFER PEMBAYARAN RESMI ' + namaTokoUp, PAD + 16, y + 20);
+    ctx.fillStyle = '#1e293b'; ctx.font = '800 14.5px "Plus Jakarta Sans", -apple-system, sans-serif'; ctx.fillText(rekText, PAD + 16, y + 41);
+    y += rekBoxH;
+  }
+
+  y += 28;
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(rightX, y); ctx.stroke();
+  y += 22;
+  ctx.textAlign = 'center'; ctx.fillStyle = '#1e293b'; ctx.font = '800 11.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+  ctx.fillText('CATATAN PEMBELIAN', W / 2, y);
+  y += 18;
+  ctx.fillStyle = '#64748b'; ctx.font = 'italic 500 11.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+  catatanLines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * 17));
+  ctx.textAlign = 'left';
+
+  return await new Promise((resolve, reject) => {
+    canvas.toBlob(b => b ? resolve(b) : reject(new Error('Gagal membuat PNG')), 'image/png', 1.0);
+  });
+}
+
 
   function buatModalWaNota() {
     let modal = document.getElementById('modal-wa-nota-png');
