@@ -1047,4 +1047,216 @@
   })();
   /* FIX_SLIP_MOBILE_SIDEBAR_END */
 
+
+  /* MOBILE_STAT_TOP_LEFT_START */
+  (function () {
+    const path = (location.pathname || "").toLowerCase();
+    const isSumber = /dashboard(\.html)?\/?$/i.test(path);
+    const isPembukuan = /pembukuan(\.html)?\/?$/i.test(path);
+    const isIndex = /\/$|index\.html$/i.test(path) || !!document.getElementById("page-order");
+    if (!isIndex && !isSumber && !isPembukuan) return;
+
+    const ALLOWED_INDEX_TABS = {
+      "page-master": true,
+      "page-rekap": true,
+      "page-slip": true
+    };
+    const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-mobile-stat-btn, #hmr-quick-search-btn, #main-sidebar, #modal-quick-search-global, [id*="modal"], [id*="Modal"], .modal, table, tbody';
+
+    let activeOrigBtn = null;
+    let rafStat = null;
+
+    function isAndroidAtauHp() {
+      return window.innerWidth < 768 || document.documentElement.classList.contains("hmr-android-device");
+    }
+
+    function pastikanTombolStatMelayang() {
+      let btn = document.getElementById("hmr-mobile-stat-btn");
+      if (btn || !document.body) return btn;
+      btn = document.createElement("button");
+      btn.id = "hmr-mobile-stat-btn";
+      btn.type = "button";
+      btn.title = "Statistik";
+      btn.innerHTML = '<i class="fa-solid fa-chart-bar"></i><span>Statistik</span>';
+      btn.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (activeOrigBtn && document.contains(activeOrigBtn)) {
+          activeOrigBtn.click();
+        } else {
+          sinkronTombolStatistikHp();
+          if (activeOrigBtn && document.contains(activeOrigBtn)) activeOrigBtn.click();
+        }
+      });
+      document.body.appendChild(btn);
+      return btn;
+    }
+
+    function cariTombolStatistikDi(root) {
+      if (!root) return null;
+      const els = Array.from(root.querySelectorAll("button, a"));
+      const kandidat = [];
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        if (el.matches(EXCLUDE_SEL) || el.closest(EXCLUDE_SEL)) continue;
+        if (el.classList.contains("hidden")) continue;
+
+        const teks = String(el.textContent || "").replace(/\s+/g, " ").trim();
+        const teksLow = teks.toLowerCase();
+        const meta = (
+          String(el.id || "") + " " +
+          String(el.getAttribute("onclick") || "") + " " +
+          String(el.getAttribute("title") || "") + " " +
+          String(el.getAttribute("aria-label") || "")
+        ).toLowerCase();
+
+        const cocokTeks = /\bstatistik\b/.test(teksLow) && teksLow.length <= 32;
+        const cocokMeta = /(statistik|bukastat|togglestat|modalstat|openstat)/.test(meta) && !/status/.test(meta);
+        if (!cocokTeks && !cocokMeta) continue;
+
+        const skor = teksLow === "statistik" ? 3 : (cocokTeks ? 2 : 1);
+        kandidat.push({ el: el, skor: skor });
+      }
+      if (!kandidat.length) return null;
+      kandidat.sort(function (a, b) { return b.skor - a.skor; });
+      return kandidat[0].el;
+    }
+
+    function sejajarkanDenganQuickSearch(btn) {
+      if (!btn) return;
+      let qs = document.getElementById("hmr-quick-search-btn");
+      if (!qs) {
+        try {
+          if (window.parent && window.parent !== window) {
+            qs = window.parent.document.getElementById("hmr-quick-search-btn");
+          }
+        } catch (e) {}
+      }
+      if (!qs || qs.classList.contains("hmr-qs-btn-hidden")) return;
+      const r = qs.getBoundingClientRect();
+      if (r.height > 0 && r.top >= 0 && r.top < 120) {
+        const h = Math.max(30, Math.min(38, Math.round(r.height)));
+        const topPx = Math.round(r.top + (r.height - h) / 2) + "px";
+        const hPx = h + "px";
+        if (btn.style.top !== topPx) btn.style.top = topPx;
+        if (btn.style.height !== hPx) btn.style.height = hPx;
+      }
+    }
+
+    function sinkronTombolStatistikHp() {
+      rafStat = null;
+      const btn = pastikanTombolStatMelayang();
+      if (!btn) return;
+
+      if (!isAndroidAtauHp()) {
+        activeOrigBtn = null;
+        if (btn.classList.contains("hmr-stat-visible")) btn.classList.remove("hmr-stat-visible");
+        return;
+      }
+
+      let target = null;
+      if (isIndex) {
+        const subHost = document.getElementById("hmr-subpage-host");
+        const subTerbuka = !!(subHost && subHost.style.display === "block");
+        if (!subTerbuka) {
+          const aktifPage = document.querySelector(".page.active");
+          if (aktifPage && ALLOWED_INDEX_TABS[aktifPage.id]) {
+            target = cariTombolStatistikDi(aktifPage);
+          }
+        }
+      } else {
+        target = cariTombolStatistikDi(document.body);
+      }
+
+      document.querySelectorAll('[data-hmr-stat-orig="1"]').forEach(function (el) {
+        if (el !== target) el.removeAttribute("data-hmr-stat-orig");
+      });
+
+      if (target) {
+        if (target.getAttribute("data-hmr-stat-orig") !== "1") {
+          target.setAttribute("data-hmr-stat-orig", "1");
+        }
+        activeOrigBtn = target;
+        sejajarkanDenganQuickSearch(btn);
+        if (!btn.classList.contains("hmr-stat-visible")) btn.classList.add("hmr-stat-visible");
+      } else {
+        activeOrigBtn = null;
+        if (btn.classList.contains("hmr-stat-visible")) btn.classList.remove("hmr-stat-visible");
+      }
+    }
+
+    function jadwalkanSinkronStat() {
+      if (rafStat) return;
+      rafStat = requestAnimationFrame(sinkronTombolStatistikHp);
+    }
+
+    function pasangHookStat() {
+      if (typeof window.switchTab === "function" && !window.switchTab.__statTopHooked) {
+        const origSwitch = window.switchTab;
+        window.switchTab = function () {
+          const res = origSwitch.apply(this, arguments);
+          jadwalkanSinkronStat();
+          setTimeout(jadwalkanSinkronStat, 60);
+          return res;
+        };
+        window.switchTab.__statTopHooked = true;
+      }
+      if (typeof window.bukaSubpageHmr === "function" && !window.bukaSubpageHmr.__statTopHooked) {
+        const origBuka = window.bukaSubpageHmr;
+        window.bukaSubpageHmr = function () {
+          const res = origBuka.apply(this, arguments);
+          jadwalkanSinkronStat();
+          return res;
+        };
+        window.bukaSubpageHmr.__statTopHooked = true;
+      }
+      if (typeof window.tutupSubpageHmr === "function" && !window.tutupSubpageHmr.__statTopHooked) {
+        const origTutup = window.tutupSubpageHmr;
+        window.tutupSubpageHmr = function () {
+          const res = origTutup.apply(this, arguments);
+          jadwalkanSinkronStat();
+          setTimeout(jadwalkanSinkronStat, 60);
+          return res;
+        };
+        window.tutupSubpageHmr.__statTopHooked = true;
+      }
+    }
+
+    function mulai() {
+      pasangHookStat();
+      jadwalkanSinkronStat();
+      if (document.body) {
+        try {
+          new MutationObserver(function (muts) {
+            for (let i = 0; i < muts.length; i++) {
+              const t = muts[i].target;
+              if (t && t.id === "hmr-mobile-stat-btn") continue;
+              jadwalkanSinkronStat();
+              return;
+            }
+          }).observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["class", "style"]
+          });
+        } catch (e) {}
+      }
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", mulai);
+    } else {
+      mulai();
+    }
+    window.addEventListener("load", function () {
+      pasangHookStat();
+      jadwalkanSinkronStat();
+      setTimeout(jadwalkanSinkronStat, 450);
+      setTimeout(jadwalkanSinkronStat, 1200);
+    });
+    window.addEventListener("resize", jadwalkanSinkronStat, { passive: true });
+  })();
+  /* MOBILE_STAT_TOP_LEFT_END */
+
 })();
