@@ -844,4 +844,48 @@
   })();
   /* QS_KEYBOARD_NAV_END */
 
+
+  /* HIDE_MOBILE_BACK_BTN_START */
+  (function () {
+    const path = (location.pathname || "").toLowerCase();
+    if (!/(dashboard|stok-sacha|logistik)(\.html)?\/?$/i.test(path)) return;
+    document.documentElement.classList.add("hmr-page-hide-mobile-back");
+
+    function tandaiTombolKembaliHp() {
+      document.querySelectorAll("a, button").forEach(function (el) {
+        if (el.closest('#hmr-mobile-bottom-bar, #modal-quick-search-global, [id*="modal"], [id*="Modal"], .modal')) return;
+        const href = String(el.getAttribute("href") || "").trim().toLowerCase();
+        const onclick = String(el.getAttribute("onclick") || "").trim().toLowerCase();
+        const title = (String(el.getAttribute("title") || "") + " " + String(el.getAttribute("aria-label") || "")).toLowerCase();
+        const teks = String(el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+
+        const keIndex = /(^|\/)index\.html([?#]|$)/.test(href)
+          || onclick.indexOf("index.html") !== -1
+          || onclick.indexOf("history.back") !== -1
+          || onclick.indexOf("tutupsubpagehmr") !== -1;
+        const labelKembali = /^(←\s*)?(kembali|back|kembali ke menu|kembali ke beranda|menu utama)$/.test(teks);
+        const ikonKembaliHeader = !!(
+          el.closest("nav, header")
+          && el.querySelector(".fa-arrow-left, .fa-chevron-left")
+          && (!teks || teks.indexOf("kembali") !== -1 || teks.indexOf("back") !== -1 || title.indexOf("kembali") !== -1 || title.indexOf("back") !== -1)
+        );
+
+        if (keIndex || labelKembali || ikonKembaliHeader) {
+          el.setAttribute("data-hmr-mobile-back", "1");
+        }
+      });
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", tandaiTombolKembaliHp);
+    } else {
+      tandaiTombolKembaliHp();
+    }
+    window.addEventListener("load", function () {
+      tandaiTombolKembaliHp();
+      setTimeout(tandaiTombolKembaliHp, 600);
+    });
+  })();
+  /* HIDE_MOBILE_BACK_BTN_END */
+
 })();

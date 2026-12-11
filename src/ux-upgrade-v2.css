@@ -460,3 +460,13 @@ html.theme-dark #hmr-subpage-host {
   #main-sidebar { z-index: 165 !important; }
   #modal-quick-search-global { z-index: 190 !important; }
 }
+
+/* 9. SEMBUNYIKAN TOMBOL KEMBALI / BACK KHUSUS HP (DASHBOARD, STOK SACHA, LOGISTIK) */
+@media (max-width: 767px) {
+  html.hmr-page-hide-mobile-back a[href="index.html"],
+  html.hmr-page-hide-mobile-back a[href="./index.html"],
+  html.hmr-page-hide-mobile-back a[href="/index.html"],
+  html.hmr-page-hide-mobile-back [data-hmr-mobile-back="1"] {
+    display: none !important;
+  }
+}
