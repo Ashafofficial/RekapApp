@@ -480,3 +480,132 @@ html.theme-dark #hmr-subpage-host {
 html.hmr-android-device [data-hmr-mobile-title="1"] {
   display: none !important;
 }
+
+/* 11. RAPIHKAN & PERKECIL TOMBOL KHUSUS HP / APK ANDROID */
+@media (max-width: 767px) {
+  /* Ruang aman atas agar deretan tombol header tidak terpotong di bawah Cari Cepat & ON */
+  #page-order,
+  #page-slip,
+  #page-rekap,
+  #page-master,
+  #page-pengaturan,
+  #page-kelolaakses {
+    padding-top: 8px !important;
+  }
+
+  /* Seragamkan & perkecil tombol aksi umum di seluruh halaman (kecuali sidebar & quick search) */
+  body :is(button, a[class*="rounded-full"], a[class*="rounded-2xl"], a[class*="rounded-xl"]):not(#hmr-quick-search-btn):not(.hmr-bb-item):not([data-hmr-mobile-back="1"]) {
+    letter-spacing: 0.01em;
+  }
+
+  main button:not(.hmr-bb-item),
+  main a[class*="rounded-full"],
+  main a[class*="rounded-2xl"],
+  main a[class*="rounded-xl"],
+  #dashboard-content button,
+  #dashboard-content a[class*="rounded"],
+  nav.glass-header button:not(#hmr-quick-search-btn),
+  nav.glass-header a[class*="rounded"] {
+    min-height: 28px !important;
+    padding: 4px 10px !important;
+    font-size: 10px !important;
+    line-height: 1.15 !important;
+    gap: 5px !important;
+  }
+
+  /* Tombol aksi besar (Unduh, Simpan, Tambah, dll.) dibuat lebih ramping & proporsional */
+  main button[class*="py-3"],
+  main button[class*="py-3.5"],
+  main button[class*="py-4"],
+  main button[class*="h-11"],
+  main button[class*="h-12"],
+  #dashboard-content button[class*="py-3"],
+  #dashboard-content button[class*="h-11"],
+  #dashboard-content button[class*="h-12"] {
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 12px !important;
+    font-size: 10.5px !important;
+  }
+
+  /* Tombol bulat khusus ikon (filter, edit, hapus, tutup, tambah) */
+  main button:is([class*="w-8"], [class*="w-9"], [class*="w-10"], [class*="w-11"])[class*="rounded-full"],
+  #dashboard-content button:is([class*="w-8"], [class*="w-9"], [class*="w-10"], [class*="w-11"])[class*="rounded-full"],
+  nav.glass-header button:is([class*="w-8"], [class*="w-9"], [class*="w-10"])[class*="rounded-full"] {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    padding: 0 !important;
+  }
+
+  /* Ikon di dalam tombol ikut diperkecil agar proporsional */
+  main button i,
+  main a[class*="rounded"] i,
+  #dashboard-content button i,
+  nav.glass-header button i {
+    font-size: 10.5px !important;
+  }
+
+  /* Tombol di dalam kartu Rincian Customer (Lihat Orderan, WA, Pembayaran, Nota, dll.) */
+  #page-slip td button,
+  #slip-table-body button,
+  #slip-table-body a[class*="rounded"] {
+    height: 27px !important;
+    min-height: 27px !important;
+    padding: 0 9px !important;
+    font-size: 9.5px !important;
+    border-radius: 9999px !important;
+    white-space: nowrap;
+  }
+  #page-slip td button i,
+  #slip-table-body button i {
+    font-size: 10px !important;
+  }
+
+  /* Dropdown filter (Toko, Sarimbit, Jadwal, Varian, Barang, Size, dll.) lebih rapi & ringkas */
+  main select,
+  #dashboard-content select {
+    height: 32px !important;
+    min-height: 32px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-left: 10px !important;
+    padding-right: 24px !important;
+    font-size: 10.5px !important;
+  }
+
+  /* Rapatkan jarak deretan tombol yang bersebelahan agar tidak mudah turun baris */
+  main .flex[class*="gap-3"],
+  main .flex[class*="gap-2.5"],
+  #dashboard-content .flex[class*="gap-3"],
+  nav.glass-header .flex[class*="gap-3"] {
+    gap: 6px !important;
+  }
+
+  /* Perkecil tombol panah ke atas & badge notifikasi melayang */
+  #btn-scroll-top {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+  }
+  #wadah-notif-produksi {
+    transform: scale(0.84) !important;
+    transform-origin: bottom right !important;
+  }
+
+  /* Pastikan tombol di dalam modal Cari Cepat & Sidebar Bawah tetap sesuai desain aslinya */
+  #hmr-mobile-bottom-bar .hmr-bb-item {
+    min-height: 0 !important;
+    height: 100% !important;
+    padding: 0 4px !important;
+    font-size: 8.5px !important;
+    gap: 2px !important;
+  }
+  #hmr-mobile-bottom-bar .hmr-bb-item i {
+    font-size: 13px !important;
+  }
+}
