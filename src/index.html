@@ -7168,7 +7168,7 @@ async function handleOrderSubmit(e) {
                                 <div class="font-black text-slate-800 text-[13px] leading-tight drop-shadow-sm tracking-wide text-center break-words max-w-full">${c.nama.toUpperCase()}</div>
                                 
                                 <!-- Nomor WA Terintegrasi di dalam kapsul -->
-                                <button type="button" onclick="event.stopPropagation(); hubungiWA('${telpAmanStr}')" title="Klik untuk buka chat WhatsApp" class="text-[12px] font-black text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 px-2 py-0.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition-all leading-none active:scale-95 shrink-0 whitespace-nowrap">
+                                <button type="button" onclick="event.stopPropagation(); hubungiWA('${telpAmanStr}', '${(c.idcustomer || c.id || '').replace(/'/g, "\\'")}')" title="Klik untuk buka chat WhatsApp" class="text-[12px] font-black text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 px-2 py-0.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition-all leading-none active:scale-95 shrink-0 whitespace-nowrap">
                                     <i class="fa-brands fa-whatsapp text-emerald-500 text-sm"></i> <span class="underline decoration-emerald-300 underline-offset-2">${c.telp || '-'}</span>
                                 </button>
                             </div>
@@ -15469,5 +15469,6 @@ window.pilihFilterTanggalLog = function(mode) {
   window.addEventListener('scroll', function () { updateScrollBtn(window); }, { passive: true });
 })();
 </script>
+  <script src="wa-nota-png.js?v=1"></script>
 </body>
 </html>
