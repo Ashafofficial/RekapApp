@@ -1906,6 +1906,8 @@
 
   /* OWNER_KELOLA_AKSES_BOTTOM_BAR_START */
   (function () {
+    var modeTabOwnerKa = "atur-id";
+
     function isOwnerAktif() {
       if (document.body && document.body.classList.contains("aks-is-owner")) return true;
       try {
@@ -1929,21 +1931,84 @@
       return null;
     }
 
-    function gulirKeBagian(root, regexJudul, fallbackFn) {
-      var scope = root || document;
-      var els = scope.querySelectorAll("h1, h2, h3, h4, div, span, p");
+    function cariBlokJudul(root, regex) {
+      if (!root) return null;
+      var els = root.querySelectorAll("h1, h2, h3, h4, div, span, p");
       for (var i = 0; i < els.length; i++) {
         var el = els[i];
         if (el.children.length > 2) continue;
         var t = String(el.textContent || "").replace(/\s+/g, " ").trim();
-        if (regexJudul.test(t) && el.offsetParent !== null) {
-          var box = el.closest(".rounded-2xl, .rounded-3xl, section, .card, div") || el;
-          try { box.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
-          return true;
+        if (!regex.test(t)) continue;
+        var cur = el;
+        while (cur && cur.parentElement && cur.parentElement !== root) {
+          if (cur.parentElement.children.length >= 3 && !/kelola\s+akses\s+tim/i.test(cur.textContent || "")) {
+            return cur;
+          }
+          cur = cur.parentElement;
         }
       }
-      if (typeof fallbackFn === "function") fallbackFn();
-      return false;
+      return null;
+    }
+
+    function terapkanTabKelolaAkses(tabName) {
+      modeTabOwnerKa = tabName;
+      var root = cariHalamanKelolaAkses();
+      if (!root) return;
+
+      var blokPertama = cariBlokJudul(root, /^data\s+pertama\s+kali\s+masuk/i);
+      var blokRiwayat = cariBlokJudul(root, /^riwayat\s+masuk\s*(&|dan)?\s*keluar/i);
+      var wadah = (blokRiwayat && blokRiwayat.parentElement) || (blokPertama && blokPertama.parentElement) || root;
+
+      var blokRiwayatSet = [];
+      if (blokPertama) blokRiwayatSet.push(blokPertama);
+      if (blokRiwayat) blokRiwayatSet.push(blokRiwayat);
+
+      Array.from(wadah.children).forEach(function (child) {
+        var txt = String(child.textContent || "");
+        // Jangan pernah sembunyikan header judul, tombol aksi atas, atau 3 kartu statistik
+        if (/kelola\s+akses\s+tim/i.test(txt) || (/total\s+id/i.test(txt) && /terikat\s+perangkat/i.test(txt))) {
+          return;
+        }
+        var isBagianRiwayat = blokRiwayatSet.indexOf(child) !== -1 ||
+          /data\s+pertama\s+kali\s+masuk|riwayat\s+masuk\s*(&|dan)?\s*keluar/i.test(txt);
+
+        if (tabName === "riwayat") {
+          if (isBagianRiwayat) {
+            child.style.removeProperty("display");
+          } else {
+            child.style.setProperty("display", "none", "important");
+          }
+        } else {
+          if (isBagianRiwayat) {
+            child.style.setProperty("display", "none", "important");
+          } else {
+            child.style.removeProperty("display");
+          }
+        }
+      });
+
+      var bar = document.getElementById("hmr-mobile-bottom-bar");
+      if (bar) {
+        bar.querySelectorAll("[data-owner-ka-btn='1']").forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-owner-ka-tab") === tabName);
+        });
+      }
+
+      var scrollArea = root.closest("main") || window;
+      try {
+        if (scrollArea === window) window.scrollTo({ top: 0, behavior: "smooth" });
+        else scrollArea.scrollTo({ top: 0, behavior: "smooth" });
+      } catch (e) {}
+    }
+
+    function pulihkanSemuaBlokKelolaAkses() {
+      var root = cariHalamanKelolaAkses();
+      if (!root) return;
+      root.querySelectorAll("[style*='display']").forEach(function (el) {
+        if (el.style.getPropertyValue("display") === "none") {
+          el.style.removeProperty("display");
+        }
+      });
     }
 
     function bukaUpdateApk(root) {
@@ -1951,20 +2016,24 @@
       var btns = scope.querySelectorAll("button, a");
       for (var i = 0; i < btns.length; i++) {
         var t = String(btns[i].textContent || "").replace(/\s+/g, " ").trim();
-        if (/kelola\s+pembaruan|update\s+apk|pembaruan/i.test(t)) {
+        if (/kelola\s+pembaruan|update\s+apk/i.test(t)) {
           btns[i].click();
           return;
         }
       }
     }
 
-    function buatTombolBar(contohBtn, idBtn, ikonClass, labelTeks, aksi) {
+    function buatTombolBar(contohBtn, idBtn, tabKey, ikonClass, labelTeks, aksi) {
       var b = contohBtn.cloneNode(true);
       b.id = idBtn;
-      b.classList.remove("active", "is-active");
+      b.classList.remove("active", "is-active", "hidden");
       b.removeAttribute("onclick");
       b.removeAttribute("data-nav");
+      b.removeAttribute("data-owner-ka-hidden");
+      b.style.removeProperty("display");
+      b.style.setProperty("display", "flex", "important");
       b.setAttribute("data-owner-ka-btn", "1");
+      b.setAttribute("data-owner-ka-tab", tabKey);
 
       var ic = b.querySelector("i");
       if (ic) ic.className = ikonClass;
@@ -1979,13 +2048,6 @@
       b.addEventListener("click", function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
-        var bar = document.getElementById("hmr-mobile-bottom-bar");
-        if (bar) {
-          bar.querySelectorAll("[data-owner-ka-btn='1']").forEach(function (x) {
-            x.classList.remove("active", "is-active");
-          });
-        }
-        b.classList.add("active");
         aksi();
       });
       return b;
@@ -1999,62 +2061,37 @@
       var sedangModeKa = bar.getAttribute("data-owner-ka-mode") === "1";
 
       if (rootKa) {
-        if (sedangModeKa) return;
-        var anak = Array.from(bar.children);
-        var tombolLainnya = anak.find(function (el) {
-          return /lainnya/i.test(el.textContent || "");
-        }) || anak[anak.length - 1];
-        if (!tombolLainnya) return;
+        if (!sedangModeKa) {
+          var anak = Array.from(bar.children);
+          var tombolLainnya = anak.find(function (el) {
+            return /lainnya/i.test(el.textContent || "");
+          }) || anak[anak.length - 1];
+          if (!tombolLainnya) return;
 
-        var contohBtn = anak.find(function (el) { return el !== tombolLainnya; }) || tombolLainnya;
-
-        anak.forEach(function (el) {
-          if (el !== tombolLainnya && el.getAttribute("data-owner-ka-btn") !== "1") {
-            el.setAttribute("data-owner-ka-hidden", "1");
-            el.style.setProperty("display", "none", "important");
-          }
-        });
-
-        var btnRiwayat = buatTombolBar(
-          contohBtn,
-          "owner-ka-btn-riwayat",
-          "fa-solid fa-clock-rotate-left",
-          "Riwayat",
-          function () {
-            gulirKeBagian(cariHalamanKelolaAkses(), /riwayat\s+masuk\s*(&|dan)?\s*keluar/i);
-          }
-        );
-
-        var btnAturId = buatTombolBar(
-          contohBtn,
-          "owner-ka-btn-atur-id",
-          "fa-solid fa-sliders",
-          "Atur ID",
-          function () {
-            var r = cariHalamanKelolaAkses();
-            var ok = gulirKeBagian(r, /izin\s+menu|pengaturan\s+menu|daftar\s+id|akses\s+menu/i);
-            if (!ok) {
-              gulirKeBagian(r, /data\s+pertama\s+kali\s+masuk/i, function () {
-                if (r) r.scrollIntoView({ behavior: "smooth", block: "start" });
-              });
-            }
-          }
-        );
-
-        var btnUpdateApk = buatTombolBar(
-          contohBtn,
-          "owner-ka-btn-update-apk",
-          "fa-solid fa-cloud-arrow-up",
-          "Update APK",
-          function () {
+          var contohBtn = anak.find(function (el) { return el !== tombolLainnya; }) || tombolLainnya;
+          var btnRiwayat = buatTombolBar(contohBtn, "owner-ka-btn-riwayat", "riwayat", "fa-solid fa-clock-rotate-left", "Riwayat", function () {
+            terapkanTabKelolaAkses("riwayat");
+          });
+          var btnAturId = buatTombolBar(contohBtn, "owner-ka-btn-atur-id", "atur-id", "fa-solid fa-sliders", "Atur ID", function () {
+            terapkanTabKelolaAkses("atur-id");
+          });
+          var btnUpdateApk = buatTombolBar(contohBtn, "owner-ka-btn-update-apk", "update-apk", "fa-solid fa-cloud-arrow-up", "Update APK", function () {
             bukaUpdateApk(cariHalamanKelolaAkses());
-          }
-        );
+          });
 
-        bar.insertBefore(btnRiwayat, tombolLainnya);
-        bar.insertBefore(btnAturId, tombolLainnya);
-        bar.insertBefore(btnUpdateApk, tombolLainnya);
-        bar.setAttribute("data-owner-ka-mode", "1");
+          anak.forEach(function (el) {
+            if (el !== tombolLainnya && el.getAttribute("data-owner-ka-btn") !== "1") {
+              el.setAttribute("data-owner-ka-hidden", "1");
+              el.style.setProperty("display", "none", "important");
+            }
+          });
+
+          bar.insertBefore(btnRiwayat, tombolLainnya);
+          bar.insertBefore(btnAturId, tombolLainnya);
+          bar.insertBefore(btnUpdateApk, tombolLainnya);
+          bar.setAttribute("data-owner-ka-mode", "1");
+        }
+        terapkanTabKelolaAkses(modeTabOwnerKa);
       } else if (sedangModeKa) {
         bar.querySelectorAll("[data-owner-ka-btn='1']").forEach(function (el) { el.remove(); });
         bar.querySelectorAll("[data-owner-ka-hidden='1']").forEach(function (el) {
@@ -2062,6 +2099,7 @@
           el.style.removeProperty("display");
         });
         bar.removeAttribute("data-owner-ka-mode");
+        pulihkanSemuaBlokKelolaAkses();
       }
     }
 
