@@ -131,7 +131,7 @@
 </main>
 
     <!-- TOMBOL BATCH RESI (MELAYANG GAYA KAPSUL - POJOK KIRI) -->
-    <div onclick="bukaPanelBatch()" title="Scanner Resi Marketplace" class="fixed bottom-6 left-5 z-40 w-[50px] h-[50px] bg-gradient-to-br from-indigo-500 to-blue-600 text-white rounded-full shadow-[0_8px_24px_rgba(79,70,229,0.45)] border-2 border-white/40 hover:border-white/70 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer flex items-center justify-center backdrop-blur-md">
+    <div onclick="bukaPanelBatch()" style="display:none !important" title="Scanner Resi Marketplace" class="fixed bottom-6 left-5 z-40 w-[50px] h-[50px] bg-gradient-to-br from-indigo-500 to-blue-600 text-white rounded-full shadow-[0_8px_24px_rgba(79,70,229,0.45)] border-2 border-white/40 hover:border-white/70 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer flex items-center justify-center backdrop-blur-md">
         <i class="fa-solid fa-barcode text-lg"></i>
         <div id="badgeBatch" class="absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] font-black w-6 h-6 flex items-center justify-center rounded-full border-2 border-white shadow-md hidden">0</div>
     </div>
@@ -1119,5 +1119,34 @@
 </script>
   <script src="ux-upgrade-v2.js?v=22"></script>
   <script src="mobile-spa-keepalive.js?v=2"></script>
+
+<!-- HIDE_LOGISTIK_BATCH_BTN_START -->
+<script>
+(function () {
+  function sembunyikanTombolResiKiriBawah() {
+    document.querySelectorAll("[onclick*='bukaPanelBatch']").forEach(function (el) {
+      el.style.setProperty("display", "none", "important");
+    });
+    document.querySelectorAll("button, div, label, a").forEach(function (el) {
+      if (el.id === "btn-scroll-top" || el.id === "hmr-mobile-bottom-bar" || el.id === "toastContainer" || el.id === "wadah-notif-produksi") return;
+      if (el.closest("header, main, nav, #hmr-mobile-bottom-bar, #modalBatch, #modalKonfirmasiResiBatch, #modalPopupRincianOrder")) return;
+      var cs = getComputedStyle(el);
+      if (cs.position !== "fixed") return;
+      var r = el.getBoundingClientRect();
+      if (r.width > 0 && r.width <= 76 && r.height > 0 && r.height <= 76 && r.left <= 52 && (window.innerHeight - r.bottom) <= 180) {
+        el.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sembunyikanTombolResiKiriBawah);
+  else sembunyikanTombolResiKiriBawah();
+  window.addEventListener("load", function () {
+    sembunyikanTombolResiKiriBawah();
+    setTimeout(sembunyikanTombolResiKiriBawah, 300);
+    setTimeout(sembunyikanTombolResiKiriBawah, 1000);
+  });
+})();
+</script>
+<!-- HIDE_LOGISTIK_BATCH_BTN_END -->
 </body>
 </html>
