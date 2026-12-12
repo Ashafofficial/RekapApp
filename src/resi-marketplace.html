@@ -825,6 +825,7 @@
     async function bukaScannerLiveResi(queueId) {
       rmpScanTargetQueueId = queueId || null;
       const m = document.getElementById("modalLiveScannerRmp");
+      const vid = document.getElementById("rmp-live-video");
       const hint = document.getElementById("rmp-live-scan-hint");
       if (!m || !vid) return;
 
