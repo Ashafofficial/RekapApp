@@ -40,7 +40,7 @@
       font-family: 'Plus Jakarta Sans', sans-serif;
       background-color: #f1f5f9;
       min-height: 100vh;
-      padding-bottom: 100px;
+      padding-bottom: 110px;
       -webkit-tap-highlight-color: transparent;
     }
     html.theme-dark body {
@@ -50,8 +50,11 @@
     html.hmr-in-iframe .rmp-header-wrap {
       padding-top: 52px !important;
     }
+    #hmr-quick-search-btn {
+      display: none !important;
+    }
     .rmp-card {
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.94);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border: 1px solid rgba(255, 255, 255, 0.9);
@@ -85,17 +88,9 @@
       color: #f8fafc !important;
       border-color: rgba(255, 255, 255, 0.14) !important;
     }
+    html.theme-dark .rmp-row-box,
     html.theme-dark .rmp-hist-item {
       background: #1a1a20 !important;
-      border-color: rgba(255, 255, 255, 0.10) !important;
-    }
-    html.theme-dark .rmp-modal-box {
-      background: #16161c !important;
-      border-color: rgba(255, 255, 255, 0.14) !important;
-      color: #f8fafc !important;
-    }
-    html.theme-dark .rmp-modal-sub {
-      background: #1e1e26 !important;
       border-color: rgba(255, 255, 255, 0.10) !important;
     }
   </style>
@@ -114,7 +109,7 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-base font-black text-slate-800 tracking-tight truncate leading-tight">Resi Marketplace</h1>
-            <p class="text-[10px] font-bold text-slate-400 truncate">Scan Nomor Resi & Kirim ke Telegram</p>
+            <p class="text-[10px] font-bold text-slate-400 truncate">Foto → Cek Tabel Resi → Kirim Telegram</p>
           </div>
         </div>
       </div>
@@ -139,10 +134,10 @@
         <button type="button" data-mp="Tokopedia" onclick="pilihMpRmp(this)" class="rmp-chip px-3 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200/80 active:scale-95">Tokopedia</button>
         <button type="button" data-mp="Lazada" onclick="pilihMpRmp(this)" class="rmp-chip px-3 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200/80 active:scale-95">Lazada</button>
       </div>
-      <input type="text" id="rmp-catatan" autocomplete="off" placeholder="Tulis nama customer / catatan jika perlu..." class="rmp-input w-full h-10 px-3.5 rounded-full bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-700 placeholder-slate-400 outline-none">
+      <input type="text" id="rmp-catatan" autocomplete="off" placeholder="Tulis nama customer / catatan default jika perlu..." class="rmp-input w-full h-10 px-3.5 rounded-full bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-700 placeholder-slate-400 outline-none">
     </section>
 
-    <!-- TOMBOL 1: RESI SEBELUM PACKING -> GRUP BUKTI PACKING -->
+    <!-- TOMBOL 1: RESI SEBELUM PACKING -> GRUP CEK FOTO -->
     <section class="rmp-card rounded-[1.6rem] p-4 space-y-3 border-emerald-200/70">
       <div class="flex items-start justify-between gap-2">
         <div class="flex items-center gap-2.5">
@@ -156,22 +151,22 @@
             </p>
           </div>
         </div>
-        <span id="badge-cnt-sebelum" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-black tabular-nums">0 foto</span>
+        <span id="badge-cnt-sebelum" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-black tabular-nums">0 terkirim</span>
       </div>
 
       <div class="grid grid-cols-2 gap-2.5">
         <label class="h-12 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-black flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(16,185,129,0.30)] active:scale-95 transition-all cursor-pointer uppercase tracking-wider">
-          <i class="fa-solid fa-camera text-sm"></i> Scan / Foto
-          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="prosesPilihFotoResi(this, 'SEBELUM_PACKING')">
+          <i class="fa-solid fa-camera text-sm"></i> Foto
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="tambahKeTabelAntrean(this, 'SEBELUM_PACKING')">
         </label>
         <label class="rmp-galeri-btn h-12 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-black flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all cursor-pointer uppercase tracking-wider">
           <i class="fa-regular fa-images text-sm text-emerald-600"></i> Galeri
-          <input type="file" accept="image/*" multiple class="hidden" onchange="prosesPilihFotoResi(this, 'SEBELUM_PACKING')">
+          <input type="file" accept="image/*" multiple class="hidden" onchange="tambahKeTabelAntrean(this, 'SEBELUM_PACKING')">
         </label>
       </div>
     </section>
 
-    <!-- TOMBOL 2: RESI SETELAH PACKING -> GRUP FOTO RESI -->
+    <!-- TOMBOL 2: RESI SETELAH PACKING -> GRUP DATA PENGIRIMAN -->
     <section class="rmp-card rounded-[1.6rem] p-4 space-y-3 border-orange-200/70">
       <div class="flex items-start justify-between gap-2">
         <div class="flex items-center gap-2.5">
@@ -185,88 +180,65 @@
             </p>
           </div>
         </div>
-        <span id="badge-cnt-setelah" class="px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200/70 text-[10px] font-black tabular-nums">0 foto</span>
+        <span id="badge-cnt-setelah" class="px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200/70 text-[10px] font-black tabular-nums">0 terkirim</span>
       </div>
 
       <div class="grid grid-cols-2 gap-2.5">
         <label class="h-12 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white text-xs font-black flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(249,115,22,0.30)] active:scale-95 transition-all cursor-pointer uppercase tracking-wider">
-          <i class="fa-solid fa-camera text-sm"></i> Scan / Foto
-          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="prosesPilihFotoResi(this, 'SETELAH_PACKING')">
+          <i class="fa-solid fa-camera text-sm"></i> Foto
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="tambahKeTabelAntrean(this, 'SETELAH_PACKING')">
         </label>
         <label class="rmp-galeri-btn h-12 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-black flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all cursor-pointer uppercase tracking-wider">
           <i class="fa-regular fa-images text-sm text-orange-500"></i> Galeri
-          <input type="file" accept="image/*" multiple class="hidden" onchange="prosesPilihFotoResi(this, 'SETELAH_PACKING')">
+          <input type="file" accept="image/*" multiple class="hidden" onchange="tambahKeTabelAntrean(this, 'SETELAH_PACKING')">
         </label>
+      </div>
+    </section>
+
+    <!-- TABEL ANTREAN CEK FOTO & NOMOR RESI SEBELUM KIRIM -->
+    <section id="section-antrean-rmp" class="rmp-card rounded-[1.6rem] p-4 space-y-3 border-indigo-200/70">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs shrink-0">
+            <i class="fa-solid fa-list-check"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-xs font-black text-slate-800 uppercase tracking-wider truncate">Daftar Cek Resi (<span id="rmp-queue-count-top">0</span>)</h3>
+            <p id="rmp-queue-summary" class="text-[10px] font-bold text-slate-400 truncate">Ambil foto / pilih galeri di atas dulu</p>
+          </div>
+        </div>
+        <button type="button" id="btn-hapus-semua-antrean" onclick="hapusSemuaAntreanRmp()" class="hidden text-[10px] font-bold text-rose-500 hover:text-rose-600 px-2 py-1 rounded-full bg-rose-50 shrink-0">Hapus Semua</button>
+      </div>
+
+      <div id="rmp-queue-table" class="space-y-2.5">
+        <div class="text-center py-6 text-[11px] font-bold text-slate-400">
+          Belum ada foto di tabel antrean. Foto yang dipilih akan masuk ke sini untuk dicek nomor resinya sebelum dikirim.
+        </div>
+      </div>
+
+      <div id="rmp-queue-footer" class="hidden pt-2 border-t border-slate-200/70 space-y-2">
+        <button type="button" id="btn-kirim-semua-antrean" onclick="kirimSemuaAntreanRmp()" class="w-full h-12 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-black text-xs uppercase tracking-widest shadow-[0_6px_20px_rgba(79,70,229,0.35)] active:scale-95 transition-all flex items-center justify-center gap-2">
+          <i class="fa-solid fa-paper-plane text-sm"></i>
+          <span>Kirim Semua ke Telegram (<span id="rmp-queue-count-btn">0</span>)</span>
+        </button>
       </div>
     </section>
 
     <!-- RIWAYAT PENGIRIMAN SESI INI -->
     <section class="rmp-card rounded-[1.5rem] p-3.5 space-y-2.5">
       <div class="flex items-center justify-between">
-        <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Riwayat Kirim Sesi Ini</span>
+        <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Riwayat Terkirim Sesi Ini</span>
         <button type="button" onclick="bersihkanRiwayatRmp()" class="text-[10px] font-bold text-slate-400 hover:text-rose-500 transition-colors">Bersihkan</button>
       </div>
       <div id="rmp-riwayat-list" class="space-y-2">
-        <div class="text-center py-5 text-[11px] font-bold text-slate-400">
-          Belum ada foto dikirim. Pilih tombol di atas untuk scan & kirim ke Telegram.
+        <div class="text-center py-4 text-[11px] font-bold text-slate-400">
+          Belum ada foto yang dikirim ke Telegram.
         </div>
       </div>
     </section>
 
   </main>
 
-  <!-- MODAL KONFIRMASI HASIL SCAN BARCODE RESI -->
-  <div id="modalKonfirmasiResiMp" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[120] hidden items-center justify-center px-4">
-    <div class="rmp-modal-box bg-white/95 backdrop-blur-2xl w-full max-w-sm rounded-[2rem] p-5 shadow-2xl border border-white space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-200/60 pb-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm shrink-0">
-            <i class="fa-solid fa-barcode"></i>
-          </div>
-          <div class="min-w-0">
-            <h4 class="font-black text-sm text-slate-800 leading-tight truncate">Konfirmasi Nomor Resi</h4>
-            <span id="rmp-scan-status" class="text-[10px] font-bold text-emerald-600 block truncate">Barcode terbaca otomatis</span>
-          </div>
-        </div>
-        <button type="button" onclick="tutupModalKonfirmasiRmp()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-xs active:scale-95 shrink-0">
-          <i class="fa-solid fa-xmark font-bold"></i>
-        </button>
-      </div>
-
-      <div class="rmp-modal-sub flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/70">
-        <img id="rmp-scan-preview" src="" alt="Preview Resi" class="w-14 h-14 rounded-xl object-cover border border-white shadow-sm shrink-0 bg-slate-200">
-        <div class="text-[10.5px] text-slate-500 font-semibold leading-snug">
-          <div id="rmp-scan-tujuan" class="text-[10px] font-black text-indigo-600 uppercase tracking-wider mb-0.5">-</div>
-          Pastikan <b>Nomor Resi</b> sudah benar sebelum dikirim ke grup Telegram.
-        </div>
-      </div>
-
-      <div class="space-y-3">
-        <div>
-          <label class="text-[10px] font-black text-indigo-600 uppercase tracking-wider ml-2 mb-1 block">Nomor Resi (Otomatis / Manual)</label>
-          <div class="flex items-center gap-2">
-            <input type="text" id="rmp-modal-no-resi" autocomplete="off" placeholder="SCAN ATAU KETIK NOMOR RESI..." class="rmp-input flex-1 min-w-0 h-11 px-4 rounded-full bg-white border border-slate-200 text-xs font-black text-slate-800 tracking-wider uppercase outline-none shadow-sm">
-            <button type="button" onclick="bukaScannerLiveResi()" title="Scan Barcode Resi" class="w-11 h-11 shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-[0_4px_14px_rgba(79,70,229,0.38)] active:scale-90 transition-all cursor-pointer">
-              <i class="fa-solid fa-barcode text-base"></i>
-            </button>
-          </div>
-        </div>
-        <div>
-          <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 mb-1 block">Nama Customer / Catatan (Opsional)</label>
-          <input type="text" id="rmp-modal-catatan" autocomplete="off" placeholder="Ketik nama customer / catatan..." class="rmp-input w-full h-11 px-4 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-700 outline-none shadow-sm">
-        </div>
-      </div>
-
-      <div class="flex gap-2 pt-1">
-        <button type="button" onclick="tutupModalKonfirmasiRmp()" class="flex-1 h-11 rounded-full bg-slate-100 text-slate-600 font-bold text-xs active:scale-95">Batal</button>
-        <button type="button" onclick="konfirmasiKirimResiRmp()" class="flex-[1.6] h-11 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 flex items-center justify-center gap-1.5">
-          <i class="fa-solid fa-paper-plane"></i> Kirim Telegram
-        </button>
-      </div>
-    </div>
-  </div>
-
-  
   <!-- LIVE_SCANNER_RMP_START -->
   <div id="modalLiveScannerRmp" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[150] hidden flex-col items-center justify-center px-4">
     <div class="w-full max-w-sm bg-slate-900 border border-white/15 rounded-[2rem] overflow-hidden shadow-2xl">
@@ -314,21 +286,24 @@
         chatId: "-1004344989581",
         judul: "RESI MARKETPLACE (SEBELUM PACKING)",
         namaGrup: "Cek Foto",
+        labelSingkat: "Sebelum Packing",
         badgeCls: "bg-emerald-50 text-emerald-700 border-emerald-200"
       },
       SETELAH_PACKING: {
         chatId: "-1004332448220",
         judul: "RESI MARKETPLACE (SETELAH PACKING)",
         namaGrup: "Data Pengiriman",
+        labelSingkat: "Setelah Packing",
         badgeCls: "bg-orange-50 text-orange-700 border-orange-200"
       }
     };
 
     let mpTerpilih = "";
+    let antreanResi = [];
     let riwayatKirim = [];
     let countSebelum = 0;
     let countSetelah = 0;
-    let pendingKonfirmasi = null;
+    let sedangKirimSemua = false;
 
     function ambilNamaPengirim() {
       try {
@@ -345,30 +320,35 @@
     }
 
     function escHtml(s) {
-      return String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (m) {
+        const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" };
+        return map[m] || m;
+      });
     }
 
     function pilihMpRmp(btn) {
       const val = btn.getAttribute("data-mp") || "";
       mpTerpilih = (mpTerpilih === val) ? "" : val;
-      document.querySelectorAll("#rmp-mp-chips .rmp-chip").forEach(b => {
+      document.querySelectorAll("#rmp-mp-chips .rmp-chip").forEach(function (b) {
         b.classList.toggle("active", b.getAttribute("data-mp") === mpTerpilih);
       });
     }
 
     function resetCatatanRmp() {
       mpTerpilih = "";
-      document.querySelectorAll("#rmp-mp-chips .rmp-chip").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll("#rmp-mp-chips .rmp-chip").forEach(function (b) {
+        b.classList.remove("active");
+      });
       const inp = document.getElementById("rmp-catatan");
       if (inp) inp.value = "";
     }
 
     async function advancedScanKuat(file) {
-      const imgObj = await new Promise((resolve) => {
+      const imgObj = await new Promise(function (resolve) {
         const img = new Image();
         img.src = URL.createObjectURL(file);
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
+        img.onload = function () { resolve(img); };
+        img.onerror = function () { resolve(null); };
       });
       if (!imgObj) return "";
 
@@ -442,14 +422,14 @@
     }
 
     function kompresFotoKilat(file) {
-      return new Promise((resolve) => {
+      return new Promise(function (resolve) {
         try {
           const reader = new FileReader();
-          reader.onerror = () => resolve(file);
-          reader.onload = (ev) => {
+          reader.onerror = function () { resolve(file); };
+          reader.onload = function (ev) {
             const img = new Image();
-            img.onerror = () => resolve(file);
-            img.onload = () => {
+            img.onerror = function () { resolve(file); };
+            img.onload = function () {
               const MAX = 1200;
               let w = img.width, h = img.height;
               if (w > h && w > MAX) { h = Math.round(h * (MAX / w)); w = MAX; }
@@ -458,7 +438,7 @@
               canvas.width = w;
               canvas.height = h;
               canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-              canvas.toBlob((blob) => resolve(blob || file), "image/jpeg", 0.72);
+              canvas.toBlob(function (blob) { resolve(blob || file); }, "image/jpeg", 0.72);
             };
             img.src = ev.target.result;
           };
@@ -473,20 +453,251 @@
       const elSbl = document.getElementById("badge-cnt-sebelum");
       const elStl = document.getElementById("badge-cnt-setelah");
       const elTot = document.getElementById("rmp-total-terkirim");
-      if (elSbl) elSbl.textContent = countSebelum + " foto";
-      if (elStl) elStl.textContent = countSetelah + " foto";
+      if (elSbl) elSbl.textContent = countSebelum + " terkirim";
+      if (elStl) elStl.textContent = countSetelah + " terkirim";
       if (elTot) elTot.textContent = String(countSebelum + countSetelah);
+    }
+
+    function updateSummaryAntreanUi() {
+      const total = antreanResi.length;
+      const scanning = antreanResi.filter(function (x) { return x.scanning; }).length;
+      const terisi = antreanResi.filter(function (x) { return String(x.noResi || "").trim() !== ""; }).length;
+      const kosong = total - terisi;
+
+      const topCnt = document.getElementById("rmp-queue-count-top");
+      const btnCnt = document.getElementById("rmp-queue-count-btn");
+      const sumEl = document.getElementById("rmp-queue-summary");
+      const footerEl = document.getElementById("rmp-queue-footer");
+      const clearBtn = document.getElementById("btn-hapus-semua-antrean");
+      const kirimBtn = document.getElementById("btn-kirim-semua-antrean");
+
+      if (topCnt) topCnt.textContent = String(total);
+      if (btnCnt) btnCnt.textContent = String(total);
+      if (footerEl) footerEl.classList.toggle("hidden", total === 0);
+      if (clearBtn) clearBtn.classList.toggle("hidden", total === 0 || sedangKirimSemua);
+
+      if (kirimBtn) {
+        kirimBtn.disabled = total === 0 || scanning > 0 || sedangKirimSemua;
+        kirimBtn.classList.toggle("opacity-50", kirimBtn.disabled);
+      }
+
+      if (sumEl) {
+        if (total === 0) {
+          sumEl.className = "text-[10px] font-bold text-slate-400 truncate";
+          sumEl.textContent = "Ambil foto / pilih galeri di atas dulu";
+        } else if (scanning > 0) {
+          sumEl.className = "text-[10px] font-bold text-indigo-600 truncate";
+          sumEl.textContent = "🔍 Memindai barcode (" + (total - scanning) + "/" + total + ")...";
+        } else if (kosong > 0) {
+          sumEl.className = "text-[10px] font-bold text-amber-600 truncate";
+          sumEl.textContent = "⚠️ " + terisi + "/" + total + " terisi • " + kosong + " resi kosong";
+        } else {
+          sumEl.className = "text-[10px] font-bold text-emerald-600 truncate";
+          sumEl.textContent = "✅ Semua " + total + " resi siap dikirim";
+        }
+      }
+    }
+
+    function renderTabelAntreanRmp() {
+      const box = document.getElementById("rmp-queue-table");
+      if (!box) return;
+
+      if (!antreanResi.length) {
+        box.innerHTML = '<div class="text-center py-6 text-[11px] font-bold text-slate-400">Belum ada foto di tabel antrean. Foto yang dipilih akan masuk ke sini untuk dicek nomor resinya sebelum dikirim.</div>';
+        updateSummaryAntreanUi();
+        return;
+      }
+
+      box.innerHTML = antreanResi.map(function (item, idx) {
+        const cfg = TARGET_GRUP[item.tipe];
+        const adaResi = String(item.noResi || "").trim() !== "";
+        const statusBadge = item.scanning
+          ? '<span class="text-[10px] font-bold text-indigo-500"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Memindai...</span>'
+          : (adaResi
+              ? '<span class="text-[10px] font-bold text-emerald-600">✅ Resi terbaca</span>'
+              : '<span class="text-[10px] font-bold text-amber-600">⚠️ Resi belum terbaca</span>');
+
+        return (
+          '<div class="rmp-row-box p-3 rounded-2xl bg-slate-50 border ' + (adaResi || item.scanning ? 'border-slate-200/80' : 'border-amber-300') + ' space-y-2.5">' +
+            '<div class="flex items-center gap-2.5">' +
+              '<img src="' + item.previewUrl + '" alt="Foto ' + (idx + 1) + '" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-white shadow-sm bg-slate-200">' +
+              '<div class="flex-1 min-w-0">' +
+                '<div class="flex items-center gap-1.5 flex-wrap">' +
+                  '<span class="text-[11px] font-black text-slate-800">#' + (idx + 1) + '</span>' +
+                  '<span class="text-[9.5px] font-black px-2 py-0.5 rounded-full border ' + cfg.badgeCls + '">' + escHtml(cfg.labelSingkat) + ' • ' + escHtml(cfg.namaGrup) + '</span>' +
+                '</div>' +
+                '<div id="rmp-q-st-' + item.id + '" class="mt-0.5">' + statusBadge + '</div>' +
+              '</div>' +
+              '<button type="button" onclick="hapusItemAntreanRmp(\'' + item.id + '\')" title="Hapus" class="w-8 h-8 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center text-xs active:scale-90 shrink-0">' +
+                '<i class="fa-solid fa-trash-can"></i>' +
+              '</button>' +
+            '</div>' +
+            '<div class="flex items-center gap-2">' +
+              '<input type="text" id="rmp-q-resi-' + item.id + '" value="' + escHtml(item.noResi || "") + '" oninput="ubahResiAntreanRmp(\'' + item.id + '\', this.value)" autocomplete="off" placeholder="SCAN ATAU KETIK NOMOR RESI..." class="rmp-input flex-1 min-w-0 h-10 px-3.5 rounded-full bg-white border border-slate-200 text-xs font-black text-slate-800 tracking-wider uppercase outline-none shadow-sm">' +
+              '<button type="button" onclick="bukaScannerLiveResi(\'' + item.id + '\')" title="Scan Barcode" class="w-10 h-10 shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-[0_4px_12px_rgba(79,70,229,0.35)] active:scale-90 transition-all cursor-pointer">' +
+                '<i class="fa-solid fa-barcode text-sm"></i>' +
+              '</button>' +
+            '</div>' +
+            '<input type="text" value="' + escHtml(item.catatan || "") + '" oninput="ubahCatatanAntreanRmp(\'' + item.id + '\', this.value)" autocomplete="off" placeholder="Nama customer / catatan (opsional)..." class="rmp-input w-full h-9 px-3.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 outline-none">' +
+          '</div>'
+        );
+      }).join("");
+
+      updateSummaryAntreanUi();
+    }
+
+    async function tambahKeTabelAntrean(inputEl, tipe) {
+      const files = Array.from(inputEl.files || []);
+      if (!files.length) return;
+      inputEl.value = "";
+
+      const inpCat = document.getElementById("rmp-catatan");
+      const catatanDefault = inpCat ? String(inpCat.value || "").trim() : "";
+      const baru = files.map(function (file, idx) {
+        return {
+          id: "q_" + Date.now() + "_" + idx + "_" + Math.floor(Math.random() * 1000),
+          tipe: tipe,
+          file: file,
+          noResi: "",
+          mp: mpTerpilih,
+          catatan: catatanDefault,
+          previewUrl: URL.createObjectURL(file),
+          scanning: true
+        };
+      });
+
+      antreanResi = antreanResi.concat(baru);
+      renderTabelAntreanRmp();
+
+      const sec = document.getElementById("section-antrean-rmp");
+      if (sec) {
+        try { sec.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
+      }
+
+      for (let i = 0; i < baru.length; i++) {
+        const item = baru[i];
+        if (!antreanResi.some(function (x) { return x.id === item.id; })) continue;
+        let hasil = "";
+        try {
+          hasil = (await advancedScanKuat(item.file) || "").trim().toUpperCase();
+        } catch (e) { hasil = ""; }
+        item.noResi = hasil;
+        item.scanning = false;
+        renderTabelAntreanRmp();
+      }
+    }
+
+    function ubahResiAntreanRmp(id, val) {
+      const item = antreanResi.find(function (x) { return x.id === id; });
+      if (!item) return;
+      item.noResi = String(val || "").trim().toUpperCase();
+      const stEl = document.getElementById("rmp-q-st-" + id);
+      if (stEl) {
+        stEl.innerHTML = item.noResi
+          ? '<span class="text-[10px] font-bold text-emerald-600">✅ Resi terisi</span>'
+          : '<span class="text-[10px] font-bold text-amber-600">⚠️ Resi belum terbaca</span>';
+      }
+      updateSummaryAntreanUi();
+    }
+
+    function ubahCatatanAntreanRmp(id, val) {
+      const item = antreanResi.find(function (x) { return x.id === id; });
+      if (item) item.catatan = String(val || "").trim();
+    }
+
+    function hapusItemAntreanRmp(id) {
+      if (sedangKirimSemua) return;
+      const item = antreanResi.find(function (x) { return x.id === id; });
+      if (item && item.previewUrl) {
+        try { URL.revokeObjectURL(item.previewUrl); } catch (e) {}
+      }
+      antreanResi = antreanResi.filter(function (x) { return x.id !== id; });
+      renderTabelAntreanRmp();
+    }
+
+    function hapusSemuaAntreanRmp() {
+      if (sedangKirimSemua || !antreanResi.length) return;
+      if (!confirm("Hapus semua " + antreanResi.length + " foto dari daftar antrean?")) return;
+      antreanResi.forEach(function (x) {
+        if (x.previewUrl) { try { URL.revokeObjectURL(x.previewUrl); } catch (e) {} }
+      });
+      antreanResi = [];
+      renderTabelAntreanRmp();
+    }
+
+    async function kirimSemuaAntreanRmp() {
+      if (!antreanResi.length || sedangKirimSemua) return;
+      if (antreanResi.some(function (x) { return x.scanning; })) {
+        showToast("⏳ Tunggu pemindaian barcode selesai...", "loading");
+        return;
+      }
+
+      const kosong = antreanResi.filter(function (x) { return !String(x.noResi || "").trim(); }).length;
+      if (kosong > 0) {
+        const lanjut = confirm("Masih ada " + kosong + " foto yang nomor resinya kosong. Tetap kirim ke Telegram?");
+        if (!lanjut) return;
+      }
+
+      sedangKirimSemua = true;
+      updateSummaryAntreanUi();
+
+      const daftar = antreanResi.slice();
+      antreanResi = [];
+      renderTabelAntreanRmp();
+
+      const pengirim = ambilNamaPengirim();
+      const now = new Date();
+      const waktu = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      const waktuFull = now.toLocaleString("id-ID");
+
+      const batch = daftar.map(function (src, idx) {
+        return {
+          id: "rmp_" + Date.now() + "_" + idx,
+          tipe: src.tipe,
+          file: src.file,
+          noResi: String(src.noResi || "").trim().toUpperCase(),
+          mp: src.mp || mpTerpilih,
+          catatan: String(src.catatan || "").trim(),
+          pengirim: pengirim,
+          waktu: waktu,
+          waktuFull: waktuFull,
+          previewUrl: src.previewUrl,
+          status: "loading"
+        };
+      });
+
+      riwayatKirim = batch.concat(riwayatKirim).slice(0, 30);
+      renderRiwayatRmp();
+
+      let sukses = 0;
+      for (let i = 0; i < batch.length; i++) {
+        const cfg = TARGET_GRUP[batch[i].tipe];
+        showToast("⏳ Mengirim " + (i + 1) + "/" + batch.length + " ke Grup " + cfg.namaGrup + "...", "loading");
+        const ok = await eksekusiKirimSatu(batch[i]);
+        if (ok) sukses++;
+      }
+
+      sedangKirimSemua = false;
+      updateSummaryAntreanUi();
+
+      if (sukses === batch.length) {
+        showToast("✅ Semua " + sukses + " foto resi berhasil terkirim ke Telegram!", "success");
+      } else if (sukses > 0) {
+        showToast("⚠️ " + sukses + " dari " + batch.length + " foto terkirim. Tekan Coba Lagi pada yang gagal.", "error");
+      } else {
+        showToast("❌ Gagal kirim ke Telegram. Cek koneksi internet!", "error");
+      }
     }
 
     function renderRiwayatRmp() {
       const box = document.getElementById("rmp-riwayat-list");
       if (!box) return;
       if (!riwayatKirim.length) {
-        box.innerHTML = '<div class="text-center py-5 text-[11px] font-bold text-slate-400">Belum ada foto dikirim. Pilih tombol di atas untuk scan & kirim ke Telegram.</div>';
+        box.innerHTML = '<div class="text-center py-4 text-[11px] font-bold text-slate-400">Belum ada foto yang dikirim ke Telegram.</div>';
         return;
       }
 
-      box.innerHTML = riwayatKirim.map(item => {
+      box.innerHTML = riwayatKirim.map(function (item) {
         const cfg = TARGET_GRUP[item.tipe];
         let statusHtml = '<span class="text-[10px] font-black text-indigo-500"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Mengirim...</span>';
         if (item.status === "ok") {
@@ -499,7 +710,7 @@
             '<img src="' + item.previewUrl + '" alt="Resi" class="w-11 h-11 rounded-xl object-cover shrink-0 border border-white/80">' +
             '<div class="flex-1 min-w-0">' +
               '<div class="flex items-center gap-1.5 flex-wrap">' +
-                '<span class="text-[10.5px] font-black text-slate-800 truncate">' + (item.noResi ? escHtml(item.noResi) : (item.tipe === "SEBELUM_PACKING" ? "Sebelum Packing" : "Setelah Packing")) + '</span>' +
+                '<span class="text-[10.5px] font-black text-slate-800 truncate">' + (item.noResi ? escHtml(item.noResi) : escHtml(cfg.labelSingkat)) + '</span>' +
                 (item.mp ? '<span class="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-600">' + escHtml(item.mp) + '</span>' : '') +
               '</div>' +
               '<p class="text-[10px] font-semibold text-slate-400 truncate mt-0.5">' + escHtml(cfg.namaGrup) + ' • ' + escHtml(item.waktu) + (item.catatan ? ' • ' + escHtml(item.catatan) : '') + '</p>' +
@@ -511,159 +722,9 @@
     }
 
     function bersihkanRiwayatRmp() {
-      riwayatKirim.forEach(x => { try { URL.revokeObjectURL(x.previewUrl); } catch (e) {} });
+      riwayatKirim.forEach(function (x) { try { URL.revokeObjectURL(x.previewUrl); } catch (e) {} });
       riwayatKirim = [];
       renderRiwayatRmp();
-    }
-
-    function tutupModalKonfirmasiRmp() {
-      const m = document.getElementById("modalKonfirmasiResiMp");
-      if (m) {
-        m.classList.add("hidden");
-        m.classList.remove("flex");
-      }
-      if (pendingKonfirmasi && pendingKonfirmasi.previewUrl) {
-        try { URL.revokeObjectURL(pendingKonfirmasi.previewUrl); } catch (e) {}
-      }
-      pendingKonfirmasi = null;
-    }
-
-    async function konfirmasiKirimResiRmp() {
-      if (!pendingKonfirmasi) return;
-      const p = pendingKonfirmasi;
-      const noResi = (document.getElementById("rmp-modal-no-resi")?.value || "").trim().toUpperCase();
-      const catatan = (document.getElementById("rmp-modal-catatan")?.value || "").trim();
-
-      pendingKonfirmasi = null;
-      const m = document.getElementById("modalKonfirmasiResiMp");
-      if (m) {
-        m.classList.add("hidden");
-        m.classList.remove("flex");
-      }
-
-      const now = new Date();
-      const item = {
-        id: "rmp_" + Date.now(),
-        tipe: p.tipe,
-        file: p.file,
-        noResi: noResi,
-        mp: mpTerpilih,
-        catatan: catatan,
-        pengirim: ambilNamaPengirim(),
-        waktu: now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
-        waktuFull: now.toLocaleString("id-ID"),
-        previewUrl: p.previewUrl,
-        status: "loading"
-      };
-
-      riwayatKirim = [item].concat(riwayatKirim).slice(0, 30);
-      renderRiwayatRmp();
-
-      const cfg = TARGET_GRUP[item.tipe];
-      showToast("⏳ Mengirim ke Grup " + cfg.namaGrup + "...", "loading");
-      const ok = await eksekusiKirimSatu(item);
-      showToast(ok ? "✅ Foto & Resi mendarat di Grup " + cfg.namaGrup + "!" : "❌ Gagal kirim ke Grup " + cfg.namaGrup + ". Cek koneksi!", ok ? "success" : "error");
-    }
-
-    async function prosesPilihFotoResi(inputEl, tipe) {
-      const files = Array.from(inputEl.files || []);
-      if (!files.length) return;
-      inputEl.value = "";
-
-      // Jika 1 foto (Kamera atau 1 foto Galeri): scan barcode -> tampilkan Modal Konfirmasi Resi
-      if (files.length === 1) {
-        const file = files[0];
-        showToast("🔍 Memindai nomor resi...", "loading");
-        let hasilScan = "";
-        try {
-          hasilScan = (await advancedScanKuat(file) || "").trim().toUpperCase();
-        } catch (e) {
-          hasilScan = "";
-        }
-
-        const previewUrl = URL.createObjectURL(file);
-        pendingKonfirmasi = { file, tipe, previewUrl };
-
-        const cfg = TARGET_GRUP[tipe];
-        const m = document.getElementById("modalKonfirmasiResiMp");
-        const imgEl = document.getElementById("rmp-scan-preview");
-        const stEl = document.getElementById("rmp-scan-status");
-        const tjEl = document.getElementById("rmp-scan-tujuan");
-        const inpResi = document.getElementById("rmp-modal-no-resi");
-        const inpCat = document.getElementById("rmp-modal-catatan");
-
-        if (imgEl) imgEl.src = previewUrl;
-        if (tjEl) tjEl.textContent = "Tujuan: Grup " + cfg.namaGrup;
-        if (inpResi) inpResi.value = hasilScan;
-        if (inpCat) inpCat.value = (document.getElementById("rmp-catatan")?.value || "").trim();
-        if (stEl) {
-          if (hasilScan) {
-            stEl.textContent = "✅ Barcode terbaca otomatis";
-            stEl.className = "text-[10px] font-bold text-emerald-600 block truncate";
-          } else {
-            stEl.textContent = "⚠️ Barcode tidak terbaca — ketik manual / lanjut kirim";
-            stEl.className = "text-[10px] font-bold text-amber-500 block truncate";
-          }
-        }
-
-        const tc = document.getElementById("toastContainer");
-        if (tc) tc.innerHTML = "";
-
-        if (m) {
-          m.classList.remove("hidden");
-          m.classList.add("flex");
-          setTimeout(() => {
-            if (!hasilScan && inpResi) inpResi.focus();
-          }, 100);
-        }
-        return;
-      }
-
-      // Jika pilih banyak foto dari Galeri: otomatis scan barcode tiap foto lalu kirim berurutan
-      const cfg = TARGET_GRUP[tipe];
-      const catatan = (document.getElementById("rmp-catatan")?.value || "").trim();
-      const pengirim = ambilNamaPengirim();
-      const now = new Date();
-      const waktu = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-      const waktuFull = now.toLocaleString("id-ID");
-
-      const batch = files.map((file, idx) => ({
-        id: "rmp_" + Date.now() + "_" + idx,
-        tipe,
-        file,
-        noResi: "",
-        mp: mpTerpilih,
-        catatan,
-        pengirim,
-        waktu,
-        waktuFull,
-        previewUrl: URL.createObjectURL(file),
-        status: "loading"
-      }));
-
-      riwayatKirim = batch.concat(riwayatKirim).slice(0, 30);
-      renderRiwayatRmp();
-
-      let sukses = 0;
-      for (let i = 0; i < batch.length; i++) {
-        showToast("🔍 Scan & kirim " + (i + 1) + "/" + batch.length + " ke Grup " + cfg.namaGrup + "...", "loading");
-        try {
-          batch[i].noResi = (await advancedScanKuat(batch[i].file) || "").trim().toUpperCase();
-        } catch (e) {
-          batch[i].noResi = "";
-        }
-        renderRiwayatRmp();
-        const ok = await eksekusiKirimSatu(batch[i]);
-        if (ok) sukses++;
-      }
-
-      if (sukses === batch.length) {
-        showToast("✅ " + sukses + " foto resi mendarat di Grup " + cfg.namaGrup + "!", "success");
-      } else if (sukses > 0) {
-        showToast("⚠️ " + sukses + " dari " + batch.length + " foto terkirim. Tekan Coba Lagi pada yang gagal.", "error");
-      } else {
-        showToast("❌ Gagal kirim ke Grup " + cfg.namaGrup + ". Cek koneksi!", "error");
-      }
     }
 
     async function eksekusiKirimSatu(item) {
@@ -711,29 +772,35 @@
     }
 
     async function cobaUlangKirimRmp(id) {
-      const item = riwayatKirim.find(x => x.id === id);
+      const item = riwayatKirim.find(function (x) { return x.id === id; });
       if (!item) return;
       showToast("⏳ Mengirim ulang ke Telegram...", "loading");
       const ok = await eksekusiKirimSatu(item);
       showToast(ok ? "✅ Berhasil terkirim ke Telegram!" : "❌ Masih gagal, cek koneksi internet.", ok ? "success" : "error");
     }
 
-    
     /* LIVE_SCANNER_JS_START */
     let rmpLiveStream = null;
     let rmpLiveTimer = null;
     let rmpLiveActive = false;
+    let rmpScanTargetQueueId = null;
 
     function terapkanHasilScanResi(kode) {
       const bersih = String(kode || "").trim().toUpperCase();
       if (!bersih) return;
-      const inpResi = document.getElementById("rmp-modal-no-resi");
-      const stEl = document.getElementById("rmp-scan-status");
-      if (inpResi) inpResi.value = bersih;
-      if (stEl) {
-        stEl.textContent = "✅ Barcode terbaca dari scanner";
-        stEl.className = "text-[10px] font-bold text-emerald-600 block truncate";
+
+      if (rmpScanTargetQueueId) {
+        const targetId = rmpScanTargetQueueId;
+        rmpScanTargetQueueId = null;
+        const item = antreanResi.find(function (x) { return x.id === targetId; });
+        if (item) {
+          item.noResi = bersih;
+          const inp = document.getElementById("rmp-q-resi-" + targetId);
+          if (inp) inp.value = bersih;
+          ubahResiAntreanRmp(targetId, bersih);
+        }
       }
+
       if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
       tutupScannerLiveResi();
       showToast("✅ Resi terbaca: " + bersih, "success");
@@ -743,7 +810,7 @@
       rmpLiveActive = false;
       if (rmpLiveTimer) { clearTimeout(rmpLiveTimer); rmpLiveTimer = null; }
       if (rmpLiveStream) {
-        try { rmpLiveStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        try { rmpLiveStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
         rmpLiveStream = null;
       }
       const vid = document.getElementById("rmp-live-video");
@@ -755,9 +822,9 @@
       }
     }
 
-    async function bukaScannerLiveResi() {
+    async function bukaScannerLiveResi(queueId) {
+      rmpScanTargetQueueId = queueId || null;
       const m = document.getElementById("modalLiveScannerRmp");
-      const vid = document.getElementById("rmp-live-video");
       const hint = document.getElementById("rmp-live-scan-hint");
       if (!m || !vid) return;
 
@@ -840,7 +907,7 @@
     }
     /* LIVE_SCANNER_JS_END */
 
-    function showToast(message, type = "success") {
+    function showToast(message, type) {
       const container = document.getElementById("toastContainer");
       if (!container) return;
       let bgClass = "bg-slate-800 text-white";
@@ -854,10 +921,10 @@
       container.innerHTML = "";
       container.appendChild(toast);
 
-      setTimeout(() => { toast.classList.remove("translate-y-4", "opacity-0"); }, 10);
-      setTimeout(() => {
+      setTimeout(function () { toast.classList.remove("translate-y-4", "opacity-0"); }, 10);
+      setTimeout(function () {
         toast.classList.add("translate-y-4", "opacity-0");
-        setTimeout(() => toast.remove(), 300);
+        setTimeout(function () { toast.remove(); }, 300);
       }, type === "loading" ? 12000 : 3800);
     }
   </script>
