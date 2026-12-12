@@ -5,6 +5,7 @@
   const PAGE_URL = {
     dashboard: 'dashboard.html',
     logistik: 'logistik.html',
+    resimarketplace: 'resi-marketplace.html',
     pembukuan: 'pembukuan.html',
     stoksacha: 'stok-sacha.html',
     datadouble: 'datadouble.html'
@@ -12,6 +13,7 @@
   const URL_TO_KEY = {
     'dashboard.html': 'dashboard',
     'logistik.html': 'logistik',
+    'resi-marketplace.html': 'resimarketplace',
     'pembukuan.html': 'pembukuan',
     'stok-sacha.html': 'stoksacha',
     'datadouble.html': 'datadouble'
