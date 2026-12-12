@@ -343,7 +343,7 @@
     };
   }
 
-  function terapkanKartuRingkasSlip() {
+  function terapkanKartuRingkasSlip() { /* DISABLED_SLIP_LACI */ return;
     const tbody = document.getElementById('slip-table-body') || document.querySelector('#page-slip tbody');
     if (!tbody) return;
     const rows = tbody.querySelectorAll('tr[id^="slip-row-"]');
