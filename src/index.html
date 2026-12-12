@@ -13481,10 +13481,6 @@ window.pilihFilterTanggalLog = function(mode) {
         document.body.classList.toggle('aks-hide-order', !window.cekIzinMenu('order'));
            document.body.classList.toggle('aks-hide-logistik', !window.cekIzinMenu('logistik'));
 
-<!-- MENU_RESI_MP_START -->
-           document.body.classList.toggle('aks-hide-Resi Marketplace', !window.cekIzinMenu('logistik'));
-
-<!-- MENU_RESI_MP_END -->
         // 1. Tampilkan / sembunyikan menu sidebar (Pengaturan selalu tampil, Kelola Akses khusus Owner)
         DAFTAR_MENU_AKSES.forEach(m => {
             const btn = document.getElementById(m.navId);
