@@ -839,3 +839,67 @@ html.theme-dark .hmr-skel-card::after {
     ) !important;
   }
 }
+
+/* 16. HAPUS TANDA # & PASANG SIMBOL + WARNA BAWAAN PADA DAFTAR SUMBER */
+.hmr-sumber-sym {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+.hmr-sym-wa {
+  background: rgba(37, 211, 102, 0.18);
+  color: #22c55e;
+}
+.hmr-sym-tt {
+  background: rgba(255, 255, 255, 0.10);
+  color: #f8fafc;
+  box-shadow: inset 1.5px 0 0 #22d3ee, inset -1.5px 0 0 #f43f5e;
+}
+.hmr-sym-ig {
+  background: rgba(217, 70, 239, 0.16);
+  color: #e879f9;
+}
+.hmr-sym-rs {
+  background: rgba(59, 130, 246, 0.16);
+  color: #60a5fa;
+}
+.hmr-sym-fb {
+  background: rgba(24, 119, 242, 0.16);
+  color: #3b82f6;
+}
+.hmr-sym-sp {
+  background: rgba(238, 77, 45, 0.16);
+  color: #fb7185;
+}
+.hmr-sym-tp {
+  background: rgba(3, 172, 14, 0.16);
+  color: #4ade80;
+}
+.hmr-sym-def {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+html:not(.theme-dark) .hmr-sym-wa {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+html:not(.theme-dark) .hmr-sym-tt {
+  background: rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+}
+html:not(.theme-dark) .hmr-sym-ig {
+  background: rgba(219, 39, 119, 0.14);
+  color: #be185d;
+}
+html:not(.theme-dark) .hmr-sym-rs {
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+}

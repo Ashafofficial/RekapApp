@@ -1260,85 +1260,109 @@
   /* MOBILE_STAT_TOP_LEFT_END */
 
 
-  /* SUMBER_NATIVE_SYMBOL_COLOR_START */
+  /* SUMBER_FIX_HASH_AND_SYMBOL_START */
   (function () {
-    function gayaSumber(label) {
-      const s = String(label || "").trim().toLowerCase();
-      if (/wa|whatsapp/.test(s)) return { cls: "hmr-sumber-wa", sym: "✆" };
-      if (/tiktok|tt/.test(s)) return { cls: "hmr-sumber-tt", sym: "♪" };
-      if (/ig|instagram/.test(s)) return { cls: "hmr-sumber-ig", sym: "◎" };
-      if (/reseller|agen|dropship/.test(s)) return { cls: "hmr-sumber-rs", sym: "◈" };
-      if (/fb|facebook/.test(s)) return { cls: "hmr-sumber-fb", sym: "f" };
-      if (/shopee/.test(s)) return { cls: "hmr-sumber-sp", sym: "🛍" };
-      if (/tokopedia|tokped/.test(s)) return { cls: "hmr-sumber-tp", sym: "❖" };
-      return { cls: "hmr-sumber-def", sym: "●" };
+    const NAMA_SUMBER = /^(whatsapp|tiktok|instagram|reseller|facebook|shopee|tokopedia)$/i;
+
+    function infoSumber(nama) {
+      const n = String(nama || "").trim().toLowerCase();
+      if (/wa|whatsapp/.test(n)) return { cls: "hmr-sym-wa", icon: "💬" };
+      if (/tiktok|tt/.test(n)) return { cls: "hmr-sym-tt", icon: "🎵" };
+      if (/ig|instagram/.test(n)) return { cls: "hmr-sym-ig", icon: "📷" };
+      if (/reseller|agen|dropship/.test(n)) return { cls: "hmr-sym-rs", icon: "🛍️" };
+      if (/fb|facebook/.test(n)) return { cls: "hmr-sym-fb", icon: "🌐" };
+      if (/shopee/.test(n)) return { cls: "hmr-sym-sp", icon: "🛒" };
+      if (/tokopedia|tokped/.test(n)) return { cls: "hmr-sym-tp", icon: "🏪" };
+      return { cls: "hmr-sym-def", icon: "📌" };
     }
 
-    function rapikanOpsiSumber() {
-      const selectEl = document.getElementById("sumber");
-      const selSumber = document.getElementById("sumber-order") || document.getElementById("filter-sumber");
-      const roots = [selectEl, selSumber].filter(Boolean);
+    function bersihkanHashDiNode(el) {
+      Array.from(el.childNodes || []).forEach(function (node) {
+        if (node.nodeType === 3) {
+          const cleaned = node.textContent.replace(/^\s*#\s*/, "");
+          if (cleaned !== node.textContent) node.textContent = cleaned;
+        } else if (node.nodeType === 1 && !node.classList.contains("hmr-sumber-sym")) {
+          const txt = String(node.textContent || "").trim();
+          if (txt === "#") {
+            node.remove();
+          } else if (node.children.length === 0 && /^#\s*$/.test(txt)) {
+            node.remove();
+          }
+        }
+      });
+    }
 
+    function rapikanDaftarSumber() {
       document.querySelectorAll("div, ul, li, button, a, span").forEach(function (el) {
         if (el.closest("#hmr-mobile-bottom-bar, #main-sidebar, #modal-quick-search-global")) return;
-        const text = String(el.textContent || "").trim();
-        if (!/^(WhatsApp|TikTok|Instagram|Reseller|Facebook|Shopee|Tokopedia)$/i.test(text)) return;
 
-        const parent = el.parentElement;
-        if (!parent || parent.children.length > 4) return;
+        const teksLangsung = Array.from(el.childNodes || [])
+          .filter(function (n) { return n.nodeType === 3; })
+          .map(function (n) { return n.textContent; })
+          .join(" ")
+          .replace(/#/g, "")
+          .trim();
 
-        const info = gayaSumber(text);
-        let badge = parent.querySelector(".hmr-sumber-badge");
+        const teksPenuh = String(el.textContent || "").replace(/#/g, "").trim();
+        const cocok = NAMA_SUMBER.test(teksLangsung) ? teksLangsung : (NAMA_SUMBER.test(teksPenuh) && el.children.length <= 2 ? teksPenuh : "");
+        if (!cocok) return;
+
+        const container = el.parentElement;
+        if (!container) return;
+
+        bersihkanHashDiNode(container);
+        bersihkanHashDiNode(el);
+
+        // Sembunyikan emoji/ikon duplikat lama di sebelah nama jika sudah ada badge simbol kita
+        const info = infoSumber(cocok);
+        let badge = container.querySelector(".hmr-sumber-sym");
         if (!badge) {
           badge = document.createElement("span");
-          badge.className = "hmr-sumber-badge " + info.cls;
-          badge.textContent = info.sym;
-          parent.insertBefore(badge, parent.firstChild);
+          badge.className = "hmr-sumber-sym " + info.cls;
+          badge.textContent = info.icon;
+          container.insertBefore(badge, container.firstChild);
         } else {
-          badge.className = "hmr-sumber-badge " + info.cls;
-          badge.textContent = info.sym;
+          badge.className = "hmr-sumber-sym " + info.cls;
+          if (badge.textContent !== info.icon) badge.textContent = info.icon;
         }
 
-        // Sembunyikan simbol '#' atau ikon duplikat di sebelah teks bila ada
-        Array.from(parent.childNodes).forEach(function (n) {
-          if (n.nodeType === 3 && n.textContent.trim() === "#") {
-            n.textContent = "";
-          } else if (n.nodeType === 1 && n !== badge && n !== el && !n.contains(el)) {
-            const t = String(n.textContent || "").trim();
-            if (t === "#" || n.tagName === "I" || n.tagName === "IMG" || n.tagName === "SVG") {
-              n.style.display = "none";
-            }
+        // Bersihkan teks node yang memuat nama sumber agar tidak membawa '#'
+        Array.from(el.childNodes || []).forEach(function (node) {
+          if (node.nodeType === 3 && node.textContent.indexOf("#") !== -1) {
+            node.textContent = node.textContent.replace(/#/g, "").trimStart();
           }
         });
       });
 
-      roots.forEach(function (sel) {
-        Array.from(sel.options || []).forEach(function (opt) {
-          const v = String(opt.value || opt.textContent || "").trim();
-          if (!v || v.toLowerCase() === "sumber" || v.toLowerCase() === "semua sumber") return;
-          const info = gayaSumber(v);
-          const bersih = v.replace(/^[#✆♪◎◈f🛍❖●\s]+/g, "");
-          if (bersih && !opt.textContent.startsWith(info.sym)) {
-            opt.textContent = info.sym + " " + bersih;
+      const selectEl = document.getElementById("sumber");
+      if (selectEl) {
+        Array.from(selectEl.options || []).forEach(function (opt) {
+          const raw = String(opt.textContent || opt.value || "").trim();
+          if (!raw || /^sumber$/i.test(raw)) return;
+          const bersih = raw.replace(/^#+\s*/g, "").replace(/^(💬|🎵|📷|🛍️|🌐|🛒|🏪|📌)\s*/g, "").trim();
+          const info = infoSumber(bersih);
+          const targetLabel = info.icon + " " + bersih;
+          if (bersih && opt.textContent !== targetLabel) {
+            opt.textContent = targetLabel;
           }
         });
-      });
+      }
     }
 
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", rapikanOpsiSumber);
+      document.addEventListener("DOMContentLoaded", rapikanDaftarSumber);
     } else {
-      rapikanOpsiSumber();
+      rapikanDaftarSumber();
     }
 
     if (document.body) {
       try {
         new MutationObserver(function () {
-          rapikanOpsiSumber();
+          rapikanDaftarSumber();
         }).observe(document.body, { childList: true, subtree: true });
       } catch (e) {}
     }
   })();
-  /* SUMBER_NATIVE_SYMBOL_COLOR_END */
+  /* SUMBER_FIX_HASH_AND_SYMBOL_END */
 
 })();
