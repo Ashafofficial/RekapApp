@@ -244,7 +244,12 @@
       <div class="space-y-3">
         <div>
           <label class="text-[10px] font-black text-indigo-600 uppercase tracking-wider ml-2 mb-1 block">Nomor Resi (Otomatis / Manual)</label>
-          <input type="text" id="rmp-modal-no-resi" autocomplete="off" placeholder="Ketik atau cek nomor resi..." class="rmp-input w-full h-11 px-4 rounded-full bg-white border border-indigo-200 text-xs font-black text-slate-800 tracking-wider uppercase outline-none shadow-sm">
+          <div class="relative flex items-center">
+            <input type="text" id="rmp-modal-no-resi" autocomplete="off" placeholder="Ketik atau scan nomor resi..." class="rmp-input w-full h-11 pl-4 pr-12 rounded-full bg-white border border-indigo-200 text-xs font-black text-slate-800 tracking-wider uppercase outline-none shadow-sm">
+            <button type="button" onclick="bukaScannerLiveResi()" title="Scan Barcode Resi" class="absolute right-1.5 w-8 h-8 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-sm active:scale-90 transition-all cursor-pointer">
+              <i class="fa-solid fa-barcode text-xs"></i>
+            </button>
+          </div>
         </div>
         <div>
           <label class="text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 mb-1 block">Nama Customer / Catatan (Opsional)</label>
@@ -260,6 +265,45 @@
       </div>
     </div>
   </div>
+
+  
+  <!-- LIVE_SCANNER_RMP_START -->
+  <div id="modalLiveScannerRmp" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[150] hidden flex-col items-center justify-center px-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-white/15 rounded-[2rem] overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-white/10">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-xs">
+            <i class="fa-solid fa-barcode"></i>
+          </div>
+          <div>
+            <h4 class="text-xs font-black text-white leading-tight">Scan Barcode Resi</h4>
+            <p id="rmp-live-scan-hint" class="text-[10px] font-semibold text-slate-400">Arahkan kamera ke barcode resi</p>
+          </div>
+        </div>
+        <button type="button" onclick="tutupScannerLiveResi()" class="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center text-xs active:scale-95">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="relative w-full aspect-[4/3] bg-black overflow-hidden">
+        <video id="rmp-live-video" playsinline muted autoplay class="w-full h-full object-cover"></video>
+        <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div class="w-[82%] h-24 rounded-2xl border-2 border-emerald-400/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] relative">
+            <div class="absolute inset-x-3 top-1/2 -translate-y-1/2 h-0.5 bg-rose-500/80 animate-pulse"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3.5 flex gap-2 bg-slate-900">
+        <label class="flex-1 h-10 rounded-full bg-white/10 hover:bg-white/15 text-white text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all">
+          <i class="fa-solid fa-camera"></i> Foto Close-Up
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="scanCloseUpBarcodeRmp(this)">
+        </label>
+        <button type="button" onclick="tutupScannerLiveResi()" class="px-5 h-10 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-black active:scale-95">Tutup</button>
+      </div>
+    </div>
+  </div>
+  <!-- LIVE_SCANNER_RMP_END -->
 
   <div id="toastContainer" class="fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-[180] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
 
@@ -673,6 +717,128 @@
       const ok = await eksekusiKirimSatu(item);
       showToast(ok ? "✅ Berhasil terkirim ke Telegram!" : "❌ Masih gagal, cek koneksi internet.", ok ? "success" : "error");
     }
+
+    
+    /* LIVE_SCANNER_JS_START */
+    let rmpLiveStream = null;
+    let rmpLiveTimer = null;
+    let rmpLiveActive = false;
+
+    function terapkanHasilScanResi(kode) {
+      const bersih = String(kode || "").trim().toUpperCase();
+      if (!bersih) return;
+      const inpResi = document.getElementById("rmp-modal-no-resi");
+      const stEl = document.getElementById("rmp-scan-status");
+      if (inpResi) inpResi.value = bersih;
+      if (stEl) {
+        stEl.textContent = "✅ Barcode terbaca dari scanner";
+        stEl.className = "text-[10px] font-bold text-emerald-600 block truncate";
+      }
+      if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+      tutupScannerLiveResi();
+      showToast("✅ Resi terbaca: " + bersih, "success");
+    }
+
+    function tutupScannerLiveResi() {
+      rmpLiveActive = false;
+      if (rmpLiveTimer) { clearTimeout(rmpLiveTimer); rmpLiveTimer = null; }
+      if (rmpLiveStream) {
+        try { rmpLiveStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        rmpLiveStream = null;
+      }
+      const vid = document.getElementById("rmp-live-video");
+      if (vid) vid.srcObject = null;
+      const m = document.getElementById("modalLiveScannerRmp");
+      if (m) {
+        m.classList.add("hidden");
+        m.classList.remove("flex");
+      }
+    }
+
+    async function bukaScannerLiveResi() {
+      const m = document.getElementById("modalLiveScannerRmp");
+      const vid = document.getElementById("rmp-live-video");
+      const hint = document.getElementById("rmp-live-scan-hint");
+      if (!m || !vid) return;
+
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+      if (hint) hint.textContent = "Membuka kamera...";
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (hint) hint.textContent = "Kamera live tidak didukung — pakai Foto Close-Up";
+        return;
+      }
+
+      try {
+        rmpLiveStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        vid.srcObject = rmpLiveStream;
+        await vid.play();
+        rmpLiveActive = true;
+        if (hint) hint.textContent = "Arahkan kotak hijau ke barcode resi";
+
+        const detector = ("BarcodeDetector" in window)
+          ? new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "qr_code", "itf"] })
+          : null;
+        const zxingReader = (typeof ZXing !== "undefined") ? new ZXing.BrowserMultiFormatReader() : null;
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+        async function loopScan() {
+          if (!rmpLiveActive) return;
+          try {
+            if (vid.readyState >= 2 && vid.videoWidth > 0) {
+              let found = "";
+              if (detector) {
+                try {
+                  const res = await detector.detect(vid);
+                  if (res && res.length > 0 && res[0].rawValue) found = res[0].rawValue;
+                } catch (e) {}
+              }
+              if (!found && zxingReader) {
+                try {
+                  canvas.width = vid.videoWidth;
+                  canvas.height = vid.videoHeight;
+                  ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+                  const dec = await zxingReader.decodeFromCanvas(canvas);
+                  if (dec && dec.text) found = dec.text;
+                } catch (e) {}
+              }
+              if (found) {
+                terapkanHasilScanResi(found);
+                return;
+              }
+            }
+          } catch (e) {}
+          if (rmpLiveActive) {
+            rmpLiveTimer = setTimeout(loopScan, 220);
+          }
+        }
+        loopScan();
+      } catch (err) {
+        if (hint) hint.textContent = "Izin kamera ditolak — pakai tombol Foto Close-Up";
+      }
+    }
+
+    async function scanCloseUpBarcodeRmp(inputEl) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      inputEl.value = "";
+      showToast("🔍 Memindai foto barcode...", "loading");
+      let hasil = "";
+      try {
+        hasil = (await advancedScanKuat(file) || "").trim().toUpperCase();
+      } catch (e) { hasil = ""; }
+      if (hasil) {
+        terapkanHasilScanResi(hasil);
+      } else {
+        showToast("⚠️ Barcode masih belum terbaca, coba lebih dekat & fokus.", "error");
+      }
+    }
+    /* LIVE_SCANNER_JS_END */
 
     function showToast(message, type = "success") {
       const container = document.getElementById("toastContainer");
