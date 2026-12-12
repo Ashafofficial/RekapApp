@@ -1625,4 +1625,282 @@
   })();
   /* UNIVERSAL_CONTRAST_GUARD_END */
 
+
+  /* MOBILE_DATE_RESET_START */
+  (function () {
+    const EXCLUDE_DATE_SEL = '#page-order, #hmr-mobile-bottom-bar, #main-sidebar, #modal-quick-search-global, #wadah-notif-produksi, table, tbody, [id*="bayar"], [id*="Bayar"], [id*="edit-order"], [id*="EditOrder"], [id*="dp-"], [id*="DP"]';
+    const NON_FILTER_ID_RX = /(dp|bayar|tempo|lahir|order-tgl|tgl-order|input-tgl|edit-tgl|tanggal-order|tanggal-dp|tgl-bayar)/i;
+    const DATE_VAL_RX = /(\d{4}-\d{2}-\d{2}|\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\b\d{1,2}\s+(jan|feb|mar|apr|mei|may|jun|jul|agu|ags|aug|sep|okt|oct|nov|des|dec)\b)/i;
+    const FILTER_HINT_RX = /(tgl|tanggal|date|rentang|periode|kalender|jadwal)/i;
+    const RESET_BTN_RX = /(reset|clear|hapus).*(tgl|tanggal|date|rentang)|(tgl|tanggal|date|rentang).*(reset|clear|hapus)/i;
+
+    let rafDate = null;
+
+    function isNonFilterDate(el) {
+      if (!el) return true;
+      if (el.closest(EXCLUDE_DATE_SEL)) return true;
+      const meta = (String(el.id || "") + " " + String(el.name || "")).toLowerCase();
+      if (NON_FILTER_ID_RX.test(meta)) return true;
+      return false;
+    }
+
+    function hasDateValue(val) {
+      const s = String(val || "").trim();
+      if (!s || s.length > 60) return false;
+      if (/^(pilih|semua|tanggal|rentang|filter)/i.test(s)) return false;
+      return DATE_VAL_RX.test(s);
+    }
+
+    function cariTombolResetAsli(targetEl) {
+      const scopes = [];
+      if (targetEl && targetEl.parentElement) scopes.push(targetEl.parentElement);
+      if (targetEl && targetEl.parentElement && targetEl.parentElement.parentElement) {
+        scopes.push(targetEl.parentElement.parentElement);
+      }
+      for (let s = 0; s < scopes.length; s++) {
+        const btns = scopes[s].querySelectorAll("button, a");
+        for (let i = 0; i < btns.length; i++) {
+          const b = btns[i];
+          if (b === targetEl || b.classList.contains("hmr-date-reset-btn") || b.classList.contains("hmr-fp-reset-btn")) continue;
+          const meta = (
+            String(b.id || "") + " " +
+            String(b.getAttribute("onclick") || "") + " " +
+            String(b.getAttribute("title") || "") + " " +
+            String(b.getAttribute("aria-label") || "")
+          ).toLowerCase();
+          const hasResetIcon = !!b.querySelector(".fa-rotate-left, .fa-undo, .fa-xmark, .fa-times, .fa-trash");
+          const isSmallReset = hasResetIcon && String(b.textContent || "").trim().length <= 14 && (meta.indexOf("reset") !== -1 || meta.indexOf("clear") !== -1 || meta.indexOf("tgl") !== -1 || meta.indexOf("tanggal") !== -1 || meta.indexOf("date") !== -1 || s === 0);
+          if (RESET_BTN_RX.test(meta) || isSmallReset) {
+            return b;
+          }
+        }
+      }
+      return null;
+    }
+
+    function jalankanResetTanggal(targetEl, fpInst) {
+      const nativeBtn = cariTombolResetAsli(targetEl);
+      if (nativeBtn) {
+        try { nativeBtn.click(); } catch (e) {}
+      }
+
+      const fps = [];
+      if (fpInst) fps.push(fpInst);
+      if (targetEl && targetEl._flatpickr && fps.indexOf(targetEl._flatpickr) === -1) fps.push(targetEl._flatpickr);
+
+      const container = (targetEl && targetEl.parentElement) ? targetEl.parentElement : null;
+      if (container) {
+        container.querySelectorAll("input").forEach(function (inp) {
+          if (inp._flatpickr && fps.indexOf(inp._flatpickr) === -1) fps.push(inp._flatpickr);
+        });
+      }
+
+      fps.forEach(function (fp) {
+        try {
+          fp.clear(true);
+          if (fp.config && Array.isArray(fp.config.onClose)) {
+            fp.config.onClose.forEach(function (fn) {
+              try { fn([], "", fp); } catch (e) {}
+            });
+          }
+          if (typeof fp.close === "function") fp.close();
+        } catch (e) {}
+      });
+
+      const inputsToClear = [];
+      if (targetEl && targetEl.tagName === "INPUT") inputsToClear.push(targetEl);
+      if (container) {
+        container.querySelectorAll("input").forEach(function (inp) {
+          if (inputsToClear.indexOf(inp) !== -1) return;
+          if (inp.type === "hidden" || inp.type === "date" || inp._flatpickr || hasDateValue(inp.value) || FILTER_HINT_RX.test(String(inp.id || "") + " " + String(inp.name || ""))) {
+            inputsToClear.push(inp);
+          }
+        });
+      }
+
+      inputsToClear.forEach(function (inp) {
+        if (inp.value !== "") {
+          inp.value = "";
+          try { inp.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {}
+          try { inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (e) {}
+        }
+      });
+
+      jadwalkanSinkronDateReset();
+      setTimeout(jadwalkanSinkronDateReset, 80);
+    }
+
+    function buatTombolReset(mode, targetEl, fpInst) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hmr-date-reset-btn " + (mode === "abs" ? "hmr-date-reset-abs" : "hmr-date-reset-sib");
+      btn.title = "Reset Tanggal";
+      btn.setAttribute("aria-label", "Reset Tanggal");
+      btn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+      btn.addEventListener("mousedown", function (ev) { ev.stopPropagation(); ev.preventDefault(); });
+      btn.addEventListener("touchstart", function (ev) { ev.stopPropagation(); }, { passive: true });
+      btn.addEventListener("pointerdown", function (ev) { ev.stopPropagation(); });
+      btn.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        jalankanResetTanggal(targetEl, fpInst);
+      });
+      return btn;
+    }
+
+    function sinkronFlatpickrFooter() {
+      document.querySelectorAll(".flatpickr-calendar.open").forEach(function (cal) {
+        let owner = null;
+        const allInputs = document.querySelectorAll("input");
+        for (let i = 0; i < allInputs.length; i++) {
+          if (allInputs[i]._flatpickr && allInputs[i]._flatpickr.calendarContainer === cal) {
+            owner = allInputs[i];
+            break;
+          }
+        }
+        if (!owner || isNonFilterDate(owner)) return;
+
+        let footer = cal.querySelector(".hmr-fp-reset-footer");
+        if (!footer) {
+          footer = document.createElement("div");
+          footer.className = "hmr-fp-reset-footer";
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "hmr-fp-reset-btn";
+          b.innerHTML = '<i class="fa-solid fa-rotate-left"></i><span>Reset Tanggal</span>';
+          b.addEventListener("mousedown", function (ev) { ev.stopPropagation(); ev.preventDefault(); });
+          b.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            jalankanResetTanggal(owner, owner._flatpickr);
+          });
+          footer.appendChild(b);
+          cal.appendChild(footer);
+        }
+      });
+    }
+
+    function sinkronTombolResetTanggal() {
+      rafDate = null;
+      if (!document.body) return;
+
+      sinkronFlatpickrFooter();
+
+      const handledWrappers = new Set();
+
+      // 1. Cek semua <input> filter tanggal (termasuk Flatpickr & altInput)
+      document.querySelectorAll("input").forEach(function (inp) {
+        if (isNonFilterDate(inp)) return;
+        const fp = inp._flatpickr || null;
+        const isDateInput = !!fp
+          || inp.type === "date"
+          || FILTER_HINT_RX.test(String(inp.id || "") + " " + String(inp.placeholder || "") + " " + String(inp.name || ""))
+          || hasDateValue(inp.value);
+        if (!isDateInput) return;
+
+        const visEl = (fp && fp.altInput) ? fp.altInput : inp;
+        if (!visEl || (visEl.offsetWidth === 0 && visEl.offsetHeight === 0)) return;
+
+        const wrap = visEl.parentElement;
+        if (!wrap) return;
+        handledWrappers.add(wrap);
+
+        const aktif = !!(
+          (fp && fp.selectedDates && fp.selectedDates.length > 0)
+          || hasDateValue(visEl.value)
+          || hasDateValue(inp.value)
+        );
+
+        const nativeBtn = cariTombolResetAsli(visEl);
+        const nativeVisible = !!(nativeBtn && nativeBtn.offsetWidth > 0 && nativeBtn.offsetHeight > 0);
+        let btn = wrap.querySelector(":scope > .hmr-date-reset-btn");
+
+        if (aktif && !nativeVisible) {
+          if (getComputedStyle(wrap).position === "static") {
+            wrap.style.position = "relative";
+          }
+          if (visEl.getAttribute("data-hmr-date-padded") !== "1") {
+            visEl.setAttribute("data-hmr-date-padded", "1");
+          }
+          if (!btn) {
+            btn = buatTombolReset("abs", inp, fp);
+            wrap.appendChild(btn);
+          }
+        } else {
+          if (btn) btn.remove();
+          if (visEl.hasAttribute("data-hmr-date-padded")) {
+            visEl.removeAttribute("data-hmr-date-padded");
+          }
+        }
+      });
+
+      // 2. Cek kapsul filter tanggal kustom (<button> atau <div> berikon kalender)
+      document.querySelectorAll("button, div[onclick], label").forEach(function (el) {
+        if (isNonFilterDate(el)) return;
+        if (el.classList.contains("hmr-date-reset-btn") || el.classList.contains("hmr-fp-reset-btn")) return;
+        if (el.offsetWidth === 0 && el.offsetHeight === 0) return;
+        if (handledWrappers.has(el) || (el.parentElement && handledWrappers.has(el.parentElement))) return;
+        if (el.querySelector("input")) return;
+
+        const hasCal = !!el.querySelector(".fa-calendar, .fa-calendar-days, .fa-calendar-alt, .fa-calendar-week");
+        if (!hasCal) return;
+
+        const aktif = hasDateValue(el.textContent);
+        const nativeBtn = cariTombolResetAsli(el);
+        const nativeVisible = !!(nativeBtn && nativeBtn.offsetWidth > 0 && nativeBtn.offsetHeight > 0);
+        const nextBtn = (el.nextElementSibling && el.nextElementSibling.classList.contains("hmr-date-reset-btn"))
+          ? el.nextElementSibling
+          : null;
+
+        if (aktif && !nativeVisible) {
+          if (!nextBtn && el.parentElement) {
+            const btn = buatTombolReset("sib", el, null);
+            el.insertAdjacentElement("afterend", btn);
+          }
+        } else if (nextBtn) {
+          nextBtn.remove();
+        }
+      });
+    }
+
+    function jadwalkanSinkronDateReset() {
+      if (rafDate) return;
+      rafDate = requestAnimationFrame(sinkronTombolResetTanggal);
+    }
+
+    function mulai() {
+      jadwalkanSinkronDateReset();
+      if (document.body) {
+        try {
+          new MutationObserver(function (muts) {
+            for (let i = 0; i < muts.length; i++) {
+              const t = muts[i].target;
+              if (t && t.nodeType === 1 && (t.classList.contains("hmr-date-reset-btn") || t.classList.contains("hmr-fp-reset-footer"))) continue;
+              if (muts[i].type === "attributes" && muts[i].attributeName === "data-hmr-date-padded") continue;
+              jadwalkanSinkronDateReset();
+              return;
+            }
+          }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+        } catch (e) {}
+      }
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", mulai);
+    } else {
+      mulai();
+    }
+    window.addEventListener("load", function () {
+      jadwalkanSinkronDateReset();
+      setTimeout(jadwalkanSinkronDateReset, 500);
+    });
+    document.addEventListener("change", jadwalkanSinkronDateReset, true);
+    document.addEventListener("input", jadwalkanSinkronDateReset, true);
+    document.addEventListener("click", function () {
+      jadwalkanSinkronDateReset();
+      setTimeout(jadwalkanSinkronDateReset, 120);
+    }, true);
+  })();
+  /* MOBILE_DATE_RESET_END */
+
 })();
