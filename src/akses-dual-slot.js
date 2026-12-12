@@ -6,6 +6,7 @@
         { key: "slip", label: "Rincian Customer", icon: "fa-users", actions: [{ key: "edit_order", label: "Edit Order" }, { key: "kelola_keuangan", label: "Ongkir, Kurir & Bayar" }, { key: "arsip", label: "Arsip Sarimbit" }] },
         { key: "dashboard", label: "Dashboard", icon: "fa-chart-line", actions: [] },
         { key: "logistik", label: "Logistik", icon: "fa-truck-fast", actions: [] },
+      { key: 'resimarketplace', label: "Resi Marketplace", icon: "fa-barcode", actions: [] },
         { key: "pembukuan", label: "Pembukuan", icon: "fa-chart-pie", actions: [] },
         { key: "datadouble", label: "Audit Data Ganda", icon: "fa-clone", actions: [] },
         { key: "stoksacha", label: "Stok Sacha", icon: "fa-boxes-stacked", actions: [] },

@@ -661,7 +661,7 @@
         <span class="tracking-wide">Logistik</span>
     </button>
     <!-- MENU_RESI_MP_START -->
-    <button onclick="pindahHalaman('resi-marketplace.html')" id="nav-resi-marketplace" class="nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent">
+    <button onclick="pindahHalaman('resi-marketplace.html')" id="nav-resi-marketplace" class="hidden nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent">
         <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-teal-200 to-emerald-300 border-[1.5px] border-white shadow-sm text-teal-800 flex items-center justify-center transition-all duration-300 drop-shadow-[0_2px_4px_rgba(20,184,166,0.3)] group-hover:scale-110"><i class="fa-solid fa-barcode text-[10px] md:text-xs"></i></div>
         <span class="tracking-wide">Resi Marketplace</span>
     </button>
@@ -13344,6 +13344,7 @@ window.pilihFilterTanggalLog = function(mode) {
         { key: 'slip', label: 'Rincian Customer', navId: 'nav-slip' },
         { key: 'dashboard', label: 'Dashboard', navId: 'nav-dashboard' },
         { key: 'logistik', label: 'Logistik', navId: 'nav-logistik' },
+            { key: 'resimarketplace', label: 'Resi Marketplace', navId: 'nav-resi-marketplace' },
         { key: 'pembukuan', label: 'Pembukuan', navId: 'nav-pembukuan' },
         { key: 'datadouble', label: 'Audit Data Ganda', navId: 'nav-datadouble' }, { key: 'stoksacha', label: 'Stok Sacha', navId: 'nav-stoksacha' },
         { key: 'dashboardsumber', label: 'Sumber', navId: 'nav-dashboardsumber' },
@@ -13486,6 +13487,7 @@ window.pilihFilterTanggalLog = function(mode) {
         document.body.classList.toggle('aks-hide-dashboard', !window.cekIzinMenu('dashboard'));
         document.body.classList.toggle('aks-hide-order', !window.cekIzinMenu('order'));
            document.body.classList.toggle('aks-hide-logistik', !window.cekIzinMenu('logistik'));
+        document.body.classList.toggle('aks-hide-resimarketplace', !window.cekIzinMenu('resimarketplace'));
 
         // 1. Tampilkan / sembunyikan menu sidebar (Pengaturan selalu tampil, Kelola Akses khusus Owner)
         DAFTAR_MENU_AKSES.forEach(m => {

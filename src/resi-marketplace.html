@@ -5,6 +5,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Resi Marketplace - Sarimbit Pro</title>
+  <!-- PENJAGA_AKSES_RMP_START -->
+  <script>
+    (function () {
+      try {
+        const raw = localStorage.getItem('sarimbit_akses_cache');
+        const akses = raw ? JSON.parse(raw) : null;
+        const isOwner = akses && String(akses.role || '').trim().toLowerCase() === 'owner' && akses.aktif === true && Boolean(akses.kode_akses);
+        const boleh = isOwner || Boolean(akses && akses.aktif === true && akses.kode_akses && akses.izin_menu && akses.izin_menu.resimarketplace === true);
+        if (!boleh) {
+          alert('⛔ ID Anda tidak memiliki izin untuk mengakses halaman Resi Marketplace.');
+          window.location.replace('index.html');
+        }
+      } catch (e) {
+        window.location.replace('index.html');
+      }
+    })();
+  </script>
+  <!-- PENJAGA_AKSES_RMP_END -->
 
   <link rel="icon" type="image/png" href="LOGISTIK.PNG">
   <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
