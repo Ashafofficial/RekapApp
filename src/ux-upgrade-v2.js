@@ -1348,4 +1348,239 @@
   })();
   /* SUMBER_BRAND_LOGO_END */
 
+
+  /* UNIVERSAL_CONTRAST_GUARD_START */
+  (function () {
+    const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-quick-search-btn, #hmr-mobile-stat-btn, #modal-quick-search-global, .hmr-sumber-logo, #wadah-notif-produksi';
+    const ACCENT_BG_RX = /\b(bg-slate-[789]00|bg-gray-[789]00|bg-zinc-[789]00|bg-black|bg-blue-[56789]00|bg-indigo-[56789]00|bg-violet-[56789]00|bg-purple-[56789]00|bg-emerald-[56789]00|bg-green-[56789]00|bg-teal-[56789]00|bg-red-[56789]00|bg-rose-[56789]00|bg-amber-[56789]00|bg-orange-[56789]00|bg-cyan-[56789]00|bg-sky-[56789]00)\b/;
+
+    let rafContrast = null;
+
+    function parseRgba(str) {
+      if (!str || str === "transparent" || str === "none") return null;
+      const m = str.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,\/]\s*([\d.]+%?))?\s*\)/i);
+      if (!m) return null;
+      let a = 1;
+      if (m[4] !== undefined) {
+        a = m[4].endsWith("%") ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+      }
+      return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: isNaN(a) ? 1 : a };
+    }
+
+    function luminance(c) {
+      const ch = [c.r, c.g, c.b].map(function (v) {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    }
+
+    function contrastRatio(c1, c2) {
+      const l1 = luminance(c1);
+      const l2 = luminance(c2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    function getEffectiveBg(el, isDark) {
+      const layers = [];
+      let cur = el;
+      let depth = 0;
+      while (cur && cur.nodeType === 1 && depth < 12) {
+        const bg = parseRgba(getComputedStyle(cur).backgroundColor);
+        if (bg && bg.a > 0.02) {
+          layers.push(bg);
+          if (bg.a >= 0.95) break;
+        }
+        cur = cur.parentElement;
+        depth++;
+      }
+      let res = isDark ? { r: 15, g: 23, b: 42, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const fg = layers[i];
+        const a = Math.max(0, Math.min(1, fg.a));
+        res = {
+          r: Math.round(fg.r * a + res.r * (1 - a)),
+          g: Math.round(fg.g * a + res.g * (1 - a)),
+          b: Math.round(fg.b * a + res.b * (1 - a)),
+          a: 1
+        };
+      }
+      return res;
+    }
+
+    function setAttrIfDiff(el, k, v) {
+      if (!el) return;
+      if (v === null) {
+        if (el.hasAttribute(k)) el.removeAttribute(k);
+      } else if (el.getAttribute(k) !== v) {
+        el.setAttribute(k, v);
+      }
+    }
+
+    function isTombolAksiTegas(el) {
+      const cls = String(el.className || "");
+      const id = String(el.id || "").toLowerCase();
+      const txt = String(el.textContent || "").trim().toLowerCase();
+      if (ACCENT_BG_RX.test(cls)) return true;
+      if (/(unduh|export|download|simpan|hapus|delete)/.test(id)) return true;
+      if (/^(unduh|simpan|hapus|tutup|batal)$/.test(txt)) return true;
+      return false;
+    }
+
+    function tandaiFilterDanDropdown() {
+      // 1. Tandai semua tombol/select yang berpasangan dengan ikon chevron filter
+      document.querySelectorAll('[id^="chevron-"], .fa-chevron-down, .fa-chevron-up').forEach(function (chev) {
+        if (chev.closest(EXCLUDE_SEL)) return;
+        const insideBtn = chev.closest("button");
+        if (insideBtn) {
+          if (!isTombolAksiTegas(insideBtn)) {
+            setAttrIfDiff(insideBtn, "data-hmr-filter-ctrl", "1");
+            setAttrIfDiff(chev, "data-hmr-filter-chev", "1");
+          }
+          return;
+        }
+        const wrap = chev.parentElement;
+        if (!wrap) return;
+        const ctrl = wrap.querySelector("button, select, input");
+        if (ctrl && !ctrl.closest(EXCLUDE_SEL) && !isTombolAksiTegas(ctrl)) {
+          setAttrIfDiff(ctrl, "data-hmr-filter-ctrl", "1");
+          setAttrIfDiff(chev, "data-hmr-filter-chev", "1");
+        }
+      });
+
+      // 2. Tandai panel dropdown kustom & opsi-opsi di dalamnya
+      document.querySelectorAll('[id*="dropdown"], [id*="Dropdown"], [id*="opsi-"], [id*="list-filter"], [role="listbox"], [role="menu"]').forEach(function (panel) {
+        if (panel.closest(EXCLUDE_SEL)) return;
+        if (panel.tagName === "BUTTON" || panel.tagName === "I" || panel.tagName === "INPUT") return;
+        const cs = getComputedStyle(panel);
+        if (cs.position !== "absolute" && cs.position !== "fixed" && panel.getAttribute("role") !== "listbox") return;
+        setAttrIfDiff(panel, "data-hmr-dropdown-panel", "1");
+        panel.querySelectorAll('button, li, a, div[onclick], [role="option"]').forEach(function (opt) {
+          if (opt.closest(EXCLUDE_SEL)) return;
+          if (!isTombolAksiTegas(opt)) {
+            setAttrIfDiff(opt, "data-hmr-dropdown-opt", "1");
+          }
+        });
+      });
+    }
+
+    function periksaKontrasOtomatis() {
+      rafContrast = null;
+      if (!document.body) return;
+
+      const isDark = document.documentElement.classList.contains("theme-dark");
+      tandaiFilterDanDropdown();
+
+      const targetSel = [
+        "button",
+        "select",
+        "input",
+        "textarea",
+        '[role="button"]',
+        '[role="option"]',
+        '[id*="modal"] span',
+        '[id*="modal"] label',
+        '[id*="Modal"] span',
+        '[id*="Modal"] label'
+      ].join(",");
+
+      const els = document.querySelectorAll(targetSel);
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        if (el.closest(EXCLUDE_SEL)) continue;
+        if (el.offsetWidth === 0 && el.offsetHeight === 0) continue;
+
+        const txt = (el.tagName === "INPUT" || el.tagName === "TEXTAREA")
+          ? (el.value || el.placeholder || "x")
+          : String(el.textContent || "").trim();
+        if (!txt) continue;
+
+        const cs = getComputedStyle(el);
+        const fg = parseRgba(cs.color);
+        if (!fg || fg.a < 0.2) continue;
+
+        const bg = getEffectiveBg(el, isDark);
+        const ratio = contrastRatio(fg, bg);
+        if (ratio >= 3.4) continue;
+
+        const lumBg = luminance(bg);
+        const lumFg = luminance(fg);
+        const parentBtn = el.closest('button, [role="button"], select');
+
+        if (isDark) {
+          if (lumBg > 0.45 && lumFg > 0.45) {
+            if (parentBtn && !isTombolAksiTegas(parentBtn)) {
+              setAttrIfDiff(parentBtn, "data-hmr-cfix", "dark-ctrl");
+            } else if (el.matches("button, select, input, textarea")) {
+              setAttrIfDiff(el, "data-hmr-cfix", "dark-ctrl");
+            } else {
+              setAttrIfDiff(el, "data-hmr-cfix", "light-text-only");
+            }
+          } else if (lumBg <= 0.45 && lumFg < 0.35) {
+            setAttrIfDiff(el, "data-hmr-cfix", "dark-text-only");
+          }
+        } else {
+          if (lumBg > 0.45 && lumFg > 0.45) {
+            if (parentBtn && !isTombolAksiTegas(parentBtn)) {
+              setAttrIfDiff(parentBtn, "data-hmr-cfix", "light-ctrl");
+            } else {
+              setAttrIfDiff(el, "data-hmr-cfix", "light-text-only");
+            }
+          } else if (lumBg <= 0.25 && lumFg <= 0.25) {
+            setAttrIfDiff(el, "data-hmr-cfix", "light-on-dark");
+          }
+        }
+      }
+    }
+
+    function jadwalkanCekKontras(resetLama) {
+      if (resetLama) {
+        document.querySelectorAll("[data-hmr-cfix]").forEach(function (el) {
+          el.removeAttribute("data-hmr-cfix");
+        });
+      }
+      if (rafContrast) return;
+      rafContrast = requestAnimationFrame(periksaKontrasOtomatis);
+    }
+
+    function mulai() {
+      jadwalkanCekKontras(false);
+      if (document.body) {
+        try {
+          new MutationObserver(function (muts) {
+            for (let i = 0; i < muts.length; i++) {
+              const m = muts[i];
+              if (m.type === "attributes" && m.attributeName && m.attributeName.indexOf("data-hmr-") === 0) continue;
+              jadwalkanCekKontras(false);
+              return;
+            }
+          }).observe(document.body, { childList: true, subtree: true });
+        } catch (e) {}
+      }
+      try {
+        new MutationObserver(function () {
+          jadwalkanCekKontras(true);
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+      } catch (e) {}
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", mulai);
+    } else {
+      mulai();
+    }
+    window.addEventListener("load", function () {
+      jadwalkanCekKontras(false);
+      setTimeout(function () { jadwalkanCekKontras(false); }, 500);
+    });
+    document.addEventListener("click", function () {
+      jadwalkanCekKontras(false);
+      setTimeout(function () { jadwalkanCekKontras(false); }, 100);
+    }, true);
+    document.addEventListener("focusin", function () {
+      jadwalkanCekKontras(false);
+    }, true);
+  })();
+  /* UNIVERSAL_CONTRAST_GUARD_END */
+
 })();

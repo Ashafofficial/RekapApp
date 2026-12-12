@@ -901,3 +901,115 @@ html.theme-dark [data-hmr-sumber-opt="1"][class*="hover:bg-blue-50"]:hover {
 html.theme-dark [data-hmr-sumber-opt="1"] * {
   color: inherit;
 }
+
+/* 17. PERBAIKAN KONTRAS MENYELURUH (FILTER, DROPDOWN, MODAL) MODE MALAM & MODE TERANG */
+
+/* === A. MODE MALAM === */
+html.theme-dark select,
+html.theme-dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+html.theme-dark textarea {
+  background-color: #161d2b !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+html.theme-dark select option,
+html.theme-dark select optgroup {
+  background-color: #111827 !important;
+  color: #f8fafc !important;
+}
+html.theme-dark input::placeholder,
+html.theme-dark textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1 !important;
+}
+
+/* Tombol filter & dropdown kustom di semua halaman & modal */
+html.theme-dark [data-hmr-filter-ctrl="1"],
+html.theme-dark [data-hmr-cfix="dark-ctrl"],
+html.theme-dark :is(button, div[role="button"]):has([id^="chevron-"]):not([id*="unduh"]):not([id*="export"]):not([class*="bg-slate-8"]):not([class*="bg-slate-9"]):not([class*="bg-blue-6"]):not([class*="bg-emerald-"]):not([class*="bg-green-6"]):not([class*="bg-red-"]):not([class*="bg-rose-"]) {
+  background: #1c2436 !important;
+  background-image: none !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.30) !important;
+  box-shadow: none !important;
+}
+html.theme-dark [data-hmr-filter-ctrl="1"] *,
+html.theme-dark [data-hmr-cfix="dark-ctrl"] * {
+  color: #f8fafc !important;
+}
+html.theme-dark [data-hmr-filter-ctrl="1"]:hover,
+html.theme-dark [data-hmr-filter-ctrl="1"]:focus,
+html.theme-dark [data-hmr-cfix="dark-ctrl"]:hover,
+html.theme-dark [data-hmr-cfix="dark-ctrl"]:focus {
+  background: #243047 !important;
+  border-color: rgba(96, 165, 250, 0.72) !important;
+}
+html.theme-dark [data-hmr-filter-chev="1"],
+html.theme-dark [id^="chevron-"] {
+  color: #94a3b8 !important;
+}
+
+/* Panel dropdown & item pilihan di Mode Malam (cegah hover/aktif putih di atas putih) */
+html.theme-dark [data-hmr-dropdown-panel="1"] {
+  background: #151b26 !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+  color: #f1f5f9 !important;
+}
+html.theme-dark [data-hmr-dropdown-opt="1"] {
+  color: #f1f5f9 !important;
+}
+html.theme-dark [data-hmr-dropdown-opt="1"]:hover,
+html.theme-dark [data-hmr-dropdown-opt="1"]:focus,
+html.theme-dark [data-hmr-dropdown-opt="1"]:active,
+html.theme-dark [data-hmr-dropdown-opt="1"].bg-white,
+html.theme-dark [data-hmr-dropdown-opt="1"].bg-slate-50,
+html.theme-dark [data-hmr-dropdown-opt="1"].bg-slate-100,
+html.theme-dark [data-hmr-dropdown-opt="1"].bg-blue-50,
+html.theme-dark [data-hmr-dropdown-opt="1"].bg-indigo-50 {
+  background: rgba(37, 99, 235, 0.30) !important;
+  color: #ffffff !important;
+  border-color: rgba(96, 165, 250, 0.65) !important;
+}
+
+/* Header & wadah bagian dalam modal yang masih berlatar terang di Mode Malam */
+html.theme-dark :is([id*="modal"], [id*="Modal"], .modal):not(#modal-quick-search-global) :is(.bg-white, .bg-slate-50, .bg-slate-100, .bg-gray-50, .bg-gray-100, [class*="bg-white/"], [class*="bg-slate-50/"], [class*="bg-slate-100/"]) {
+  background-color: #161c28 !important;
+  border-color: rgba(148, 163, 184, 0.20) !important;
+}
+html.theme-dark [data-hmr-cfix="dark-text-only"] {
+  color: #f8fafc !important;
+}
+
+/* === B. MODE TERANG === */
+html:not(.theme-dark) [data-hmr-filter-ctrl="1"],
+html:not(.theme-dark) [data-hmr-cfix="light-ctrl"] {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+html:not(.theme-dark) [data-hmr-filter-ctrl="1"] *,
+html:not(.theme-dark) [data-hmr-cfix="light-ctrl"] * {
+  color: #0f172a !important;
+}
+html:not(.theme-dark) [data-hmr-filter-chev="1"] {
+  color: #475569 !important;
+}
+html:not(.theme-dark) [data-hmr-dropdown-panel="1"] {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+html:not(.theme-dark) [data-hmr-dropdown-opt="1"] {
+  color: #0f172a !important;
+}
+html:not(.theme-dark) [data-hmr-dropdown-opt="1"]:hover,
+html:not(.theme-dark) [data-hmr-dropdown-opt="1"]:focus {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+}
+html:not(.theme-dark) [data-hmr-cfix="light-text-only"] {
+  color: #0f172a !important;
+}
+html:not(.theme-dark) [data-hmr-cfix="light-on-dark"] {
+  color: #ffffff !important;
+}
