@@ -1097,3 +1097,24 @@ html:not(.theme-dark) [data-hmr-cfix="light-text-only"] {
 html:not(.theme-dark) [data-hmr-cfix="light-on-dark"] {
   color: #ffffff !important;
 }
+
+/* 18. PAKSA INPUT DI DALAM KAPSUL (DP AWAL, CARI, TANGGAL) BERSIH TANPA KOTAK / BORDER BIRU */
+html body input[data-hmr-inner-input="1"],
+html body input[data-hmr-inner-input="1"]:hover,
+html body input[data-hmr-inner-input="1"]:focus,
+html body input[data-hmr-inner-input="1"]:focus-visible,
+html.theme-dark body input[data-hmr-inner-input="1"],
+html.theme-dark body input[data-hmr-inner-input="1"]:hover,
+html.theme-dark body input[data-hmr-inner-input="1"]:focus,
+html.theme-dark body input[data-hmr-inner-input="1"]:focus-visible {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 solid transparent !important;
+  border-width: 0 !important;
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-color: transparent !important;
+  --tw-shadow: 0 0 #0000 !important;
+}

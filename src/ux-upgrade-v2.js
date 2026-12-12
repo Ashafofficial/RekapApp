@@ -1432,18 +1432,18 @@
       if (/\b(bg-transparent|border-0|border-none)\b/.test(cls)) return true;
 
       let cur = el.parentElement;
-      for (let lvl = 0; lvl < 2 && cur && cur.nodeType === 1; lvl++) {
+      for (let lvl = 0; lvl < 3 && cur && cur.nodeType === 1; lvl++) {
         if (/^(BODY|MAIN|FORM|SECTION|ARTICLE|TABLE|TBODY|TR|TD)$/.test(cur.tagName)) break;
         const rW = cur.getBoundingClientRect();
-        if (rW.height > 0 && rW.height <= 86) {
+        if (rW.height > 0 && rW.height <= 96) {
           const csW = getComputedStyle(cur);
           const bw = parseFloat(csW.borderTopWidth) || parseFloat(csW.borderBottomWidth) || 0;
           const brW = parseFloat(csW.borderTopLeftRadius) || 0;
           const bgW = parseRgba(csW.backgroundColor);
-          const wadahBerbingkai = bw > 0 || (bgW && bgW.a > 0.05 && brW >= 10);
-          const adaLabelAtas = !!cur.querySelector(":scope > label");
+          const wadahBerbingkai = (bw > 0 && brW >= 8) || (bgW && bgW.a > 0.05 && brW >= 12);
+          const bukanKapsul = !!cur.querySelector("label, h1, h2, h3, h4, textarea, table");
 
-          if (wadahBerbingkai && !adaLabelAtas) {
+          if (wadahBerbingkai && !bukanKapsul) {
             return true;
           }
         }
@@ -1459,6 +1459,11 @@
         if (isInputDalamKapsul(inp)) {
           setAttrIfDiff(inp, "data-hmr-inner-input", "1");
           setAttrIfDiff(inp, "data-hmr-cfix", null);
+          inp.style.setProperty("background", "transparent", "important");
+          inp.style.setProperty("background-color", "transparent", "important");
+          inp.style.setProperty("border", "0px solid transparent", "important");
+          inp.style.setProperty("outline", "none", "important");
+          inp.style.setProperty("box-shadow", "none", "important");
         }
       });
     }
