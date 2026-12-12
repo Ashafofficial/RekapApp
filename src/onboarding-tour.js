@@ -104,7 +104,7 @@
             { selector: "#btn-custom-admin-notif", title: "Filter Admin", desc: "Saring riwayat aktivitas berdasarkan nama admin atau perangkat tertentu.", icon: "fa-user-check" }
         ],
         "tab:pengaturan": [
-            { selector: "#page-pengaturan button[onclick*='bukaModalGantiIDAkses']", title: "Ganti ID Akses", desc: "Ketuk tombol ini untuk mengganti ID akses atau keluar dari sesi akun saat ini.", icon: "fa-key" },
+            { selector: "#page-pengaturan button[onclick*='bukaModalGantiIDAkses']", title: "Keluar", desc: "Ketuk tombol ini untuk mengganti ID akses atau keluar dari sesi akun saat ini.", icon: "fa-key" },
             { selector: "#set-nama", title: "Identitas Toko Default", desc: "Atur nama toko utama yang otomatis dipakai pada nota dan pengaturan aplikasi.", icon: "fa-store" },
             { selector: "#page-pengaturan a[href*='kunci-rahasia']", title: "Otorisasi VVIP", desc: "Halaman aktivasi sertifikat keamanan perangkat utama (khusus Owner).", icon: "fa-key" },
             { selector: "#page-pengaturan button[onclick*='resetDatabaseLokal']", title: "Reset Memori Lokal", desc: "Bersihkan cache database di perangkat ini agar seluruh data ditarik ulang bersih dari cloud.", icon: "fa-arrows-rotate" },
