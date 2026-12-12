@@ -1903,4 +1903,189 @@
   })();
   /* MOBILE_DATE_RESET_END */
 
+
+  /* OWNER_KELOLA_AKSES_BOTTOM_BAR_START */
+  (function () {
+    function isOwnerAktif() {
+      if (document.body && document.body.classList.contains("aks-is-owner")) return true;
+      try {
+        var raw = localStorage.getItem("sarimbit_akses_cache");
+        var a = raw ? JSON.parse(raw) : null;
+        return Boolean(a && String(a.role || "").trim().toLowerCase() === "owner" && a.aktif === true && a.kode_akses);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function cariHalamanKelolaAkses() {
+      var kandidat = document.querySelectorAll("h1, h2, h3");
+      for (var i = 0; i < kandidat.length; i++) {
+        var el = kandidat[i];
+        if (!/kelola\s+akses\s+tim/i.test(el.textContent || "")) continue;
+        if (el.offsetParent !== null && el.getBoundingClientRect().height > 0) {
+          return el.closest("section, [id*='akses'], [id*='view'], main > div") || el.parentElement;
+        }
+      }
+      return null;
+    }
+
+    function gulirKeBagian(root, regexJudul, fallbackFn) {
+      var scope = root || document;
+      var els = scope.querySelectorAll("h1, h2, h3, h4, div, span, p");
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (el.children.length > 2) continue;
+        var t = String(el.textContent || "").replace(/\s+/g, " ").trim();
+        if (regexJudul.test(t) && el.offsetParent !== null) {
+          var box = el.closest(".rounded-2xl, .rounded-3xl, section, .card, div") || el;
+          try { box.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+          return true;
+        }
+      }
+      if (typeof fallbackFn === "function") fallbackFn();
+      return false;
+    }
+
+    function bukaUpdateApk(root) {
+      var scope = root || document;
+      var btns = scope.querySelectorAll("button, a");
+      for (var i = 0; i < btns.length; i++) {
+        var t = String(btns[i].textContent || "").replace(/\s+/g, " ").trim();
+        if (/kelola\s+pembaruan|update\s+apk|pembaruan/i.test(t)) {
+          btns[i].click();
+          return;
+        }
+      }
+    }
+
+    function buatTombolBar(contohBtn, idBtn, ikonClass, labelTeks, aksi) {
+      var b = contohBtn.cloneNode(true);
+      b.id = idBtn;
+      b.classList.remove("active", "is-active");
+      b.removeAttribute("onclick");
+      b.removeAttribute("data-nav");
+      b.setAttribute("data-owner-ka-btn", "1");
+
+      var ic = b.querySelector("i");
+      if (ic) ic.className = ikonClass;
+
+      var sp = b.querySelector("span");
+      if (sp) {
+        sp.textContent = labelTeks;
+      } else {
+        b.innerHTML = '<i class="' + ikonClass + '"></i><span>' + labelTeks + '</span>';
+      }
+
+      b.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var bar = document.getElementById("hmr-mobile-bottom-bar");
+        if (bar) {
+          bar.querySelectorAll("[data-owner-ka-btn='1']").forEach(function (x) {
+            x.classList.remove("active", "is-active");
+          });
+        }
+        b.classList.add("active");
+        aksi();
+      });
+      return b;
+    }
+
+    function sinkronBarKelolaAksesOwner() {
+      var bar = document.getElementById("hmr-mobile-bottom-bar");
+      if (!bar) return;
+
+      var rootKa = isOwnerAktif() ? cariHalamanKelolaAkses() : null;
+      var sedangModeKa = bar.getAttribute("data-owner-ka-mode") === "1";
+
+      if (rootKa) {
+        if (sedangModeKa) return;
+        var anak = Array.from(bar.children);
+        var tombolLainnya = anak.find(function (el) {
+          return /lainnya/i.test(el.textContent || "");
+        }) || anak[anak.length - 1];
+        if (!tombolLainnya) return;
+
+        var contohBtn = anak.find(function (el) { return el !== tombolLainnya; }) || tombolLainnya;
+
+        anak.forEach(function (el) {
+          if (el !== tombolLainnya && el.getAttribute("data-owner-ka-btn") !== "1") {
+            el.setAttribute("data-owner-ka-hidden", "1");
+            el.style.setProperty("display", "none", "important");
+          }
+        });
+
+        var btnRiwayat = buatTombolBar(
+          contohBtn,
+          "owner-ka-btn-riwayat",
+          "fa-solid fa-clock-rotate-left",
+          "Riwayat",
+          function () {
+            gulirKeBagian(cariHalamanKelolaAkses(), /riwayat\s+masuk\s*(&|dan)?\s*keluar/i);
+          }
+        );
+
+        var btnAturId = buatTombolBar(
+          contohBtn,
+          "owner-ka-btn-atur-id",
+          "fa-solid fa-sliders",
+          "Atur ID",
+          function () {
+            var r = cariHalamanKelolaAkses();
+            var ok = gulirKeBagian(r, /izin\s+menu|pengaturan\s+menu|daftar\s+id|akses\s+menu/i);
+            if (!ok) {
+              gulirKeBagian(r, /data\s+pertama\s+kali\s+masuk/i, function () {
+                if (r) r.scrollIntoView({ behavior: "smooth", block: "start" });
+              });
+            }
+          }
+        );
+
+        var btnUpdateApk = buatTombolBar(
+          contohBtn,
+          "owner-ka-btn-update-apk",
+          "fa-solid fa-cloud-arrow-up",
+          "Update APK",
+          function () {
+            bukaUpdateApk(cariHalamanKelolaAkses());
+          }
+        );
+
+        bar.insertBefore(btnRiwayat, tombolLainnya);
+        bar.insertBefore(btnAturId, tombolLainnya);
+        bar.insertBefore(btnUpdateApk, tombolLainnya);
+        bar.setAttribute("data-owner-ka-mode", "1");
+      } else if (sedangModeKa) {
+        bar.querySelectorAll("[data-owner-ka-btn='1']").forEach(function (el) { el.remove(); });
+        bar.querySelectorAll("[data-owner-ka-hidden='1']").forEach(function (el) {
+          el.removeAttribute("data-owner-ka-hidden");
+          el.style.removeProperty("display");
+        });
+        bar.removeAttribute("data-owner-ka-mode");
+      }
+    }
+
+    function mulaiPantauBarOwner() {
+      sinkronBarKelolaAksesOwner();
+      if (document.body) {
+        try {
+          new MutationObserver(sinkronBarKelolaAksesOwner).observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["class", "style"]
+          });
+        } catch (e) {}
+      }
+      setInterval(sinkronBarKelolaAksesOwner, 600);
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", mulaiPantauBarOwner);
+    } else {
+      mulaiPantauBarOwner();
+    }
+  })();
+  /* OWNER_KELOLA_AKSES_BOTTOM_BAR_END */
+
 })();
