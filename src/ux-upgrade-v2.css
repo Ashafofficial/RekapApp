@@ -678,3 +678,108 @@ html.hmr-android-device.theme-dark #hmr-mobile-stat-btn.hmr-stat-visible {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55) !important;
   color: #93c5fd !important;
 }
+
+/* 14. POLESAN UI ONE UI (LAYAR SEMPIT, KARTU NETRAL, KACA LACI & MODAL, SKELETON) */
+/* A. Layar sempit (< 380px): tombol Statistik jadi ikon bulat agar sejajar lega dengan Cari Cepat */
+@media (max-width: 380px) {
+  #hmr-mobile-stat-btn.hmr-stat-visible {
+    width: 34px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+  #hmr-mobile-stat-btn.hmr-stat-visible span {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  /* B. Kartu Rincian Customer lebih netral (tonjolkan hanya status Sisa / Lunas) */
+  #page-slip :is(.bg-orange-50, .bg-amber-50, .bg-blue-50, .bg-sky-50, .bg-indigo-50, [class*="bg-orange-50/"], [class*="bg-blue-50/"]) {
+    background: rgba(248, 250, 252, 0.92) !important;
+    border-color: rgba(226, 232, 240, 0.9) !important;
+  }
+  html.theme-dark #page-slip :is(.bg-orange-50, .bg-amber-50, .bg-blue-50, .bg-sky-50, .bg-indigo-50, [class*="bg-orange-50/"], [class*="bg-blue-50/"]) {
+    background: rgba(255, 255, 255, 0.04) !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+  }
+
+  /* C. Samakan gaya frosted glass pada laci menu "Lainnya" & pop-up modal */
+  #main-sidebar {
+    background: rgba(255, 255, 255, 0.78) !important;
+    backdrop-filter: blur(24px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.72) !important;
+    border-top-right-radius: 26px !important;
+    border-bottom-right-radius: 26px !important;
+    box-shadow: 12px 0 36px rgba(15, 23, 42, 0.16) !important;
+  }
+  html.theme-dark #main-sidebar {
+    background: rgba(24, 24, 28, 0.82) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 12px 0 40px rgba(0, 0, 0, 0.72) !important;
+  }
+
+  [id*="modal"]:not(#modal-quick-search-global) > div:first-child,
+  [id*="Modal"] > div:first-child {
+    background: rgba(255, 255, 255, 0.90) !important;
+    backdrop-filter: blur(22px) saturate(170%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+    border-radius: 24px !important;
+    border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  }
+  html.theme-dark [id*="modal"]:not(#modal-quick-search-global) > div:first-child,
+  html.theme-dark [id*="Modal"] > div:first-child {
+    background: rgba(24, 24, 28, 0.92) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  }
+}
+
+/* D. Skeleton Loading untuk Keep-Alive Subpage */
+#hmr-subpage-loader {
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  padding: 64px 16px 96px !important;
+  gap: 14px !important;
+}
+.hmr-skel-bar,
+.hmr-skel-card {
+  position: relative;
+  overflow: hidden;
+  background: #e2e8f0;
+}
+.hmr-skel-bar {
+  height: 44px;
+  border-radius: 16px;
+}
+.hmr-skel-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.hmr-skel-card {
+  height: 118px;
+  border-radius: 22px;
+}
+.hmr-skel-card.tall {
+  height: 164px;
+}
+.hmr-skel-bar::after,
+.hmr-skel-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: hmrSkelShimmer 1.25s infinite;
+}
+html.theme-dark .hmr-skel-bar,
+html.theme-dark .hmr-skel-card {
+  background: #18181b;
+}
+html.theme-dark .hmr-skel-bar::after,
+html.theme-dark .hmr-skel-card::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+}
+@keyframes hmrSkelShimmer {
+  100% { transform: translateX(100%); }
+}

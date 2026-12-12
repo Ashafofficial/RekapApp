@@ -111,7 +111,7 @@
     if (host) return host;
     host = document.createElement('div');
     host.id = 'hmr-subpage-host';
-    host.innerHTML = '<div id="hmr-subpage-loader"><div class="hmr-spa-spin"></div><span>Memuat halaman...</span></div>';
+    host.innerHTML = '<div id="hmr-subpage-loader"><div class="hmr-skel-bar"></div><div class="hmr-skel-row"><div class="hmr-skel-card"></div><div class="hmr-skel-card"></div></div><div class="hmr-skel-card tall"></div><div class="hmr-skel-card tall"></div></div>';
     document.body.appendChild(host);
     return host;
   }
