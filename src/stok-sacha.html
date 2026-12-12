@@ -2196,5 +2196,60 @@
   <script src="ota-updater.js"></script>
   <script src="ux-upgrade-v2.js?v=22"></script>
   <script src="mobile-spa-keepalive.js?v=2"></script>
+
+<!-- LIFT_FAB_STOK_KELUAR_START -->
+<style>
+@media (max-width: 767px) {
+  body { padding-bottom: 150px !important; }
+}
+</style>
+<script>
+(function () {
+  function geserTombolStokKeluar() {
+    var isMobile = window.innerWidth < 768;
+    var bar = document.getElementById("hmr-mobile-bottom-bar");
+    var tinggi = 96;
+    if (bar) {
+      var br = bar.getBoundingClientRect();
+      if (br.height > 0) tinggi = Math.max(96, Math.ceil(window.innerHeight - br.top + 14));
+    }
+    var targetBottom = "calc(" + tinggi + "px + env(safe-area-inset-bottom, 0px))";
+    document.querySelectorAll("button, a, div").forEach(function (el) {
+      if (el.id === "hmr-mobile-bottom-bar" || el.id === "toastContainer") return;
+      if (el.closest("header, nav, #hmr-mobile-bottom-bar, #main-sidebar")) return;
+      var cs = getComputedStyle(el);
+      if (cs.position !== "fixed") return;
+      var r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || r.height > 90 || r.width > window.innerWidth * 0.85) return;
+      var teks = (el.textContent || "") + " " + (el.id || "") + " " + (el.getAttribute("title") || "") + " " + (el.getAttribute("onclick") || "");
+      var diBawah = (window.innerHeight - r.bottom) < 110 || el.dataset.hmrLiftedKeluar === "1";
+      if (diBawah && /keluar/i.test(teks)) {
+        if (isMobile) {
+          el.dataset.hmrLiftedKeluar = "1";
+          if (el.style.getPropertyValue("bottom") !== targetBottom) {
+            el.style.setProperty("bottom", targetBottom, "important");
+            el.style.setProperty("z-index", "45", "important");
+          }
+        } else if (el.dataset.hmrLiftedKeluar === "1") {
+          el.style.removeProperty("bottom");
+          el.style.removeProperty("z-index");
+        }
+      }
+    });
+  }
+  function mulaiPantau() {
+    geserTombolStokKeluar();
+    if (document.body) {
+      try { new MutationObserver(geserTombolStokKeluar).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mulaiPantau);
+  else mulaiPantau();
+  window.addEventListener("load", geserTombolStokKeluar);
+  window.addEventListener("resize", geserTombolStokKeluar);
+  setTimeout(geserTombolStokKeluar, 400);
+})();
+</script>
+<!-- LIFT_FAB_STOK_KELUAR_END -->
 </body>
 </html>
