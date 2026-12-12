@@ -1203,31 +1203,6 @@ html.theme-dark .hmr-fp-reset-btn {
   color: #fca5a5 !important;
 }
 
-/* NOTIF_JADWAL_SMART_CSS_START */
-.hmr-notif-clickable {
-  cursor: pointer !important;
-  transition: transform 0.15s ease, box-shadow 0.15s ease !important;
-  height: auto !important;
-  max-width: 245px !important;
-  border-radius: 1.25rem !important;
-}
-.hmr-notif-clickable:active {
-  transform: scale(0.97) !important;
-}
-.hmr-notif-nama-penuh {
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  word-break: break-word !important;
-  line-height: 1.25 !important;
-  max-width: none !important;
-}
-.hmr-notif-wrap-penuh {
-  overflow: visible !important;
-  min-width: 0 !important;
-}
-/* NOTIF_JADWAL_SMART_CSS_END */
-
 /* OWNER_KELOLA_AKSES_TAB_CSS_START */
 html body .hmr-ka-tab-hidden {
   display: none !important;
@@ -1273,3 +1248,28 @@ html body #owner-ka-inline-update-host .hmr-inline-hide-close {
   display: none !important;
 }
 /* OWNER_KELOLA_AKSES_TAB_CSS_END */
+
+/* NOTIF_JADWAL_SMART_CSS_START */
+.hmr-notif-clickable {
+  cursor: pointer !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+  height: auto !important;
+  max-width: 245px !important;
+  border-radius: 1.25rem !important;
+}
+.hmr-notif-clickable:active {
+  transform: scale(0.97) !important;
+}
+.hmr-notif-nama-penuh {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  word-break: break-word !important;
+  line-height: 1.25 !important;
+  max-width: none !important;
+}
+.hmr-notif-wrap-penuh {
+  overflow: visible !important;
+  min-width: 0 !important;
+}
+/* NOTIF_JADWAL_SMART_CSS_END */
