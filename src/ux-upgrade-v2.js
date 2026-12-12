@@ -1259,4 +1259,86 @@
   })();
   /* MOBILE_STAT_TOP_LEFT_END */
 
+
+  /* SUMBER_NATIVE_SYMBOL_COLOR_START */
+  (function () {
+    function gayaSumber(label) {
+      const s = String(label || "").trim().toLowerCase();
+      if (/wa|whatsapp/.test(s)) return { cls: "hmr-sumber-wa", sym: "✆" };
+      if (/tiktok|tt/.test(s)) return { cls: "hmr-sumber-tt", sym: "♪" };
+      if (/ig|instagram/.test(s)) return { cls: "hmr-sumber-ig", sym: "◎" };
+      if (/reseller|agen|dropship/.test(s)) return { cls: "hmr-sumber-rs", sym: "◈" };
+      if (/fb|facebook/.test(s)) return { cls: "hmr-sumber-fb", sym: "f" };
+      if (/shopee/.test(s)) return { cls: "hmr-sumber-sp", sym: "🛍" };
+      if (/tokopedia|tokped/.test(s)) return { cls: "hmr-sumber-tp", sym: "❖" };
+      return { cls: "hmr-sumber-def", sym: "●" };
+    }
+
+    function rapikanOpsiSumber() {
+      const selectEl = document.getElementById("sumber");
+      const selSumber = document.getElementById("sumber-order") || document.getElementById("filter-sumber");
+      const roots = [selectEl, selSumber].filter(Boolean);
+
+      document.querySelectorAll("div, ul, li, button, a, span").forEach(function (el) {
+        if (el.closest("#hmr-mobile-bottom-bar, #main-sidebar, #modal-quick-search-global")) return;
+        const text = String(el.textContent || "").trim();
+        if (!/^(WhatsApp|TikTok|Instagram|Reseller|Facebook|Shopee|Tokopedia)$/i.test(text)) return;
+
+        const parent = el.parentElement;
+        if (!parent || parent.children.length > 4) return;
+
+        const info = gayaSumber(text);
+        let badge = parent.querySelector(".hmr-sumber-badge");
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.className = "hmr-sumber-badge " + info.cls;
+          badge.textContent = info.sym;
+          parent.insertBefore(badge, parent.firstChild);
+        } else {
+          badge.className = "hmr-sumber-badge " + info.cls;
+          badge.textContent = info.sym;
+        }
+
+        // Sembunyikan simbol '#' atau ikon duplikat di sebelah teks bila ada
+        Array.from(parent.childNodes).forEach(function (n) {
+          if (n.nodeType === 3 && n.textContent.trim() === "#") {
+            n.textContent = "";
+          } else if (n.nodeType === 1 && n !== badge && n !== el && !n.contains(el)) {
+            const t = String(n.textContent || "").trim();
+            if (t === "#" || n.tagName === "I" || n.tagName === "IMG" || n.tagName === "SVG") {
+              n.style.display = "none";
+            }
+          }
+        });
+      });
+
+      roots.forEach(function (sel) {
+        Array.from(sel.options || []).forEach(function (opt) {
+          const v = String(opt.value || opt.textContent || "").trim();
+          if (!v || v.toLowerCase() === "sumber" || v.toLowerCase() === "semua sumber") return;
+          const info = gayaSumber(v);
+          const bersih = v.replace(/^[#✆♪◎◈f🛍❖●\s]+/g, "");
+          if (bersih && !opt.textContent.startsWith(info.sym)) {
+            opt.textContent = info.sym + " " + bersih;
+          }
+        });
+      });
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", rapikanOpsiSumber);
+    } else {
+      rapikanOpsiSumber();
+    }
+
+    if (document.body) {
+      try {
+        new MutationObserver(function () {
+          rapikanOpsiSumber();
+        }).observe(document.body, { childList: true, subtree: true });
+      } catch (e) {}
+    }
+  })();
+  /* SUMBER_NATIVE_SYMBOL_COLOR_END */
+
 })();
