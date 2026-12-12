@@ -783,25 +783,27 @@ html.theme-dark .hmr-skel-card::after {
 @keyframes hmrSkelShimmer {
   100% { transform: translateX(100%); }
 }
-
 /* 15. SIDEBAR LACI BLUR MEMUDAR DARI KIRI KE KANAN (KHUSUS HP) */
 @media (max-width: 767px) {
-  /* Hilangkan garis batas, sudut kotak, dan bayangan tegas pada laci menu */
   #main-sidebar {
     background: transparent !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     border: none !important;
+    border-right: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
   }
   html.theme-dark #main-sidebar {
     background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     border: none !important;
+    border-right: 0 !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
   }
 
-  /* Terapkan blur pekat di kiri lalu memudar mulus ke kanan hingga bening */
   #sidebar-overlay {
     background: linear-gradient(
       to right,
@@ -812,6 +814,8 @@ html.theme-dark .hmr-skel-card::after {
     ) !important;
     backdrop-filter: blur(26px) saturate(170%) !important;
     -webkit-backdrop-filter: blur(26px) saturate(170%) !important;
+    border: none !important;
+    box-shadow: none !important;
     mask-image: linear-gradient(
       to right,
       #000 0%,
@@ -836,65 +840,23 @@ html.theme-dark .hmr-skel-card::after {
       rgba(16, 16, 20, 0.36) 68%,
       rgba(16, 16, 20, 0) 92%
     ) !important;
+    backdrop-filter: blur(26px) saturate(170%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(170%) !important;
+    border: none !important;
+    box-shadow: none !important;
+    mask-image: linear-gradient(
+      to right,
+      #000 0%,
+      #000 52%,
+      rgba(0, 0, 0, 0.45) 72%,
+      transparent 94%
+    ) !important;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      #000 0%,
+      #000 52%,
+      rgba(0, 0, 0, 0.45) 72%,
+      transparent 94%
+    ) !important;
   }
-}
-
-/* 16. SIMBOL BAWAAN & WARNA MENDEKATI ASLI PADA DAFTAR SUMBER */
-.hmr-sumber-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  flex-shrink: 0;
-}
-.hmr-sumber-wa {
-  background: rgba(37, 211, 102, 0.16);
-  color: #15803d;
-}
-.hmr-sumber-tt {
-  background: rgba(17, 24, 39, 0.10);
-  color: #111827;
-  box-shadow: inset 1px 0 0 #06b6d4, inset -1px 0 0 #ec4899;
-}
-.hmr-sumber-ig {
-  background: rgba(219, 39, 119, 0.14);
-  color: #c026d3;
-}
-.hmr-sumber-rs {
-  background: rgba(37, 99, 235, 0.14);
-  color: #2563eb;
-}
-.hmr-sumber-fb {
-  background: rgba(24, 119, 242, 0.14);
-  color: #1877f2;
-}
-.hmr-sumber-sp {
-  background: rgba(238, 77, 45, 0.14);
-  color: #ee4d2d;
-}
-.hmr-sumber-tp {
-  background: rgba(3, 172, 14, 0.14);
-  color: #03ac0e;
-}
-.hmr-sumber-def {
-  background: rgba(100, 116, 139, 0.14);
-  color: #475569;
-}
-html.theme-dark .hmr-sumber-tt {
-  background: rgba(255, 255, 255, 0.10);
-  color: #f4f4f5;
-}
-html.theme-dark .hmr-sumber-wa {
-  color: #4ade80;
-}
-html.theme-dark .hmr-sumber-ig {
-  color: #f472b6;
-}
-html.theme-dark .hmr-sumber-rs {
-  color: #60a5fa;
 }
