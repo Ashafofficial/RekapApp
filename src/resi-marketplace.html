@@ -244,10 +244,10 @@
       <div class="space-y-3">
         <div>
           <label class="text-[10px] font-black text-indigo-600 uppercase tracking-wider ml-2 mb-1 block">Nomor Resi (Otomatis / Manual)</label>
-          <div class="relative flex items-center">
-            <input type="text" id="rmp-modal-no-resi" autocomplete="off" placeholder="Ketik atau scan nomor resi..." class="rmp-input w-full h-11 pl-4 pr-12 rounded-full bg-white border border-indigo-200 text-xs font-black text-slate-800 tracking-wider uppercase outline-none shadow-sm">
-            <button type="button" onclick="bukaScannerLiveResi()" title="Scan Barcode Resi" class="absolute right-1.5 w-8 h-8 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-sm active:scale-90 transition-all cursor-pointer">
-              <i class="fa-solid fa-barcode text-xs"></i>
+          <div class="flex items-center gap-2">
+            <input type="text" id="rmp-modal-no-resi" autocomplete="off" placeholder="SCAN ATAU KETIK NOMOR RESI..." class="rmp-input flex-1 min-w-0 h-11 px-4 rounded-full bg-white border border-slate-200 text-xs font-black text-slate-800 tracking-wider uppercase outline-none shadow-sm">
+            <button type="button" onclick="bukaScannerLiveResi()" title="Scan Barcode Resi" class="w-11 h-11 shrink-0 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-[0_4px_14px_rgba(79,70,229,0.38)] active:scale-90 transition-all cursor-pointer">
+              <i class="fa-solid fa-barcode text-base"></i>
             </button>
           </div>
         </div>
