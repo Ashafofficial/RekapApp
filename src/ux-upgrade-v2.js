@@ -1427,8 +1427,43 @@
       return false;
     }
 
+    function isInputDalamKapsul(el) {
+      const cls = String(el.className || "");
+      if (/\b(bg-transparent|border-0|border-none)\b/.test(cls)) return true;
+
+      let cur = el.parentElement;
+      for (let lvl = 0; lvl < 2 && cur && cur.nodeType === 1; lvl++) {
+        if (/^(BODY|MAIN|FORM|SECTION|ARTICLE|TABLE|TBODY|TR|TD)$/.test(cur.tagName)) break;
+        const rW = cur.getBoundingClientRect();
+        if (rW.height > 0 && rW.height <= 86) {
+          const csW = getComputedStyle(cur);
+          const bw = parseFloat(csW.borderTopWidth) || parseFloat(csW.borderBottomWidth) || 0;
+          const brW = parseFloat(csW.borderTopLeftRadius) || 0;
+          const bgW = parseRgba(csW.backgroundColor);
+          const wadahBerbingkai = bw > 0 || (bgW && bgW.a > 0.05 && brW >= 10);
+          const adaLabelAtas = !!cur.querySelector(":scope > label");
+
+          if (wadahBerbingkai && !adaLabelAtas) {
+            return true;
+          }
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    }
+
+    function tandaiInnerInputs() {
+      document.querySelectorAll('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"])').forEach(function (inp) {
+        if (inp.closest(EXCLUDE_SEL)) return;
+        if (inp.offsetWidth === 0 && inp.offsetHeight === 0) return;
+        if (isInputDalamKapsul(inp)) {
+          setAttrIfDiff(inp, "data-hmr-inner-input", "1");
+          setAttrIfDiff(inp, "data-hmr-cfix", null);
+        }
+      });
+    }
+
     function tandaiFilterDanDropdown() {
-      // 1. Tandai semua tombol/select yang berpasangan dengan ikon chevron filter
       document.querySelectorAll('[id^="chevron-"], .fa-chevron-down, .fa-chevron-up').forEach(function (chev) {
         if (chev.closest(EXCLUDE_SEL)) return;
         const insideBtn = chev.closest("button");
@@ -1443,12 +1478,12 @@
         if (!wrap) return;
         const ctrl = wrap.querySelector("button, select, input");
         if (ctrl && !ctrl.closest(EXCLUDE_SEL) && !isTombolAksiTegas(ctrl)) {
+          if (ctrl.tagName === "INPUT" && ctrl.getAttribute("data-hmr-inner-input") === "1") return;
           setAttrIfDiff(ctrl, "data-hmr-filter-ctrl", "1");
           setAttrIfDiff(chev, "data-hmr-filter-chev", "1");
         }
       });
 
-      // 2. Tandai panel dropdown kustom & opsi-opsi di dalamnya
       document.querySelectorAll('[id*="dropdown"], [id*="Dropdown"], [id*="opsi-"], [id*="list-filter"], [role="listbox"], [role="menu"]').forEach(function (panel) {
         if (panel.closest(EXCLUDE_SEL)) return;
         if (panel.tagName === "BUTTON" || panel.tagName === "I" || panel.tagName === "INPUT") return;
@@ -1469,6 +1504,7 @@
       if (!document.body) return;
 
       const isDark = document.documentElement.classList.contains("theme-dark");
+      tandaiInnerInputs();
       tandaiFilterDanDropdown();
 
       const targetSel = [
@@ -1489,6 +1525,7 @@
         const el = els[i];
         if (el.closest(EXCLUDE_SEL)) continue;
         if (el.offsetWidth === 0 && el.offsetHeight === 0) continue;
+        if (el.getAttribute("data-hmr-inner-input") === "1") continue;
 
         const txt = (el.tagName === "INPUT" || el.tagName === "TEXTAREA")
           ? (el.value || el.placeholder || "x")

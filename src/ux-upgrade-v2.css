@@ -901,58 +901,142 @@ html.theme-dark [data-hmr-sumber-opt="1"][class*="hover:bg-blue-50"]:hover {
 html.theme-dark [data-hmr-sumber-opt="1"] * {
   color: inherit;
 }
+/* 17. PERBAIKAN KONTRAS & HILANGKAN KOTAK INPUT DI DALAM KAPSUL (MODE MALAM & TERANG) */
 
-/* 17. PERBAIKAN KONTRAS MENYELURUH (FILTER, DROPDOWN, MODAL) MODE MALAM & MODE TERANG */
+/* Input bagian dalam kapsul (pencarian, DP Awal, tanggal, dll.) selalu menyatu tanpa kotak persegi */
+[data-hmr-inner-input="1"],
+[data-hmr-inner-input="1"]:focus,
+[data-hmr-inner-input="1"]:focus-visible,
+[data-hmr-inner-input="1"]:hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-shadow: 0 0 #0000 !important;
+}
 
 /* === A. MODE MALAM === */
-html.theme-dark select,
 html.theme-dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
-html.theme-dark textarea {
-  background-color: #161d2b !important;
+html.theme-dark textarea,
+html.theme-dark select {
+  color-scheme: dark;
   color: #f8fafc !important;
-  border-color: rgba(148, 163, 184, 0.28) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* Hanya input/textarea/select mandiri berlatar terang yang diubah ke gelap netral */
+html.theme-dark :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  textarea,
+  select
+):not([data-hmr-inner-input="1"]):is(
+  .bg-white,
+  .bg-slate-50,
+  .bg-slate-100,
+  .bg-gray-50,
+  .bg-gray-100,
+  [class*="bg-white/"],
+  [class*="bg-slate-50/"],
+  [class*="bg-slate-100/"],
+  [data-hmr-cfix="dark-ctrl"]
+) {
+  background-color: #1c1c21 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+html.theme-dark select:not([data-hmr-inner-input="1"]) {
+  background-color: #1c1c21 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
 }
 html.theme-dark select option,
 html.theme-dark select optgroup {
-  background-color: #111827 !important;
+  background-color: #141418 !important;
   color: #f8fafc !important;
 }
 html.theme-dark input::placeholder,
 html.theme-dark textarea::placeholder {
-  color: #94a3b8 !important;
+  color: #9ca3af !important;
   opacity: 1 !important;
+}
+
+/* Hilangkan kotak autofill & seluruh bayangan/ring fokus biru di Mode Malam */
+html.theme-dark input:-webkit-autofill,
+html.theme-dark input:-webkit-autofill:hover,
+html.theme-dark input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f8fafc !important;
+  transition: background-color 99999s ease-in-out 0s;
+}
+html.theme-dark input:focus,
+html.theme-dark input:focus-visible,
+html.theme-dark textarea:focus,
+html.theme-dark textarea:focus-visible,
+html.theme-dark select:focus,
+html.theme-dark select:focus-visible,
+html.theme-dark [class*="focus-within:ring"]:focus-within,
+html.theme-dark [class*="focus:ring"]:focus,
+html.theme-dark [class*="focus-within:border-blue"]:focus-within,
+html.theme-dark [class*="focus:border-blue"]:focus,
+html.theme-dark [class*="focus-within:border-indigo"]:focus-within,
+html.theme-dark [class*="focus:border-indigo"]:focus,
+html.theme-dark [class*="focus-within:border-sky"]:focus-within,
+html.theme-dark [class*="focus:border-sky"]:focus {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-color: transparent !important;
+  --tw-shadow: 0 0 #0000 !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Input transparan / di dalam kapsul dengan ikon tetap bersih */
+html.theme-dark input.bg-transparent,
+html.theme-dark input.border-0,
+html.theme-dark input.border-none,
+html.theme-dark .flex:has(> i, > svg) > input:not([type="checkbox"]):not([type="radio"]) {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 /* Tombol filter & dropdown kustom di semua halaman & modal */
 html.theme-dark [data-hmr-filter-ctrl="1"],
-html.theme-dark [data-hmr-cfix="dark-ctrl"],
+html.theme-dark :is(button, div[role="button"]):is([data-hmr-cfix="dark-ctrl"]),
 html.theme-dark :is(button, div[role="button"]):has([id^="chevron-"]):not([id*="unduh"]):not([id*="export"]):not([class*="bg-slate-8"]):not([class*="bg-slate-9"]):not([class*="bg-blue-6"]):not([class*="bg-emerald-"]):not([class*="bg-green-6"]):not([class*="bg-red-"]):not([class*="bg-rose-"]) {
-  background: #1c2436 !important;
+  background: #1e1e24 !important;
   background-image: none !important;
   color: #f8fafc !important;
-  border: 1px solid rgba(148, 163, 184, 0.30) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
   box-shadow: none !important;
+  outline: none !important;
 }
 html.theme-dark [data-hmr-filter-ctrl="1"] *,
-html.theme-dark [data-hmr-cfix="dark-ctrl"] * {
+html.theme-dark :is(button, div[role="button"])[data-hmr-cfix="dark-ctrl"] * {
   color: #f8fafc !important;
 }
 html.theme-dark [data-hmr-filter-ctrl="1"]:hover,
 html.theme-dark [data-hmr-filter-ctrl="1"]:focus,
-html.theme-dark [data-hmr-cfix="dark-ctrl"]:hover,
-html.theme-dark [data-hmr-cfix="dark-ctrl"]:focus {
-  background: #243047 !important;
-  border-color: rgba(96, 165, 250, 0.72) !important;
+html.theme-dark :is(button, div[role="button"])[data-hmr-cfix="dark-ctrl"]:hover,
+html.theme-dark :is(button, div[role="button"])[data-hmr-cfix="dark-ctrl"]:focus {
+  background: #27272f !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 html.theme-dark [data-hmr-filter-chev="1"],
 html.theme-dark [id^="chevron-"] {
-  color: #94a3b8 !important;
+  color: #9ca3af !important;
 }
 
-/* Panel dropdown & item pilihan di Mode Malam (cegah hover/aktif putih di atas putih) */
+/* Panel dropdown & item pilihan di Mode Malam */
 html.theme-dark [data-hmr-dropdown-panel="1"] {
-  background: #151b26 !important;
-  border-color: rgba(148, 163, 184, 0.24) !important;
+  background: #18181d !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
   color: #f1f5f9 !important;
 }
 html.theme-dark [data-hmr-dropdown-opt="1"] {
@@ -966,15 +1050,15 @@ html.theme-dark [data-hmr-dropdown-opt="1"].bg-slate-50,
 html.theme-dark [data-hmr-dropdown-opt="1"].bg-slate-100,
 html.theme-dark [data-hmr-dropdown-opt="1"].bg-blue-50,
 html.theme-dark [data-hmr-dropdown-opt="1"].bg-indigo-50 {
-  background: rgba(37, 99, 235, 0.30) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
   color: #ffffff !important;
-  border-color: rgba(96, 165, 250, 0.65) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
-/* Header & wadah bagian dalam modal yang masih berlatar terang di Mode Malam */
+/* Header & wadah bagian dalam modal di Mode Malam */
 html.theme-dark :is([id*="modal"], [id*="Modal"], .modal):not(#modal-quick-search-global) :is(.bg-white, .bg-slate-50, .bg-slate-100, .bg-gray-50, .bg-gray-100, [class*="bg-white/"], [class*="bg-slate-50/"], [class*="bg-slate-100/"]) {
-  background-color: #161c28 !important;
-  border-color: rgba(148, 163, 184, 0.20) !important;
+  background-color: #18181d !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
 }
 html.theme-dark [data-hmr-cfix="dark-text-only"] {
   color: #f8fafc !important;
