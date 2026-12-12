@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <script src="offline-engine.js?v=1"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Resi Marketplace - Sarimbit Pro</title>
+
+  <link rel="icon" type="image/png" href="LOGISTIK.PNG">
+  <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
+  <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+
+  <link rel="stylesheet" href="unified-theme.css?v=1">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=33">
+  <link rel="stylesheet" href="samsung-dark.css?v=1">
+  <script src="samsung-dark.js?v=1"></script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f1f5f9;
+      min-height: 100vh;
+      padding-bottom: 100px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html.theme-dark body {
+      background-color: #000000 !important;
+      color: #f1f5f9 !important;
+    }
+    html.hmr-in-iframe .rmp-header-wrap {
+      padding-top: 52px !important;
+    }
+    .rmp-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05);
+    }
+    html.theme-dark .rmp-card {
+      background: #141418 !important;
+      border-color: rgba(255, 255, 255, 0.10) !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important;
+    }
+    .rmp-chip {
+      transition: all 0.16s ease;
+    }
+    .rmp-chip.active {
+      background: #2563eb !important;
+      color: #ffffff !important;
+      border-color: #2563eb !important;
+    }
+    html.theme-dark .rmp-chip:not(.active) {
+      background: #1e1e24 !important;
+      color: #cbd5e1 !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+    }
+    html.theme-dark .rmp-galeri-btn {
+      background: #1e1e24 !important;
+      color: #e2e8f0 !important;
+      border-color: rgba(255, 255, 255, 0.14) !important;
+    }
+    html.theme-dark .rmp-input {
+      background: #1c1c21 !important;
+      color: #f8fafc !important;
+      border-color: rgba(255, 255, 255, 0.14) !important;
+    }
+    html.theme-dark .rmp-hist-item {
+      background: #1a1a20 !important;
+      border-color: rgba(255, 255, 255, 0.10) !important;
+    }
+  </style>
+</head>
+<body class="text-slate-800 overflow-x-hidden">
+
+  <header class="rmp-header-wrap sticky top-0 z-30 bg-white/75 backdrop-blur-2xl border-b border-white/80 rounded-b-[1.8rem] shadow-[0_4px_24px_rgba(0,0,0,0.04)]">
+    <div class="w-full max-w-md mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <a href="index.html" title="Kembali ke Menu Utama" class="w-9 h-9 shrink-0 rounded-full bg-white text-slate-600 flex items-center justify-center hover:bg-slate-100 hover:text-indigo-600 transition-all active:scale-95 border border-slate-200/80 shadow-sm">
+          <i class="fa-solid fa-arrow-left text-xs"></i>
+        </a>
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-9 h-9 shrink-0 rounded-full bg-gradient-to-br from-teal-500 to-cyan-600 text-white flex items-center justify-center shadow-[0_4px_12px_rgba(20,184,166,0.35)]">
+            <i class="fa-solid fa-receipt text-xs"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-black text-slate-800 tracking-tight truncate leading-tight">Resi Marketplace</h1>
+            <p class="text-[10px] font-bold text-slate-400 truncate">Kirim Foto Resi ke Grup Telegram</p>
+          </div>
+        </div>
+      </div>
+      <div class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/70 text-emerald-700 text-[10px] font-black">
+        <i class="fa-brands fa-telegram text-xs"></i>
+        <span id="rmp-total-terkirim">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto px-4 pt-4 pb-8 space-y-3.5">
+
+    <!-- KETERANGAN OPSIONAL (TIDAK WAJIB DIISI) -->
+    <section class="rmp-card rounded-[1.5rem] p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Marketplace & Catatan (Opsional)</span>
+        <button type="button" onclick="resetCatatanRmp()" class="text-[10px] font-bold text-slate-400 hover:text-rose-500 transition-colors">Reset</button>
+      </div>
+      <div class="flex flex-wrap gap-1.5" id="rmp-mp-chips">
+        <button type="button" data-mp="Shopee" onclick="pilihMpRmp(this)" class="rmp-chip px-3 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200/80 active:scale-95">Shopee</button>
+        <button type="button" data-mp="TikTok" onclick="pilihMpRmp(this)" class="rmp-chip px-3 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200/80 active:scale-95">TikTok</button>
+        <button type="button" data-mp="Tokopedia" onclick="pilihMpRmp(this)" class="rmp-chip px-3 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200/80 active:scale-95">Tokopedia</button>
+        <button type="button" data-mp="Lazada" onclick="pilihMpRmp(this)" class="rmp-chip px-3 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200/80 active:scale-95">Lazada</button>
+      </div>
+      <input type="text" id="rmp-catatan" autocomplete="off" placeholder="Tulis nama customer / catatan jika perlu..." class="rmp-input w-full h-10 px-3.5 rounded-full bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-700 placeholder-slate-400 outline-none">
+    </section>
+
+    <!-- TOMBOL 1: RESI SEBELUM PACKING -> GRUP FOTO RESI -->
+    <section class="rmp-card rounded-[1.6rem] p-4 space-y-3 border-emerald-200/70">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-[0_6px_16px_rgba(16,185,129,0.32)] shrink-0">
+            <span class="font-black text-sm">1</span>
+          </div>
+          <div>
+            <h2 class="text-sm font-black text-slate-800 leading-tight">Resi Sebelum Packing</h2>
+            <p class="text-[10.5px] font-bold text-emerald-600 mt-0.5 flex items-center gap-1">
+              <i class="fa-brands fa-telegram"></i> Tujuan: Grup Bukti Packing
+            </p>
+          </div>
+        </div>
+        <span id="badge-cnt-sebelum" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-black tabular-nums">0 foto</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="h-12 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white text-xs font-black flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(16,185,129,0.30)] active:scale-95 transition-all cursor-pointer uppercase tracking-wider">
+          <i class="fa-solid fa-camera text-sm"></i> Kamera
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="kirimFotoResiMarketplace(this, 'SEBELUM_PACKING')">
+        </label>
+        <label class="rmp-galeri-btn h-12 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-black flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all cursor-pointer uppercase tracking-wider">
+          <i class="fa-regular fa-images text-sm text-emerald-600"></i> Galeri
+          <input type="file" accept="image/*" multiple class="hidden" onchange="kirimFotoResiMarketplace(this, 'SEBELUM_PACKING')">
+        </label>
+      </div>
+    </section>
+
+    <!-- TOMBOL 2: RESI SETELAH PACKING -> GRUP BUKTI PACKING -->
+    <section class="rmp-card rounded-[1.6rem] p-4 space-y-3 border-orange-200/70">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-orange-500 to-rose-500 text-white flex items-center justify-center shadow-[0_6px_16px_rgba(249,115,22,0.32)] shrink-0">
+            <span class="font-black text-sm">2</span>
+          </div>
+          <div>
+            <h2 class="text-sm font-black text-slate-800 leading-tight">Resi Setelah Packing</h2>
+            <p class="text-[10.5px] font-bold text-orange-600 mt-0.5 flex items-center gap-1">
+              <i class="fa-brands fa-telegram"></i> Tujuan: Grup Foto Resi
+            </p>
+          </div>
+        </div>
+        <span id="badge-cnt-setelah" class="px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200/70 text-[10px] font-black tabular-nums">0 foto</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="h-12 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white text-xs font-black flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(249,115,22,0.30)] active:scale-95 transition-all cursor-pointer uppercase tracking-wider">
+          <i class="fa-solid fa-camera text-sm"></i> Kamera
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="kirimFotoResiMarketplace(this, 'SETELAH_PACKING')">
+        </label>
+        <label class="rmp-galeri-btn h-12 rounded-full bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-black flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all cursor-pointer uppercase tracking-wider">
+          <i class="fa-regular fa-images text-sm text-orange-500"></i> Galeri
+          <input type="file" accept="image/*" multiple class="hidden" onchange="kirimFotoResiMarketplace(this, 'SETELAH_PACKING')">
+        </label>
+      </div>
+    </section>
+
+    <!-- RIWAYAT PENGIRIMAN SESI INI -->
+    <section class="rmp-card rounded-[1.5rem] p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Riwayat Kirim Sesi Ini</span>
+        <button type="button" onclick="bersihkanRiwayatRmp()" class="text-[10px] font-bold text-slate-400 hover:text-rose-500 transition-colors">Bersihkan</button>
+      </div>
+      <div id="rmp-riwayat-list" class="space-y-2">
+        <div class="text-center py-5 text-[11px] font-bold text-slate-400">
+          Belum ada foto dikirim. Pilih tombol di atas untuk mulai kirim ke Telegram.
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toastContainer" class="fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-[180] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+
+  <script>
+    const TELEGRAM_BOT_TOKEN = "8997671589:AAFYx7JwYpOW2T5xRfg7RoTAyHR5Q5FJXfE";
+    const TARGET_GRUP = {
+      SEBELUM_PACKING: {
+        chatId: "-1004332448220",
+        judul: "RESI MARKETPLACE (SEBELUM PACKING)",
+        namaGrup: "Bukti Packing",
+        badgeCls: "bg-emerald-50 text-emerald-700 border-emerald-200"
+      },
+      SETELAH_PACKING: {
+        chatId: "-1004396862297",
+        judul: "RESI MARKETPLACE (SETELAH PACKING)",
+        namaGrup: "Foto Resi",
+        badgeCls: "bg-orange-50 text-orange-700 border-orange-200"
+      }
+    };
+
+    let mpTerpilih = "";
+    let riwayatKirim = [];
+    let countSebelum = 0;
+    let countSetelah = 0;
+
+    function ambilNamaPengirim() {
+      try {
+        const raw = localStorage.getItem("sarimbit_akses_cache");
+        const a = raw ? JSON.parse(raw) : null;
+        return (a && (a.nama || a.username || a.role)) ? String(a.nama || a.username || a.role).trim() : "";
+      } catch (e) {
+        return "";
+      }
+    }
+
+    function escMd(s) {
+      return String(s || "").replace(/[_*`\[\]]/g, "");
+    }
+
+    function escHtml(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function pilihMpRmp(btn) {
+      const val = btn.getAttribute("data-mp") || "";
+      mpTerpilih = (mpTerpilih === val) ? "" : val;
+      document.querySelectorAll("#rmp-mp-chips .rmp-chip").forEach(b => {
+        b.classList.toggle("active", b.getAttribute("data-mp") === mpTerpilih);
+      });
+    }
+
+    function resetCatatanRmp() {
+      mpTerpilih = "";
+      document.querySelectorAll("#rmp-mp-chips .rmp-chip").forEach(b => b.classList.remove("active"));
+      const inp = document.getElementById("rmp-catatan");
+      if (inp) inp.value = "";
+    }
+
+    function kompresFotoKilat(file) {
+      return new Promise((resolve) => {
+        try {
+          const reader = new FileReader();
+          reader.onerror = () => resolve(file);
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onerror = () => resolve(file);
+            img.onload = () => {
+              const MAX = 1200;
+              let w = img.width, h = img.height;
+              if (w > h && w > MAX) { h = Math.round(h * (MAX / w)); w = MAX; }
+              else if (h >= w && h > MAX) { w = Math.round(w * (MAX / h)); h = MAX; }
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+              canvas.toBlob((blob) => resolve(blob || file), "image/jpeg", 0.72);
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        } catch (e) {
+          resolve(file);
+        }
+      });
+    }
+
+    function updateCounterUi() {
+      const elSbl = document.getElementById("badge-cnt-sebelum");
+      const elStl = document.getElementById("badge-cnt-setelah");
+      const elTot = document.getElementById("rmp-total-terkirim");
+      if (elSbl) elSbl.textContent = countSebelum + " foto";
+      if (elStl) elStl.textContent = countSetelah + " foto";
+      if (elTot) elTot.textContent = String(countSebelum + countSetelah);
+    }
+
+    function renderRiwayatRmp() {
+      const box = document.getElementById("rmp-riwayat-list");
+      if (!box) return;
+      if (!riwayatKirim.length) {
+        box.innerHTML = '<div class="text-center py-5 text-[11px] font-bold text-slate-400">Belum ada foto dikirim. Pilih tombol di atas untuk mulai kirim ke Telegram.</div>';
+        return;
+      }
+
+      box.innerHTML = riwayatKirim.map(item => {
+        const cfg = TARGET_GRUP[item.tipe];
+        let statusHtml = '<span class="text-[10px] font-black text-indigo-500"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Mengirim...</span>';
+        if (item.status === "ok") {
+          statusHtml = '<span class="text-[10px] font-black text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Terkirim</span>';
+        } else if (item.status === "err") {
+          statusHtml = '<button type="button" onclick="cobaUlangKirimRmp(\'' + item.id + '\')" class="px-2.5 py-1 rounded-full bg-rose-500 text-white text-[10px] font-black active:scale-95">Coba Lagi</button>';
+        }
+        return (
+          '<div class="rmp-hist-item flex items-center gap-2.5 p-2 rounded-2xl bg-slate-50 border border-slate-200/70">' +
+            '<img src="' + item.previewUrl + '" alt="Resi" class="w-11 h-11 rounded-xl object-cover shrink-0 border border-white/80">' +
+            '<div class="flex-1 min-w-0">' +
+              '<div class="flex items-center gap-1.5 flex-wrap">' +
+                '<span class="text-[10.5px] font-black text-slate-800 truncate">' + (item.tipe === "SEBELUM_PACKING" ? "Sebelum Packing" : "Setelah Packing") + '</span>' +
+                (item.mp ? '<span class="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-600">' + escHtml(item.mp) + '</span>' : '') +
+              '</div>' +
+              '<p class="text-[10px] font-semibold text-slate-400 truncate mt-0.5">' + escHtml(cfg.namaGrup) + ' • ' + escHtml(item.waktu) + (item.catatan ? ' • ' + escHtml(item.catatan) : '') + '</p>' +
+            '</div>' +
+            '<div class="shrink-0">' + statusHtml + '</div>' +
+          '</div>'
+        );
+      }).join("");
+    }
+
+    function bersihkanRiwayatRmp() {
+      riwayatKirim.forEach(x => { try { URL.revokeObjectURL(x.previewUrl); } catch (e) {} });
+      riwayatKirim = [];
+      renderRiwayatRmp();
+    }
+
+    async function eksekusiKirimSatu(item) {
+      const cfg = TARGET_GRUP[item.tipe];
+      item.status = "loading";
+      renderRiwayatRmp();
+
+      const blob = await kompresFotoKilat(item.file);
+      const baris = [
+        (item.tipe === "SEBELUM_PACKING" ? "📸" : "📦") + " *" + cfg.judul + "*",
+        ""
+      ];
+      if (item.mp) baris.push("🛒 *Marketplace:* " + escMd(item.mp));
+      if (item.catatan) baris.push("📝 *Catatan:* " + escMd(item.catatan));
+      if (item.pengirim) baris.push("👤 *Petugas:* " + escMd(item.pengirim));
+      baris.push("⏰ *Waktu:* " + item.waktuFull);
+
+      const fd = new FormData();
+      fd.append("chat_id", cfg.chatId);
+      fd.append("photo", blob, "resi_marketplace.jpg");
+      fd.append("caption", baris.join("\n"));
+      fd.append("parse_mode", "Markdown");
+
+      try {
+        const res = await fetch("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/sendPhoto", {
+          method: "POST",
+          body: fd
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          item.status = "ok";
+          if (item.tipe === "SEBELUM_PACKING") countSebelum++;
+          else countSetelah++;
+          updateCounterUi();
+          renderRiwayatRmp();
+          return true;
+        }
+      } catch (e) {}
+
+      item.status = "err";
+      renderRiwayatRmp();
+      return false;
+    }
+
+    async function cobaUlangKirimRmp(id) {
+      const item = riwayatKirim.find(x => x.id === id);
+      if (!item) return;
+      showToast("⏳ Mengirim ulang ke Telegram...", "loading");
+      const ok = await eksekusiKirimSatu(item);
+      showToast(ok ? "✅ Berhasil terkirim ke Telegram!" : "❌ Masih gagal, cek koneksi internet.", ok ? "success" : "error");
+    }
+
+    async function kirimFotoResiMarketplace(inputEl, tipe) {
+      const files = Array.from(inputEl.files || []);
+      if (!files.length) return;
+      inputEl.value = "";
+
+      const cfg = TARGET_GRUP[tipe];
+      const catatan = (document.getElementById("rmp-catatan")?.value || "").trim();
+      const pengirim = ambilNamaPengirim();
+      const now = new Date();
+      const waktu = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      const waktuFull = now.toLocaleString("id-ID");
+
+      const batch = files.map((file, idx) => ({
+        id: "rmp_" + Date.now() + "_" + idx,
+        tipe,
+        file,
+        mp: mpTerpilih,
+        catatan,
+        pengirim,
+        waktu,
+        waktuFull,
+        previewUrl: URL.createObjectURL(file),
+        status: "loading"
+      }));
+
+      riwayatKirim = batch.concat(riwayatKirim).slice(0, 30);
+      renderRiwayatRmp();
+
+      let sukses = 0;
+      for (let i = 0; i < batch.length; i++) {
+        showToast("⏳ Mengirim foto " + (i + 1) + "/" + batch.length + " ke Grup " + cfg.namaGrup + "...", "loading");
+        const ok = await eksekusiKirimSatu(batch[i]);
+        if (ok) sukses++;
+      }
+
+      if (sukses === batch.length) {
+        showToast("✅ " + sukses + " foto mendarat di Grup " + cfg.namaGrup + "!", "success");
+      } else if (sukses > 0) {
+        showToast("⚠️ " + sukses + " dari " + batch.length + " foto terkirim. Tekan Coba Lagi pada yang gagal.", "error");
+      } else {
+        showToast("❌ Gagal kirim ke Grup " + cfg.namaGrup + ". Cek koneksi!", "error");
+      }
+    }
+
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toastContainer");
+      if (!container) return;
+      let bgClass = "bg-slate-800 text-white";
+      if (type === "success") bgClass = "bg-emerald-600 text-white";
+      if (type === "error") bgClass = "bg-rose-500 text-white";
+      if (type === "loading") bgClass = "bg-indigo-600 text-white";
+
+      const toast = document.createElement("div");
+      toast.className = bgClass + " px-4 py-3 rounded-2xl shadow-xl text-xs font-bold tracking-wide transition-all duration-300 translate-y-4 opacity-0 flex items-center justify-center text-center border border-white/20";
+      toast.textContent = message;
+      container.innerHTML = "";
+      container.appendChild(toast);
+
+      setTimeout(() => { toast.classList.remove("translate-y-4", "opacity-0"); }, 10);
+      setTimeout(() => {
+        toast.classList.add("translate-y-4", "opacity-0");
+        setTimeout(() => toast.remove(), 300);
+      }, type === "loading" ? 12000 : 3800);
+    }
+  </script>
+
+  <script src="swipe-back.js?v=1"></script>
+  <script src="ota-updater.js"></script>
+  <script src="ux-upgrade-v2.js?v=21"></script>
+  <script src="mobile-spa-keepalive.js?v=3"></script>
+</body>
+</html>
