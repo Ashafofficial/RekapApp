@@ -1854,3 +1854,15 @@ html body #hmr-notif-center.has-alert {
   }
 }
 /* POSISI_CONNECTION_BANNER_DESKTOP_END */
+
+/* PEEK_ONLY_NEW_NOTIF_CSS_START */
+#hmr-notif-center.is-peek-only .hmr-nc-head {
+  display: none !important;
+}
+#hmr-notif-center.is-peek-only .hmr-nc-item:not(.is-peek-item) {
+  display: none !important;
+}
+#hmr-notif-center.is-peek-only #hmr-notif-list {
+  padding-top: 0;
+}
+/* PEEK_ONLY_NEW_NOTIF_CSS_END */
