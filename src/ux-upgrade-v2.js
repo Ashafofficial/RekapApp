@@ -2891,7 +2891,7 @@
       wrap = document.createElement("div");
       wrap.id = "hmr-notif-center";
       wrap.innerHTML =
-        '<button type="button" id="hmr-notif-trigger" aria-label="Pusat Notifikasi" title="Pusat Notifikasi">' +
+        '<button type="button" id="hmr-notif-trigger" aria-label="Pusat Notifikasi">' +
           '<i class="fa-solid fa-bell hmr-nc-bell"></i>' +
           '<span id="hmr-notif-badge">0</span>' +
           '<span class="hmr-nc-pulse" aria-hidden="true"></span>' +
