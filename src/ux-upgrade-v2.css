@@ -1841,3 +1841,16 @@ html body #hmr-notif-center.has-alert {
   }
 }
 /* FIX_NC_MOBILE_VISIBILITY_END */
+
+/* POSISI_CONNECTION_BANNER_DESKTOP_START */
+@media (min-width: 768px) {
+  html body #connection-banner {
+    position: fixed !important;
+    top: 10px !important;
+    left: 14px !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+  }
+}
+/* POSISI_CONNECTION_BANNER_DESKTOP_END */

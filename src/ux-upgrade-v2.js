@@ -3253,10 +3253,7 @@
         }
         wrap.style.left = leftT + "px";
         wrap.style.top = topT + "px";
-        if (banner && banner.offsetParent !== null) {
-          var nr = wrap.getBoundingClientRect(), br = banner.getBoundingClientRect();
-          if (nr.width > 0 && br.left < nr.right + 8 && br.top < 70) banner.style.left = Math.round(nr.right + 8) + "px";
-        }
+        if (banner) banner.style.removeProperty("left");
       } else {
         var vw = window.innerWidth || 360, leftHp = 62, topHp = 12, maxR = 0, minL = vw - 80;
         if (banner) {
