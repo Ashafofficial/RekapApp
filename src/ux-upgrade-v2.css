@@ -1812,3 +1812,32 @@ html.theme-dark .hmr-nc-close {
 .hmr-nc-tag.tone-ota-stable  { background: rgba(209, 250, 229, 0.88); color: #047857; }
 .hmr-nc-tag.tone-ota-beta    { background: rgba(237, 233, 254, 0.88); color: #6d28d9; }
 /* PUSAT_NOTIFIKASI_SMART_CSS_END */
+
+/* FIX_NC_MOBILE_VISIBILITY_START */
+html body #wadah-notif-produksi {
+  display: block !important;
+}
+html body #hmr-notif-center {
+  z-index: 999950 !important;
+}
+html body #hmr-notif-center.has-alert {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+#hmr-notif-trigger {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 767px) {
+  html body #hmr-notif-center {
+    top: max(12px, env(safe-area-inset-top, 12px));
+    left: 62px;
+    z-index: 999950 !important;
+  }
+  html body #hmr-notif-panel {
+    z-index: 999951 !important;
+  }
+}
+/* FIX_NC_MOBILE_VISIBILITY_END */

@@ -3185,8 +3185,9 @@
         navigasiDariNotif(item);
       });
 
+      var canHover = Boolean(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
       wrap.addEventListener("mouseenter", function () {
-        if (!wrap.classList.contains("has-alert")) return;
+        if (!canHover || !wrap.classList.contains("has-alert")) return;
         isHovering = true;
         if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
         if (peekTimer) { clearTimeout(peekTimer); peekTimer = null; }
@@ -3194,6 +3195,7 @@
       });
 
       wrap.addEventListener("mouseleave", function () {
+        if (!canHover) return;
         isHovering = false;
         if (isPinned) return;
         if (hoverTimer) clearTimeout(hoverTimer);
@@ -3238,6 +3240,8 @@
       }
 
       if (window.innerWidth >= 768) {
+        var pnlDesk = document.getElementById("hmr-notif-panel");
+        if (pnlDesk) pnlDesk.style.removeProperty("top");
         var logo = document.getElementById("logo-utama");
         var leftT = 168, topT = 10;
         if (logo && logo.offsetParent !== null) {
@@ -3254,28 +3258,40 @@
           if (nr.width > 0 && br.left < nr.right + 8 && br.top < 70) banner.style.left = Math.round(nr.right + 8) + "px";
         }
       } else {
-        var vw = window.innerWidth || 360, leftHp = 64, topHp = 12, maxR = 0, minL = vw - 80;
+        var vw = window.innerWidth || 360, leftHp = 62, topHp = 12, maxR = 0, minL = vw - 80;
+        if (banner) {
+          banner.style.removeProperty("left");
+          var bRect = banner.getBoundingClientRect();
+          if (bRect.height > 8 && bRect.top >= 4 && bRect.top <= 90) {
+            topHp = Math.max(8, Math.round(bRect.top + (bRect.height - 34) / 2));
+          }
+        }
         var btns = document.querySelectorAll("button, a, [role='button'], [onclick]");
         for (var i = 0; i < btns.length; i++) {
-          var b = btns[i];
-          if (b.closest("#hmr-notif-center, #main-sidebar, #hmr-mobile-bottom-bar, #connection-banner")) continue;
-          var cs = getComputedStyle(b);
+          var bt = btns[i];
+          if (bt.closest("#hmr-notif-center, #main-sidebar, #hmr-mobile-bottom-bar, #connection-banner, #wadah-notif-produksi")) continue;
+          var cs = getComputedStyle(bt);
           if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") < 0.1) continue;
-          var r = b.getBoundingClientRect();
-          if (r.width < 22 || r.height < 20 || r.top < 0 || r.top > 56) continue;
-          if (r.left >= 0 && r.left <= 90 && r.right <= vw * 0.48) {
-            if (r.right > maxR) { maxR = r.right; topHp = Math.max(8, Math.round(r.top + (r.height - 34) / 2)); }
+          var r = bt.getBoundingClientRect();
+          if (r.width < 22 || r.height < 20 || r.top < 0 || r.top > topHp + 46) continue;
+          if (r.left >= 0 && r.left <= 84 && r.right <= vw * 0.45) {
+            if (r.right > maxR) {
+              maxR = r.right;
+              topHp = Math.max(8, Math.round(r.top + (r.height - 34) / 2));
+            }
           } else if (r.left > vw * 0.35 && r.right < vw * 0.72) {
             if (r.left < minL) minL = r.left;
           }
         }
-        if (maxR > 0) leftHp = Math.max(64, Math.round(maxR + 8));
+        if (maxR > 0) leftHp = Math.max(58, Math.round(maxR + 8));
         var tw = (document.getElementById("hmr-notif-trigger") || wrap).getBoundingClientRect().width || 56;
         var lim = Math.round(minL - tw - 6);
         if (lim >= 56 && leftHp > lim) leftHp = lim;
+        leftHp = Math.max(12, Math.min(leftHp, Math.max(12, vw - 130)));
         wrap.style.left = leftHp + "px";
         wrap.style.top = topHp + "px";
-        if (banner) banner.style.removeProperty("left");
+        var pnlMob = document.getElementById("hmr-notif-panel");
+        if (pnlMob) pnlMob.style.top = (topHp + 42) + "px";
       }
     }
 
@@ -3322,7 +3338,7 @@
 
       var hasil = [];
       cards.forEach(function (card, idx) {
-        if (!card || card.nodeType !== 1 || getComputedStyle(card).display === "none") return;
+        if (!card || card.nodeType !== 1 || card.classList.contains("hidden") || card.style.display === "none") return;
         var statusTxt = "", nameTxt = "", dateTxt = "";
         card.querySelectorAll("div, span, p, strong, b, small").forEach(function (el) {
           if (el.children.length > 0 || el.closest("button")) return;
@@ -3675,7 +3691,7 @@
       }
 
       setTimeout(function () { bacaNotifProduksi(); sesuaikanPosisi(); cekMaster(); cekStatusLoginUlang(); }, 900);
-      setInterval(cekMaster, 5000);
+      setInterval(function () { cekMaster(); bacaNotifProduksi(); sesuaikanPosisi(); }, 3500);
       setInterval(cekStatusLoginUlang, 1500);
 
       window.addEventListener("resize", sesuaikanPosisi);
