@@ -15,6 +15,7 @@
     master:     { label: 'Master',    icon: 'fa-boxes-stacked',type: 'tab',  target: 'master' },
     dashboard:  { label: 'Dashboard', icon: 'fa-chart-line',   type: 'page', target: 'dashboard.html' },
     logistik:   { label: 'Logistik',  icon: 'fa-truck-fast',   type: 'page', target: 'logistik.html' },
+    resimarketplace: { label: 'Resi MP', icon: 'fa-receipt', type: 'page', target: 'resi-marketplace.html' },
     pembukuan:  { label: 'Buku',      icon: 'fa-book',         type: 'page', target: 'pembukuan.html' },
     stoksacha:  { label: 'Stok',      icon: 'fa-cubes',        type: 'page', target: 'stok-sacha.html' },
     datadouble: { label: 'Audit',     icon: 'fa-clone',        type: 'page', target: 'datadouble.html' },

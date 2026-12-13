@@ -1211,6 +1211,7 @@
         { key: "master", label: "Master", icon: "fa-boxes-stacked" },
         { key: "dashboard", label: "Dashboard", icon: "fa-chart-line" },
         { key: "logistik", label: "Logistik", icon: "fa-truck-fast" },
+    { key: 'resimarketplace', label: 'Resi MP', icon: 'fa-receipt', type: 'page', target: 'resi-marketplace.html' },
         { key: "pembukuan", label: "Buku", icon: "fa-book" },
         { key: "stoksacha", label: "Stok", icon: "fa-cubes" },
         { key: "datadouble", label: "Audit", icon: "fa-clone" },
