@@ -2688,6 +2688,49 @@
     var baselineReady = false;
     var knownMasterIds = new Set();
     var bc = null;
+    var DISMISSED_PROD_KEY = "hmr_nc_dismissed_prod_v1";
+    var dismissedProdKeys = new Set();
+    function tglHariIniKey() {
+      var d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+    function kunciProd(tag, name, meta) { return normTeks(tag) + "|" + normTeks(name) + "|" + normTeks(meta); }
+    function muatDismissedProd() {
+      dismissedProdKeys = new Set();
+      try {
+        var r = localStorage.getItem(DISMISSED_PROD_KEY);
+        var p = r ? JSON.parse(r) : null;
+        if (p && p.date === tglHariIniKey() && Array.isArray(p.keys)) p.keys.forEach(function (k) { if (k) dismissedProdKeys.add(String(k)); });
+        else if (r) localStorage.removeItem(DISMISSED_PROD_KEY);
+      } catch (e) {}
+    }
+    function simpanDismissedProd() {
+      try { localStorage.setItem(DISMISSED_PROD_KEY, JSON.stringify({ date: tglHariIniKey(), keys: Array.from(dismissedProdKeys).slice(-200) })); } catch (e) {}
+    }
+    function simpanProdCache() {
+      try {
+        localStorage.setItem(CACHE_PROD_KEY, JSON.stringify(prodItems.map(function (x) {
+          return { id: x.id, dismissKey: x.dismissKey, kind: x.kind, tone: x.tone, tag: x.tag, name: x.name, meta: x.meta, query: x.query };
+        })));
+      } catch (e) {}
+    }
+    function bersihkanSemuaNotif(dariLuar) {
+      var toClose = prodItems.slice();
+      toClose.forEach(function (it) { dismissedProdKeys.add(it.dismissKey || kunciProd(it.tag, it.name, it.meta)); });
+      simpanDismissedProd();
+      masterItems = [];
+      prodItems = [];
+      simpanMasterNotifKeStorage();
+      simpanProdCache();
+      isPinnedClick = false;
+      isHovering = false;
+      tutupPanel(true);
+      renderDaftarNotif(true);
+      if (!dariLuar) {
+        if (bc) { try { bc.postMessage({ type: "HMR_NC_CLEARED" }); } catch (e) {} }
+        setTimeout(function () { toClose.forEach(function (it) { if (it.closeBtn) { try { it.closeBtn.click(); } catch (e) {} } }); }, 0);
+      }
+    }
 
     try {
       if ("BroadcastChannel" in window) bc = new BroadcastChannel(CHANNEL_NAME);
@@ -2750,7 +2793,13 @@
       try {
         var raw = localStorage.getItem(CACHE_PROD_KEY);
         var arr = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(arr)) prodItems = arr;
+        if (Array.isArray(arr)) {
+          prodItems = arr.filter(function (x) {
+            if (!x) return false;
+            x.dismissKey = x.dismissKey || kunciProd(x.tag, x.name, x.meta);
+            return !dismissedProdKeys.has(x.dismissKey);
+          });
+        }
       } catch (e) {}
     }
 
@@ -3123,14 +3172,15 @@
           if (item.kind === "master") {
             masterItems = masterItems.filter(function (x) { return x.id !== item.id; });
             simpanMasterNotifKeStorage();
-            renderDaftarNotif(true);
           } else {
-            if (item.closeBtn) {
-              try { item.closeBtn.click(); } catch (e) {}
-            }
+            dismissedProdKeys.add(item.dismissKey || kunciProd(item.tag, item.name, item.meta));
+            simpanDismissedProd();
             prodItems = prodItems.filter(function (x) { return x.id !== item.id; });
-            renderDaftarNotif(true);
+            simpanProdCache();
+            if (item.closeBtn) setTimeout(function () { try { item.closeBtn.click(); } catch (e) {} }, 0);
           }
+          if (masterItems.length === 0 && prodItems.length === 0) { isPinnedClick = false; isHovering = false; tutupPanel(true); }
+          renderDaftarNotif(true);
           return;
         }
 
@@ -3171,14 +3221,7 @@
       clearBtn.addEventListener("click", function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
-        masterItems = [];
-        simpanMasterNotifKeStorage();
-        prodItems.forEach(function (it) {
-          if (it.closeBtn) {
-            try { it.closeBtn.click(); } catch (e) {}
-          }
-        });
-        renderDaftarNotif(true);
+        bersihkanSemuaNotif(false);
       });
 
       document.addEventListener("click", function (ev) {
@@ -3198,6 +3241,7 @@
 
       var isDesktop = window.innerWidth >= 768;
       var banner = document.getElementById("connection-banner");
+      if (!wrap.classList.contains("has-alert")) { if (banner) banner.style.removeProperty("left"); return; }
 
       if (isDesktop) {
         var logo = document.getElementById("logo-utama");
@@ -3361,13 +3405,17 @@
         nameTxt = pulihkanNamaSarimbitUtuh(nameTxt);
 
         var st = tentukanToneStatus(statusTxt || "JADWAL");
+        var metaVal = st.isHariIni ? "" : dateTxt;
+        var dk = kunciProd(st.shortLabel, nameTxt, metaVal);
+        if (dismissedProdKeys.has(dk)) return;
         hasil.push({
           id: "prod-" + idx + "-" + normTeks(nameTxt),
+          dismissKey: dk,
           kind: "prod",
           tone: st.tone,
           tag: st.shortLabel,
           name: nameTxt,
-          meta: st.isHariIni ? "" : dateTxt,
+          meta: metaVal,
           query: nameTxt,
           closeBtn: closeBtn
         });
@@ -3498,19 +3546,20 @@
       itemMap.clear();
       semua.forEach(function (it) { itemMap.set(it.id, it); });
 
+      var prevAlert = wrap.classList.contains("has-alert");
       wrap.classList.toggle("has-alert", total > 0);
       if (badgeEl) badgeEl.textContent = total > 99 ? "99+" : String(total);
       if (headCountEl) headCountEl.textContent = String(total);
-
-      if (!paksaRender && sig === lastRenderSig && listEl.children.length > 0) {
+      if (total === 0) {
+        wrap.classList.remove("is-open", "is-peeking");
+        listEl.innerHTML = "";
+        lastRenderSig = "";
+        if (prevAlert) sesuaikanPosisiPojokKiriAtas();
         return;
       }
+      if (!prevAlert) sesuaikanPosisiPojokKiriAtas();
+      if (!paksaRender && sig === lastRenderSig && listEl.children.length > 0) return;
       lastRenderSig = sig;
-
-      if (!total) {
-        listEl.innerHTML = '<div class="hmr-nc-empty">Tidak ada notifikasi aktif saat ini</div>';
-        return;
-      }
 
       var frag = document.createDocumentFragment();
       semua.forEach(function (item) {
@@ -3550,6 +3599,7 @@
     };
 
     function mulaiPusatNotifikasi() {
+      muatDismissedProd();
       muatMasterNotifDariStorage();
       muatProdCacheJikaSubpage();
       pastikanUI();
@@ -3574,9 +3624,8 @@
         bc.onmessage = function (ev) {
           var d = ev && ev.data;
           if (!d) return;
-          if (d.type === "HMR_NC_MASTER_ADDED" && Array.isArray(d.rows)) {
-            tambahkanMasterNotifBaru(d.rows, true);
-          }
+          if (d.type === "HMR_NC_MASTER_ADDED" && Array.isArray(d.rows)) tambahkanMasterNotifBaru(d.rows, true);
+          else if (d.type === "HMR_NC_CLEARED") { muatDismissedProd(); bersihkanSemuaNotif(true); }
         };
       }
 

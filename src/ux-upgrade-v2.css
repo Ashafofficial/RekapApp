@@ -1794,4 +1794,15 @@ html.theme-dark .hmr-nc-close {
     transform-origin: top center;
   }
 }
+#hmr-notif-center:not(.has-alert) {
+  display: none !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+.hmr-nc-clear-btn {
+  position: relative;
+  z-index: 5;
+  pointer-events: auto !important;
+  padding: 3px 10px !important;
+}
 /* PUSAT_NOTIFIKASI_SMART_CSS_END */
