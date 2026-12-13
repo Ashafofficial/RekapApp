@@ -1,5 +1,5 @@
-const CACHE_NAME = "sarimbit-stable-v-0.1.29-ec0d042-1796788289873-v27-v51";
-const CACHE_PREFIX = "sarimbit-stable-v--v51";
+const CACHE_NAME = "sarimbit-stable-v-0.1.29-ec0d042-1796788289873-v27-v52";
+const CACHE_PREFIX = "sarimbit-stable-v--v52";
 const CHANNEL = "stable";
 const ASSETS = [
   "./",
