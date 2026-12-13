@@ -1754,10 +1754,17 @@ html.theme-dark .hmr-nc-close {
 @media (max-width: 767px) {
   #hmr-notif-center {
     top: 12px;
-    left: 12px;
+    left: 64px;
   }
   #hmr-notif-panel {
-    width: min(312px, calc(100vw - 24px));
+    position: fixed;
+    top: 54px;
+    left: 12px;
+    right: 12px;
+    margin-top: 0;
+    width: auto;
+    max-width: calc(100vw - 24px);
+    transform-origin: top center;
   }
 }
 /* PUSAT_NOTIFIKASI_SMART_CSS_END */

@@ -3001,20 +3001,43 @@
           }
         }
       } else {
-        // Mode HP: pojok kiri atas; hindari menabrak tombol kiri atas seperti tombol Statistik jika sedang tampil
-        var leftHp = 12;
+        // Mode HP: geser ke kanan tombol Statistik (termasuk tombol position: fixed) agar tidak saling menutupi
+        var vw = window.innerWidth || 360;
+        var leftHp = 64;
         var topHp = 12;
-        var btnsKiri = document.querySelectorAll("button, a");
-        for (var i = 0; i < btnsKiri.length; i++) {
-          var b = btnsKiri[i];
-          if (b.closest("#hmr-notif-center, #main-sidebar, #hmr-mobile-bottom-bar")) continue;
-          if (b.offsetParent === null) continue;
+        var maxRightKiri = 0;
+        var minLeftTengah = vw - 80;
+        var btnsAtas = document.querySelectorAll("button, a, [role='button'], [onclick]");
+
+        for (var i = 0; i < btnsAtas.length; i++) {
+          var b = btnsAtas[i];
+          if (b.closest("#hmr-notif-center, #main-sidebar, #hmr-mobile-bottom-bar, #connection-banner")) continue;
+          var cs = getComputedStyle(b);
+          if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") < 0.1) continue;
           var r = b.getBoundingClientRect();
-          if (r.top >= 0 && r.top <= 48 && r.left >= 0 && r.left <= 60 && r.width > 30 && r.width < 150) {
-            leftHp = Math.round(r.right + 8);
-            break;
+          if (r.width < 22 || r.height < 20 || r.top < 0 || r.top > 56) continue;
+
+          // Deteksi tombol di area kiri atas (seperti Statistik / tombol menu)
+          if (r.left >= 0 && r.left <= 90 && r.right <= vw * 0.48) {
+            if (r.right > maxRightKiri) {
+              maxRightKiri = r.right;
+              topHp = Math.max(8, Math.round(r.top + (r.height - 34) / 2));
+            }
+          } else if (r.left > vw * 0.35 && r.right < vw * 0.72) {
+            // Deteksi tombol tengah (ikon Cari Cepat) agar tidak bertabrakan
+            if (r.left < minLeftTengah) minLeftTengah = r.left;
           }
         }
+
+        if (maxRightKiri > 0) {
+          leftHp = Math.max(64, Math.round(maxRightKiri + 8));
+        }
+        var trigW = (document.getElementById("hmr-notif-trigger") || wrap).getBoundingClientRect().width || 56;
+        var batasKanan = Math.round(minLeftTengah - trigW - 6);
+        if (batasKanan >= 56 && leftHp > batasKanan) {
+          leftHp = batasKanan;
+        }
+
         wrap.style.left = leftHp + "px";
         wrap.style.top = topHp + "px";
         if (banner) banner.style.removeProperty("left");
@@ -3405,6 +3428,12 @@
       setInterval(cekMasterLokal, 5000);
 
       window.addEventListener("resize", sesuaikanPosisiPojokKiriAtas);
+      document.addEventListener("click", function (ev) {
+        if (window.innerWidth >= 768) return;
+        if (ev.target && ev.target.closest("#hmr-mobile-bottom-bar, #main-sidebar")) {
+          setTimeout(sesuaikanPosisiPojokKiriAtas, 150);
+        }
+      }, true); /* hmr-nc-nav-realign */
       window.addEventListener("load", function () {
         setTimeout(function () {
           bacaNotifProduksiDariWadah();
