@@ -2688,6 +2688,98 @@
     var otaItem = null;
     var dismissedProd = new Set();
     var dismissedOta = new Set();
+    var K_CLICK_PROD = "hmr_nc_clicked_prod_v1", K_CLICK_OTA = "hmr_nc_clicked_ota_v1", K_CLICK_MASTER = "hmr_nc_clicked_master_v1";
+    var clickedProd = new Set(), clickedOta = new Set(), clickedMaster = new Set();
+    function bacaAksesObj() { try { var r = localStorage.getItem("sarimbit_akses_cache"); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+    function apakahOwnerAktif() {
+      if (document.body && document.body.classList.contains("aks-is-owner")) return true;
+      try { if (window.aksesAktif && String(window.aksesAktif.role || "").trim().toLowerCase() === "owner") return true; } catch (e) {}
+      var o = bacaAksesObj();
+      return Boolean(o && o.aktif !== false && String(o.role || "").trim().toLowerCase() === "owner");
+    }
+    function bolehLihatNotifBeta() {
+      if (apakahOwnerAktif()) return true;
+      var kode = bacaKodeAksesAktif(), st = window.__hmrBetaIzinState;
+      if (st && st.allowed === true && (!st.kode || !kode || st.kode === kode)) return true;
+      var o = bacaAksesObj();
+      if (o && o.aktif !== false) {
+        if (o.izin_beta === true || o.allow_beta === true || o.ota_beta === true || o.is_beta === true) return true;
+        if (String(o.jalur_update || o.ota_channel || o.channel || "").trim().toLowerCase() === "beta") return true;
+      }
+      return false;
+    }
+    function skey(raw) { return (bacaKodeAksesAktif() || "LOCAL") + "::" + String(raw || ""); }
+    function hapusPrefixUser(s, usr) {
+      var p = (usr || bacaKodeAksesAktif() || "LOCAL") + "::";
+      Array.from(s).forEach(function (k) { if (String(k).indexOf(p) === 0 || String(k).indexOf("::") === -1) s.delete(k); });
+    }
+    function loadSet(k) {
+      var s = new Set();
+      try {
+        var d = JSON.parse(localStorage.getItem(k) || "null");
+        (Array.isArray(d) ? d : (d && Array.isArray(d.keys) ? d.keys : [])).forEach(function (x) { if (x) s.add(String(x)); });
+      } catch (e) {}
+      return s;
+    }
+    function saveSet(k, s, lim) { try { localStorage.setItem(k, JSON.stringify(Array.from(s).slice(-(lim || 300)))); } catch (e) {} }
+    function simpanClicked() { saveSet(K_CLICK_PROD, clickedProd, 400); saveSet(K_CLICK_OTA, clickedOta, 100); saveSet(K_CLICK_MASTER, clickedMaster, 300); }
+    function getAktifOta() {
+      if (!otaItem || !otaItem.otaKey) return null;
+      if (otaItem.isBeta && !bolehLihatNotifBeta()) return null;
+      var sk = skey(otaItem.otaKey);
+      if (clickedOta.has(sk) || dismissedOta.has(sk) || otaItem.clearedBy === (bacaKodeAksesAktif() || "LOCAL")) return null;
+      return otaItem;
+    }
+    function getAktifMaster() {
+      var usr = bacaKodeAksesAktif() || "LOCAL";
+      return masterItems.filter(function (x) {
+        if (!x || clickedMaster.has(skey(x.clickKey || x.id))) return false;
+        return !(Array.isArray(x.clearedUsers) && x.clearedUsers.indexOf(usr) !== -1);
+      });
+    }
+    function tandaiNotifSudahDiklik(item, dariLuar) {
+      if (!item) return;
+      if (item.kind === "ota") {
+        if (item.otaKey) clickedOta.add(skey(item.otaKey));
+        otaItem = null; simpanClicked(); simpanOta();
+      } else if (item.kind === "master") {
+        clickedMaster.add(skey(item.clickKey || item.id));
+        masterItems = masterItems.filter(function (x) { return x && x.id !== item.id; });
+        simpanClicked(); simpanMaster();
+      } else {
+        var dk = item.dismissKey || kunciProd(item.tag, item.name, item.meta);
+        clickedProd.add(skey(dk));
+        prodItems = prodItems.filter(function (x) { return x && x.dismissKey !== dk && x.id !== item.id; });
+        simpanClicked(); simpanProd();
+      }
+      if (!getAktifOta() && getAktifMaster().length === 0 && prodItems.length === 0) { isPinned = false; isHovering = false; tutupPanel(true); }
+      renderDaftar(true);
+      if (!dariLuar && bc) { try { bc.postMessage({ type: "HMR_NC_CLICKED", item: { id: item.id, kind: item.kind, otaKey: item.otaKey, clickKey: item.clickKey, dismissKey: item.dismissKey, tag: item.tag, name: item.name, meta: item.meta } }); } catch (e) {} }
+    }
+    function bersihkanSatuNotif(item) {
+      if (!item) return;
+      var usr = bacaKodeAksesAktif() || "LOCAL";
+      if (item.kind === "master") {
+        masterItems.forEach(function (x) {
+          if (x && x.id === item.id) {
+            if (!Array.isArray(x.clearedUsers)) x.clearedUsers = [];
+            if (x.clearedUsers.indexOf(usr) === -1) x.clearedUsers.push(usr);
+          }
+        });
+        simpanMaster();
+      } else if (item.kind === "ota") {
+        if (item.otaKey) dismissedOta.add(skey(item.otaKey));
+        if (otaItem) otaItem.clearedBy = usr;
+        simpanDismissed(); simpanOta();
+      } else {
+        var dk = item.dismissKey || kunciProd(item.tag, item.name, item.meta);
+        dismissedProd.add(skey(dk));
+        prodItems = prodItems.filter(function (x) { return x && x.dismissKey !== dk && x.id !== item.id; });
+        simpanDismissed(); simpanProd();
+      }
+      if (!getAktifOta() && getAktifMaster().length === 0 && prodItems.length === 0) { isPinned = false; isHovering = false; tutupPanel(true); }
+      renderDaftar(true);
+    }
     var knownIds = new Set();
     var knownSig = {};
     var baselineReady = false;
@@ -2737,61 +2829,35 @@
     }
 
     function muatStorage() {
-      dismissedProd = new Set();
+      dismissedProd = loadSet(K_DISM_PROD);
+      dismissedOta = loadSet(K_DISM_OTA);
+      clickedProd = loadSet(K_CLICK_PROD);
+      clickedOta = loadSet(K_CLICK_OTA);
+      clickedMaster = loadSet(K_CLICK_MASTER);
       try {
-        var dp = JSON.parse(localStorage.getItem(K_DISM_PROD) || "null");
-        var arrP = Array.isArray(dp) ? dp : (dp && Array.isArray(dp.keys) ? dp.keys : []);
-        arrP.forEach(function (k) { if (k) dismissedProd.add(String(k)); });
-      } catch (e) {}
-
-      dismissedOta = new Set();
-      try {
-        var doArr = JSON.parse(localStorage.getItem(K_DISM_OTA) || "[]");
-        if (Array.isArray(doArr)) doArr.forEach(function (k) { if (k) dismissedOta.add(String(k)); });
-      } catch (e) {}
-
-      try {
-        var arrM = JSON.parse(localStorage.getItem(K_MASTER) || "[]");
-        var batas = Date.now() - 48 * 3600 * 1000;
-        masterItems = Array.isArray(arrM) ? arrM.filter(function (x) { return x && Number(x.ts || 0) > batas; }).slice(0, 18) : [];
+        var arrM = JSON.parse(localStorage.getItem(K_MASTER) || "[]"), batas = Date.now() - 48 * 3600 * 1000;
+        masterItems = Array.isArray(arrM) ? arrM.filter(function (x) { return x && Number(x.ts || 0) > batas && !clickedMaster.has(skey(x.clickKey || x.id)); }).slice(0, 18) : [];
       } catch (e) { masterItems = []; }
-
       try {
-        var otaRaw = JSON.parse(localStorage.getItem(K_OTA) || "null");
-        if (otaRaw && otaRaw.otaKey && !dismissedOta.has(otaRaw.otaKey)) otaItem = otaRaw;
-        else otaItem = null;
+        var o = JSON.parse(localStorage.getItem(K_OTA) || "null");
+        otaItem = (o && o.otaKey && !clickedOta.has(skey(o.otaKey)) && (!o.isBeta || bolehLihatNotifBeta())) ? o : null;
       } catch (e) { otaItem = null; }
-
-      try {
-        var ids = JSON.parse(localStorage.getItem(K_MASTER_IDS) || "[]");
-        if (Array.isArray(ids) && ids.length) {
-          knownIds = new Set(ids.map(String));
-          baselineReady = true;
-        }
-      } catch (e) {}
-      try {
-        var sigObj = JSON.parse(localStorage.getItem(K_MASTER_SIG) || "{}");
-        if (sigObj && typeof sigObj === "object") knownSig = sigObj;
-      } catch (e) { knownSig = {}; }
-
+      try { var ids = JSON.parse(localStorage.getItem(K_MASTER_IDS) || "[]"); if (Array.isArray(ids) && ids.length) { knownIds = new Set(ids.map(String)); baselineReady = true; } } catch (e) {}
+      try { var sigObj = JSON.parse(localStorage.getItem(K_MASTER_SIG) || "{}"); if (sigObj && typeof sigObj === "object") knownSig = sigObj; } catch (e) { knownSig = {}; }
       if (!document.getElementById("wadah-notif-produksi")) {
         try {
           var pc = JSON.parse(localStorage.getItem(K_PROD) || "[]");
-          if (Array.isArray(pc)) {
-            prodItems = pc.filter(function (x) {
-              if (!x) return false;
-              x.dismissKey = x.dismissKey || kunciProd(x.tag, x.name, x.meta);
-              return !dismissedProd.has(x.dismissKey);
-            });
-          }
+          if (Array.isArray(pc)) prodItems = pc.filter(function (x) {
+            if (!x) return false;
+            x.dismissKey = x.dismissKey || kunciProd(x.tag, x.name, x.meta);
+            var sk = skey(x.dismissKey);
+            return !dismissedProd.has(sk) && !clickedProd.has(sk);
+          });
         } catch (e) {}
       }
     }
 
-    function simpanDismissed() {
-      try { localStorage.setItem(K_DISM_PROD, JSON.stringify({ keys: Array.from(dismissedProd).slice(-250) })); } catch (e) {}
-      try { localStorage.setItem(K_DISM_OTA, JSON.stringify(Array.from(dismissedOta).slice(-50))); } catch (e) {}
-    }
+    function simpanDismissed() { saveSet(K_DISM_PROD, dismissedProd, 300); saveSet(K_DISM_OTA, dismissedOta, 80); }
     function simpanMaster() {
       try { localStorage.setItem(K_MASTER, JSON.stringify(masterItems.slice(0, 18))); } catch (e) {}
     }
@@ -2824,26 +2890,22 @@
     }
 
     function resetNotifKarenaLoginUlang(dariLuar) {
-      dismissedProd = new Set();
-      dismissedOta = new Set();
-      try {
-        localStorage.removeItem(K_DISM_PROD);
-        localStorage.removeItem(K_DISM_OTA);
-        sessionStorage.removeItem(K_PEEK_OTA);
-      } catch (e) {}
-
+      var usr = bacaKodeAksesAktif() || "LOCAL";
+      hapusPrefixUser(dismissedProd, usr);
+      hapusPrefixUser(dismissedOta, usr);
+      simpanDismissed();
+      masterItems.forEach(function (x) { if (x && Array.isArray(x.clearedUsers)) x.clearedUsers = x.clearedUsers.filter(function (u) { return u !== usr; }); });
+      simpanMaster();
+      if (otaItem) {
+        if (otaItem.isBeta && !bolehLihatNotifBeta()) { otaItem = null; simpanOta(); }
+        else if (otaItem.clearedBy === usr) { delete otaItem.clearedBy; simpanOta(); }
+      }
+      try { sessionStorage.removeItem(K_PEEK_OTA); } catch (e) {}
       bacaNotifProduksi();
-      if (window.__hmrLastOtaNotif) {
-        terimaOtaUpdate(window.__hmrLastOtaNotif, true);
-      } else if (typeof window.cekUpdateAplikasi === "function") {
-        setTimeout(function () {
-          try { window.cekUpdateAplikasi(false); } catch (e) {}
-        }, 450);
-      }
+      if (window.__hmrLastOtaNotif && (!window.__hmrLastOtaNotif.isBeta || bolehLihatNotifBeta())) terimaOtaUpdate(window.__hmrLastOtaNotif, true);
+      if (typeof window.cekUpdateAplikasi === "function") setTimeout(function () { try { window.cekUpdateAplikasi(false); } catch (e) {} }, 450);
       renderDaftar(true);
-      if (!dariLuar && bc) {
-        try { bc.postMessage({ type: "HMR_NC_LOGIN_RESET" }); } catch (e) {}
-      }
+      if (!dariLuar && bc) { try { bc.postMessage({ type: "HMR_NC_LOGIN_RESET" }); } catch (e) {} }
     }
 
     function cekStatusLoginUlang() {
@@ -3040,10 +3102,11 @@
       }
     }
 
-    function navigasiDariNotif(item) {
+    function navigasiDariNotif(item, lewatiTandai) {
       if (!item) return;
       isPinned = false;
       tutupPanel(true);
+      if (!lewatiTandai) tandaiNotifSudahDiklik(item, false);
 
       if (item.kind === "ota") {
         if (typeof window.__hmrBukaPopupUpdateOta === "function" && document.getElementById("modal-ota-update-sarimbit")) {
@@ -3096,30 +3159,24 @@
         if (!d || Date.now() - Number(d.ts || 0) > 20000) return;
         window.__hmrPendingJumpTab = d.tab;
         window.__hmrPendingJumpUntil = Date.now() + 4000;
-        setTimeout(function () { navigasiDariNotif({ kind: d.kind, query: d.query, name: d.query }); }, 320);
+        setTimeout(function () { navigasiDariNotif({ kind: d.kind, query: d.query, name: d.query }, true); }, 320);
       } catch (e) {}
     }
 
     function bersihkanSemua(dariLuar) {
-      prodItems.forEach(function (it) { dismissedProd.add(it.dismissKey || kunciProd(it.tag, it.name, it.meta)); });
-      if (otaItem && otaItem.otaKey) dismissedOta.add(otaItem.otaKey);
-      simpanDismissed();
-
-      masterItems = [];
+      var usr = bacaKodeAksesAktif() || "LOCAL";
+      prodItems.forEach(function (it) { dismissedProd.add(skey(it.dismissKey || kunciProd(it.tag, it.name, it.meta))); });
+      var oA = getAktifOta();
+      if (oA && oA.otaKey) { dismissedOta.add(skey(oA.otaKey)); oA.clearedBy = usr; }
+      masterItems.forEach(function (x) {
+        if (!x) return;
+        if (!Array.isArray(x.clearedUsers)) x.clearedUsers = [];
+        if (x.clearedUsers.indexOf(usr) === -1) x.clearedUsers.push(usr);
+      });
       prodItems = [];
-      otaItem = null;
-      simpanMaster();
-      simpanProd();
-      simpanOta();
-
-      isPinned = false;
-      isHovering = false;
-      tutupPanel(true);
-      renderDaftar(true);
-
-      if (!dariLuar && bc) {
-        try { bc.postMessage({ type: "HMR_NC_CLEARED" }); } catch (e) {}
-      }
+      simpanDismissed(); simpanMaster(); simpanProd(); simpanOta();
+      isPinned = false; isHovering = false; tutupPanel(true); renderDaftar(true);
+      if (!dariLuar && bc) { try { bc.postMessage({ type: "HMR_NC_CLEARED" }); } catch (e) {} }
     }
 
     function pastikanUI() {
@@ -3161,28 +3218,8 @@
         ev.preventDefault();
         ev.stopPropagation();
 
-        if (ev.target.closest(".hmr-nc-close")) {
-          if (item.kind === "master") {
-            masterItems = masterItems.filter(function (x) { return x.id !== item.id; });
-            simpanMaster();
-          } else if (item.kind === "ota") {
-            if (item.otaKey) dismissedOta.add(item.otaKey);
-            otaItem = null;
-            simpanDismissed();
-            simpanOta();
-          } else {
-            dismissedProd.add(item.dismissKey || kunciProd(item.tag, item.name, item.meta));
-            simpanDismissed();
-            prodItems = prodItems.filter(function (x) { return x.id !== item.id; });
-            simpanProd();
-          }
-          if (!otaItem && masterItems.length === 0 && prodItems.length === 0) {
-            isPinned = false; isHovering = false; tutupPanel(true);
-          }
-          renderDaftar(true);
-          return;
-        }
-        navigasiDariNotif(item);
+        if (ev.target.closest(".hmr-nc-close")) bersihkanSatuNotif(item);
+        else navigasiDariNotif(item, false);
       });
 
       var canHover = Boolean(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
@@ -3350,7 +3387,8 @@
         var st = toneStatus(statusTxt || "JADWAL");
         var metaVal = st.hariIni ? "" : dateTxt;
         var dk = kunciProd(st.tag, nameTxt, metaVal);
-        if (dismissedProd.has(dk)) return;
+        var skP = skey(dk);
+        if (dismissedProd.has(skP) || clickedProd.has(skP)) return;
         hasil.push({ id: "prod-" + idx + "-" + norm(nameTxt), dismissKey: dk, kind: "prod", tone: st.tone, tag: st.tag, name: nameTxt, meta: metaVal, query: nameTxt });
       });
 
@@ -3361,37 +3399,21 @@
 
     function terimaOtaUpdate(detail, dariLuar) {
       if (!detail || typeof detail !== "object") return;
-      var oKey = kunciOta(detail);
-      if (dismissedOta.has(oKey)) return;
-
       var isBeta = Boolean(detail.isBeta);
+      if (isBeta && !bolehLihatNotifBeta()) {
+        if (otaItem && otaItem.isBeta) { otaItem = null; simpanOta(); renderDaftar(true); }
+        return;
+      }
+      var oKey = kunciOta(detail), sk = skey(oKey);
+      if (clickedOta.has(sk) || dismissedOta.has(sk)) return;
       var judul = String(detail.versi || detail.judul || (isBeta ? "Versi Uji Coba Baru" : "Pembaruan Resmi Tersedia")).trim();
       var now = Date.now();
-      var itemBaru = {
-        id: "ota-" + oKey,
-        otaKey: oKey,
-        kind: "ota",
-        tone: isBeta ? "ota-beta" : "ota-stable",
-        tag: isBeta ? "UPDATE UJI COBA" : "UPDATE RESMI",
-        name: judul,
-        meta: "Klik untuk membuka pembaruan aplikasi",
-        ts: now,
-        freshUntil: now + 9000
-      };
-
+      otaItem = { id: "ota-" + oKey, otaKey: oKey, isBeta: isBeta, kind: "ota", tone: isBeta ? "ota-beta" : "ota-stable", tag: isBeta ? "UPDATE UJI COBA" : "UPDATE RESMI", name: judul, meta: "Klik untuk membuka pembaruan aplikasi", ts: now, freshUntil: now + 9000 };
+      simpanOta(); renderDaftar(true);
       var sudahPeek = false;
       try { sudahPeek = sessionStorage.getItem(K_PEEK_OTA) === oKey; } catch (e) {}
-      otaItem = itemBaru;
-      simpanOta();
-      renderDaftar(true);
-
-      if (!sudahPeek) {
-        try { sessionStorage.setItem(K_PEEK_OTA, oKey); } catch (e) {}
-        autoPeek(5500);
-      }
-      if (!dariLuar && bc) {
-        try { bc.postMessage({ type: "HMR_NC_OTA", detail: detail }); } catch (e) {}
-      }
+      if (!sudahPeek) { try { sessionStorage.setItem(K_PEEK_OTA, oKey); } catch (e) {} autoPeek(5500); }
+      if (!dariLuar && bc) { try { bc.postMessage({ type: "HMR_NC_OTA", detail: detail }); } catch (e) {} }
     }
 
     function tambahMasterNotif(rows, tipe, dariLuar) {
@@ -3418,7 +3440,7 @@
           ? (g.count > 1 ? (g.count + " data Master Barang diubah") : "Perubahan pada data Master Barang")
           : (g.count > 1 ? ("+" + g.count + " item baru di Master Barang") : "Data baru ditambahkan ke Master Barang");
         masterItems.unshift({
-          id: "master-" + (isEdit ? "e-" : "n-") + now + "-" + Math.random().toString(36).slice(2, 6),
+          id: "master-" + (isEdit ? "e-" : "n-") + now + "-" + Math.random().toString(36).slice(2, 6), clearedUsers: [],
           kind: "master",
           tone: isEdit ? "master-edit" : "master",
           tag: isEdit ? "MASTER DIUBAH" : "MASTER BARU",
@@ -3522,8 +3544,9 @@
 
       var now = Date.now();
       var semua = [];
-      if (otaItem) semua.push(otaItem);
-      semua = semua.concat(masterItems, prodItems);
+      var oAktif = getAktifOta();
+      if (oAktif) semua.push(oAktif);
+      semua = semua.concat(getAktifMaster(), prodItems);
       var total = semua.length;
 
       var sig = semua.map(function (x) {
@@ -3604,6 +3627,7 @@
       }
 
       window.addEventListener("hmr-ota-update-tersedia", function (ev) { if (ev && ev.detail) terimaOtaUpdate(ev.detail, false); });
+      window.addEventListener("hmr-ota-beta-revoked", function () { if (otaItem && otaItem.isBeta && !apakahOwnerAktif()) { otaItem = null; simpanOta(); renderDaftar(true); } });
       window.addEventListener("hmr-master-baru", function (ev) { if (ev && ev.detail) antreMaster(ev.detail, "add"); });
       window.addEventListener("hmr-master-ubah", function (ev) {
         var row = ev && ev.detail ? (ev.detail.baru || ev.detail) : null;
@@ -3641,6 +3665,7 @@
           else if (d.type === "HMR_NC_MASTER_EDITED") tambahMasterNotif(d.rows, "edit", true);
           else if (d.type === "HMR_NC_OTA") terimaOtaUpdate(d.detail, true);
           else if (d.type === "HMR_NC_CLEARED") { muatStorage(); bersihkanSemua(true); }
+          else if (d.type === "HMR_NC_CLICKED" && d.item) tandaiNotifSudahDiklik(d.item, true);
           else if (d.type === "HMR_NC_LOGIN_RESET") resetNotifKarenaLoginUlang(true);
         };
       }

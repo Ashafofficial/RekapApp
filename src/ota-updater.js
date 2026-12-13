@@ -72,7 +72,15 @@
     }
   }
 
-    var __hmrOtaManualPaksa = false;
+        var __hmrOtaManualPaksa = false;
+  function __hmrBolehTampilNotifBeta() {
+    if (document.body && document.body.classList.contains('aks-is-owner')) return true;
+    try {
+      var c = JSON.parse(localStorage.getItem('sarimbit_akses_cache') || 'null');
+      if (c && c.aktif !== false && String(c.role || '').trim().toLowerCase() === 'owner') return true;
+    } catch (e) {}
+    return Boolean(window.__hmrBetaIzinState && window.__hmrBetaIzinState.allowed === true);
+  }
   function __hmrHandleOtaReveal(el) {
     if (!el || !el.classList) return;
     if (el.id === 'modal-ota-update-sarimbit' && !__hmrOtaManualPaksa && window.__HMR_NC_ACTIVE__) {
@@ -84,6 +92,7 @@
           var versi = (document.getElementById('ota-versi-label')?.textContent || '').trim();
           var catatan = (document.getElementById('ota-catatan-box')?.textContent || '').trim();
           var isBeta = /beta|uji\s*coba/i.test(jalur + ' ' + versi + ' ' + judul);
+          if (isBeta && !__hmrBolehTampilNotifBeta()) return;
           window.__hmrBukaPopupUpdateOta = function () {
             var m = document.getElementById('modal-ota-update-sarimbit') || el;
             if (m && m.classList) m.classList.remove('hidden');
@@ -305,6 +314,14 @@
     cekJalan = true;
     try {
       var izin = await cekIzinBeta();
+      (function () {
+        var kodeNow = '';
+        try { var c = JSON.parse(localStorage.getItem('sarimbit_akses_cache') || 'null'); if (c && c.kode_akses) kodeNow = String(c.kode_akses).trim().toUpperCase(); } catch (e) {}
+        window.__hmrBetaIzinState = { allowed: Boolean(izin && izin.allowed), kode: kodeNow, ts: Date.now() };
+        if (!window.__hmrBetaIzinState.allowed) {
+          try { window.dispatchEvent(new CustomEvent('hmr-ota-beta-revoked')); } catch (e) {}
+        }
+      })();
       if (isBetaPage() && !izin.allowed) {
         localStorage.setItem(KC, 'stable');
         var fn = /\.html?$/i.test(location.pathname) ? location.pathname.split('/').pop() : '';
