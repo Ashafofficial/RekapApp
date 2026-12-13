@@ -619,6 +619,8 @@ async function inisialisasiSupabaseRealtime() {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'master' }, (payload) => {
         if (payload && payload.eventType === 'INSERT' && payload.new) {
             try { window.dispatchEvent(new CustomEvent('hmr-master-baru', { detail: payload.new })); } catch (e) {}
+        } else if (payload && payload.eventType === 'UPDATE' && payload.new) {
+            try { window.dispatchEvent(new CustomEvent('hmr-master-ubah', { detail: { baru: payload.new, lama: payload.old || null } })); } catch (e) {}
         }
             let pesan = "Perubahan pada Katalog Master";
             const namaBrg = payload.new?.barang || payload.old?.barang || "Barang";

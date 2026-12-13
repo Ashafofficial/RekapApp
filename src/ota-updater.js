@@ -72,6 +72,34 @@
     }
   }
 
+    var __hmrOtaManualPaksa = false;
+  function __hmrHandleOtaReveal(el) {
+    if (!el || !el.classList) return;
+    if (el.id === 'modal-ota-update-sarimbit' && !__hmrOtaManualPaksa && window.__HMR_NC_ACTIVE__) {
+      el.classList.add('hidden');
+      setTimeout(function () {
+        try {
+          var jalur = (document.getElementById('ota-badge-jalur')?.textContent || '').trim();
+          var judul = (document.getElementById('ota-judul-modal')?.textContent || 'Pembaruan Tersedia').trim();
+          var versi = (document.getElementById('ota-versi-label')?.textContent || '').trim();
+          var catatan = (document.getElementById('ota-catatan-box')?.textContent || '').trim();
+          var isBeta = /beta|uji\s*coba/i.test(jalur + ' ' + versi + ' ' + judul);
+          window.__hmrBukaPopupUpdateOta = function () {
+            var m = document.getElementById('modal-ota-update-sarimbit') || el;
+            if (m && m.classList) m.classList.remove('hidden');
+          };
+          var detail = { jalur: jalur || (isBeta ? 'Uji Coba' : 'Resmi'), isBeta: isBeta, judul: judul, versi: versi, catatan: catatan, ts: Date.now() };
+          window.__hmrLastOtaNotif = detail;
+          window.dispatchEvent(new CustomEvent('hmr-ota-update-tersedia', { detail: detail }));
+        } catch (e) {
+          el.classList.remove('hidden');
+        }
+      }, 0);
+      return;
+    }
+    el.classList.remove('hidden');
+  }
+
   function buatModal() {
     var m = document.getElementById('modal-ota-update-sarimbit');
     if (m) return m;
@@ -117,7 +145,7 @@
     var elLbl = document.getElementById('ota-prog-label');
     var elDet = document.getElementById('ota-prog-detail');
     var ic = document.getElementById('ota-icon-box');
-    if (wrap) wrap.classList.remove('hidden');
+    if (wrap) __hmrHandleOtaReveal(wrap);
     var p = Math.max(0, Math.min(100, Math.round(pct)));
     if (elPct) elPct.textContent = p + '%';
     if (elBar) {
@@ -273,6 +301,7 @@
   window.cekUpdateAplikasi = async function (paksa) {
     if (!paksa && !boleh()) return;
     if (!navigator.onLine || cekJalan) return;
+    __hmrOtaManualPaksa = Boolean(paksa);
     cekJalan = true;
     try {
       var izin = await cekIzinBeta();
@@ -313,7 +342,7 @@
         var infoFiles = remote.totalFiles ? (' • ' + remote.totalFiles + ' file') : '';
         document.getElementById('ota-versi-label').textContent = 'Versi ' + (remote.appVersion || '-') + ' (' + (remote.commit || 'baru') + ')' + infoFiles + infoSize;
         document.getElementById('ota-catatan-box').textContent = remote.notes || 'Pembaruan sistem terbaru telah siap.';
-        m.classList.remove('hidden');
+        __hmrHandleOtaReveal(m);
       }
     } catch (e) {} finally { cekJalan = false; }
   };

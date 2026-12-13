@@ -2659,471 +2659,467 @@
 
   /* PUSAT_NOTIFIKASI_SMART_START */
   (function () {
-    // Jangan tampilkan pusat notifikasi ganda di dalam iframe keep-alive SPA
     try {
       if (window.self !== window.top && (location.search.indexOf("hmr_embed=1") !== -1 || (window.parent && window.parent.__hmrSpaHost))) {
         return;
       }
     } catch (e) {}
 
-    var CACHE_MASTER_KEY = "hmr_nc_master_notifs_v1";
-    var KNOWN_MASTER_IDS_KEY = "hmr_nc_known_master_ids_v1";
-    var CACHE_PROD_KEY = "hmr_nc_prod_notifs_v1";
-    var JUMP_STORAGE_KEY = "hmr_nc_jump_target_v1";
-    var CHANNEL_NAME = "hmr_notif_center_bc_v1";
+    window.__HMR_NC_ACTIVE__ = true;
+
+    var K_MASTER = "hmr_nc_master_notifs_v1";
+    var K_MASTER_IDS = "hmr_nc_known_master_ids_v1";
+    var K_MASTER_SIG = "hmr_nc_known_master_sig_v1";
+    var K_PROD = "hmr_nc_prod_notifs_v1";
+    var K_DISM_PROD = "hmr_nc_dismissed_prod_v1";
+    var K_OTA = "hmr_nc_ota_notif_v1";
+    var K_DISM_OTA = "hmr_nc_dismissed_ota_v1";
+    var K_LOGIN_KODE = "hmr_nc_login_kode_v1";
+    var K_RESET_LOGIN = "hmr_nc_reset_on_login_v1";
+    var K_JUMP = "hmr_nc_jump_target_v1";
+    var K_PEEK_OTA = "hmr_nc_peeked_ota_v1";
+    var BC_NAME = "hmr_notif_center_bc_v1";
 
     var DATE_RX = /(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)\s*,|\b\d{1,2}\s+(?:jan|feb|mar|apr|mei|jun|jul|agu|ags|sep|okt|nov|des)[a-z]*\s+20\d{2}\b/i;
     var STATUS_RX = /^(?:ready\b.*|hari\s+ini|h\s*[-+]\s*\d+\b.*|besok|lusa|produksi\b.*|tagihan\b.*|cicilan\b.*|pelunasan\b.*)$/i;
 
     var prodItems = [];
     var masterItems = [];
+    var otaItem = null;
+    var dismissedProd = new Set();
+    var dismissedOta = new Set();
+    var knownIds = new Set();
+    var knownSig = {};
+    var baselineReady = false;
     var itemMap = new Map();
     var lastRenderSig = "";
-    var hoverCloseTimer = null;
+    var hoverTimer = null;
     var peekTimer = null;
     var retryNavTimer = null;
+    var batchAdd = [];
+    var batchEdit = [];
+    var batchTimer = null;
     var isHovering = false;
-    var isPinnedClick = false;
-    var pendingMasterBatch = [];
-    var batchMasterTimer = null;
-    var baselineReady = false;
-    var knownMasterIds = new Set();
+    var isPinned = false;
     var bc = null;
-    var DISMISSED_PROD_KEY = "hmr_nc_dismissed_prod_v1";
-    var dismissedProdKeys = new Set();
-    function tglHariIniKey() {
-      var d = new Date();
-      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    }
-    function kunciProd(tag, name, meta) { return normTeks(tag) + "|" + normTeks(name) + "|" + normTeks(meta); }
-    function muatDismissedProd() {
-      dismissedProdKeys = new Set();
-      try {
-        var r = localStorage.getItem(DISMISSED_PROD_KEY);
-        var p = r ? JSON.parse(r) : null;
-        if (p && p.date === tglHariIniKey() && Array.isArray(p.keys)) p.keys.forEach(function (k) { if (k) dismissedProdKeys.add(String(k)); });
-        else if (r) localStorage.removeItem(DISMISSED_PROD_KEY);
-      } catch (e) {}
-    }
-    function simpanDismissedProd() {
-      try { localStorage.setItem(DISMISSED_PROD_KEY, JSON.stringify({ date: tglHariIniKey(), keys: Array.from(dismissedProdKeys).slice(-200) })); } catch (e) {}
-    }
-    function simpanProdCache() {
-      try {
-        localStorage.setItem(CACHE_PROD_KEY, JSON.stringify(prodItems.map(function (x) {
-          return { id: x.id, dismissKey: x.dismissKey, kind: x.kind, tone: x.tone, tag: x.tag, name: x.name, meta: x.meta, query: x.query };
-        })));
-      } catch (e) {}
-    }
-    function bersihkanSemuaNotif(dariLuar) {
-      var toClose = prodItems.slice();
-      toClose.forEach(function (it) { dismissedProdKeys.add(it.dismissKey || kunciProd(it.tag, it.name, it.meta)); });
-      simpanDismissedProd();
-      masterItems = [];
-      prodItems = [];
-      simpanMasterNotifKeStorage();
-      simpanProdCache();
-      isPinnedClick = false;
-      isHovering = false;
-      tutupPanel(true);
-      renderDaftarNotif(true);
-      if (!dariLuar) {
-        if (bc) { try { bc.postMessage({ type: "HMR_NC_CLEARED" }); } catch (e) {} }
-        setTimeout(function () { toClose.forEach(function (it) { if (it.closeBtn) { try { it.closeBtn.click(); } catch (e) {} } }); }, 0);
-      }
-    }
 
-    try {
-      if ("BroadcastChannel" in window) bc = new BroadcastChannel(CHANNEL_NAME);
-    } catch (e) {}
+    try { if ("BroadcastChannel" in window) bc = new BroadcastChannel(BC_NAME); } catch (e) {}
 
-    function escHtml(s) {
+    function esc(s) {
       return String(s || "").replace(/[&<>"']/g, function (c) {
         return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c;
       });
     }
-
-    function normTeks(s) {
-      return String(s || "").replace(/\.{2,}$/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+    function norm(s) { return String(s || "").replace(/\.{2,}$/g, "").replace(/\s+/g, " ").trim().toUpperCase(); }
+    function kunciProd(tag, name, meta) { return norm(tag) + "|" + norm(name) + "|" + norm(meta); }
+    function kunciOta(d) { return (d && d.isBeta ? "beta" : "stable") + "|" + norm((d && (d.versi || d.judul)) || "update"); }
+    function sigRowMaster(r) {
+      return [r.pusat, r.sarimbit, r.barang, r.varian, r.size, r.harga, r.berat, r.updated_at].map(function (v) {
+        return v === undefined || v === null ? "" : String(v).trim();
+      }).join("|");
+    }
+    function waktuSingkat(ts) {
+      var d = Math.max(0, Math.floor((Date.now() - Number(ts || Date.now())) / 1000));
+      if (d < 60) return "Baru saja";
+      if (d < 3600) return Math.floor(d / 60) + " mnt lalu";
+      if (d < 86400) return Math.floor(d / 3600) + " jam lalu";
+      return new Date(ts).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
     }
 
-    function formatWaktuSingkat(ts) {
-      var diff = Math.max(0, Math.floor((Date.now() - Number(ts || Date.now())) / 1000));
-      if (diff < 60) return "Baru saja";
-      if (diff < 3600) return Math.floor(diff / 60) + " mnt lalu";
-      if (diff < 86400) return Math.floor(diff / 3600) + " jam lalu";
-      var d = new Date(ts);
-      return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
-    }
-
-    function muatMasterNotifDariStorage() {
+    function bacaKodeAksesAktif() {
       try {
-        var raw = localStorage.getItem(CACHE_MASTER_KEY);
-        var arr = raw ? JSON.parse(raw) : [];
+        var raw = localStorage.getItem("sarimbit_akses_cache");
+        if (!raw) return "";
+        var obj = JSON.parse(raw);
+        if (obj && obj.aktif !== false && obj.kode_akses) return String(obj.kode_akses).trim().toUpperCase();
+      } catch (e) {}
+      return "";
+    }
+
+    function muatStorage() {
+      dismissedProd = new Set();
+      try {
+        var dp = JSON.parse(localStorage.getItem(K_DISM_PROD) || "null");
+        var arrP = Array.isArray(dp) ? dp : (dp && Array.isArray(dp.keys) ? dp.keys : []);
+        arrP.forEach(function (k) { if (k) dismissedProd.add(String(k)); });
+      } catch (e) {}
+
+      dismissedOta = new Set();
+      try {
+        var doArr = JSON.parse(localStorage.getItem(K_DISM_OTA) || "[]");
+        if (Array.isArray(doArr)) doArr.forEach(function (k) { if (k) dismissedOta.add(String(k)); });
+      } catch (e) {}
+
+      try {
+        var arrM = JSON.parse(localStorage.getItem(K_MASTER) || "[]");
         var batas = Date.now() - 48 * 3600 * 1000;
-        masterItems = Array.isArray(arr) ? arr.filter(function (x) { return x && Number(x.ts || 0) > batas; }).slice(0, 18) : [];
-      } catch (e) {
-        masterItems = [];
-      }
+        masterItems = Array.isArray(arrM) ? arrM.filter(function (x) { return x && Number(x.ts || 0) > batas; }).slice(0, 18) : [];
+      } catch (e) { masterItems = []; }
+
       try {
-        var rawIds = localStorage.getItem(KNOWN_MASTER_IDS_KEY);
-        var arrIds = rawIds ? JSON.parse(rawIds) : [];
-        if (Array.isArray(arrIds) && arrIds.length) {
-          knownMasterIds = new Set(arrIds.map(String));
+        var otaRaw = JSON.parse(localStorage.getItem(K_OTA) || "null");
+        if (otaRaw && otaRaw.otaKey && !dismissedOta.has(otaRaw.otaKey)) otaItem = otaRaw;
+        else otaItem = null;
+      } catch (e) { otaItem = null; }
+
+      try {
+        var ids = JSON.parse(localStorage.getItem(K_MASTER_IDS) || "[]");
+        if (Array.isArray(ids) && ids.length) {
+          knownIds = new Set(ids.map(String));
           baselineReady = true;
         }
       } catch (e) {}
+      try {
+        var sigObj = JSON.parse(localStorage.getItem(K_MASTER_SIG) || "{}");
+        if (sigObj && typeof sigObj === "object") knownSig = sigObj;
+      } catch (e) { knownSig = {}; }
+
+      if (!document.getElementById("wadah-notif-produksi")) {
+        try {
+          var pc = JSON.parse(localStorage.getItem(K_PROD) || "[]");
+          if (Array.isArray(pc)) {
+            prodItems = pc.filter(function (x) {
+              if (!x) return false;
+              x.dismissKey = x.dismissKey || kunciProd(x.tag, x.name, x.meta);
+              return !dismissedProd.has(x.dismissKey);
+            });
+          }
+        } catch (e) {}
+      }
     }
 
-    function simpanMasterNotifKeStorage() {
+    function simpanDismissed() {
+      try { localStorage.setItem(K_DISM_PROD, JSON.stringify({ keys: Array.from(dismissedProd).slice(-250) })); } catch (e) {}
+      try { localStorage.setItem(K_DISM_OTA, JSON.stringify(Array.from(dismissedOta).slice(-50))); } catch (e) {}
+    }
+    function simpanMaster() {
+      try { localStorage.setItem(K_MASTER, JSON.stringify(masterItems.slice(0, 18))); } catch (e) {}
+    }
+    function simpanOta() {
       try {
-        localStorage.setItem(CACHE_MASTER_KEY, JSON.stringify(masterItems.slice(0, 18)));
+        if (otaItem) localStorage.setItem(K_OTA, JSON.stringify(otaItem));
+        else localStorage.removeItem(K_OTA);
       } catch (e) {}
     }
-
-    function simpanKnownMasterIds() {
+    function simpanProd() {
       try {
-        var arr = Array.from(knownMasterIds);
+        localStorage.setItem(K_PROD, JSON.stringify(prodItems.map(function (x) {
+          return { id: x.id, dismissKey: x.dismissKey, kind: x.kind, tone: x.tone, tag: x.tag, name: x.name, meta: x.meta, query: x.query };
+        })));
+      } catch (e) {}
+    }
+    function simpanMasterBaseline() {
+      try {
+        var arr = Array.from(knownIds);
         if (arr.length > 4000) arr = arr.slice(arr.length - 4000);
-        localStorage.setItem(KNOWN_MASTER_IDS_KEY, JSON.stringify(arr));
-      } catch (e) {}
-    }
-
-    function muatProdCacheJikaSubpage() {
-      if (document.getElementById("wadah-notif-produksi")) return;
-      try {
-        var raw = localStorage.getItem(CACHE_PROD_KEY);
-        var arr = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(arr)) {
-          prodItems = arr.filter(function (x) {
-            if (!x) return false;
-            x.dismissKey = x.dismissKey || kunciProd(x.tag, x.name, x.meta);
-            return !dismissedProdKeys.has(x.dismissKey);
-          });
+        localStorage.setItem(K_MASTER_IDS, JSON.stringify(arr));
+        var keys = Object.keys(knownSig);
+        if (keys.length > 4000) {
+          var trim = {};
+          keys.slice(keys.length - 4000).forEach(function (k) { trim[k] = knownSig[k]; });
+          knownSig = trim;
         }
+        localStorage.setItem(K_MASTER_SIG, JSON.stringify(knownSig));
       } catch (e) {}
     }
 
-    function ambilSelectSarimbitDalam(scopeEl, preferredId) {
+    function resetNotifKarenaLoginUlang(dariLuar) {
+      dismissedProd = new Set();
+      dismissedOta = new Set();
+      try {
+        localStorage.removeItem(K_DISM_PROD);
+        localStorage.removeItem(K_DISM_OTA);
+        sessionStorage.removeItem(K_PEEK_OTA);
+      } catch (e) {}
+
+      bacaNotifProduksi();
+      if (window.__hmrLastOtaNotif) {
+        terimaOtaUpdate(window.__hmrLastOtaNotif, true);
+      } else if (typeof window.cekUpdateAplikasi === "function") {
+        setTimeout(function () {
+          try { window.cekUpdateAplikasi(false); } catch (e) {}
+        }, 450);
+      }
+      renderDaftar(true);
+      if (!dariLuar && bc) {
+        try { bc.postMessage({ type: "HMR_NC_LOGIN_RESET" }); } catch (e) {}
+      }
+    }
+
+    function cekStatusLoginUlang() {
+      var kode = bacaKodeAksesAktif();
+      if (!kode) {
+        try { localStorage.setItem(K_RESET_LOGIN, "1"); } catch (e) {}
+        return;
+      }
+      var lastKode = "";
+      var perluReset = false;
+      try {
+        lastKode = localStorage.getItem(K_LOGIN_KODE) || "";
+        perluReset = localStorage.getItem(K_RESET_LOGIN) === "1";
+      } catch (e) {}
+
+      if (perluReset || (lastKode && lastKode !== kode)) {
+        try {
+          localStorage.setItem(K_LOGIN_KODE, kode);
+          localStorage.removeItem(K_RESET_LOGIN);
+        } catch (e) {}
+        resetNotifKarenaLoginUlang(false);
+      } else if (!lastKode) {
+        try { localStorage.setItem(K_LOGIN_KODE, kode); } catch (e) {}
+      }
+    }
+
+    function ambilSelectSarimbit(scopeEl, preferredId) {
       if (preferredId) {
-        var direct = document.getElementById(preferredId);
-        if (direct && direct.tagName === "SELECT") return direct;
+        var d = document.getElementById(preferredId);
+        if (d && d.tagName === "SELECT") return d;
       }
       if (!scopeEl) return null;
       var sels = scopeEl.querySelectorAll("select");
       for (var i = 0; i < sels.length; i++) {
-        var sel = sels[i];
-        var idName = (sel.id || "") + " " + (sel.name || "");
-        var firstOpt = sel.options && sel.options[0] ? String(sel.options[0].textContent || "") : "";
-        if (/sarimbit|koleksi/i.test(idName) || /sarimbit/i.test(firstOpt)) return sel;
+        var idn = (sels[i].id || "") + " " + (sels[i].name || "");
+        var fo = sels[i].options && sels[i].options[0] ? String(sels[i].options[0].textContent || "") : "";
+        if (/sarimbit|koleksi/i.test(idn) || /sarimbit/i.test(fo)) return sels[i];
       }
       return null;
     }
 
-    function cariOpsiDalamSelect(sel, namaRaw, izinkanPrefix) {
+    function cariOpsiSelect(sel, namaRaw, izinkanPrefix) {
       if (!sel || !sel.options) return null;
-      var target = normTeks(namaRaw);
+      var target = norm(namaRaw);
       if (!target) return null;
       var opsi = Array.from(sel.options).filter(function (o) {
-        var val = String(o.value || "").trim();
-        var txt = normTeks(o.textContent || "");
-        return val !== "" && txt !== "" && !/^(semua|pilih|sarimbit|--\s*sarimbit\s*--)$/i.test(txt);
+        var v = String(o.value || "").trim(), t = norm(o.textContent || "");
+        return v !== "" && t !== "" && !/^(semua|pilih|sarimbit|--\s*sarimbit\s*--)$/i.test(t);
       });
-
-      var exact = opsi.find(function (o) {
-        return normTeks(o.textContent) === target || normTeks(o.value) === target;
-      });
-      if (exact) return { sel: sel, opt: exact };
-
-      // Prefix hanya dipakai jika teks sumber memang terpotong "..." agar Batch 4 tidak salah cocok ke koleksi dasar
+      var ex = opsi.find(function (o) { return norm(o.textContent) === target || norm(o.value) === target; });
+      if (ex) return { sel: sel, opt: ex };
       if (izinkanPrefix) {
-        var pref = opsi.find(function (o) {
-          var ot = normTeks(o.textContent);
-          return ot.indexOf(target) === 0;
-        });
-        if (pref) return { sel: sel, opt: pref };
+        var pf = opsi.find(function (o) { return norm(o.textContent).indexOf(target) === 0; });
+        if (pf) return { sel: sel, opt: pf };
       }
       return null;
     }
 
-    function pulihkanNamaSarimbitUtuh(namaRaw) {
-      var bersih = String(namaRaw || "").replace(/\s+/g, " ").trim();
-      if (!bersih || bersih.indexOf("..") === -1) return bersih;
-
-      var kandidatSelect = [
-        document.getElementById("filter-sarimbit-slip"),
-        document.getElementById("filter-sarimbit-master"),
-        document.getElementById("filter-sarimbit-rekap")
-      ];
-      for (var i = 0; i < kandidatSelect.length; i++) {
-        var sel = kandidatSelect[i];
+    function pulihkanNamaSarimbit(namaRaw) {
+      var b = String(namaRaw || "").replace(/\s+/g, " ").trim();
+      if (!b || b.indexOf("..") === -1) return b;
+      var list = ["filter-sarimbit-slip", "filter-sarimbit-master", "filter-sarimbit-rekap"];
+      for (var i = 0; i < list.length; i++) {
+        var sel = document.getElementById(list[i]);
         if (!sel || sel.tagName !== "SELECT") continue;
-        var cocok = cariOpsiDalamSelect(sel, bersih, true);
-        if (cocok) {
-          var optTeks = String(cocok.opt.textContent || "").trim();
-          if (optTeks && optTeks.length >= normTeks(bersih).length) return optTeks;
+        var c = cariOpsiSelect(sel, b, true);
+        if (c) {
+          var t = String(c.opt.textContent || "").trim();
+          if (t && t.length >= norm(b).length) return t;
         }
       }
-      return bersih.replace(/\.{2,}$/g, "").trim();
+      return b.replace(/\.{2,}$/g, "").trim();
     }
 
-    function cariInputPencarianDalam(scopeEl, preferredId) {
+    function cariInputCari(scopeEl, preferredId) {
       if (preferredId) {
-        var direct = document.getElementById(preferredId);
-        if (direct) return direct;
+        var d = document.getElementById(preferredId);
+        if (d) return d;
       }
       if (!scopeEl) return null;
-      var inputs = scopeEl.querySelectorAll("input[type='text'], input[type='search'], input:not([type])");
-      for (var i = 0; i < inputs.length; i++) {
-        var inp = inputs[i];
-        if (inp.closest("#modal-quick-search-global, [id*='modal'], [id*='Modal']")) continue;
-        var ph = String(inp.getAttribute("placeholder") || "") + " " + String(inp.id || "");
-        if (/cari|search|sarimbit|barang/i.test(ph)) return inp;
+      var inps = scopeEl.querySelectorAll("input[type='text'], input[type='search'], input:not([type])");
+      for (var i = 0; i < inps.length; i++) {
+        if (inps[i].closest("#modal-quick-search-global, [id*='modal'], [id*='Modal']")) continue;
+        var ph = String(inps[i].getAttribute("placeholder") || "") + " " + String(inps[i].id || "");
+        if (/cari|search|sarimbit|barang/i.test(ph)) return inps[i];
       }
       return null;
     }
 
-    function picuInputLengkap(inp, nilai) {
+    function picuInput(inp, val) {
       if (!inp) return;
-      inp.value = nilai;
+      inp.value = val;
       inp.dispatchEvent(new Event("input", { bubbles: true }));
       inp.dispatchEvent(new Event("change", { bubbles: true }));
-      try {
-        inp.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "Enter" }));
-      } catch (e) {
-        inp.dispatchEvent(new Event("keyup", { bubbles: true }));
-      }
+      try { inp.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "Enter" })); } catch (e) { inp.dispatchEvent(new Event("keyup", { bubbles: true })); }
     }
 
-    function scrollKontainerKeAtas(pageEl) {
+    function scrollAtas(pageEl) {
       try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
       var mainEl = (pageEl && pageEl.closest("main")) || document.querySelector("main");
       if (mainEl && typeof mainEl.scrollTo === "function") {
         try { mainEl.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { mainEl.scrollTop = 0; }
       }
-      if (pageEl && typeof pageEl.scrollTo === "function") {
-        try { pageEl.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
-      }
     }
 
-    function resetFilterTambahanSlipJikaPerlu() {
-      var berubah = false;
-      ["filter-toko-slip", "filter-tagihan-slip", "filter-jadwal-slip"].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el && el.value) {
-          el.value = "";
-          el.dispatchEvent(new Event("change", { bubbles: true }));
-          berubah = true;
+    function terapkanFilterSlip(query, rawTrunc) {
+      var page = document.getElementById("page-slip");
+      var inp = cariInputCari(page, "search-customer");
+      var sel = ambilSelectSarimbit(page, "filter-sarimbit-slip");
+      var btn = document.getElementById("filter-sarimbit-slip");
+      var lbl = document.getElementById("label-sarimbit-slip");
+      if (inp && inp.value) inp.value = "";
+
+      var c = sel ? cariOpsiSelect(sel, query, rawTrunc) : null;
+      if (!c && sel) {
+        var resetAny = false;
+        ["filter-toko-slip", "filter-tagihan-slip", "filter-jadwal-slip"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el && el.value) { el.value = ""; el.dispatchEvent(new Event("change", { bubbles: true })); resetAny = true; }
+        });
+        if (resetAny) {
+          try { if (typeof window.sinkronisasiUIFilterSlip === "function") window.sinkronisasiUIFilterSlip(); } catch (e) {}
+          try { if (typeof window.renderSlip === "function") window.renderSlip(); } catch (e) {}
+          c = cariOpsiSelect(sel, query, rawTrunc);
         }
-      });
-      if (berubah) {
+      }
+
+      var val = c ? c.opt.value : "";
+      var txt = c ? String(c.opt.textContent || c.opt.value).trim() : "";
+      if (!val && btn && btn.tagName !== "SELECT") {
+        var lc = document.getElementById("list-custom-sarimbit");
+        if (lc) {
+          var tn = norm(query);
+          var hit = Array.from(lc.children).find(function (d) { return norm(d.textContent) === tn; }) ||
+            (rawTrunc ? Array.from(lc.children).find(function (d) { return norm(d.textContent).indexOf(tn) === 0; }) : null);
+          if (hit) { val = String(hit.textContent || "").trim(); txt = val; }
+        }
+      }
+
+      if (val) {
+        if (sel) sel.value = val;
+        else if (btn) btn.value = val;
+        if (lbl) lbl.textContent = txt || val;
+        if (typeof window.pilihCustomSarimbit === "function") { try { window.pilihCustomSarimbit(val); } catch (e) {} }
+        if (sel) { sel.dispatchEvent(new Event("change", { bubbles: true })); sel.dispatchEvent(new Event("input", { bubbles: true })); }
         try { if (typeof window.sinkronisasiUIFilterSlip === "function") window.sinkronisasiUIFilterSlip(); } catch (e) {}
         try { if (typeof window.renderSlip === "function") window.renderSlip(); } catch (e) {}
-      }
-      return berubah;
-    }
-
-    function terapkanFilterSlip(query, rawTruncated) {
-      var pageSlip = document.getElementById("page-slip");
-      var inpSlip = cariInputPencarianDalam(pageSlip, "search-customer");
-      var selSlip = ambilSelectSarimbitDalam(pageSlip, "filter-sarimbit-slip");
-      var elBtnSlip = document.getElementById("filter-sarimbit-slip");
-      var labelEl = document.getElementById("label-sarimbit-slip");
-
-      // Bersihkan pencarian teks lama terlebih dahulu
-      if (inpSlip && inpSlip.value) {
-        inpSlip.value = "";
+        return txt || val;
       }
 
-      var cocok = selSlip ? cariOpsiDalamSelect(selSlip, query, rawTruncated) : null;
-
-      // Jika belum ditemukan karena filter toko/tagihan/jadwal aktif, reset filter penyaring lalu coba ulang
-      if (!cocok && selSlip && resetFilterTambahanSlipJikaPerlu()) {
-        cocok = cariOpsiDalamSelect(selSlip, query, rawTruncated);
-      }
-
-      // Cek juga daftar custom dropdown jika #filter-sarimbit-slip berbentuk <button> (bukan <select>)
-      var nilaiTerpilih = cocok ? cocok.opt.value : "";
-      var labelTerpilih = cocok ? String(cocok.opt.textContent || cocok.opt.value).trim() : "";
-
-      if (!nilaiTerpilih && elBtnSlip && elBtnSlip.tagName !== "SELECT") {
-        var listCustom = document.getElementById("list-custom-sarimbit");
-        if (listCustom) {
-          var targetNorm = normTeks(query);
-          var itemsCustom = Array.from(listCustom.children);
-          var hitCustom = itemsCustom.find(function (d) {
-            return normTeks(d.textContent) === targetNorm;
-          }) || (rawTruncated ? itemsCustom.find(function (d) {
-            return normTeks(d.textContent).indexOf(targetNorm) === 0;
-          }) : null);
-          if (hitCustom) {
-            nilaiTerpilih = String(hitCustom.textContent || "").trim();
-            labelTerpilih = nilaiTerpilih;
-          }
-        }
-      }
-
-      if (nilaiTerpilih) {
-        if (selSlip) selSlip.value = nilaiTerpilih;
-        else if (elBtnSlip) elBtnSlip.value = nilaiTerpilih;
-        if (labelEl) labelEl.textContent = labelTerpilih || nilaiTerpilih;
-
-        if (typeof window.pilihCustomSarimbit === "function") {
-          try { window.pilihCustomSarimbit(nilaiTerpilih); } catch (e) {}
-        }
-        if (selSlip) {
-          selSlip.dispatchEvent(new Event("change", { bubbles: true }));
-          selSlip.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-        try { if (typeof window.sinkronisasiUIFilterSlip === "function") window.sinkronisasiUIFilterSlip(); } catch (e) {}
-        try { if (typeof window.renderSlip === "function") window.renderSlip(); } catch (e) {}
-        return labelTerpilih || nilaiTerpilih;
-      }
-
-      // Fallback: reset pilihan sarimbit dan isi kolom pencarian #search-customer lalu paksa renderSlip()
-      if (selSlip && selSlip.value) {
-        selSlip.value = "";
-        selSlip.dispatchEvent(new Event("change", { bubbles: true }));
-      } else if (elBtnSlip && elBtnSlip.value) {
-        elBtnSlip.value = "";
-      }
-      if (labelEl) labelEl.textContent = "Sarimbit";
-      if (typeof window.pilihCustomSarimbit === "function") {
-        try { window.pilihCustomSarimbit(""); } catch (e) {}
-      }
-      if (inpSlip && query) {
-        picuInputLengkap(inpSlip, query);
-      }
+      if (sel && sel.value) { sel.value = ""; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      else if (btn && btn.value) btn.value = "";
+      if (lbl) lbl.textContent = "Sarimbit";
+      if (typeof window.pilihCustomSarimbit === "function") { try { window.pilihCustomSarimbit(""); } catch (e) {} }
+      if (inp && query) picuInput(inp, query);
       try { if (typeof window.sinkronisasiUIFilterSlip === "function") window.sinkronisasiUIFilterSlip(); } catch (e) {}
       try { if (typeof window.renderSlip === "function") window.renderSlip(); } catch (e) {}
       return query;
     }
 
-    function terapkanFilterMaster(query, rawTruncated) {
-      var pageMaster = document.getElementById("page-master");
-      var inpMaster = cariInputPencarianDalam(pageMaster, "search-master");
-      var selMaster = ambilSelectSarimbitDalam(pageMaster, "filter-sarimbit-master");
-
-      var cocok = selMaster ? cariOpsiDalamSelect(selMaster, query, rawTruncated) : null;
-      if (cocok) {
-        if (inpMaster && inpMaster.value) inpMaster.value = "";
-        selMaster.value = cocok.opt.value;
-        selMaster.dispatchEvent(new Event("change", { bubbles: true }));
-        selMaster.dispatchEvent(new Event("input", { bubbles: true }));
+    function terapkanFilterMaster(query, rawTrunc) {
+      var page = document.getElementById("page-master");
+      var inp = cariInputCari(page, "search-master");
+      var sel = ambilSelectSarimbit(page, "filter-sarimbit-master");
+      var c = sel ? cariOpsiSelect(sel, query, rawTrunc) : null;
+      if (c) {
+        if (inp && inp.value) inp.value = "";
+        sel.value = c.opt.value;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        sel.dispatchEvent(new Event("input", { bubbles: true }));
         try { if (typeof window.renderMaster === "function") window.renderMaster(); } catch (e) {}
-        return String(cocok.opt.textContent || cocok.opt.value).trim();
+        return String(c.opt.textContent || c.opt.value).trim();
       }
-
-      if (selMaster && selMaster.value) {
-        selMaster.value = "";
-        selMaster.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-      if (inpMaster && query) {
-        picuInputLengkap(inpMaster, query);
-      }
+      if (sel && sel.value) { sel.value = ""; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (inp && query) picuInput(inp, query);
       try { if (typeof window.renderMaster === "function") window.renderMaster(); } catch (e) {}
       return query;
     }
 
-    function terapkanFilterDenganRetry(targetTab, query, rawTruncated, percobaan) {
+    function terapkanFilterRetry(tab, query, rawTrunc, n) {
       if (retryNavTimer) { clearTimeout(retryNavTimer); retryNavTimer = null; }
-      var pageEl = document.getElementById("page-" + targetTab);
-
-      // Pastikan opsi dropdown sudah terisi setelah halaman/data baru dimuat (maks retry ~2 detik)
-      var selCheck = targetTab === "master"
-        ? ambilSelectSarimbitDalam(pageEl, "filter-sarimbit-master")
-        : ambilSelectSarimbitDalam(pageEl, "filter-sarimbit-slip");
-
-      if (selCheck && selCheck.options && selCheck.options.length <= 1 && percobaan < 8) {
-        if (targetTab === "slip" && typeof window.renderSlip === "function") {
-          try { window.renderSlip(); } catch (e) {}
-        } else if (targetTab === "master" && typeof window.renderMaster === "function") {
-          try { window.renderMaster(); } catch (e) {}
-        }
-        retryNavTimer = setTimeout(function () {
-          terapkanFilterDenganRetry(targetTab, query, rawTruncated, percobaan + 1);
-        }, 240);
+      var page = document.getElementById("page-" + tab);
+      var sel = tab === "master" ? ambilSelectSarimbit(page, "filter-sarimbit-master") : ambilSelectSarimbit(page, "filter-sarimbit-slip");
+      if (sel && sel.options && sel.options.length <= 1 && n < 8) {
+        if (tab === "slip" && typeof window.renderSlip === "function") { try { window.renderSlip(); } catch (e) {} }
+        else if (tab === "master" && typeof window.renderMaster === "function") { try { window.renderMaster(); } catch (e) {} }
+        retryNavTimer = setTimeout(function () { terapkanFilterRetry(tab, query, rawTrunc, n + 1); }, 240);
         return;
       }
-
-      var labelTampil = targetTab === "master"
-        ? terapkanFilterMaster(query, rawTruncated)
-        : terapkanFilterSlip(query, rawTruncated);
-
-      scrollKontainerKeAtas(pageEl);
-      if (typeof window.showToast === "function" && labelTampil) {
-        var prefix = targetTab === "master" ? "📦 Master Barang: " : "🔍 Rincian Customer: ";
-        window.showToast(prefix + labelTampil, "success");
+      var lbl = tab === "master" ? terapkanFilterMaster(query, rawTrunc) : terapkanFilterSlip(query, rawTrunc);
+      scrollAtas(page);
+      if (typeof window.showToast === "function" && lbl) {
+        window.showToast((tab === "master" ? "📦 Master Barang: " : "🔍 Rincian Customer: ") + lbl, "success");
       }
     }
 
     function navigasiDariNotif(item) {
       if (!item) return;
-      isPinnedClick = false;
+      isPinned = false;
       tutupPanel(true);
 
-      var targetTab = item.kind === "master" ? "master" : "slip";
-      var rawQuery = String(item.query || item.name || "").trim();
-      var rawTruncated = rawQuery.indexOf("..") !== -1;
-      var query = rawQuery.replace(/\.{2,}$/g, "").trim();
+      if (item.kind === "ota") {
+        if (typeof window.__hmrBukaPopupUpdateOta === "function" && document.getElementById("modal-ota-update-sarimbit")) {
+          window.__hmrBukaPopupUpdateOta();
+        } else if (typeof window.cekUpdateAplikasi === "function") {
+          window.cekUpdateAplikasi(true);
+        }
+        return;
+      }
+
+      var tab = item.kind === "master" ? "master" : "slip";
+      var rawQ = String(item.query || item.name || "").trim();
+      var rawTrunc = rawQ.indexOf("..") !== -1;
+      var query = rawQ.replace(/\.{2,}$/g, "").trim();
 
       var isIdx = Boolean(document.getElementById("page-order") || /\/$|index\.html$/i.test(location.pathname));
       if (!isIdx) {
         try {
-          sessionStorage.setItem(JUMP_STORAGE_KEY, JSON.stringify({
-            tab: targetTab,
-            query: rawQuery,
-            kind: item.kind,
-            ts: Date.now()
-          }));
-          sessionStorage.setItem("hmr_bb_jump_tab", targetTab);
-          var rawMem = sessionStorage.getItem("sarimbit_memori_tampilan");
-          if (rawMem) {
-            var mem = JSON.parse(rawMem);
-            if (mem && typeof mem === "object") {
-              mem.activeTab = targetTab;
-              sessionStorage.setItem("sarimbit_memori_tampilan", JSON.stringify(mem));
-            }
+          sessionStorage.setItem(K_JUMP, JSON.stringify({ tab: tab, query: rawQ, kind: item.kind, ts: Date.now() }));
+          sessionStorage.setItem("hmr_bb_jump_tab", tab);
+          var rm = sessionStorage.getItem("sarimbit_memori_tampilan");
+          if (rm) {
+            var mem = JSON.parse(rm);
+            if (mem && typeof mem === "object") { mem.activeTab = tab; sessionStorage.setItem("sarimbit_memori_tampilan", JSON.stringify(mem)); }
           }
         } catch (e) {}
         window.location.href = "index.html";
         return;
       }
 
-      // Tutup subpage iframe SPA & sidebar jika sedang terbuka di HP
       try { if (typeof window.tutupSubpageHmr === "function") window.tutupSubpageHmr(); } catch (e) {}
       var aside = document.getElementById("main-sidebar");
-      var overlay = document.getElementById("sidebar-overlay");
+      var ov = document.getElementById("sidebar-overlay");
       if (aside && window.innerWidth < 768 && !aside.classList.contains("-translate-x-full")) {
         aside.classList.add("-translate-x-full");
-        if (overlay) overlay.classList.add("hidden");
+        if (ov) ov.classList.add("hidden");
       }
-
-      if (typeof window.switchTab === "function") {
-        window.switchTab(targetTab, { paksaRender: true });
-      }
-
+      if (typeof window.switchTab === "function") window.switchTab(tab, { paksaRender: true });
       if (retryNavTimer) { clearTimeout(retryNavTimer); retryNavTimer = null; }
-      retryNavTimer = setTimeout(function () {
-        terapkanFilterDenganRetry(targetTab, query, rawTruncated, 0);
-      }, 120);
+      retryNavTimer = setTimeout(function () { terapkanFilterRetry(tab, query, rawTrunc, 0); }, 120);
     }
 
     function prosesJumpTertunda() {
-      var isIdx = Boolean(document.getElementById("page-order") || /\/$|index\.html$/i.test(location.pathname));
-      if (!isIdx) return;
+      if (!document.getElementById("page-order") && !/\/$|index\.html$/i.test(location.pathname)) return;
       try {
-        var raw = sessionStorage.getItem(JUMP_STORAGE_KEY);
+        var raw = sessionStorage.getItem(K_JUMP);
         if (!raw) return;
-        sessionStorage.removeItem(JUMP_STORAGE_KEY);
-        var data = JSON.parse(raw);
-        if (!data || Date.now() - Number(data.ts || 0) > 20000) return;
-        window.__hmrPendingJumpTab = data.tab;
+        sessionStorage.removeItem(K_JUMP);
+        var d = JSON.parse(raw);
+        if (!d || Date.now() - Number(d.ts || 0) > 20000) return;
+        window.__hmrPendingJumpTab = d.tab;
         window.__hmrPendingJumpUntil = Date.now() + 4000;
-        setTimeout(function () {
-          navigasiDariNotif({ kind: data.kind, query: data.query, name: data.query });
-        }, 320);
+        setTimeout(function () { navigasiDariNotif({ kind: d.kind, query: d.query, name: d.query }); }, 320);
       } catch (e) {}
+    }
+
+    function bersihkanSemua(dariLuar) {
+      prodItems.forEach(function (it) { dismissedProd.add(it.dismissKey || kunciProd(it.tag, it.name, it.meta)); });
+      if (otaItem && otaItem.otaKey) dismissedOta.add(otaItem.otaKey);
+      simpanDismissed();
+
+      masterItems = [];
+      prodItems = [];
+      otaItem = null;
+      simpanMaster();
+      simpanProd();
+      simpanOta();
+
+      isPinned = false;
+      isHovering = false;
+      tutupPanel(true);
+      renderDaftar(true);
+
+      if (!dariLuar && bc) {
+        try { bc.postMessage({ type: "HMR_NC_CLEARED" }); } catch (e) {}
+      }
     }
 
     function pastikanUI() {
@@ -3151,68 +3147,67 @@
           '<div class="hmr-nc-peek-bar" aria-hidden="true"></div>' +
           '<div id="hmr-notif-list"></div>' +
         '</div>';
-
       document.body.appendChild(wrap);
 
       var trigger = document.getElementById("hmr-notif-trigger");
       var clearBtn = document.getElementById("hmr-nc-clear-master");
       var listEl = document.getElementById("hmr-notif-list");
 
-      // Event delegation di list agar klik tidak pernah terputus meski daftar di-update
       listEl.addEventListener("click", function (ev) {
         var row = ev.target && ev.target.closest(".hmr-nc-item");
         if (!row) return;
-        var id = row.getAttribute("data-nc-id") || "";
-        var item = itemMap.get(id);
+        var item = itemMap.get(row.getAttribute("data-nc-id") || "");
         if (!item) return;
-
         ev.preventDefault();
         ev.stopPropagation();
 
         if (ev.target.closest(".hmr-nc-close")) {
           if (item.kind === "master") {
             masterItems = masterItems.filter(function (x) { return x.id !== item.id; });
-            simpanMasterNotifKeStorage();
+            simpanMaster();
+          } else if (item.kind === "ota") {
+            if (item.otaKey) dismissedOta.add(item.otaKey);
+            otaItem = null;
+            simpanDismissed();
+            simpanOta();
           } else {
-            dismissedProdKeys.add(item.dismissKey || kunciProd(item.tag, item.name, item.meta));
-            simpanDismissedProd();
+            dismissedProd.add(item.dismissKey || kunciProd(item.tag, item.name, item.meta));
+            simpanDismissed();
             prodItems = prodItems.filter(function (x) { return x.id !== item.id; });
-            simpanProdCache();
-            if (item.closeBtn) setTimeout(function () { try { item.closeBtn.click(); } catch (e) {} }, 0);
+            simpanProd();
           }
-          if (masterItems.length === 0 && prodItems.length === 0) { isPinnedClick = false; isHovering = false; tutupPanel(true); }
-          renderDaftarNotif(true);
+          if (!otaItem && masterItems.length === 0 && prodItems.length === 0) {
+            isPinned = false; isHovering = false; tutupPanel(true);
+          }
+          renderDaftar(true);
           return;
         }
-
         navigasiDariNotif(item);
       });
 
       wrap.addEventListener("mouseenter", function () {
+        if (!wrap.classList.contains("has-alert")) return;
         isHovering = true;
-        if (hoverCloseTimer) { clearTimeout(hoverCloseTimer); hoverCloseTimer = null; }
+        if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
         if (peekTimer) { clearTimeout(peekTimer); peekTimer = null; }
         bukaPanel(false);
       });
 
       wrap.addEventListener("mouseleave", function () {
         isHovering = false;
-        if (isPinnedClick) return;
-        if (hoverCloseTimer) clearTimeout(hoverCloseTimer);
-        hoverCloseTimer = setTimeout(function () {
-          if (!isHovering && !isPinnedClick) tutupPanel(false);
-        }, 240);
+        if (isPinned) return;
+        if (hoverTimer) clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(function () { if (!isHovering && !isPinned) tutupPanel(false); }, 240);
       });
 
       trigger.addEventListener("click", function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
-        var terbuka = wrap.classList.contains("is-open");
-        if (terbuka && !wrap.classList.contains("is-peeking")) {
-          isPinnedClick = false;
-          tutupPanel(true);
+        if (!wrap.classList.contains("has-alert")) return;
+        if (wrap.classList.contains("is-open") && !wrap.classList.contains("is-peeking")) {
+          isPinned = false; tutupPanel(true);
         } else {
-          isPinnedClick = true;
+          isPinned = true;
           wrap.classList.remove("is-peeking");
           if (peekTimer) { clearTimeout(peekTimer); peekTimer = null; }
           bukaPanel(false);
@@ -3222,86 +3217,62 @@
       clearBtn.addEventListener("click", function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
-        bersihkanSemuaNotif(false);
+        bersihkanSemua(false);
       });
 
       document.addEventListener("click", function (ev) {
-        if (!wrap.contains(ev.target)) {
-          isPinnedClick = false;
-          tutupPanel(true);
-        }
+        if (!wrap.contains(ev.target)) { isPinned = false; tutupPanel(true); }
       });
 
-      sesuaikanPosisiPojokKiriAtas();
+      sesuaikanPosisi();
       return wrap;
     }
 
-    function sesuaikanPosisiPojokKiriAtas() {
+    function sesuaikanPosisi() {
       var wrap = document.getElementById("hmr-notif-center");
       if (!wrap) return;
-
-      var isDesktop = window.innerWidth >= 768;
       var banner = document.getElementById("connection-banner");
-      if (!wrap.classList.contains("has-alert")) { if (banner) banner.style.removeProperty("left"); return; }
+      if (!wrap.classList.contains("has-alert")) {
+        if (banner) banner.style.removeProperty("left");
+        return;
+      }
 
-      if (isDesktop) {
+      if (window.innerWidth >= 768) {
         var logo = document.getElementById("logo-utama");
-        var leftTarget = 168;
-        var topTarget = 10;
-
+        var leftT = 168, topT = 10;
         if (logo && logo.offsetParent !== null) {
           var lr = logo.getBoundingClientRect();
           if (lr.width > 20 && lr.right > 40) {
-            leftTarget = Math.round(lr.right + 10);
-            topTarget = Math.max(8, Math.round(lr.top + (lr.height - 34) / 2));
+            leftT = Math.round(lr.right + 10);
+            topT = Math.max(8, Math.round(lr.top + (lr.height - 34) / 2));
           }
         }
-        wrap.style.left = leftTarget + "px";
-        wrap.style.top = topTarget + "px";
-
+        wrap.style.left = leftT + "px";
+        wrap.style.top = topT + "px";
         if (banner && banner.offsetParent !== null) {
-          var nr = wrap.getBoundingClientRect();
-          var br = banner.getBoundingClientRect();
-          if (br.left < nr.right + 8 && br.top < 70) {
-            banner.style.left = Math.round(nr.right + 8) + "px";
-          }
+          var nr = wrap.getBoundingClientRect(), br = banner.getBoundingClientRect();
+          if (nr.width > 0 && br.left < nr.right + 8 && br.top < 70) banner.style.left = Math.round(nr.right + 8) + "px";
         }
       } else {
-        // Mode HP: geser ke kanan tombol Statistik (termasuk tombol position: fixed) agar tidak saling menutupi
-        var vw = window.innerWidth || 360;
-        var leftHp = 64;
-        var topHp = 12;
-        var maxRightKiri = 0;
-        var minLeftTengah = vw - 80;
-        var btnsAtas = document.querySelectorAll("button, a, [role='button'], [onclick]");
-
-        for (var i = 0; i < btnsAtas.length; i++) {
-          var b = btnsAtas[i];
+        var vw = window.innerWidth || 360, leftHp = 64, topHp = 12, maxR = 0, minL = vw - 80;
+        var btns = document.querySelectorAll("button, a, [role='button'], [onclick]");
+        for (var i = 0; i < btns.length; i++) {
+          var b = btns[i];
           if (b.closest("#hmr-notif-center, #main-sidebar, #hmr-mobile-bottom-bar, #connection-banner")) continue;
           var cs = getComputedStyle(b);
           if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") < 0.1) continue;
           var r = b.getBoundingClientRect();
           if (r.width < 22 || r.height < 20 || r.top < 0 || r.top > 56) continue;
-
           if (r.left >= 0 && r.left <= 90 && r.right <= vw * 0.48) {
-            if (r.right > maxRightKiri) {
-              maxRightKiri = r.right;
-              topHp = Math.max(8, Math.round(r.top + (r.height - 34) / 2));
-            }
+            if (r.right > maxR) { maxR = r.right; topHp = Math.max(8, Math.round(r.top + (r.height - 34) / 2)); }
           } else if (r.left > vw * 0.35 && r.right < vw * 0.72) {
-            if (r.left < minLeftTengah) minLeftTengah = r.left;
+            if (r.left < minL) minL = r.left;
           }
         }
-
-        if (maxRightKiri > 0) {
-          leftHp = Math.max(64, Math.round(maxRightKiri + 8));
-        }
-        var trigW = (document.getElementById("hmr-notif-trigger") || wrap).getBoundingClientRect().width || 56;
-        var batasKanan = Math.round(minLeftTengah - trigW - 6);
-        if (batasKanan >= 56 && leftHp > batasKanan) {
-          leftHp = batasKanan;
-        }
-
+        if (maxR > 0) leftHp = Math.max(64, Math.round(maxR + 8));
+        var tw = (document.getElementById("hmr-notif-trigger") || wrap).getBoundingClientRect().width || 56;
+        var lim = Math.round(minL - tw - 6);
+        if (lim >= 56 && leftHp > lim) leftHp = lim;
         wrap.style.left = leftHp + "px";
         wrap.style.top = topHp + "px";
         if (banner) banner.style.removeProperty("left");
@@ -3310,234 +3281,236 @@
 
     function bukaPanel(isPeek) {
       var wrap = pastikanUI();
-      if (!wrap) return;
+      if (!wrap || !wrap.classList.contains("has-alert")) return;
       wrap.classList.add("is-open");
-      if (isPeek) {
-        wrap.classList.remove("is-peeking");
-        void wrap.offsetWidth;
-        wrap.classList.add("is-peeking");
-      }
+      if (isPeek) { wrap.classList.remove("is-peeking"); void wrap.offsetWidth; wrap.classList.add("is-peeking"); }
     }
 
     function tutupPanel(paksa) {
       var wrap = document.getElementById("hmr-notif-center");
-      if (!wrap) return;
-      if (!paksa && isHovering) return;
+      if (!wrap || (!paksa && isHovering)) return;
       wrap.classList.remove("is-open", "is-peeking");
       if (peekTimer) { clearTimeout(peekTimer); peekTimer = null; }
     }
 
-    function autoMemanjangSementara(durasiMs) {
+    function autoPeek(ms) {
       var wrap = pastikanUI();
-      if (!wrap) return;
+      if (!wrap || !wrap.classList.contains("has-alert")) return;
       if (peekTimer) clearTimeout(peekTimer);
       bukaPanel(true);
       peekTimer = setTimeout(function () {
         peekTimer = null;
-        if (!isHovering && !isPinnedClick) {
-          tutupPanel(false);
-        } else {
-          wrap.classList.remove("is-peeking");
-        }
-      }, durasiMs || 5500);
+        if (!isHovering && !isPinned) tutupPanel(false);
+        else wrap.classList.remove("is-peeking");
+      }, ms || 5500);
     }
 
-    function tentukanToneStatus(label) {
-      var u = String(label || "").toUpperCase();
-      if (/READY\s+HARI\s+INI/.test(u)) return { tone: "ready", shortLabel: "READY HARI INI", isHariIni: true };
-      if (/READY\s+H\s*[-]\s*\d+/.test(u)) return { tone: "hminus", shortLabel: u.replace(/\s+/g, " "), isHariIni: false };
-      if (/BESOK/.test(u)) return { tone: "besok", shortLabel: "BESOK", isHariIni: false };
-      if (/HARI\s+INI/.test(u)) return { tone: "urgent", shortLabel: "HARI INI", isHariIni: true };
-      return { tone: "hminus", shortLabel: u.slice(0, 14) || "JADWAL", isHariIni: false };
+    function toneStatus(lbl) {
+      var u = String(lbl || "").toUpperCase();
+      if (/READY\s+HARI\s+INI/.test(u)) return { tone: "ready", tag: "READY HARI INI", hariIni: true };
+      if (/READY\s+H\s*[-]\s*\d+/.test(u)) return { tone: "hminus", tag: u.replace(/\s+/g, " "), hariIni: false };
+      if (/BESOK/.test(u)) return { tone: "besok", tag: "BESOK", hariIni: false };
+      if (/HARI\s+INI/.test(u)) return { tone: "urgent", tag: "HARI INI", hariIni: true };
+      return { tone: "hminus", tag: u.slice(0, 14) || "JADWAL", hariIni: false };
     }
 
-    function cariTombolCloseAsli(card) {
-      var btns = card.querySelectorAll("button, [onclick]");
-      for (var i = 0; i < btns.length; i++) {
-        var el = btns[i];
-        var txt = String(el.textContent || "").trim();
-        var oc = String(el.getAttribute("onclick") || "");
-        if (/^[×x✕✖]$/i.test(txt) || /tutup|close|hapus|dismiss|remove|hide/i.test(oc) || el.querySelector(".fa-xmark, .fa-times")) {
-          return el;
-        }
-      }
-      return null;
-    }
-
-    function bacaNotifProduksiDariWadah() {
+    function bacaNotifProduksi() {
       var wadah = document.getElementById("wadah-notif-produksi");
       if (!wadah) return;
-
       var cards = Array.from(wadah.children);
-      if (cards.length === 1 && cards[0].children.length > 1) {
-        cards = Array.from(cards[0].children);
-      }
+      if (cards.length === 1 && cards[0].children.length > 1) cards = Array.from(cards[0].children);
 
       var hasil = [];
       cards.forEach(function (card, idx) {
-        if (!card || card.nodeType !== 1) return;
-        var cs = getComputedStyle(card);
-        if (cs.display === "none") return;
-
-        var closeBtn = cariTombolCloseAsli(card);
-        var leaves = [];
+        if (!card || card.nodeType !== 1 || getComputedStyle(card).display === "none") return;
+        var statusTxt = "", nameTxt = "", dateTxt = "";
         card.querySelectorAll("div, span, p, strong, b, small").forEach(function (el) {
-          if (el.children.length === 0) leaves.push(el);
-        });
-
-        var statusTxt = "";
-        var nameTxt = "";
-        var dateTxt = "";
-
-        leaves.forEach(function (el) {
-          if (closeBtn && (el === closeBtn || closeBtn.contains(el))) return;
+          if (el.children.length > 0 || el.closest("button")) return;
           var t = String(el.textContent || "").replace(/\s+/g, " ").trim();
           if (!t || /^[×x✕✖]$/i.test(t)) return;
-          if (!dateTxt && DATE_RX.test(t)) {
-            dateTxt = t;
-          } else if (!statusTxt && STATUS_RX.test(t)) {
-            statusTxt = t;
-          } else if (!nameTxt && /[a-z]/i.test(t) && t.length >= 2) {
-            nameTxt = t;
-          }
+          if (!dateTxt && DATE_RX.test(t)) dateTxt = t;
+          else if (!statusTxt && STATUS_RX.test(t)) statusTxt = t;
+          else if (!nameTxt && /[a-z]/i.test(t) && t.length >= 2) nameTxt = t;
         });
-
         if (!nameTxt) return;
-        nameTxt = pulihkanNamaSarimbitUtuh(nameTxt);
-
-        var st = tentukanToneStatus(statusTxt || "JADWAL");
-        var metaVal = st.isHariIni ? "" : dateTxt;
-        var dk = kunciProd(st.shortLabel, nameTxt, metaVal);
-        if (dismissedProdKeys.has(dk)) return;
-        hasil.push({
-          id: "prod-" + idx + "-" + normTeks(nameTxt),
-          dismissKey: dk,
-          kind: "prod",
-          tone: st.tone,
-          tag: st.shortLabel,
-          name: nameTxt,
-          meta: metaVal,
-          query: nameTxt,
-          closeBtn: closeBtn
-        });
+        nameTxt = pulihkanNamaSarimbit(nameTxt);
+        var st = toneStatus(statusTxt || "JADWAL");
+        var metaVal = st.hariIni ? "" : dateTxt;
+        var dk = kunciProd(st.tag, nameTxt, metaVal);
+        if (dismissedProd.has(dk)) return;
+        hasil.push({ id: "prod-" + idx + "-" + norm(nameTxt), dismissKey: dk, kind: "prod", tone: st.tone, tag: st.tag, name: nameTxt, meta: metaVal, query: nameTxt });
       });
 
       prodItems = hasil;
-      try {
-        localStorage.setItem(CACHE_PROD_KEY, JSON.stringify(hasil.map(function (x) {
-          return { id: x.id, kind: x.kind, tone: x.tone, tag: x.tag, name: x.name, meta: x.meta, query: x.query };
-        })));
-      } catch (e) {}
-      renderDaftarNotif(false);
+      simpanProd();
+      renderDaftar(false);
     }
 
-    function tambahkanMasterNotifBaru(rows, dariSiaranLuar) {
-      if (!Array.isArray(rows) || !rows.length) return;
+    function terimaOtaUpdate(detail, dariLuar) {
+      if (!detail || typeof detail !== "object") return;
+      var oKey = kunciOta(detail);
+      if (dismissedOta.has(oKey)) return;
 
+      var isBeta = Boolean(detail.isBeta);
+      var judul = String(detail.versi || detail.judul || (isBeta ? "Versi Uji Coba Baru" : "Pembaruan Resmi Tersedia")).trim();
+      var now = Date.now();
+      var itemBaru = {
+        id: "ota-" + oKey,
+        otaKey: oKey,
+        kind: "ota",
+        tone: isBeta ? "ota-beta" : "ota-stable",
+        tag: isBeta ? "UPDATE UJI COBA" : "UPDATE RESMI",
+        name: judul,
+        meta: "Klik untuk membuka pembaruan aplikasi",
+        ts: now,
+        freshUntil: now + 9000
+      };
+
+      var sudahPeek = false;
+      try { sudahPeek = sessionStorage.getItem(K_PEEK_OTA) === oKey; } catch (e) {}
+      otaItem = itemBaru;
+      simpanOta();
+      renderDaftar(true);
+
+      if (!sudahPeek) {
+        try { sessionStorage.setItem(K_PEEK_OTA, oKey); } catch (e) {}
+        autoPeek(5500);
+      }
+      if (!dariLuar && bc) {
+        try { bc.postMessage({ type: "HMR_NC_OTA", detail: detail }); } catch (e) {}
+      }
+    }
+
+    function tambahMasterNotif(rows, tipe, dariLuar) {
+      if (!Array.isArray(rows) || !rows.length) return;
+      var isEdit = tipe === "edit";
       var grup = new Map();
       rows.forEach(function (r) {
         if (!r || typeof r !== "object") return;
-        var srm = String(r.sarimbit || r.pusat || r.barang || "Master Baru").trim();
+        var srm = String(r.sarimbit || r.pusat || r.barang || (isEdit ? "Perubahan Master" : "Master Baru")).trim();
         var brg = String(r.barang || "").trim();
-        var key = normTeks(srm);
-        if (!grup.has(key)) grup.set(key, { srm: srm, brgSet: new Set(), count: 0 });
-        var g = grup.get(key);
+        var k = norm(srm);
+        if (!grup.has(k)) grup.set(k, { srm: srm, brgSet: new Set(), count: 0 });
+        var g = grup.get(k);
         if (brg) g.brgSet.add(brg);
         g.count++;
       });
 
-      var now = Date.now();
-      var adaBaru = false;
+      var now = Date.now(), ada = false;
       grup.forEach(function (g) {
-        var brgList = Array.from(g.brgSet);
-        var labelNama = g.srm;
-        if (brgList.length === 1 && normTeks(brgList[0]) !== normTeks(g.srm)) {
-          labelNama = g.srm + " — " + brgList[0];
-        }
-        var extra = g.count > 1 ? ("+" + g.count + " item baru di Master Barang") : "Data baru ditambahkan ke Master Barang";
-        var item = {
-          id: "master-" + now + "-" + Math.random().toString(36).slice(2, 6),
+        var bList = Array.from(g.brgSet);
+        var label = g.srm;
+        if (bList.length === 1 && norm(bList[0]) !== norm(g.srm)) label = g.srm + " — " + bList[0];
+        var meta = isEdit
+          ? (g.count > 1 ? (g.count + " data Master Barang diubah") : "Perubahan pada data Master Barang")
+          : (g.count > 1 ? ("+" + g.count + " item baru di Master Barang") : "Data baru ditambahkan ke Master Barang");
+        masterItems.unshift({
+          id: "master-" + (isEdit ? "e-" : "n-") + now + "-" + Math.random().toString(36).slice(2, 6),
           kind: "master",
-          tone: "master",
-          tag: "MASTER BARU",
-          name: labelNama,
-          meta: extra,
+          tone: isEdit ? "master-edit" : "master",
+          tag: isEdit ? "MASTER DIUBAH" : "MASTER BARU",
+          name: label,
+          meta: meta,
           query: g.srm,
           ts: now,
           freshUntil: now + 9000
-        };
-        masterItems.unshift(item);
-        adaBaru = true;
+        });
+        ada = true;
       });
-
-      if (!adaBaru) return;
+      if (!ada) return;
       masterItems = masterItems.slice(0, 18);
-      simpanMasterNotifKeStorage();
-      renderDaftarNotif(true);
-      autoMemanjangSementara(5500);
-
-      if (!dariSiaranLuar && bc) {
-        try { bc.postMessage({ type: "HMR_NC_MASTER_ADDED", rows: rows }); } catch (e) {}
+      simpanMaster();
+      renderDaftar(true);
+      autoPeek(5500);
+      if (!dariLuar && bc) {
+        try { bc.postMessage({ type: isEdit ? "HMR_NC_MASTER_EDITED" : "HMR_NC_MASTER_ADDED", rows: rows }); } catch (e) {}
       }
     }
 
-    function antreDeteksiMasterBaru(row) {
-      if (!row || typeof row !== "object") return;
-      if (row.id !== undefined && row.id !== null) {
-        var sid = String(row.id);
-        if (knownMasterIds.has(sid)) return;
-        knownMasterIds.add(sid);
-        simpanKnownMasterIds();
-      }
-      pendingMasterBatch.push(row);
-      if (batchMasterTimer) clearTimeout(batchMasterTimer);
-      batchMasterTimer = setTimeout(function () {
-        var batch = pendingMasterBatch.slice();
-        pendingMasterBatch = [];
-        batchMasterTimer = null;
-        tambahkanMasterNotifBaru(batch, false);
+    function jadwalkanFlushMaster() {
+      if (batchTimer) clearTimeout(batchTimer);
+      batchTimer = setTimeout(function () {
+        batchTimer = null;
+        var a = batchAdd.slice(), e = batchEdit.slice();
+        batchAdd = []; batchEdit = [];
+        if (e.length) tambahMasterNotif(e, "edit", false);
+        if (a.length) tambahMasterNotif(a, "add", false);
       }, 900);
     }
 
-    function periksaPerubahanMasterData(list) {
+    function antreMaster(row, tipe) {
+      if (!row || typeof row !== "object") return;
+      if (row.id !== undefined && row.id !== null) {
+        var sid = String(row.id);
+        var sig = sigRowMaster(row);
+        if (tipe === "add") {
+          if (knownIds.has(sid)) return;
+          knownIds.add(sid);
+          knownSig[sid] = sig;
+          simpanMasterBaseline();
+        } else {
+          if (knownSig[sid] === sig) return;
+          knownIds.add(sid);
+          knownSig[sid] = sig;
+          simpanMasterBaseline }
+      }
+      if (tipe === "edit") batchEdit.push(row);
+      else batchAdd.push(row);
+      jadwalkanFlushMaster();
+    }
+
+    function periksaMasterLokal(list) {
       if (!Array.isArray(list) || !list.length) return;
       if (!baselineReady) {
         list.forEach(function (r) {
-          if (r && r.id !== undefined && r.id !== null) knownMasterIds.add(String(r.id));
+          if (r && r.id !== undefined && r.id !== null) {
+            var sid = String(r.id);
+            knownIds.add(sid);
+            knownSig[sid] = sigRowMaster(r);
+          }
         });
         baselineReady = true;
-        simpanKnownMasterIds();
+        simpanMasterBaseline();
         return;
       }
 
-      var baru = [];
+      var baru = [], ubah = [];
+      var hasSigBaseline = Object.keys(knownSig).length > 0;
       list.forEach(function (r) {
         if (!r || r.id === undefined || r.id === null) return;
         var sid = String(r.id);
-        if (!knownMasterIds.has(sid)) {
-          knownMasterIds.add(sid);
+        var sig = sigRowMaster(r);
+        if (!knownIds.has(sid)) {
+          knownIds.add(sid);
+          knownSig[sid] = sig;
           baru.push(r);
+        } else if (hasSigBaseline && knownSig[sid] && knownSig[sid] !== sig) {
+          knownSig[sid] = sig;
+          ubah.push(r);
+        } else if (!knownSig[sid]) {
+          knownSig[sid] = sig;
         }
       });
 
-      if (baru.length) {
-        simpanKnownMasterIds();
-        if (baru.length <= 80) {
-          tambahkanMasterNotifBaru(baru, false);
-        }
+      if (baru.length || ubah.length) {
+        simpanMasterBaseline();
+        if (ubah.length && ubah.length <= 80) tambahMasterNotif(ubah, "edit", false);
+        if (baru.length && baru.length <= 80) tambahMasterNotif(baru, "add", false);
       }
     }
 
-    function renderDaftarNotif(paksaRender) {
+    function renderDaftar(paksa) {
       var wrap = pastikanUI();
       if (!wrap) return;
       var listEl = document.getElementById("hmr-notif-list");
       var badgeEl = document.getElementById("hmr-notif-badge");
-      var headCountEl = document.getElementById("hmr-notif-head-count");
+      var headEl = document.getElementById("hmr-notif-head-count");
       if (!listEl) return;
 
       var now = Date.now();
-      var semua = [].concat(masterItems, prodItems);
+      var semua = [];
+      if (otaItem) semua.push(otaItem);
+      semua = semua.concat(masterItems, prodItems);
       var total = semua.length;
 
       var sig = semua.map(function (x) {
@@ -3550,100 +3523,136 @@
       var prevAlert = wrap.classList.contains("has-alert");
       wrap.classList.toggle("has-alert", total > 0);
       if (badgeEl) badgeEl.textContent = total > 99 ? "99+" : String(total);
-      if (headCountEl) headCountEl.textContent = String(total);
+      if (headEl) headEl.textContent = String(total);
+
       if (total === 0) {
         wrap.classList.remove("is-open", "is-peeking");
         listEl.innerHTML = "";
         lastRenderSig = "";
-        if (prevAlert) sesuaikanPosisiPojokKiriAtas();
+        if (prevAlert) sesuaikanPosisi();
         return;
       }
-      if (!prevAlert) sesuaikanPosisiPojokKiriAtas();
-      if (!paksaRender && sig === lastRenderSig && listEl.children.length > 0) return;
+      if (!prevAlert) sesuaikanPosisi();
+      if (!paksa && sig === lastRenderSig && listEl.children.length > 0) return;
       lastRenderSig = sig;
 
       var frag = document.createDocumentFragment();
-      semua.forEach(function (item) {
+      semua.forEach(function (it) {
         var row = document.createElement("div");
-        row.className = "hmr-nc-item" + (item.freshUntil && now < item.freshUntil ? " is-fresh" : "");
+        row.className = "hmr-nc-item" + (it.freshUntil && now < it.freshUntil ? " is-fresh" : "");
         row.setAttribute("role", "button");
         row.setAttribute("tabindex", "0");
-        row.setAttribute("data-nc-id", item.id);
-
-        var metaTeks = item.kind === "master"
-          ? (item.meta + " • " + formatWaktuSingkat(item.ts))
-          : (item.meta || "");
-
+        row.setAttribute("data-nc-id", it.id);
+        var meta = it.kind === "master" ? (it.meta + " • " + waktuSingkat(it.ts)) : (it.meta || "");
         row.innerHTML =
-          '<span class="hmr-nc-dot tone-' + escHtml(item.tone) + '"></span>' +
+          '<span class="hmr-nc-dot tone-' + esc(it.tone) + '"></span>' +
           '<div class="hmr-nc-body">' +
             '<div class="hmr-nc-row-top">' +
-              '<span class="hmr-nc-tag tone-' + escHtml(item.tone) + '">' + escHtml(item.tag) + '</span>' +
-              '<span class="hmr-nc-name">' + escHtml(item.name) + '</span>' +
+              '<span class="hmr-nc-tag tone-' + esc(it.tone) + '">' + esc(it.tag) + '</span>' +
+              '<span class="hmr-nc-name">' + esc(it.name) + '</span>' +
             '</div>' +
-            (metaTeks ? '<div class="hmr-nc-meta">' + escHtml(metaTeks) + '</div>' : '') +
+            (meta ? '<div class="hmr-nc-meta">' + esc(meta) + '</div>' : '') +
           '</div>' +
           '<button type="button" class="hmr-nc-close" title="Tutup notifikasi" aria-label="Tutup">&times;</button>';
-
         frag.appendChild(row);
       });
-
       listEl.innerHTML = "";
       listEl.appendChild(frag);
     }
 
-    window.hmrUjiNotifMasterBaru = function (namaSarimbit, namaBarang) {
-      tambahkanMasterNotifBaru([{
-        sarimbit: namaSarimbit || "KOLEKSI BARU",
-        barang: namaBarang || "Gamis Dewasa"
-      }], true);
+    function cariRowMasterById(idVal) {
+      if (!idVal) return null;
+      try {
+        if (typeof masterData !== "undefined" && Array.isArray(masterData)) {
+          return masterData.find(function (m) { return m && String(m.id) === String(idVal); }) || null;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    window.hmrUjiNotifMasterBaru = function (srm, brg) { tambahMasterNotif([{ sarimbit: srm || "KOLEKSI BARU", barang: brg || "Gamis Dewasa" }], "add", true); };
+    window.hmrUjiNotifMasterUbah = function (srm, brg) { tambahMasterNotif([{ sarimbit: srm || "KOLEKSI LAMA", barang: brg || "Harga Diperbarui" }], "edit", true); };
+    window.hmrUjiNotifUpdateOta = function (isBeta) {
+      terimaOtaUpdate({ isBeta: Boolean(isBeta), versi: isBeta ? "Beta Uji Coba Terbaru" : "Versi Resmi Terbaru", judul: "Pembaruan Tersedia" }, true);
     };
 
-    function mulaiPusatNotifikasi() {
-      muatDismissedProd();
-      muatMasterNotifDariStorage();
-      muatProdCacheJikaSubpage();
+    function mulai() {
+      muatStorage();
+      cekStatusLoginUlang();
       pastikanUI();
-      bacaNotifProduksiDariWadah();
-      renderDaftarNotif(true);
+      bacaNotifProduksi();
+      if (window.__hmrLastOtaNotif) terimaOtaUpdate(window.__hmrLastOtaNotif, true);
+      renderDaftar(true);
       prosesJumpTertunda();
 
       var wadah = document.getElementById("wadah-notif-produksi");
       if (wadah) {
-        try {
-          new MutationObserver(function () {
-            bacaNotifProduksiDariWadah();
-          }).observe(wadah, { childList: true, subtree: true, characterData: true });
-        } catch (e) {}
+        try { new MutationObserver(bacaNotifProduksi).observe(wadah, { childList: true, subtree: true, characterData: true }); } catch (e) {}
       }
 
-      window.addEventListener("hmr-master-baru", function (ev) {
-        if (ev && ev.detail) antreDeteksiMasterBaru(ev.detail);
+      window.addEventListener("hmr-ota-update-tersedia", function (ev) { if (ev && ev.detail) terimaOtaUpdate(ev.detail, false); });
+      window.addEventListener("hmr-master-baru", function (ev) { if (ev && ev.detail) antreMaster(ev.detail, "add"); });
+      window.addEventListener("hmr-master-ubah", function (ev) {
+        var row = ev && ev.detail ? (ev.detail.baru || ev.detail) : null;
+        if (row) antreMaster(row, "edit");
       });
+
+      // Deteksi logout / masuk ulang dengan memasukkan ID
+      window.addEventListener("storage", function (ev) {
+        if (ev && ev.key === "sarimbit_akses_cache") cekStatusLoginUlang();
+      });
+      document.addEventListener("submit", function (ev) {
+        var f = ev.target;
+        if (f && /kode|id|akses|login|masuk/i.test((f.id || "") + " " + (f.textContent || ""))) {
+          try { localStorage.setItem(K_RESET_LOGIN, "1"); } catch (e) {}
+          setTimeout(cekStatusLoginUlang, 900);
+          setTimeout(cekStatusLoginUlang, 2200);
+        }
+      }, true);
+      document.addEventListener("click", function (ev) {
+        var btn = ev.target && ev.target.closest("button");
+        if (!btn) return;
+        var txt = String(btn.textContent || "").trim();
+        if (/^(?:masuk|login|keluar|logout|ganti\s+id|masuk\s+sekarang|verifikasi)$/i.test(txt)) {
+          try { localStorage.setItem(K_RESET_LOGIN, "1"); } catch (e) {}
+          setTimeout(cekStatusLoginUlang, 900);
+          setTimeout(cekStatusLoginUlang, 2200);
+        }
+      }, true);
 
       if (bc) {
         bc.onmessage = function (ev) {
           var d = ev && ev.data;
           if (!d) return;
-          if (d.type === "HMR_NC_MASTER_ADDED" && Array.isArray(d.rows)) tambahkanMasterNotifBaru(d.rows, true);
-          else if (d.type === "HMR_NC_CLEARED") { muatDismissedProd(); bersihkanSemuaNotif(true); }
+          if (d.type === "HMR_NC_MASTER_ADDED") tambahMasterNotif(d.rows, "add", true);
+          else if (d.type === "HMR_NC_MASTER_EDITED") tambahMasterNotif(d.rows, "edit", true);
+          else if (d.type === "HMR_NC_OTA") terimaOtaUpdate(d.detail, true);
+          else if (d.type === "HMR_NC_CLEARED") { muatStorage(); bersihkanSemua(true); }
+          else if (d.type === "HMR_NC_LOGIN_RESET") resetNotifKarenaLoginUlang(true);
         };
       }
 
-      if (typeof window.fetch === "function" && !window.__HMR_NC_FETCH_WRAPPED__) {
-        window.__HMR_NC_FETCH_WRAPPED__ = true;
+      if (typeof window.fetch === "function" && !window.__HMR_NC_FETCH_V4__) {
+        window.__HMR_NC_FETCH_V4__ = true;
         var origFetch = window.fetch.bind(window);
         window.fetch = function (input, init) {
           var url = typeof input === "string" ? input : (input && input.url ? input.url : "");
           var method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
           var bodyStr = init && typeof init.body === "string" ? init.body : "";
-          var isMasterPost = /\/rest\/v1\/master\b/i.test(url) && method === "POST";
+          var isMasterUrl = /\/rest\/v1\/master\b/i.test(url);
+          var isPost = isMasterUrl && method === "POST";
+          var isPatch = isMasterUrl && (method === "PATCH" || method === "PUT");
           return origFetch(input, init).then(function (res) {
-            if (isMasterPost && res && res.ok && bodyStr) {
+            if ((isPost || isPatch) && res && res.ok && bodyStr) {
               try {
                 var parsed = JSON.parse(bodyStr);
                 var arr = Array.isArray(parsed) ? parsed : [parsed];
-                arr.forEach(antreDeteksiMasterBaru);
+                var mId = url.match(/[?&]id=eq\.([^&]+)/i);
+                arr.forEach(function (item) {
+                  var full = Object.assign({}, (mId ? cariRowMasterById(decodeURIComponent(mId[1])) : null) || {}, item || {});
+                  if (mId && full.id === undefined) full.id = decodeURIComponent(mId[1]);
+                  antreMaster(full, isPatch ? "edit" : "add");
+                });
               } catch (e) {}
             }
             return res;
@@ -3651,48 +3660,34 @@
         };
       }
 
-      function cekMasterLokal() {
+      function cekMaster() {
         try {
           if (typeof masterData !== "undefined" && Array.isArray(masterData) && masterData.length) {
-            periksaPerubahanMasterData(masterData);
+            periksaMasterLokal(masterData);
             return;
           }
         } catch (e) {}
         try {
           if (typeof dbLokal !== "undefined" && dbLokal && dbLokal.master) {
-            dbLokal.master.toArray().then(periksaPerubahanMasterData).catch(function () {});
+            dbLokal.master.toArray().then(periksaMasterLokal).catch(function () {});
           }
         } catch (e) {}
       }
 
-      setTimeout(function () {
-        bacaNotifProduksiDariWadah();
-        sesuaikanPosisiPojokKiriAtas();
-        cekMasterLokal();
-      }, 900);
-      setInterval(cekMasterLokal, 5000);
+      setTimeout(function () { bacaNotifProduksi(); sesuaikanPosisi(); cekMaster(); cekStatusLoginUlang(); }, 900);
+      setInterval(cekMaster, 5000);
+      setInterval(cekStatusLoginUlang, 1500);
 
-      window.addEventListener("resize", sesuaikanPosisiPojokKiriAtas);
+      window.addEventListener("resize", sesuaikanPosisi);
       document.addEventListener("click", function (ev) {
         if (window.innerWidth >= 768) return;
-        if (ev.target && ev.target.closest("#hmr-mobile-bottom-bar, #main-sidebar")) {
-          setTimeout(sesuaikanPosisiPojokKiriAtas, 150);
-        }
-      }, true); /* hmr-nc-nav-realign */
-
-      window.addEventListener("load", function () {
-        setTimeout(function () {
-          bacaNotifProduksiDariWadah();
-          sesuaikanPosisiPojokKiriAtas();
-        }, 500);
-      });
+        if (ev.target && ev.target.closest("#hmr-mobile-bottom-bar, #main-sidebar")) setTimeout(sesuaikanPosisi, 150);
+      }, true);
+      window.addEventListener("load", function () { setTimeout(function () { bacaNotifProduksi(); sesuaikanPosisi(); }, 500); });
     }
 
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", mulaiPusatNotifikasi);
-    } else {
-      mulaiPusatNotifikasi();
-    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mulai);
+    else mulai();
   })();
   /* PUSAT_NOTIFIKASI_SMART_END */
 

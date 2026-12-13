@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=33"></script>
+ <script src="database.js?v=34"></script>
   <script src="initial-sync-popup.js?v=3"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -571,7 +571,7 @@
 }
 </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=45">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=46">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
 </head>
@@ -5884,7 +5884,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=33
+       // Memanggil API Sentral di database.js?v=34
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];
@@ -15389,7 +15389,7 @@ window.pilihFilterTanggalLog = function(mode) {
     setInterval(window.paksaSinkronMenuKelolaSilvi, 400);
 })();
 </script>
-  <script src="ota-updater.js?v=33"></script>
+  <script src="ota-updater.js?v=40"></script>
 <style id="style-android-slip-center-btns">
   html.is-apk-android #page-slip .slip-header-actions {
     justify-content: center !important;
@@ -15485,7 +15485,7 @@ window.pilihFilterTanggalLog = function(mode) {
 })();
 </script>
   <script src="wa-nota-png.js?v=2"></script>
-  <script src="ux-upgrade-v2.js?v=39"></script>
+  <script src="ux-upgrade-v2.js?v=40"></script>
   <script src="mobile-spa-keepalive.js?v=4"></script>
 
 <!-- FIX_BTN_UNDUH_START -->

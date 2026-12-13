@@ -1805,4 +1805,10 @@ html.theme-dark .hmr-nc-close {
   pointer-events: auto !important;
   padding: 3px 10px !important;
 }
+.hmr-nc-dot.tone-master-edit { background: #0891b2; }
+.hmr-nc-dot.tone-ota-stable  { background: #059669; }
+.hmr-nc-dot.tone-ota-beta    { background: #7c3aed; }
+.hmr-nc-tag.tone-master-edit { background: rgba(207, 250, 254, 0.86); color: #0e7490; }
+.hmr-nc-tag.tone-ota-stable  { background: rgba(209, 250, 229, 0.88); color: #047857; }
+.hmr-nc-tag.tone-ota-beta    { background: rgba(237, 233, 254, 0.88); color: #6d28d9; }
 /* PUSAT_NOTIFIKASI_SMART_CSS_END */
