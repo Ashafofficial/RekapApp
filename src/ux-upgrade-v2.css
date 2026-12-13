@@ -1203,31 +1203,6 @@ html.theme-dark .hmr-fp-reset-btn {
   color: #fca5a5 !important;
 }
 
-/* NOTIF_JADWAL_SMART_CSS_START */
-.hmr-notif-clickable {
-  cursor: pointer !important;
-  transition: transform 0.15s ease, box-shadow 0.15s ease !important;
-  height: auto !important;
-  max-width: 245px !important;
-  border-radius: 1.25rem !important;
-}
-.hmr-notif-clickable:active {
-  transform: scale(0.97) !important;
-}
-.hmr-notif-nama-penuh {
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  word-break: break-word !important;
-  line-height: 1.25 !important;
-  max-width: none !important;
-}
-.hmr-notif-wrap-penuh {
-  overflow: visible !important;
-  min-width: 0 !important;
-}
-/* NOTIF_JADWAL_SMART_CSS_END */
-
 /* SMOOTH_BOTTOM_BAR_SLIDER_CSS_START */
 html body #hmr-mobile-bottom-bar.hmr-has-slider {
   isolation: isolate;
@@ -1320,3 +1295,421 @@ html body #owner-ka-inline-update-host .hmr-inline-hide-close {
   display: none !important;
 }
 /* OWNER_KELOLA_AKSES_TAB_CSS_END */
+
+/* PUSAT_NOTIFIKASI_SMART_CSS_START */
+html body #wadah-notif-produksi {
+  position: fixed !important;
+  left: -9999px !important;
+  top: -9999px !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+#hmr-notif-center {
+  position: fixed;
+  top: 10px;
+  left: 168px;
+  z-index: 9998;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: auto;
+  font-family: inherit;
+}
+
+#hmr-notif-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  color: #334155;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.28, 1.25, 0.42, 1), background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+#hmr-notif-trigger:hover,
+#hmr-notif-center.is-open #hmr-notif-trigger {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(59, 130, 246, 0.45);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.16);
+}
+
+#hmr-notif-trigger:active {
+  transform: scale(0.95);
+}
+
+#hmr-notif-trigger .hmr-nc-bell {
+  font-size: 13px;
+  color: #475569;
+  transition: transform 0.25s ease, color 0.2s ease;
+}
+
+#hmr-notif-center.has-alert #hmr-notif-trigger .hmr-nc-bell {
+  color: #2563eb;
+  animation: hmrBellSwing 3.4s ease-in-out infinite;
+}
+
+#hmr-notif-center.is-peeking #hmr-notif-trigger {
+  border-color: rgba(99, 102, 241, 0.65);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18), 0 8px 20px rgba(79, 70, 229, 0.22);
+}
+
+#hmr-notif-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #ef4444, #e11d48);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(225, 29, 72, 0.35);
+}
+
+#hmr-notif-center:not(.has-alert) #hmr-notif-badge {
+  display: none;
+}
+
+.hmr-nc-pulse {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #ef4444;
+  display: none;
+}
+
+#hmr-notif-center.has-alert .hmr-nc-pulse {
+  display: block;
+}
+
+#hmr-notif-center.has-alert .hmr-nc-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  border: 2px solid #f43f5e;
+  opacity: 0;
+  animation: hmrPulseRing 1.9s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+}
+
+#hmr-notif-panel {
+  margin-top: 8px;
+  width: 318px;
+  max-width: calc(100vw - 24px);
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translateY(-8px) scale(0.97);
+  transform-origin: top left;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
+  transition: max-height 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#hmr-notif-center.is-open #hmr-notif-panel {
+  max-height: 62vh;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.hmr-nc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px 8px;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+}
+
+.hmr-nc-head-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #1e293b;
+}
+
+.hmr-nc-head-count {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+}
+
+.hmr-nc-clear-btn {
+  border: none;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 800;
+  color: #64748b;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.hmr-nc-clear-btn:hover {
+  background: rgba(241, 245, 249, 0.95);
+  color: #0f172a;
+}
+
+.hmr-nc-peek-bar {
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, #6366f1, #06b6d4);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+}
+
+#hmr-notif-center.is-peeking .hmr-nc-peek-bar {
+  opacity: 1;
+  animation: hmrPeekTimer 5.5s linear forwards;
+}
+
+#hmr-notif-center.is-peeking:hover .hmr-nc-peek-bar {
+  animation-play-state: paused;
+}
+
+#hmr-notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  max-height: calc(62vh - 46px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.hmr-nc-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.hmr-nc-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: rgba(248, 250, 252, 0.92);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.hmr-nc-item:hover {
+  background: #ffffff;
+  border-color: rgba(59, 130, 246, 0.35);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  transform: translateX(2px);
+}
+
+.hmr-nc-item:active {
+  transform: scale(0.985);
+}
+
+.hmr-nc-item.is-fresh {
+  background: linear-gradient(90deg, rgba(238, 242, 255, 0.98), rgba(240, 249, 255, 0.96));
+  border-color: rgba(99, 102, 241, 0.45);
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.14);
+}
+
+.hmr-nc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+.hmr-nc-dot.tone-ready   { background: #10b981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.65); }
+.hmr-nc-dot.tone-hminus  { background: #2563eb; box-shadow: 0 0 6px rgba(37, 99, 235, 0.6); }
+.hmr-nc-dot.tone-besok   { background: #ea580c; box-shadow: 0 0 6px rgba(234, 88, 12, 0.6); }
+.hmr-nc-dot.tone-urgent  { background: #e11d48; box-shadow: 0 0 6px rgba(225, 29, 72, 0.65); }
+.hmr-nc-dot.tone-master  { background: #6366f1; box-shadow: 0 0 7px rgba(99, 102, 241, 0.7); }
+
+.hmr-nc-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hmr-nc-row-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hmr-nc-tag {
+  flex-shrink: 0;
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 1.5px 5px;
+  border-radius: 6px;
+  line-height: 1.2;
+}
+.hmr-nc-tag.tone-ready   { background: #d1fae5; color: #047857; }
+.hmr-nc-tag.tone-hminus  { background: #dbeafe; color: #1d4ed8; }
+.hmr-nc-tag.tone-besok   { background: #ffedd5; color: #c2410c; }
+.hmr-nc-tag.tone-urgent  { background: #ffe4e6; color: #be123c; }
+.hmr-nc-tag.tone-master  { background: #e0e7ff; color: #4338ca; }
+
+.hmr-nc-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hmr-nc-item:hover .hmr-nc-name {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.hmr-nc-meta {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hmr-nc-close {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.hmr-nc-close:hover {
+  background: rgba(244, 63, 94, 0.12);
+  color: #e11d48;
+}
+
+/* Mode Malam */
+html.theme-dark #hmr-notif-trigger {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+html.theme-dark #hmr-notif-trigger .hmr-nc-bell {
+  color: #cbd5e1;
+}
+html.theme-dark #hmr-notif-center.has-alert #hmr-notif-trigger .hmr-nc-bell {
+  color: #60a5fa;
+}
+html.theme-dark #hmr-notif-panel {
+  background: rgba(15, 23, 42, 0.95);
+  border-color: rgba(71, 85, 105, 0.6);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+}
+html.theme-dark .hmr-nc-head {
+  border-bottom-color: rgba(51, 65, 85, 0.8);
+}
+html.theme-dark .hmr-nc-head-title {
+  color: #f1f5f9;
+}
+html.theme-dark .hmr-nc-head-count {
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+}
+html.theme-dark .hmr-nc-item {
+  background: rgba(30, 41, 59, 0.82);
+  border-color: rgba(51, 65, 85, 0.85);
+}
+html.theme-dark .hmr-nc-item:hover {
+  background: rgba(30, 41, 59, 1);
+  border-color: rgba(96, 165, 250, 0.45);
+}
+html.theme-dark .hmr-nc-item.is-fresh {
+  background: linear-gradient(90deg, rgba(49, 46, 129, 0.55), rgba(30, 41, 59, 0.92));
+  border-color: rgba(129, 140, 248, 0.55);
+}
+html.theme-dark .hmr-nc-name {
+  color: #f8fafc;
+}
+html.theme-dark .hmr-nc-meta {
+  color: #94a3b8;
+}
+
+@keyframes hmrBellSwing {
+  0%, 84%, 100% { transform: rotate(0deg); }
+  88% { transform: rotate(14deg); }
+  92% { transform: rotate(-12deg); }
+  96% { transform: rotate(7deg); }
+}
+
+@keyframes hmrPulseRing {
+  0% { transform: scale(0.7); opacity: 0.9; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+@keyframes hmrPeekTimer {
+  0% { transform: scaleX(1); }
+  100% { transform: scaleX(0); }
+}
+
+@media (max-width: 767px) {
+  #hmr-notif-center {
+    top: 12px;
+    left: 12px;
+  }
+  #hmr-notif-panel {
+    width: min(312px, calc(100vw - 24px));
+  }
+}
+/* PUSAT_NOTIFIKASI_SMART_CSS_END */

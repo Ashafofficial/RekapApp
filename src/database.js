@@ -617,6 +617,9 @@ async function inisialisasiSupabaseRealtime() {
             handleSmartRefresh(payload, pesan);
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'master' }, (payload) => {
+        if (payload && payload.eventType === 'INSERT' && payload.new) {
+            try { window.dispatchEvent(new CustomEvent('hmr-master-baru', { detail: payload.new })); } catch (e) {}
+        }
             let pesan = "Perubahan pada Katalog Master";
             const namaBrg = payload.new?.barang || payload.old?.barang || "Barang";
             if (payload.eventType === 'INSERT') {
