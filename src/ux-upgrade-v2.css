@@ -1301,7 +1301,7 @@ html body .hmr-ka-tab-hidden {
   margin-top: 10px !important;
   pointer-events: auto !important;
 }
-html body #owner-ka-inline-update-host .hmr-inline-apk-docked > div {
+html body #owner-ka-inline-update-host #modalKelolaPembaruanOTA > div {
   position: static !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -1311,6 +1311,10 @@ html body #owner-ka-inline-update-host .hmr-inline-apk-docked > div {
   overflow: visible !important;
   transform: none !important;
   pointer-events: auto !important;
+}
+html body #owner-ka-inline-update-host #modalKelolaPembaruanOTA .overflow-y-auto {
+  overflow-y: visible !important;
+  max-height: none !important;
 }
 html body #owner-ka-inline-update-host .hmr-inline-hide-close {
   display: none !important;
