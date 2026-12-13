@@ -1942,22 +1942,22 @@ html body #hmr-notif-panel {
 html body #hmr-notif-panel::before {
   content: "";
   position: absolute;
-  inset: -26px -30px -36px -30px;
+  inset: -30px -36px -42px -36px;
   z-index: -1;
   pointer-events: none !important;
   border: none !important;
   outline: none !important;
   border-radius: 0 !important;
-  background: rgba(255, 255, 255, 0.01);
+  background: rgba(15, 23, 42, 0.07);
   backdrop-filter: blur(14px) saturate(135%);
   -webkit-backdrop-filter: blur(14px) saturate(135%);
   -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0px, #000 26px, #000 calc(100% - 36px), transparent 100%),
-    linear-gradient(to right, transparent 0px, #000 30px, #000 calc(100% - 30px), transparent 100%);
+    linear-gradient(to bottom, transparent 0px, #000 30px, #000 calc(100% - 42px), transparent 100%),
+    linear-gradient(to right, transparent 0px, #000 36px, #000 calc(100% - 36px), transparent 100%);
   -webkit-mask-composite: source-in;
   mask-image:
-    linear-gradient(to bottom, transparent 0px, #000 26px, #000 calc(100% - 36px), transparent 100%),
-    linear-gradient(to right, transparent 0px, #000 30px, #000 calc(100% - 30px), transparent 100%);
+    linear-gradient(to bottom, transparent 0px, #000 30px, #000 calc(100% - 42px), transparent 100%),
+    linear-gradient(to right, transparent 0px, #000 36px, #000 calc(100% - 36px), transparent 100%);
   mask-composite: intersect;
   opacity: 0;
   transition: opacity 0.24s ease;
@@ -1966,17 +1966,17 @@ html body #hmr-notif-center.is-open #hmr-notif-panel::before {
   opacity: 1;
 }
 html.theme-dark body #hmr-notif-panel::before {
-  background: rgba(15, 23, 42, 0.01);
+  background: rgba(0, 0, 0, 0.18);
 }
 @media (max-width: 767px) {
   html body #hmr-notif-panel::before {
-    inset: -20px -14px -30px -14px;
+    inset: -24px -16px -34px -16px;
     -webkit-mask-image:
-      linear-gradient(to bottom, transparent 0px, #000 20px, #000 calc(100% - 30px), transparent 100%),
-      linear-gradient(to right, transparent 0px, #000 14px, #000 calc(100% - 14px), transparent 100%);
+      linear-gradient(to bottom, transparent 0px, #000 24px, #000 calc(100% - 34px), transparent 100%),
+      linear-gradient(to right, transparent 0px, #000 16px, #000 calc(100% - 16px), transparent 100%);
     mask-image:
-      linear-gradient(to bottom, transparent 0px, #000 20px, #000 calc(100% - 30px), transparent 100%),
-      linear-gradient(to right, transparent 0px, #000 14px, #000 calc(100% - 14px), transparent 100%);
+      linear-gradient(to bottom, transparent 0px, #000 24px, #000 calc(100% - 34px), transparent 100%),
+      linear-gradient(to right, transparent 0px, #000 16px, #000 calc(100% - 16px), transparent 100%);
   }
 }
 /* NC_SOFT_SHADOW_BACKDROP_END */
