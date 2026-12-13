@@ -1905,6 +1905,256 @@
 
 
 
+  /* NOTIF_JADWAL_SMART_START */
+  (function () {
+    var DATE_RX = /(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)\s*,|\b\d{1,2}\s+(?:jan|feb|mar|apr|mei|jun|jul|agu|ags|sep|okt|nov|des)[a-z]*\s+20\d{2}\b/i;
+    var STATUS_RX = /^(?:ready\b.*|hari\s+ini|h\s*[-+]\s*\d+\b.*|besok|lusa|produksi\b.*|tagihan\b.*|cicilan\b.*|pelunasan\b.*)$/i;
+
+    function normTeks(s) {
+      return String(s || "")
+        .replace(/\.{2,}$/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toUpperCase();
+    }
+
+    function cariSelectSarimbit() {
+      var sels = document.querySelectorAll("select");
+      for (var i = 0; i < sels.length; i++) {
+        var sel = sels[i];
+        var idName = (sel.id || "") + " " + (sel.name || "");
+        var firstOpt = sel.options && sel.options[0] ? String(sel.options[0].textContent || "") : "";
+        if (/sarimbit|koleksi/i.test(idName) || /sarimbit/i.test(firstOpt)) {
+          return sel;
+        }
+      }
+      return null;
+    }
+
+    function cariOpsiSarimbitCocok(namaRaw) {
+      var sel = cariSelectSarimbit();
+      if (!sel || !sel.options) return null;
+      var target = normTeks(namaRaw);
+      if (!target) return null;
+
+      var opsi = Array.from(sel.options).filter(function (o) {
+        var val = String(o.value || "").trim();
+        var txt = normTeks(o.textContent || "");
+        return val !== "" && txt !== "" && !/^(semua|pilih|sarimbit)$/i.test(txt);
+      });
+
+      var exact = opsi.find(function (o) {
+        return normTeks(o.textContent) === target || normTeks(o.value) === target;
+      });
+      if (exact) return { sel: sel, opt: exact };
+
+      var pref = opsi.find(function (o) {
+        var ot = normTeks(o.textContent);
+        return ot.indexOf(target) === 0 || target.indexOf(ot) === 0;
+      });
+      if (pref) return { sel: sel, opt: pref };
+
+      var inc = opsi.find(function (o) {
+        var ot = normTeks(o.textContent);
+        return ot.indexOf(target) !== -1 || target.indexOf(ot) !== -1;
+      });
+      return inc ? { sel: sel, opt: inc } : null;
+    }
+
+    function cariInputPencarianHalaman() {
+      var inputs = document.querySelectorAll("input[type='text'], input[type='search'], input:not([type])");
+      for (var i = 0; i < inputs.length; i++) {
+        var inp = inputs[i];
+        if (inp.closest("#modal-quick-search-global, [id*='modal'], [id*='Modal']")) continue;
+        var ph = String(inp.getAttribute("placeholder") || "");
+        if (/sarimbit|cari/i.test(ph) && inp.offsetParent !== null) return inp;
+      }
+      return null;
+    }
+
+    function jalankanFilterSarimbit(namaSarimbit) {
+      var targetNama = String(namaSarimbit || "").replace(/\.{2,}$/g, "").trim();
+      if (!targetNama) return;
+
+      // Jika sedang berada di tab/subpage lain pada index.html, kembali ke Rincian Customer dulu
+      var subHost = document.getElementById("hmr-subpage-host");
+      var subAktif = subHost && getComputedStyle(subHost).display !== "none";
+      var selAwal = cariSelectSarimbit();
+      var perluPindahTab = subAktif || (selAwal && selAwal.offsetParent === null);
+
+      if (perluPindahTab) {
+        var navBtn = Array.from(document.querySelectorAll("#hmr-mobile-bottom-bar button, #hmr-mobile-bottom-bar a, #main-sidebar button, #main-sidebar a"))
+          .find(function (b) { return /customer/i.test(b.textContent || ""); });
+        if (navBtn) {
+          try { navBtn.click(); } catch (e) {}
+        }
+      }
+
+      setTimeout(function () {
+        var cocok = cariOpsiSarimbitCocok(targetNama);
+        var labelTampil = targetNama;
+
+        if (cocok) {
+          var inpCari = cariInputPencarianHalaman();
+          if (inpCari && inpCari.value) {
+            inpCari.value = "";
+            inpCari.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          cocok.sel.value = cocok.opt.value;
+          cocok.sel.dispatchEvent(new Event("change", { bubbles: true }));
+          cocok.sel.dispatchEvent(new Event("input", { bubbles: true }));
+          labelTampil = String(cocok.opt.textContent || cocok.opt.value).trim();
+        } else {
+          var inp = cariInputPencarianHalaman();
+          if (inp) {
+            inp.value = targetNama;
+            inp.dispatchEvent(new Event("input", { bubbles: true }));
+            inp.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        }
+
+        try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+        if (typeof window.showToast === "function") {
+          window.showToast("🔍 Menampilkan orderan: " + labelTampil, "success");
+        }
+      }, perluPindahTab ? 180 : 10);
+    }
+
+    function apakahTombolTutup(targetEl, cardEl) {
+      var cur = targetEl;
+      while (cur && cur !== cardEl) {
+        var txt = String(cur.textContent || "").trim();
+        var oc = String(cur.getAttribute && cur.getAttribute("onclick") || "");
+        if (
+          cur.tagName === "BUTTON" ||
+          /^[×x✕✖]$/i.test(txt) ||
+          /tutup|close|hapus|dismiss|remove|hide/i.test(oc) ||
+          (cur.classList && (cur.classList.contains("fa-xmark") || cur.classList.contains("fa-times")))
+        ) {
+          return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    }
+
+    function rapikanKartuNotif(card) {
+      if (!card || card.nodeType !== 1) return;
+      var teksKartu = String(card.textContent || "");
+      if (!/(?:ready\s+hari\s+ini|ready\s+h\s*-\s*\d+|hari\s+ini)/i.test(teksKartu)) return;
+
+      var isHariIni = /\bhari\s+ini\b/i.test(teksKartu);
+      var leaves = [];
+      card.querySelectorAll("div, span, p, strong, b, small").forEach(function (el) {
+        if (el.children.length === 0) leaves.push(el);
+      });
+
+      var nameEl = null;
+      leaves.forEach(function (el) {
+        if (apakahTombolTutup(el, card)) return;
+        var txt = String(el.textContent || "").replace(/\s+/g, " ").trim();
+        if (!txt) return;
+
+        if (DATE_RX.test(txt)) {
+          if (isHariIni) {
+            el.style.setProperty("display", "none", "important");
+          } else {
+            el.style.removeProperty("display");
+          }
+          return;
+        }
+
+        if (!nameEl && !STATUS_RX.test(txt) && /[a-z]/i.test(txt) && txt.length >= 2 && !/^\+\d+/.test(txt)) {
+          nameEl = el;
+        }
+      });
+
+      if (!nameEl) return;
+
+      // Hapus kelas pemotong teks agar nama koleksi tampil utuh
+      nameEl.classList.remove("truncate", "whitespace-nowrap", "text-ellipsis", "overflow-hidden");
+      nameEl.classList.add("hmr-notif-nama-penuh");
+      if (nameEl.parentElement && nameEl.parentElement !== card) {
+        nameEl.parentElement.classList.remove("truncate", "whitespace-nowrap", "overflow-hidden");
+        nameEl.parentElement.classList.add("hmr-notif-wrap-penuh");
+      }
+
+      var rawName = nameEl.getAttribute("data-hmr-raw-nama") || String(nameEl.textContent || "").replace(/\s+/g, " ").trim();
+      nameEl.setAttribute("data-hmr-raw-nama", rawName);
+
+      // Jika teks aslinya terpotong "..." dari JS, pulihkan nama utuh dari daftar opsi Sarimbit
+      var namaUtuh = rawName;
+      var cocok = cariOpsiSarimbitCocok(rawName);
+      if (cocok) {
+        var optTeks = String(cocok.opt.textContent || "").trim();
+        if (optTeks && (rawName.indexOf("..") !== -1 || optTeks.length > rawName.length)) {
+          namaUtuh = optTeks;
+          if (nameEl.textContent.trim() !== namaUtuh) {
+            nameEl.textContent = namaUtuh;
+          }
+        }
+      }
+
+      card.classList.add("hmr-notif-clickable");
+      card.setAttribute("data-hmr-notif-sarimbit", namaUtuh);
+      card.setAttribute("title", "Klik untuk filter: " + namaUtuh);
+
+      if (card.getAttribute("data-hmr-notif-bound") !== "1") {
+        card.setAttribute("data-hmr-notif-bound", "1");
+        card.addEventListener("click", function (ev) {
+          if (apakahTombolTutup(ev.target, card)) return;
+          var target = card.getAttribute("data-hmr-notif-sarimbit") || "";
+          if (!target) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          jalankanFilterSarimbit(target);
+        });
+      }
+    }
+
+    function pindaiNotifJadwal() {
+      var wadah = document.getElementById("wadah-notif-produksi");
+      if (wadah) {
+        var anak = Array.from(wadah.children);
+        if (anak.length === 1 && anak[0].children.length > 1) {
+          anak = Array.from(anak[0].children);
+        }
+        anak.forEach(rapikanKartuNotif);
+        return;
+      }
+
+      // Fallback jika container notif punya ID berbeda
+      document.querySelectorAll("div.fixed, [id*='notif']").forEach(function (box) {
+        if (box.id === "toastContainer" || box.closest("header, main, nav")) return;
+        if (!/(?:ready\s+hari\s+ini|ready\s+h\s*-\s*\d+)/i.test(box.textContent || "")) return;
+        Array.from(box.children).forEach(rapikanKartuNotif);
+      });
+    }
+
+    function mulaiPantauNotifJadwal() {
+      pindaiNotifJadwal();
+      if (document.body) {
+        try {
+          new MutationObserver(pindaiNotifJadwal).observe(document.body, {
+            childList: true,
+            subtree: true
+          });
+        } catch (e) {}
+      }
+      setTimeout(pindaiNotifJadwal, 500);
+      setTimeout(pindaiNotifJadwal, 1500);
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", mulaiPantauNotifJadwal);
+    } else {
+      mulaiPantauNotifJadwal();
+    }
+  })();
+  /* NOTIF_JADWAL_SMART_END */
+
+
+
   /* OWNER_KELOLA_AKSES_BOTTOM_BAR_START */
   (function () {
     var modeTabOwnerKa = "atur-id";
@@ -2454,255 +2704,5 @@
     }
   })();
   /* OWNER_KELOLA_AKSES_BOTTOM_BAR_END */
-
-
-
-  /* NOTIF_JADWAL_SMART_START */
-  (function () {
-    var DATE_RX = /(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)\s*,|\b\d{1,2}\s+(?:jan|feb|mar|apr|mei|jun|jul|agu|ags|sep|okt|nov|des)[a-z]*\s+20\d{2}\b/i;
-    var STATUS_RX = /^(?:ready\b.*|hari\s+ini|h\s*[-+]\s*\d+\b.*|besok|lusa|produksi\b.*|tagihan\b.*|cicilan\b.*|pelunasan\b.*)$/i;
-
-    function normTeks(s) {
-      return String(s || "")
-        .replace(/\.{2,}$/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .toUpperCase();
-    }
-
-    function cariSelectSarimbit() {
-      var sels = document.querySelectorAll("select");
-      for (var i = 0; i < sels.length; i++) {
-        var sel = sels[i];
-        var idName = (sel.id || "") + " " + (sel.name || "");
-        var firstOpt = sel.options && sel.options[0] ? String(sel.options[0].textContent || "") : "";
-        if (/sarimbit|koleksi/i.test(idName) || /sarimbit/i.test(firstOpt)) {
-          return sel;
-        }
-      }
-      return null;
-    }
-
-    function cariOpsiSarimbitCocok(namaRaw) {
-      var sel = cariSelectSarimbit();
-      if (!sel || !sel.options) return null;
-      var target = normTeks(namaRaw);
-      if (!target) return null;
-
-      var opsi = Array.from(sel.options).filter(function (o) {
-        var val = String(o.value || "").trim();
-        var txt = normTeks(o.textContent || "");
-        return val !== "" && txt !== "" && !/^(semua|pilih|sarimbit)$/i.test(txt);
-      });
-
-      var exact = opsi.find(function (o) {
-        return normTeks(o.textContent) === target || normTeks(o.value) === target;
-      });
-      if (exact) return { sel: sel, opt: exact };
-
-      var pref = opsi.find(function (o) {
-        var ot = normTeks(o.textContent);
-        return ot.indexOf(target) === 0 || target.indexOf(ot) === 0;
-      });
-      if (pref) return { sel: sel, opt: pref };
-
-      var inc = opsi.find(function (o) {
-        var ot = normTeks(o.textContent);
-        return ot.indexOf(target) !== -1 || target.indexOf(ot) !== -1;
-      });
-      return inc ? { sel: sel, opt: inc } : null;
-    }
-
-    function cariInputPencarianHalaman() {
-      var inputs = document.querySelectorAll("input[type='text'], input[type='search'], input:not([type])");
-      for (var i = 0; i < inputs.length; i++) {
-        var inp = inputs[i];
-        if (inp.closest("#modal-quick-search-global, [id*='modal'], [id*='Modal']")) continue;
-        var ph = String(inp.getAttribute("placeholder") || "");
-        if (/sarimbit|cari/i.test(ph) && inp.offsetParent !== null) return inp;
-      }
-      return null;
-    }
-
-    function jalankanFilterSarimbit(namaSarimbit) {
-      var targetNama = String(namaSarimbit || "").replace(/\.{2,}$/g, "").trim();
-      if (!targetNama) return;
-
-      // Jika sedang berada di tab/subpage lain pada index.html, kembali ke Rincian Customer dulu
-      var subHost = document.getElementById("hmr-subpage-host");
-      var subAktif = subHost && getComputedStyle(subHost).display !== "none";
-      var selAwal = cariSelectSarimbit();
-      var perluPindahTab = subAktif || (selAwal && selAwal.offsetParent === null);
-
-      if (perluPindahTab) {
-        var navBtn = Array.from(document.querySelectorAll("#hmr-mobile-bottom-bar button, #hmr-mobile-bottom-bar a, #main-sidebar button, #main-sidebar a"))
-          .find(function (b) { return /customer/i.test(b.textContent || ""); });
-        if (navBtn) {
-          try { navBtn.click(); } catch (e) {}
-        }
-      }
-
-      setTimeout(function () {
-        var cocok = cariOpsiSarimbitCocok(targetNama);
-        var labelTampil = targetNama;
-
-        if (cocok) {
-          var inpCari = cariInputPencarianHalaman();
-          if (inpCari && inpCari.value) {
-            inpCari.value = "";
-            inpCari.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-          cocok.sel.value = cocok.opt.value;
-          cocok.sel.dispatchEvent(new Event("change", { bubbles: true }));
-          cocok.sel.dispatchEvent(new Event("input", { bubbles: true }));
-          labelTampil = String(cocok.opt.textContent || cocok.opt.value).trim();
-        } else {
-          var inp = cariInputPencarianHalaman();
-          if (inp) {
-            inp.value = targetNama;
-            inp.dispatchEvent(new Event("input", { bubbles: true }));
-            inp.dispatchEvent(new Event("change", { bubbles: true }));
-          }
-        }
-
-        try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
-        if (typeof window.showToast === "function") {
-          window.showToast("🔍 Menampilkan orderan: " + labelTampil, "success");
-        }
-      }, perluPindahTab ? 180 : 10);
-    }
-
-    function apakahTombolTutup(targetEl, cardEl) {
-      var cur = targetEl;
-      while (cur && cur !== cardEl) {
-        var txt = String(cur.textContent || "").trim();
-        var oc = String(cur.getAttribute && cur.getAttribute("onclick") || "");
-        if (
-          cur.tagName === "BUTTON" ||
-          /^[×x✕✖]$/i.test(txt) ||
-          /tutup|close|hapus|dismiss|remove|hide/i.test(oc) ||
-          (cur.classList && (cur.classList.contains("fa-xmark") || cur.classList.contains("fa-times")))
-        ) {
-          return true;
-        }
-        cur = cur.parentElement;
-      }
-      return false;
-    }
-
-    function rapikanKartuNotif(card) {
-      if (!card || card.nodeType !== 1) return;
-      var teksKartu = String(card.textContent || "");
-      if (!/(?:ready\s+hari\s+ini|ready\s+h\s*-\s*\d+|hari\s+ini)/i.test(teksKartu)) return;
-
-      var isHariIni = /\bhari\s+ini\b/i.test(teksKartu);
-      var leaves = [];
-      card.querySelectorAll("div, span, p, strong, b, small").forEach(function (el) {
-        if (el.children.length === 0) leaves.push(el);
-      });
-
-      var nameEl = null;
-      leaves.forEach(function (el) {
-        if (apakahTombolTutup(el, card)) return;
-        var txt = String(el.textContent || "").replace(/\s+/g, " ").trim();
-        if (!txt) return;
-
-        if (DATE_RX.test(txt)) {
-          if (isHariIni) {
-            el.style.setProperty("display", "none", "important");
-          } else {
-            el.style.removeProperty("display");
-          }
-          return;
-        }
-
-        if (!nameEl && !STATUS_RX.test(txt) && /[a-z]/i.test(txt) && txt.length >= 2 && !/^\+\d+/.test(txt)) {
-          nameEl = el;
-        }
-      });
-
-      if (!nameEl) return;
-
-      // Hapus kelas pemotong teks agar nama koleksi tampil utuh
-      nameEl.classList.remove("truncate", "whitespace-nowrap", "text-ellipsis", "overflow-hidden");
-      nameEl.classList.add("hmr-notif-nama-penuh");
-      if (nameEl.parentElement && nameEl.parentElement !== card) {
-        nameEl.parentElement.classList.remove("truncate", "whitespace-nowrap", "overflow-hidden");
-        nameEl.parentElement.classList.add("hmr-notif-wrap-penuh");
-      }
-
-      var rawName = nameEl.getAttribute("data-hmr-raw-nama") || String(nameEl.textContent || "").replace(/\s+/g, " ").trim();
-      nameEl.setAttribute("data-hmr-raw-nama", rawName);
-
-      // Jika teks aslinya terpotong "..." dari JS, pulihkan nama utuh dari daftar opsi Sarimbit
-      var namaUtuh = rawName;
-      var cocok = cariOpsiSarimbitCocok(rawName);
-      if (cocok) {
-        var optTeks = String(cocok.opt.textContent || "").trim();
-        if (optTeks && (rawName.indexOf("..") !== -1 || optTeks.length > rawName.length)) {
-          namaUtuh = optTeks;
-          if (nameEl.textContent.trim() !== namaUtuh) {
-            nameEl.textContent = namaUtuh;
-          }
-        }
-      }
-
-      card.classList.add("hmr-notif-clickable");
-      card.setAttribute("data-hmr-notif-sarimbit", namaUtuh);
-      card.setAttribute("title", "Klik untuk filter: " + namaUtuh);
-
-      if (card.getAttribute("data-hmr-notif-bound") !== "1") {
-        card.setAttribute("data-hmr-notif-bound", "1");
-        card.addEventListener("click", function (ev) {
-          if (apakahTombolTutup(ev.target, card)) return;
-          var target = card.getAttribute("data-hmr-notif-sarimbit") || "";
-          if (!target) return;
-          ev.preventDefault();
-          ev.stopPropagation();
-          jalankanFilterSarimbit(target);
-        });
-      }
-    }
-
-    function pindaiNotifJadwal() {
-      var wadah = document.getElementById("wadah-notif-produksi");
-      if (wadah) {
-        var anak = Array.from(wadah.children);
-        if (anak.length === 1 && anak[0].children.length > 1) {
-          anak = Array.from(anak[0].children);
-        }
-        anak.forEach(rapikanKartuNotif);
-        return;
-      }
-
-      // Fallback jika container notif punya ID berbeda
-      document.querySelectorAll("div.fixed, [id*='notif']").forEach(function (box) {
-        if (box.id === "toastContainer" || box.closest("header, main, nav")) return;
-        if (!/(?:ready\s+hari\s+ini|ready\s+h\s*-\s*\d+)/i.test(box.textContent || "")) return;
-        Array.from(box.children).forEach(rapikanKartuNotif);
-      });
-    }
-
-    function mulaiPantauNotifJadwal() {
-      pindaiNotifJadwal();
-      if (document.body) {
-        try {
-          new MutationObserver(pindaiNotifJadwal).observe(document.body, {
-            childList: true,
-            subtree: true
-          });
-        } catch (e) {}
-      }
-      setTimeout(pindaiNotifJadwal, 500);
-      setTimeout(pindaiNotifJadwal, 1500);
-    }
-
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", mulaiPantauNotifJadwal);
-    } else {
-      mulaiPantauNotifJadwal();
-    }
-  })();
-  /* NOTIF_JADWAL_SMART_END */
 
 })();
