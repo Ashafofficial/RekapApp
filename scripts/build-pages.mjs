@@ -55,7 +55,7 @@ try {
 try { sha = execSync('git rev-parse --short=7 HEAD', { cwd: gitDir, encoding: 'utf8' }).trim() || sha; } catch (e) {}
 try { notes = execSync('git log -1 --pretty=%s', { cwd: gitDir, encoding: 'utf8' }).trim() || notes; } catch (e) {}
 
-const versionId = `${appVersion}-${sha}-${Date.now()}`;
+const versionId = `${appVersion}-${sha}`;
 fs.writeFileSync(path.join(outDir, 'version.json'), JSON.stringify({
   version: versionId,
   appVersion,

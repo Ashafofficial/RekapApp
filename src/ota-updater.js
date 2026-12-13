@@ -1,5 +1,9 @@
 (function () {
-  var KV = 'sarimbit_ota_version', KC = 'sarimbit_ota_channel', KA = 'sarimbit_ota_beta_allowed', KT = 'sarimbit_ota_dismissed';
+  var KV = 'sarimbit_ota_version', KC = 'sarimbit_ota_channel', KA = 'sarimbit_ota_beta_allowed', KT = 'sarimbit_ota_dismissed', KAK = 'sarimbit_ota_beta_kode';
+  function releaseKey(v, obj) {
+    if (obj && obj.appVersion && obj.commit) return String(obj.appVersion) + '-' + String(obj.commit);
+    return String(v || '').replace(/-\d{10,}$/, '');
+  }
   var SUPA_URL = 'https://dhrnbqitaxykmufucucv.supabase.co';
   var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRocm5icWl0YXh5a211ZnVjdWN2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxMDI0NzcsImV4cCI6MjA5MzY3ODQ3N30.d88hqsXgANLqvtgr3boAEEYTr5u-Pl0jYb452NCWr5U';
   var ROOT_PATH = '/RekapApp/', BETA_PATH = '/RekapApp/beta/';
@@ -20,7 +24,9 @@
     try { var cu = new URL(location.href); cu.searchParams.delete('ota'); history.replaceState(null, '', cu.pathname + cu.search + cu.hash); } catch (e) {}
   }
 
-  if (boleh() && !isBetaPage() && localStorage.getItem(KC) === 'beta' && localStorage.getItem(KA) === '1') {
+  var __pInit = getProfilLokal();
+  var __betaCocokAkun = __pInit.isOwner || (localStorage.getItem(KA) === '1' && __pInit.kode && localStorage.getItem(KAK) === __pInit.kode);
+  if (boleh() && !isBetaPage() && localStorage.getItem(KC) === 'beta' && __betaCocokAkun) {
     var fname = /\.html?$/i.test(location.pathname) ? location.pathname.split('/').pop() : '';
     location.replace(location.origin + BETA_PATH + fname + location.search + location.hash);
     return;
@@ -54,21 +60,22 @@
 
   async function cekIzinBeta() {
     var p = getProfilLokal();
-    if (p.isOwner) { localStorage.setItem(KA, '1'); return { allowed: true, isOwner: true }; }
-    if (!p.kode) { localStorage.setItem(KA, '0'); return { allowed: false, isOwner: false }; }
+    if (p.isOwner) { localStorage.setItem(KA, '1'); localStorage.setItem(KAK, p.kode || 'OWNER'); return { allowed: true, isOwner: true }; }
+    if (!p.kode) { localStorage.setItem(KA, '0'); localStorage.removeItem(KAK); return { allowed: false, isOwner: false }; }
     try {
       var rows = await xhrJson(SUPA_URL + '/rest/v1/akses_perangkat?kode_akses=eq.' + encodeURIComponent(p.kode) + '&select=kode_akses,role,aktif,izin_aksi', {
         apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY
       });
       var r = Array.isArray(rows) ? rows[0] : null;
-      if (!r || r.aktif === false) { localStorage.setItem(KA, '0'); return { allowed: false, isOwner: false }; }
-      if (String(r.role || '').trim().toLowerCase() === 'owner') { localStorage.setItem(KA, '1'); return { allowed: true, isOwner: true }; }
+      if (!r || r.aktif === false) { localStorage.setItem(KA, '0'); localStorage.removeItem(KAK); return { allowed: false, isOwner: false }; }
+      if (String(r.role || '').trim().toLowerCase() === 'owner') { localStorage.setItem(KA, '1'); localStorage.setItem(KAK, p.kode); return { allowed: true, isOwner: true }; }
       var ia = r.izin_aksi;
       var ok = Array.isArray(ia) ? ia.indexOf('ota_beta') !== -1 : !!(ia && typeof ia === 'object' && ia.ota_beta === true);
       localStorage.setItem(KA, ok ? '1' : '0');
+      if (ok) localStorage.setItem(KAK, p.kode); else localStorage.removeItem(KAK);
       return { allowed: ok, isOwner: false };
     } catch (e) {
-      return { allowed: localStorage.getItem(KA) === '1', isOwner: false };
+      return { allowed: localStorage.getItem(KA) === '1' && localStorage.getItem(KAK) === p.kode, isOwner: false };
     }
   }
 
@@ -140,7 +147,7 @@
       '</div>';
     document.body.appendChild(m);
     document.getElementById('btn-ota-nanti').onclick = function () {
-      if (targetInfo && targetInfo.version) sessionStorage.setItem(KT, targetInfo.version);
+      if (targetInfo && targetInfo.version) sessionStorage.setItem(KT, releaseKey(targetInfo.version, targetInfo));
       m.classList.add('hidden');
     };
     document.getElementById('btn-ota-perbarui').onclick = terapkan;
@@ -282,7 +289,7 @@
       }
 
       localStorage.setItem(KC, targetCh);
-      localStorage.setItem(KV, r.version);
+      localStorage.setItem(KV, releaseKey(r.version, r));
       sessionStorage.removeItem(KT);
 
       setOtaProgres(
@@ -343,18 +350,20 @@
         ch = 'stable';
       }
       if (!remote || !remote.version) return;
+      var lokalKey = releaseKey(lokal);
+      var remoteKey = releaseKey(remote.version, remote);
       if (!lokal && ((ch === 'beta') === isBetaPage())) {
-        localStorage.setItem(KV, remote.version);
+        localStorage.setItem(KV, remoteKey);
         if (!paksa) return;
       }
-      var perluUpdate = (remote.version !== lokal) || ((ch === 'beta') !== isBetaPage());
-      if (paksa || (perluUpdate && sessionStorage.getItem(KT) !== remote.version)) {
+      var perluUpdate = (remoteKey !== lokalKey) || ((ch === 'beta') !== isBetaPage());
+      if (paksa || (perluUpdate && sessionStorage.getItem(KT) !== remoteKey && sessionStorage.getItem(KT) !== remote.version)) {
         targetInfo = remote; targetCh = ch;
         var m = buatModal();
         var wrapProg = document.getElementById('ota-progress-wrap');
         if (wrapProg) wrapProg.classList.add('hidden');
-        document.getElementById('ota-badge-jalur').textContent = (ch === 'beta' && izin.isOwner) ? 'Uji Coba Khusus Owner' : 'Pembaruan Resmi';
-        document.getElementById('ota-judul-modal').textContent = (ch === 'beta' && izin.isOwner) ? 'Pembaruan Pengujian Siap' : 'Pembaruan Tersedia';
+        document.getElementById('ota-badge-jalur').textContent = (ch === 'beta') ? (izin.isOwner ? 'Uji Coba Khusus Owner' : 'Uji Coba (Beta)') : 'Pembaruan Resmi';
+        document.getElementById('ota-judul-modal').textContent = (ch === 'beta') ? 'Pembaruan Pengujian Siap' : 'Pembaruan Tersedia';
         var infoSize = remote.totalBytes ? (' • ' + formatUkuran(remote.totalBytes)) : '';
         var infoFiles = remote.totalFiles ? (' • ' + remote.totalFiles + ' file') : '';
         document.getElementById('ota-versi-label').textContent = 'Versi ' + (remote.appVersion || '-') + ' (' + (remote.commit || 'baru') + ')' + infoFiles + infoSize;
