@@ -1866,3 +1866,66 @@ html body #hmr-notif-center.has-alert {
   padding-top: 0;
 }
 /* PEEK_ONLY_NEW_NOTIF_CSS_END */
+
+/* OWNER_KA_DESKTOP_TABS_CSS_START */
+#hmr-owner-ka-desktop-tabs {
+  display: none;
+}
+@media (min-width: 768px) {
+  #hmr-owner-ka-desktop-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    padding: 6px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+  .hmr-ka-dtab-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 9999px;
+    background: transparent;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .hmr-ka-dtab-btn:hover {
+    background: rgba(226, 232, 240, 0.55);
+    color: #0f172a;
+  }
+  .hmr-ka-dtab-btn.is-active {
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
+  }
+  html.theme-dark #hmr-owner-ka-desktop-tabs {
+    background: rgba(30, 41, 59, 0.72);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  }
+  html.theme-dark .hmr-ka-dtab-btn {
+    color: #cbd5e1;
+  }
+  html.theme-dark .hmr-ka-dtab-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+  }
+  html.theme-dark .hmr-ka-dtab-btn.is-active {
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    color: #ffffff;
+  }
+}
+/* OWNER_KA_DESKTOP_TABS_CSS_END */

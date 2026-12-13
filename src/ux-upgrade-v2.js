@@ -2427,6 +2427,47 @@
       });
     }
 
+    /* OWNER_KA_DESKTOP_TABS_FN_START */
+    function sinkronTabBarDesktopOwner(page) {
+      if (!page) return;
+      var bar = document.getElementById("hmr-owner-ka-desktop-tabs");
+      if (typeof window.adalahAdminSilvi === "function" && window.adalahAdminSilvi()) {
+        if (bar) bar.remove();
+        return;
+      }
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "hmr-owner-ka-desktop-tabs";
+        bar.setAttribute("role", "tablist");
+        bar.setAttribute("aria-label", "Menu Kelola Akses Owner");
+        var daftar = [
+          { key: "atur-id", label: "Kelola ID", icon: "fa-users-gear" },
+          { key: "update-apk", label: "Update APK", icon: "fa-cloud-arrow-up" },
+          { key: "riwayat", label: "Riwayat", icon: "fa-clock-rotate-left" }
+        ];
+        bar.innerHTML = daftar.map(function (t) {
+          return '<button type="button" class="hmr-ka-dtab-btn" role="tab" data-ka-dtab="' + t.key + '">' +
+            '<i class="fa-solid ' + t.icon + '"></i><span>' + t.label + '</span></button>';
+        }).join("");
+        bar.addEventListener("click", function (ev) {
+          var btn = ev.target && ev.target.closest("button[data-ka-dtab]");
+          if (!btn) return;
+          var k = btn.getAttribute("data-ka-dtab");
+          if (!k) return;
+          modeTabOwnerKa = k; terapkanTabKelolaAkses(k, true);
+        });
+        if (page.children && page.children.length > 0) page.children[0].insertAdjacentElement("afterend", bar);
+        else page.prepend(bar);
+      }
+      var aktif = modeTabOwnerKa || "atur-id";
+      bar.querySelectorAll("button[data-ka-dtab]").forEach(function (b) {
+        var on = b.getAttribute("data-ka-dtab") === aktif;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+    }
+    /* OWNER_KA_DESKTOP_TABS_FN_END */
+
     function terapkanTabKelolaAkses(tabName, klikPengguna) {
       modeTabOwnerKa = tabName;
       var page = ambilHalamanKelolaAkses();
@@ -2443,7 +2484,9 @@
         var elPertama = document.getElementById("panel-pertama-masuk-akses");
         var elRiwayat = document.getElementById("panel-riwayat-masuk-keluar-akses");
 
+        sinkronTabBarDesktopOwner(page);
         Array.from(page.children).forEach(function (ch, idx) {
+          if (ch.id === "hmr-owner-ka-desktop-tabs") return;
           if (!ch || ch.id === "owner-ka-inline-update-host") return;
           if (ch.tagName === "SCRIPT" || ch.tagName === "STYLE" || ch.tagName === "LINK") return;
 
