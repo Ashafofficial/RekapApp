@@ -2410,9 +2410,10 @@
     var DETECTED_APK_MODAL_IDS = ["modalInfoTagihan","modal-ota-update-sarimbit"];
     var modeTabOwnerKa = "atur-id";
     var sedangSinkronKa = false;
+    var abaikanMutasiSampai = 0;
     var timerObsKa = null;
+    var timerPollingApk = [];
     var apkSudahDipicu = false;
-    var apkWatcherObs = null;
     var dockedApk = null; // { el, parent, nextSibling, origStyle }
 
     function isOwnerAktif() {
@@ -2554,11 +2555,22 @@
       return host;
     }
 
+    function bersihkanPollingApk() {
+      for (var i = 0; i < timerPollingApk.length; i++) {
+        clearTimeout(timerPollingApk[i]);
+      }
+      timerPollingApk = [];
+    }
+
     function apakahModalUpdateApk(el, pageRoot) {
       if (!el || el.nodeType !== 1) return false;
       var tag = String(el.tagName || "").toUpperCase();
-      // Jangan pernah menangkap tombol, link, input, atau label sebagai modal
-      if (tag === "BUTTON" || tag === "A" || tag === "INPUT" || tag === "SPAN" || tag === "I" || tag === "LABEL" || tag === "SCRIPT" || tag === "STYLE") {
+      if (
+        tag === "BUTTON" || tag === "A" || tag === "INPUT" || tag === "SPAN" ||
+        tag === "I" || tag === "LABEL" || tag === "SCRIPT" || tag === "STYLE" ||
+        tag === "NAV" || tag === "HEADER" || tag === "ASIDE" || tag === "MAIN" ||
+        tag === "BODY" || tag === "HTML"
+      ) {
         return false;
       }
       if (
@@ -2566,6 +2578,7 @@
         el.id === "hmr-mobile-bottom-bar" ||
         el.id === "toastContainer" ||
         el.id === "sidebar-overlay" ||
+        el.id === "main-sidebar" ||
         el.id === "modal-quick-search-global" ||
         el.id === "owner-ka-inline-update-host" ||
         el === pageRoot
@@ -2573,14 +2586,11 @@
         return false;
       }
       if (pageRoot && el.contains(pageRoot)) return false;
-
       if (DETECTED_APK_MODAL_IDS.indexOf(el.id) !== -1) return true;
 
       var idCls = (el.id || "") + " " + (typeof el.className === "string" ? el.className : "");
       var isOverlay = el.classList.contains("fixed") || /\bmodal\b|dialog|overlay/i.test(idCls) || getComputedStyle(el).position === "fixed";
       if (!isOverlay) return false;
-
-      // Harus berupa wadah modal yang punya isi (bukan elemen kosong/kecil)
       if (!el.querySelector("h1, h2, h3, h4, input, textarea, select, button")) return false;
 
       if (/(?:modal|dialog|panel|popup|overlay).*(?:pembaruan|update|ota|apk)|(?:pembaruan|update|ota|apk).*(?:modal|dialog|panel|popup|overlay)/i.test(idCls)) {
@@ -2588,10 +2598,7 @@
       }
 
       var txt = String(el.textContent || "");
-      if (/kelola\s+pembaruan|pembaruan\s+aplikasi|versi\s+apk|rilis\s+pembaruan|jalur\s+uji\s+coba|cek\s+update\s+sekarang|link\s+apk|catatan\s+rilis/i.test(txt)) {
-        return true;
-      }
-      return false;
+      return /kelola\s+pembaruan|pembaruan\s+aplikasi|versi\s+apk|rilis\s+pembaruan|jalur\s+uji\s+coba|cek\s+update\s+sekarang|link\s+apk|catatan\s+rilis/i.test(txt);
     }
 
     function cariModalUpdateApk(pageRoot) {
@@ -2612,6 +2619,7 @@
     function sembunyikanTombolTutupDalamDock(modalEl) {
       if (!modalEl) return;
       modalEl.querySelectorAll("button").forEach(function (btn) {
+        if (btn.classList.contains("hmr-inline-hide-close")) return;
         var txt = String(btn.textContent || "").replace(/\s+/g, " ").trim();
         var oc = String(btn.getAttribute("onclick") || "");
         var hasCloseIcon = Boolean(btn.querySelector(".fa-xmark, .fa-times"));
@@ -2627,6 +2635,18 @@
 
     function dockModalKeInline(modalEl, host) {
       if (!modalEl || !host) return false;
+      // Idempotent: jangan ubah ulang DOM/style jika sudah terpasang rapi
+      if (
+        modalEl.getAttribute("data-hmr-docked") === "1" &&
+        modalEl.parentElement === host &&
+        modalEl.classList.contains("hmr-inline-apk-docked") &&
+        !modalEl.classList.contains("hidden") &&
+        !modalEl.classList.contains("hmr-ka-tab-hidden")
+      ) {
+        return true;
+      }
+
+      abaikanMutasiSampai = Date.now() + 300;
       if (!dockedApk || dockedApk.el !== modalEl) {
         dockedApk = {
           el: modalEl,
@@ -2638,6 +2658,7 @@
       if (modalEl.parentElement !== host) {
         host.appendChild(modalEl);
       }
+      modalEl.setAttribute("data-hmr-docked", "1");
       modalEl.classList.remove("hidden", "hmr-ka-tab-hidden");
       modalEl.classList.add("hmr-inline-apk-docked");
       modalEl.style.setProperty("position", "static", "important");
@@ -2656,21 +2677,16 @@
       modalEl.style.setProperty("z-index", "1", "important");
       modalEl.style.setProperty("opacity", "1", "important");
       modalEl.style.setProperty("visibility", "visible", "important");
+      modalEl.style.setProperty("pointer-events", "auto", "important");
       sembunyikanTombolTutupDalamDock(modalEl);
       return true;
     }
 
-    function hentikanWatcherApk() {
-      if (apkWatcherObs) {
-        try { apkWatcherObs.disconnect(); } catch (e) {}
-        apkWatcherObs = null;
-      }
-    }
-
     function pulihkanModalDocked() {
-      hentikanWatcherApk();
+      bersihkanPollingApk();
       if (!dockedApk || !dockedApk.el) return;
       var el = dockedApk.el;
+      el.removeAttribute("data-hmr-docked");
       el.classList.remove("hmr-inline-apk-docked");
       el.querySelectorAll(".hmr-inline-hide-close").forEach(function (b) {
         b.classList.remove("hmr-inline-hide-close");
@@ -2698,10 +2714,11 @@
         var baruVis = Array.from(document.querySelectorAll("div.fixed, section.fixed, [role='dialog'], [id*='modal'], [id*='Modal']")).find(function (el) {
           if (sebelumVis && sebelumVis.has(el)) return false;
           var tag = String(el.tagName || "").toUpperCase();
-          if (tag === "BUTTON" || tag === "A") return false;
+          if (tag === "BUTTON" || tag === "A" || tag === "NAV" || tag === "HEADER" || tag === "ASIDE") return false;
           if (
             el.id === "hmr-subpage-host" ||
             el.id === "sidebar-overlay" ||
+            el.id === "main-sidebar" ||
             el.id === "modal-quick-search-global" ||
             el.id === "hmr-mobile-bottom-bar" ||
             el.id === "toastContainer" ||
@@ -2720,6 +2737,7 @@
       if (m) {
         dockModalKeInline(m, host);
         aktifkanScrollBebas(pageRoot);
+        bersihkanPollingApk();
         return true;
       }
       return false;
@@ -2729,10 +2747,10 @@
       var host = pastikanHostUpdateInline(sectionsRoot, headerChild);
       host.classList.remove("hmr-ka-tab-hidden");
 
-      // Pre-dock modal jika sudah ada di DOM agar tidak sempat berkedip jadi pop-up
-      var modalAda = cariModalUpdateApk(pageRoot);
-      if (modalAda) {
-        dockModalKeInline(modalAda, host);
+      // Jika sudah pernah di-dock dan masih ada di DOM, langsung tampilkan
+      if (dockedApk && dockedApk.el && document.contains(dockedApk.el)) {
+        dockModalKeInline(dockedApk.el, host);
+        return;
       }
 
       if (!apkSudahDipicu) {
@@ -2746,51 +2764,45 @@
             })
           );
 
-          // Pasang observer sinkron sebelum klik agar modal yang baru dibuat langsung tertangkap sebelum frame dirender
-          hentikanWatcherApk();
-          if (document.body) {
-            try {
-              apkWatcherObs = new MutationObserver(function () {
-                if (tangkapDanDockOverlayBaru(sebelumVis, pageRoot, host)) {
-                  setTimeout(hentikanWatcherApk, 800);
-                }
-              });
-              apkWatcherObs.observe(document.body, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ["class", "style"]
-              });
-            } catch (e) {}
-          }
-
           try { btnApk.click(); } catch (e) {}
 
-          // Tangkap segera di tick yang sama + beberapa jeda untuk data async
-          tangkapDanDockOverlayBaru(sebelumVis, pageRoot, host);
-          [0, 50, 180, 450, 900].forEach(function (delay) {
-            setTimeout(function () {
-              tangkapDanDockOverlayBaru(sebelumVis, pageRoot, host);
-            }, delay);
-          });
-          setTimeout(hentikanWatcherApk, 3000);
+          // Tangkap segera di tick yang sama (sebelum browser render frame) tanpa MutationObserver
+          if (!tangkapDanDockOverlayBaru(sebelumVis, pageRoot, host)) {
+            bersihkanPollingApk();
+            [30, 120, 300, 650, 1100].forEach(function (delay) {
+              var tid = setTimeout(function () {
+                if (modeTabOwnerKa !== "update-apk") return;
+                tangkapDanDockOverlayBaru(sebelumVis, pageRoot, host);
+              }, delay);
+              timerPollingApk.push(tid);
+            });
+          }
+          return;
         }
-      } else if (modalAda) {
+      }
+
+      var modalAda = cariModalUpdateApk(pageRoot);
+      if (modalAda) {
         dockModalKeInline(modalAda, host);
       }
     }
 
     function setVis(el, tampil) {
       if (!el) return;
-      if (tampil) el.classList.remove("hmr-ka-tab-hidden");
-      else el.classList.add("hmr-ka-tab-hidden");
+      if (tampil) {
+        if (el.classList.contains("hmr-ka-tab-hidden")) el.classList.remove("hmr-ka-tab-hidden");
+      } else {
+        if (!el.classList.contains("hmr-ka-tab-hidden")) el.classList.add("hmr-ka-tab-hidden");
+      }
     }
 
     function setBtnForceHide(btn, sembunyi) {
       if (!btn) return;
       if (sembunyi) {
-        btn.setAttribute("data-owner-ka-btn-hidden", "1");
-        btn.style.setProperty("display", "none", "important");
+        if (btn.getAttribute("data-owner-ka-btn-hidden") !== "1") {
+          btn.setAttribute("data-owner-ka-btn-hidden", "1");
+          btn.style.setProperty("display", "none", "important");
+        }
       } else if (btn.getAttribute("data-owner-ka-btn-hidden") === "1") {
         btn.removeAttribute("data-owner-ka-btn-hidden");
         btn.style.removeProperty("display");
@@ -2883,6 +2895,7 @@
       if (!pageRoot) return;
 
       sedangSinkronKa = true;
+      abaikanMutasiSampai = Date.now() + 250;
       try {
         aktifkanScrollBebas(pageRoot);
 
@@ -2917,6 +2930,7 @@
         if (tabName === "update-apk") {
           tampilkanPanelUpdateApkInline(pageRoot, sectionsRoot, headerChild);
         } else {
+          bersihkanPollingApk();
           var host = document.getElementById("owner-ka-inline-update-host");
           if (host) host.classList.add("hmr-ka-tab-hidden");
         }
@@ -2931,12 +2945,14 @@
           } catch (e) {}
         }
       } finally {
+        abaikanMutasiSampai = Date.now() + 250;
         sedangSinkronKa = false;
       }
     }
 
     function pulihkanSaatKeluarKelolaAkses() {
       sedangSinkronKa = true;
+      abaikanMutasiSampai = Date.now() + 250;
       try {
         pulihkanModalDocked();
         var host = document.getElementById("owner-ka-inline-update-host");
@@ -2953,6 +2969,7 @@
           document.body.style.removeProperty("padding-bottom");
         }
       } finally {
+        abaikanMutasiSampai = Date.now() + 250;
         sedangSinkronKa = false;
       }
     }
@@ -2995,6 +3012,7 @@
       if (elJudul) {
         if (!sedangModeKa) {
           sedangSinkronKa = true;
+          abaikanMutasiSampai = Date.now() + 250;
           try {
             var anak = getBarButtons(bar);
             var tombolLainnya = anak.find(function (el) {
@@ -3025,10 +3043,13 @@
             bar.insertBefore(btnUpdateApk, tombolLainnya);
             bar.setAttribute("data-owner-ka-mode", "1");
           } finally {
+            abaikanMutasiSampai = Date.now() + 250;
             sedangSinkronKa = false;
           }
+          terapkanTabKelolaAkses(modeTabOwnerKa, false);
+        } else if (modeTabOwnerKa !== "update-apk") {
+          terapkanTabKelolaAkses(modeTabOwnerKa, false);
         }
-        terapkanTabKelolaAkses(modeTabOwnerKa, false);
       } else if (sedangModeKa) {
         bar.querySelectorAll("[data-owner-ka-btn='1']").forEach(function (el) { el.remove(); });
         bar.querySelectorAll("[data-owner-ka-hidden='1']").forEach(function (el) {
@@ -3041,9 +3062,9 @@
     }
 
     function jadwalkanSinkronKa() {
-      if (sedangSinkronKa) return;
+      if (sedangSinkronKa || Date.now() < abaikanMutasiSampai) return;
       if (timerObsKa) clearTimeout(timerObsKa);
-      timerObsKa = setTimeout(sinkronBarKelolaAksesOwner, 80);
+      timerObsKa = setTimeout(sinkronBarKelolaAksesOwner, 120);
     }
 
     function mulaiPantauBarOwner() {
@@ -3054,11 +3075,10 @@
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ["class", "style"]
+            attributeFilter: ["class"]
           });
         } catch (e) {}
       }
-      setInterval(sinkronBarKelolaAksesOwner, 900);
     }
 
     if (document.readyState === "loading") {
