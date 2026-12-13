@@ -2243,6 +2243,16 @@
 
     function terapkanPosisi(slider, rect, pakaiAnimasi) {
       if (!slider || !rect) return;
+      if (
+        lastRect &&
+        slider.style.opacity === "1" &&
+        Math.abs(lastRect.x - rect.x) < 0.5 &&
+        Math.abs(lastRect.y - rect.y) < 0.5 &&
+        Math.abs(lastRect.w - rect.w) < 0.5 &&
+        Math.abs(lastRect.h - rect.h) < 0.5
+      ) {
+        return;
+      }
       if (!pakaiAnimasi) slider.classList.add("hmr-slider-no-anim");
       else slider.classList.remove("hmr-slider-no-anim");
 
@@ -2354,8 +2364,11 @@
       }, true);
 
       try {
-        new MutationObserver(function () {
-          jadwalkanSinkron(true);
+        new MutationObserver(function (muts) {
+          var relevan = muts.some(function (m) {
+            return m.target && m.target.id !== "hmr-mobile-bar-slider";
+          });
+          if (relevan) jadwalkanSinkron(true);
         }).observe(bar, {
           childList: true,
           subtree: true,
@@ -2411,17 +2424,26 @@
     var sedangSinkronKa = false;
     var abaikanMutasiSampai = 0;
     var timerObsKa = null;
-    var dockedOta = null; // { el, parent, nextSibling, origStyle, origOnclick }
+    var dockedOta = null; // { el, parent, nextSibling, origStyle, origClass, origOnclick }
 
     function isOwnerAktif() {
+      try {
+        if (typeof window.adalahAdminSilvi === "function" && window.adalahAdminSilvi()) return false;
+      } catch (e) {}
       if (document.body && document.body.classList.contains("aks-is-owner")) return true;
+      try {
+        if (window.aksesAktif && String(window.aksesAktif.role || "").trim().toLowerCase() === "owner") return true;
+      } catch (e) {}
       try {
         var raw = localStorage.getItem("sarimbit_akses_cache");
         var a = raw ? JSON.parse(raw) : null;
-        return Boolean(a && String(a.role || "").trim().toLowerCase() === "owner" && a.aktif === true && a.kode_akses);
-      } catch (e) {
-        return false;
+        if (a && String(a.role || "").trim().toLowerCase() === "owner") return true;
+      } catch (e) {}
+      // Izinkan pratinjau localhost (127.0.0.1) meski localStorage baru dibersihkan
+      if ((location.hostname === "127.0.0.1" || location.hostname === "localhost") && document.getElementById("btn-kelola-pembaruan-ota")) {
+        return true;
       }
+      return false;
     }
 
     function getBarButtons(bar) {
@@ -2433,8 +2455,7 @@
 
     function ambilHalamanKelolaAkses() {
       var page = document.getElementById("page-kelolaakses");
-      if (!page) return null;
-      if (!page.classList.contains("active")) return null;
+      if (!page || !page.classList.contains("active")) return null;
       var cs = getComputedStyle(page);
       if (cs.display === "none" || cs.visibility === "hidden") return null;
       return page;
@@ -2501,7 +2522,12 @@
     function rapikanTombolDalamPanelOta(modalEl) {
       if (!modalEl) return;
       modalEl.querySelectorAll("button").forEach(function (btn) {
-        if (btn.id === "btn-ota-cek-owner" || btn.id === "btn-ota-simpan-rollout" || btn.id === "btn-ota-pilih-owner" || btn.id === "btn-ota-pilih-semua") {
+        if (
+          btn.id === "btn-ota-cek-owner" ||
+          btn.id === "btn-ota-simpan-rollout" ||
+          btn.id === "btn-ota-pilih-owner" ||
+          btn.id === "btn-ota-pilih-semua"
+        ) {
           btn.classList.remove("hmr-inline-hide-close");
           return;
         }
@@ -2543,13 +2569,14 @@
         return true;
       }
 
-      abaikanMutasiSampai = Date.now() + 300;
+      abaikanMutasiSampai = Date.now() + 350;
       if (!dockedOta || dockedOta.el !== modalEl) {
         dockedOta = {
           el: modalEl,
           parent: modalEl.parentElement,
           nextSibling: modalEl.nextSibling,
           origStyle: modalEl.getAttribute("style") || "",
+          origClass: modalEl.className || "",
           origOnclick: modalEl.onclick
         };
       }
@@ -2557,26 +2584,10 @@
         host.appendChild(modalEl);
       }
       modalEl.onclick = null;
+      // Lepas semua kelas overlay modal agar benar-benar menyatu di halaman tanpa memblokir klik
+      modalEl.className = "hmr-inline-apk-docked";
       modalEl.setAttribute("data-hmr-docked", "1");
-      modalEl.classList.remove("hidden", "hmr-ka-tab-hidden");
-      modalEl.classList.add("hmr-inline-apk-docked");
-      modalEl.style.setProperty("position", "static", "important");
-      modalEl.style.setProperty("inset", "auto", "important");
-      modalEl.style.setProperty("display", "block", "important");
-      modalEl.style.setProperty("width", "100%", "important");
-      modalEl.style.setProperty("height", "auto", "important");
-      modalEl.style.setProperty("min-height", "0", "important");
-      modalEl.style.setProperty("max-height", "none", "important");
-      modalEl.style.setProperty("padding", "0", "important");
-      modalEl.style.setProperty("margin", "0", "important");
-      modalEl.style.setProperty("background", "transparent", "important");
-      modalEl.style.setProperty("background-color", "transparent", "important");
-      modalEl.style.setProperty("backdrop-filter", "none", "important");
-      modalEl.style.setProperty("-webkit-backdrop-filter", "none", "important");
-      modalEl.style.setProperty("z-index", "1", "important");
-      modalEl.style.setProperty("opacity", "1", "important");
-      modalEl.style.setProperty("visibility", "visible", "important");
-      modalEl.style.setProperty("pointer-events", "auto", "important");
+      modalEl.style.cssText = "position:static !important;display:block !important;width:100% !important;height:auto !important;max-height:none !important;padding:0 !important;margin:0 !important;background:transparent !important;z-index:1 !important;pointer-events:auto !important;";
       rapikanTombolDalamPanelOta(modalEl);
       return true;
     }
@@ -2585,14 +2596,14 @@
       if (!dockedOta || !dockedOta.el) return;
       var el = dockedOta.el;
       el.removeAttribute("data-hmr-docked");
-      el.classList.remove("hmr-inline-apk-docked");
       el.querySelectorAll(".hmr-inline-hide-close").forEach(function (b) {
         b.classList.remove("hmr-inline-hide-close");
       });
+      el.className = dockedOta.origClass || "hidden fixed inset-0 z-[150] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center px-4";
+      el.classList.add("hidden");
       if (dockedOta.origStyle) el.setAttribute("style", dockedOta.origStyle);
       else el.removeAttribute("style");
       if (typeof dockedOta.origOnclick === "function") el.onclick = dockedOta.origOnclick;
-      el.classList.add("hidden");
       try {
         if (dockedOta.parent && document.contains(dockedOta.parent)) {
           if (dockedOta.nextSibling && dockedOta.nextSibling.parentElement === dockedOta.parent) {
@@ -2610,16 +2621,12 @@
       host.classList.remove("hmr-ka-tab-hidden");
 
       var modalOta = document.getElementById("modalKelolaPembaruanOTA");
-      var belumAda = !modalOta;
-
-      if (belumAda || paksaMuatData) {
+      if (!modalOta || paksaMuatData) {
         if (typeof window.bukaModalKelolaPembaruanOTA === "function") {
-          try { window.bukaModalKelolaPembaruanOTA(); } catch (e) {}
-        } else {
-          var btnAsli = document.getElementById("btn-kelola-pembaruan-ota");
-          if (btnAsli) {
-            try { btnAsli.click(); } catch (e) {}
-          }
+          try {
+            var p = window.bukaModalKelolaPembaruanOTA();
+            if (p && typeof p.catch === "function") p.catch(function () {});
+          } catch (e) {}
         }
         modalOta = document.getElementById("modalKelolaPembaruanOTA");
       }
@@ -2631,7 +2638,7 @@
           if (modeTabOwnerKa !== "update-apk") return;
           var m = document.getElementById("modalKelolaPembaruanOTA");
           if (m) dockPanelOtaInline(m, host);
-        }, 80);
+        }, 120);
       }
     }
 
@@ -2660,10 +2667,11 @@
       getBarButtons(bar).forEach(function (btn) {
         if (btn.getAttribute("data-owner-ka-btn") === "1") {
           var aktif = btn.getAttribute("data-owner-ka-tab") === tabName;
-          btn.classList.toggle("active", aktif);
-          btn.classList.toggle("is-active", aktif);
+          if (btn.classList.contains("active") !== aktif) btn.classList.toggle("active", aktif);
+          if (btn.classList.contains("is-active") !== aktif) btn.classList.toggle("is-active", aktif);
         } else {
-          btn.classList.remove("active", "is-active");
+          if (btn.classList.contains("active")) btn.classList.remove("active");
+          if (btn.classList.contains("is-active")) btn.classList.remove("is-active");
         }
       });
     }
@@ -2674,7 +2682,7 @@
       if (!page) return;
 
       sedangSinkronKa = true;
-      abaikanMutasiSampai = Date.now() + 260;
+      abaikanMutasiSampai = Date.now() + 300;
       try {
         aktifkanScrollBebas(page);
         rapikanTombolHeader(page, tabName);
@@ -2684,48 +2692,29 @@
         var elPertama = document.getElementById("panel-pertama-masuk-akses");
         var elRiwayat = document.getElementById("panel-riwayat-masuk-keluar-akses");
 
-        // Pisahkan tiap bagian langsung di anak-anak #page-kelolaakses
         Array.from(page.children).forEach(function (ch, idx) {
           if (!ch || ch.id === "owner-ka-inline-update-host") return;
           if (ch.tagName === "SCRIPT" || ch.tagName === "STYLE" || ch.tagName === "LINK") return;
 
-          // Header judul selalu tampil di atas
-          if (idx === 0 || ch.querySelector("#btn-kembali-kelola-akses, h1, h2")) {
-            var isHeader = Boolean(ch.querySelector("#btn-kembali-kelola-akses")) || /kelola\s+akses\s+tim/i.test(ch.textContent || "");
-            if (isHeader) {
-              setVis(ch, true);
-              return;
-            }
+          if (idx === 0 || ch.querySelector("#btn-kembali-kelola-akses")) {
+            setVis(ch, true);
+            return;
           }
 
           var isRiwayat =
             ch.id === "panel-pertama-masuk-akses" ||
             ch.id === "panel-riwayat-masuk-keluar-akses" ||
             (elPertama && ch.contains(elPertama)) ||
-            (elRiwayat && ch.contains(elRiwayat)) ||
-            /data\s+pertama\s+kali\s+masuk|riwayat\s+masuk\s*(&|dan)?\s*keluar/i.test(ch.textContent || "");
+            (elRiwayat && ch.contains(elRiwayat));
 
           if (isRiwayat) {
             setVis(ch, tabName === "riwayat");
             return;
           }
 
-          var isAturId =
-            ch.id === "ringkasan-kelola-akses" ||
-            ch.id === "wadah-list-kelola-akses" ||
-            (elRingkasan && ch.contains(elRingkasan)) ||
-            (elListId && ch.contains(elListId));
-
-          if (isAturId) {
-            setVis(ch, tabName === "atur-id");
-            return;
-          }
-
-          // Elemen tambahan lain (misal kotak filter/cari ID) ikut tab Atur ID
           setVis(ch, tabName === "atur-id");
         });
 
-        // Pengaman ekstra jika elemen riwayat/daftar berada bersarang
         setVis(elRingkasan, tabName === "atur-id");
         setVis(elListId, tabName === "atur-id");
         setVis(elPertama, tabName === "riwayat");
@@ -2748,14 +2737,14 @@
           } catch (e) {}
         }
       } finally {
-        abaikanMutasiSampai = Date.now() + 260;
+        abaikanMutasiSampai = Date.now() + 300;
         sedangSinkronKa = false;
       }
     }
 
     function pulihkanSaatKeluarKelolaAkses() {
       sedangSinkronKa = true;
-      abaikanMutasiSampai = Date.now() + 260;
+      abaikanMutasiSampai = Date.now() + 300;
       try {
         pulihkanModalOta();
         var host = document.getElementById("owner-ka-inline-update-host");
@@ -2772,7 +2761,7 @@
           document.body.style.removeProperty("padding-bottom");
         }
       } finally {
-        abaikanMutasiSampai = Date.now() + 260;
+        abaikanMutasiSampai = Date.now() + 300;
         sedangSinkronKa = false;
       }
     }
@@ -2815,7 +2804,7 @@
       if (page) {
         if (!sedangModeKa) {
           sedangSinkronKa = true;
-          abaikanMutasiSampai = Date.now() + 260;
+          abaikanMutasiSampai = Date.now() + 300;
           try {
             var anak = getBarButtons(bar);
             var tombolLainnya = anak.find(function (el) {
@@ -2846,12 +2835,12 @@
             bar.insertBefore(btnUpdateApk, tombolLainnya);
             bar.setAttribute("data-owner-ka-mode", "1");
           } finally {
-            abaikanMutasiSampai = Date.now() + 260;
+            abaikanMutasiSampai = Date.now() + 300;
             sedangSinkronKa = false;
           }
           terapkanTabKelolaAkses(modeTabOwnerKa, false);
-        } else {
-          terapkanTabKelolaAkses(modeTabOwnerKa, false);
+        } else if (modeTabOwnerKa !== "update-apk") {
+          sinkronStatusAktifBar(modeTabOwnerKa);
         }
       } else if (sedangModeKa) {
         bar.querySelectorAll("[data-owner-ka-btn='1']").forEach(function (el) { el.remove(); });
@@ -2867,14 +2856,38 @@
     function jadwalkanSinkronKa() {
       if (sedangSinkronKa || Date.now() < abaikanMutasiSampai) return;
       if (timerObsKa) clearTimeout(timerObsKa);
-      timerObsKa = setTimeout(sinkronBarKelolaAksesOwner, 100);
+      timerObsKa = setTimeout(sinkronBarKelolaAksesOwner, 120);
+    }
+
+    function pasangHookSwitchTabKa() {
+      if (typeof window.switchTab === "function" && !window.switchTab.__ownerKaHooked) {
+        var origSwitch = window.switchTab;
+        var wrapped = function () {
+          var res = origSwitch.apply(this, arguments);
+          setTimeout(sinkronBarKelolaAksesOwner, 40);
+          return res;
+        };
+        wrapped.__ownerKaHooked = true;
+        window.switchTab = wrapped;
+      }
     }
 
     function mulaiPantauBarOwner() {
+      pasangHookSwitchTabKa();
       sinkronBarKelolaAksesOwner();
+      setTimeout(function () {
+        pasangHookSwitchTabKa();
+        sinkronBarKelolaAksesOwner();
+      }, 600);
       if (document.body) {
         try {
-          new MutationObserver(jadwalkanSinkronKa).observe(document.body, {
+          new MutationObserver(function (muts) {
+            if (sedangSinkronKa || Date.now() < abaikanMutasiSampai) return;
+            var relevan = muts.some(function (m) {
+              return m.target && (m.target.id === "page-kelolaakses" || m.target === document.body || m.target.id === "hmr-mobile-bottom-bar");
+            });
+            if (relevan) jadwalkanSinkronKa();
+          }).observe(document.body, {
             childList: true,
             subtree: true,
             attributes: true,

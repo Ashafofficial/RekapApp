@@ -319,7 +319,14 @@
   };
 
   if ('serviceWorker' in navigator && boleh()) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+    window.addEventListener('load', function () {
+      if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+        navigator.serviceWorker.getRegistrations().then(function (regs) { regs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
+        if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }).catch(function () {});
+        return;
+      }
+      navigator.serviceWorker.register('./sw.js?v=33').catch(function () {});
+    });
   }
   window.addEventListener('load', function () { setTimeout(function () { window.cekUpdateAplikasi(false); }, 2500); });
   window.addEventListener('online', function () { setTimeout(function () { window.cekUpdateAplikasi(false); }, 1800); });
