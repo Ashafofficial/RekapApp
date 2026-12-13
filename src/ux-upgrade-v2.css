@@ -1942,34 +1942,23 @@ html body #hmr-notif-panel {
 html body #hmr-notif-panel::before {
   content: "";
   position: absolute;
-  inset: -38px -48px -54px -48px;
+  inset: -20px -24px -30px -24px;
   z-index: -1;
   pointer-events: none !important;
   border: none !important;
   outline: none !important;
-  background: radial-gradient(
-    ellipse closest-side at 50% 50%,
-    rgba(10, 15, 28, 0.42) 0%,
-    rgba(10, 15, 28, 0.34) 56%,
-    rgba(10, 15, 28, 0.16) 78%,
-    rgba(10, 15, 28, 0) 98%
-  );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  mask-image: radial-gradient(
-    ellipse closest-side at 50% 50%,
-    rgba(0, 0, 0, 1) 0%,
-    rgba(0, 0, 0, 0.92) 60%,
-    rgba(0, 0, 0, 0.42) 80%,
-    rgba(0, 0, 0, 0) 98%
-  );
-  -webkit-mask-image: radial-gradient(
-    ellipse closest-side at 50% 50%,
-    rgba(0, 0, 0, 1) 0%,
-    rgba(0, 0, 0, 0.92) 60%,
-    rgba(0, 0, 0, 0.42) 80%,
-    rgba(0, 0, 0, 0) 98%
-  );
+  border-radius: 0 !important;
+  background: rgba(10, 15, 28, 0.38);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0px, #000 20px, #000 calc(100% - 30px), transparent 100%),
+    linear-gradient(to right, transparent 0px, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0px, #000 20px, #000 calc(100% - 30px), transparent 100%),
+    linear-gradient(to right, transparent 0px, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  mask-composite: intersect;
   opacity: 0;
   transition: opacity 0.24s ease;
 }
@@ -1977,17 +1966,17 @@ html body #hmr-notif-center.is-open #hmr-notif-panel::before {
   opacity: 1;
 }
 html.theme-dark body #hmr-notif-panel::before {
-  background: radial-gradient(
-    ellipse closest-side at 50% 50%,
-    rgba(0, 0, 0, 0.54) 0%,
-    rgba(0, 0, 0, 0.42) 56%,
-    rgba(0, 0, 0, 0.18) 78%,
-    rgba(0, 0, 0, 0) 98%
-  );
+  background: rgba(0, 0, 0, 0.52);
 }
 @media (max-width: 767px) {
   html body #hmr-notif-panel::before {
-    inset: -28px -32px -44px -32px;
+    inset: -16px -10px -26px -10px;
+    -webkit-mask-image:
+      linear-gradient(to bottom, transparent 0px, #000 16px, #000 calc(100% - 26px), transparent 100%),
+      linear-gradient(to right, transparent 0px, #000 10px, #000 calc(100% - 10px), transparent 100%);
+    mask-image:
+      linear-gradient(to bottom, transparent 0px, #000 16px, #000 calc(100% - 26px), transparent 100%),
+      linear-gradient(to right, transparent 0px, #000 10px, #000 calc(100% - 10px), transparent 100%);
   }
 }
 /* NC_SOFT_SHADOW_BACKDROP_END */
