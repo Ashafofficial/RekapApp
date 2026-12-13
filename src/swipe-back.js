@@ -83,6 +83,12 @@
 
     function kembaliKeIndex() {
         if (tutupPopupJikaAda()) return;
+        try {
+            if (window.self !== window.top && window.parent && typeof window.parent.tutupSubpageHmr === "function") {
+                window.parent.tutupSubpageHmr();
+                return;
+            }
+        } catch (e) {}
         try { if (typeof dbLokal !== "undefined" && dbLokal.isOpen()) dbLokal.close(); } catch (e) {}
         if (document.body) {
             document.body.style.transition = "opacity 0.12s ease";

@@ -246,13 +246,44 @@
     if (typeof window.switchTab === 'function' && !window.switchTab.__spaWrapped) {
       const origSwitch = window.switchTab;
       const wrappedSwitch = function (tab) {
-        if (activeSubpage) window.tutupSubpageHmr();
+        if (activeSubpage) {
+          tutupSidebarHp();
+          window.tutupSubpageHmr();
+        }
         const res = origSwitch.apply(this, arguments);
         setTimeout(sinkronAktifBarSpa, 25);
         return res;
       };
       wrappedSwitch.__spaWrapped = true;
       window.switchTab = wrappedSwitch;
+    }
+
+    // Intercept tombol <button onclick="pindahHalaman('...')"> di sidebar Lainnya pada HP
+    if (typeof window.pindahHalaman === 'function' && !window.pindahHalaman.__spaWrapped) {
+      const origPindah = window.pindahHalaman;
+      const wrappedPindah = function (url) {
+        if (isHp()) {
+          const base = ambilBasename(url);
+          const key = URL_TO_KEY[base];
+          if (key) {
+            // Jika ada deep-link filter (misal sorot sarimbit/cari stok), muat ulang iframe target agar filter terbaca
+            const adaDeepLink = Boolean(
+              sessionStorage.getItem('sorot_sarimbit_pembukuan') ||
+              sessionStorage.getItem('sorot_brand_pembukuan') ||
+              sessionStorage.getItem('sacha_target_cari')
+            );
+            if (adaDeepLink && frames[key]) {
+              try { frames[key].remove(); } catch (e) {}
+              delete frames[key];
+            }
+            window.bukaSubpageHmr(key);
+            return;
+          }
+        }
+        return origPindah.apply(this, arguments);
+      };
+      wrappedPindah.__spaWrapped = true;
+      window.pindahHalaman = wrappedPindah;
     }
   }
 

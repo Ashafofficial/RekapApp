@@ -183,15 +183,41 @@
     const item = BB_CATALOG[key];
     if (!item) return;
 
+    const dalamIframeSpa = (function () {
+      try { return window.self !== window.top && Boolean(window.parent && window.parent.__hmrSpaHost); } catch (e) { return false; }
+    })();
+
     if (item.type === 'page') {
       if (deteksiMenuAktifSekarang() === key) return;
+      if (dalamIframeSpa && typeof window.parent.bukaSubpageHmr === 'function') {
+        window.parent.bukaSubpageHmr(key);
+        return;
+      }
       window.location.href = item.target;
       return;
     }
 
     // Tipe 'tab' (milik index.html)
     if (!isIndexPage) {
-      try { sessionStorage.setItem('hmr_bb_jump_tab', item.target); } catch (e) {}
+      if (dalamIframeSpa) {
+        try {
+          if (typeof window.parent.tutupSubpageHmr === 'function') window.parent.tutupSubpageHmr();
+          if (typeof window.parent.switchTab === 'function') window.parent.switchTab(item.target);
+        } catch (e) {}
+        return;
+      }
+      try {
+        sessionStorage.setItem('hmr_bb_jump_tab', item.target);
+        // Perbarui memori tampilan agar tidak membajak tab tujuan setelah kembali ke index.html
+        const rawMem = sessionStorage.getItem('sarimbit_memori_tampilan');
+        if (rawMem) {
+          const mem = JSON.parse(rawMem);
+          if (mem && typeof mem === 'object') {
+            mem.activeTab = item.target;
+            sessionStorage.setItem('sarimbit_memori_tampilan', JSON.stringify(mem));
+          }
+        }
+      } catch (e) {}
       window.location.href = 'index.html';
       return;
     }
@@ -214,7 +240,13 @@
 
     if (isIndexPage && typeof window.switchTab === 'function' && !window.switchTab.__bbHooked) {
       const origSwitch = window.switchTab;
-      window.switchTab = function () {
+      window.switchTab = function (t, opsi) {
+        if (opsi && opsi.dariSesi && window.__hmrPendingJumpTab && Date.now() < (window.__hmrPendingJumpUntil || 0) && t !== window.__hmrPendingJumpTab) {
+          return origSwitch.call(this, window.__hmrPendingJumpTab, opsi);
+        }
+        if (!(opsi && opsi.dariSesi) && window.__hmrPendingJumpTab && t !== window.__hmrPendingJumpTab) {
+          window.__hmrPendingJumpTab = null;
+        }
         const res = origSwitch.apply(this, arguments);
         setTimeout(sinkronBottomBarAktif, 30);
         return res;
@@ -238,10 +270,26 @@
         const tabJump = sessionStorage.getItem('hmr_bb_jump_tab');
         if (tabJump) {
           sessionStorage.removeItem('hmr_bb_jump_tab');
-          setTimeout(() => {
+          window.__hmrPendingJumpTab = tabJump;
+          window.__hmrPendingJumpUntil = Date.now() + 3500;
+          try {
+            const rawMem = sessionStorage.getItem('sarimbit_memori_tampilan');
+            if (rawMem) {
+              const mem = JSON.parse(rawMem);
+              if (mem && typeof mem === 'object') {
+                mem.activeTab = tabJump;
+                sessionStorage.setItem('sarimbit_memori_tampilan', JSON.stringify(mem));
+              }
+            }
+          } catch (e) {}
+          const jalankanLompatan = () => {
+            if (window.__hmrPendingJumpTab !== tabJump) return;
             if (typeof window.switchTab === 'function') window.switchTab(tabJump);
             sinkronBottomBarAktif();
-          }, 250);
+          };
+          jalankanLompatan();
+          setTimeout(jalankanLompatan, 250);
+          setTimeout(jalankanLompatan, 800);
         }
       } catch (e) {}
     }

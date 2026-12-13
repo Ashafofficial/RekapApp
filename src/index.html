@@ -5793,6 +5793,13 @@ function pulihkanMemoriTampilanDariSesi() {
             if (typeof updateRekapOptions === 'function') updateRekapOptions();
             if (typeof window.sinkronisasiUIFilterSlip === 'function') window.sinkronisasiUIFilterSlip();
         }
+        const targetJump = (function () {
+            try { return window.__hmrPendingJumpTab || sessionStorage.getItem('hmr_bb_jump_tab') || ''; } catch (e) { return ''; }
+        })();
+        if (targetJump) {
+            switchTab(targetJump, { dariSesi: true });
+            return true;
+        }
         if (saved.activeTab && saved.activeTab !== 'order') {
             switchTab(saved.activeTab, { dariSesi: true });
             return true;
@@ -15478,8 +15485,8 @@ window.pilihFilterTanggalLog = function(mode) {
 })();
 </script>
   <script src="wa-nota-png.js?v=2"></script>
-  <script src="ux-upgrade-v2.js?v=29"></script>
-  <script src="mobile-spa-keepalive.js?v=2"></script>
+  <script src="ux-upgrade-v2.js?v=30"></script>
+  <script src="mobile-spa-keepalive.js?v=4"></script>
 
 <!-- FIX_BTN_UNDUH_START -->
 <style>
