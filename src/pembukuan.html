@@ -226,8 +226,8 @@ to { opacity: 0; transform: scale(0.95); filter: blur(4px); }
     body.theme-dark .text-slate-600, body.theme-dark .text-slate-500, body.theme-dark .text-slate-400 { color: #94a3b8 !important; }
     body.theme-dark .text-blue-700, body.theme-dark .text-blue-600 { color: #60a5fa !important; }
     body.theme-dark .text-emerald-700, body.theme-dark .text-emerald-600 { color: #34d399 !important; }
-    body.theme-dark .from-slate-800 { --tw-gradient-from: #f8fafc var(--tw-gradient-from-position); }
-    body.theme-dark .to-indigo-900 { --tw-gradient-to: #94a3b8 var(--tw-gradient-to-position); }
+    body.theme-dark .bg-clip-text.from-slate-800 { --tw-gradient-from: #f8fafc var(--tw-gradient-from-position); }
+    body.theme-dark .bg-clip-text.to-indigo-900 { --tw-gradient-to: #94a3b8 var(--tw-gradient-to-position); }
     
     /* Menggelapkan Latar Belakang Warna-warni Bawaan Terang */
     body.theme-dark .bg-slate-50, body.theme-dark .bg-slate-100, body.theme-dark .bg-slate-200\/50, 
@@ -296,6 +296,136 @@ to { opacity: 0; transform: scale(0.95); filter: blur(4px); }
   <link rel="stylesheet" href="ux-upgrade-v2.css?v=51">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
+<style id="pbk-soft-dark-css">
+  html.theme-dark, body.theme-dark {
+    background: #0b1120 !important;
+    background-image: none !important;
+    color: #e2e8f0 !important;
+  }
+  body.theme-dark .bg-white, body.theme-dark .bg-white\/30, body.theme-dark .bg-white\/40,
+  body.theme-dark .bg-white\/50, body.theme-dark .bg-white\/60, body.theme-dark .bg-white\/70,
+  body.theme-dark .bg-white\/80, body.theme-dark .bg-white\/90, body.theme-dark .glass, body.theme-dark .ios-glass {
+    background: rgba(17, 24, 39, 0.90) !important;
+    border-color: rgba(148, 163, 184, 0.14) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+  }
+  body.theme-dark thead, body.theme-dark thead tr {
+    background: #0f172a !important;
+  }
+  body.theme-dark tbody tr, body.theme-dark tbody tr.bg-white, body.theme-dark tbody tr.bg-slate-50 {
+    background: #131c2e !important;
+  }
+  body.theme-dark tbody tr:nth-child(even) {
+    background: #11192a !important;
+  }
+  body.theme-dark tbody tr:hover {
+    background: #1b2740 !important;
+  }
+  body.theme-dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: rgba(148, 163, 184, 0.12) !important;
+  }
+  /* Tombol UNDUH & tombol gelap di header agar tidak menyilaukan */
+  body.theme-dark button[class*="from-slate-800"],
+  body.theme-dark button[class*="bg-slate-800"],
+  body.theme-dark button[class*="bg-slate-900"] {
+    background: linear-gradient(135deg, #1e293b, #283548) !important;
+    color: #e2e8f0 !important;
+    border: 1px solid rgba(148, 163, 184, 0.24) !important;
+  }
+  /* Redam semua pill/input/select terang di dalam tabel Pembukuan */
+  body.theme-dark #table-pembukuan [class*="bg-gradient-to-"],
+  body.theme-dark #table-pembukuan select,
+  body.theme-dark #table-pembukuan input {
+    background-image: none !important;
+  }
+  body.theme-dark #table-pembukuan [class*="bg-slate-50"],
+  body.theme-dark #table-pembukuan [class*="bg-slate-100"],
+  body.theme-dark #table-pembukuan [class*="bg-slate-200"],
+  body.theme-dark #table-pembukuan [class*="bg-white"] {
+    background-color: rgba(15, 23, 42, 0.78) !important;
+    border-color: rgba(148, 163, 184, 0.18) !important;
+    color: #cbd5e1 !important;
+  }
+  body.theme-dark #table-pembukuan [class*="bg-blue-50"],
+  body.theme-dark #table-pembukuan [class*="bg-blue-100"],
+  body.theme-dark #table-pembukuan [class*="bg-indigo-50"],
+  body.theme-dark #table-pembukuan [class*="bg-indigo-100"] {
+    background-color: rgba(59, 130, 246, 0.15) !important;
+    border-color: rgba(96, 165, 250, 0.26) !important;
+    color: #93c5fd !important;
+  }
+  body.theme-dark #table-pembukuan [class*="bg-emerald-50"],
+  body.theme-dark #table-pembukuan [class*="bg-emerald-100"],
+  body.theme-dark #table-pembukuan [class*="bg-teal-50"],
+  body.theme-dark #table-pembukuan [class*="bg-teal-100"],
+  body.theme-dark #table-pembukuan [class*="bg-green-50"],
+  body.theme-dark #table-pembukuan [class*="bg-green-100"] {
+    background-color: rgba(16, 185, 129, 0.14) !important;
+    border-color: rgba(52, 211, 153, 0.26) !important;
+    color: #6ee7b7 !important;
+  }
+  body.theme-dark #table-pembukuan [class*="bg-rose-50"],
+  body.theme-dark #table-pembukuan [class*="bg-rose-100"],
+  body.theme-dark #table-pembukuan [class*="bg-red-50"],
+  body.theme-dark #table-pembukuan [class*="bg-red-100"] {
+    background-color: rgba(244, 63, 94, 0.14) !important;
+    border-color: rgba(251, 113, 133, 0.26) !important;
+    color: #fda4af !important;
+  }
+  body.theme-dark #table-pembukuan [class*="bg-amber-50"],
+  body.theme-dark #table-pembukuan [class*="bg-amber-100"],
+  body.theme-dark #table-pembukuan [class*="bg-orange-50"],
+  body.theme-dark #table-pembukuan [class*="bg-orange-100"] {
+    background-color: rgba(245, 158, 11, 0.14) !important;
+    border-color: rgba(251, 191, 36, 0.26) !important;
+    color: #fcd34d !important;
+  }
+  body.theme-dark #table-pembukuan input,
+  body.theme-dark #table-pembukuan select {
+    background-color: rgba(15, 23, 42, 0.80) !important;
+    border-color: rgba(148, 163, 184, 0.20) !important;
+    color: #e2e8f0 !important;
+  }
+  body.theme-dark #table-pembukuan input.bg-transparent {
+    background-color: transparent !important;
+    border-color: transparent !important;
+  }
+  /* Bar Pagination Pembukuan */
+  #pagination-pembukuan {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; margin: 14px 0 76px; padding: 10px 14px; border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.78); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+  }
+  body.theme-dark #pagination-pembukuan {
+    background: rgba(17, 24, 39, 0.92); border-color: rgba(148, 163, 184, 0.16);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  }
+  .pbk-pg-info { font-size: 11px; font-weight: 700; color: #475569; }
+  body.theme-dark .pbk-pg-info { color: #94a3b8; }
+  .pbk-pg-ctrl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pbk-pg-btn {
+    height: 34px; padding: 0 14px; border-radius: 9999px; font-size: 11px; font-weight: 800;
+    border: 1px solid rgba(148, 163, 184, 0.28); background: #fff; color: #1e293b;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.18s;
+  }
+  .pbk-pg-btn:hover:not(:disabled) { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .pbk-pg-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+  .pbk-pg-badge {
+    padding: 0 10px; font-size: 11px; font-weight: 800; color: #1e293b; font-variant-numeric: tabular-nums;
+  }
+  .pbk-pg-size {
+    height: 34px; padding: 0 10px; border-radius: 9999px; font-size: 11px; font-weight: 700;
+    border: 1px solid rgba(148, 163, 184, 0.28); background: #f8fafc; color: #334155; cursor: pointer;
+  }
+  body.theme-dark .pbk-pg-btn { background: #1e293b; color: #e2e8f0; border-color: rgba(148, 163, 184, 0.22); }
+  body.theme-dark .pbk-pg-btn:hover:not(:disabled) { background: #3b82f6; color: #fff; border-color: #3b82f6; }
+  body.theme-dark .pbk-pg-badge { color: #e2e8f0; }
+  body.theme-dark .pbk-pg-size { background: #1e293b; color: #cbd5e1; border-color: rgba(148, 163, 184, 0.22); }
+  @media (max-width: 640px) {
+    #pagination-pembukuan { border-radius: 20px; justify-content: center; margin-bottom: 96px; }
+  }
+</style>
 </head>
 <body class="p-2 md:p-6 pb-24 text-slate-800 relative">
 
@@ -2509,5 +2639,232 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
   <script src="mobile-spa-keepalive.js?v=4"></script>
 
   <script src="silent-sync-bridge.js?v=1"></script>
+<script id="pbk-pagination-script">
+(function () {
+  if (window.__pbkPaginationInstalled) return;
+  window.__pbkPaginationInstalled = true;
+
+  var origRender = window.renderPembukuan;
+  var origSimpan = window.simpanRow;
+  if (typeof origRender !== "function") return;
+
+  var fullList = [];
+  var curPage = 1;
+  var perPage = Number(localStorage.getItem("pbk_per_page") || 15) || 15;
+  var renderingSlice = false;
+  var lastRenderedPage = -1;
+  var lastFilterSig = "";
+
+  function normTxt(s) {
+    if (typeof normBuku === "function") return normBuku(s);
+    return String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+
+  function pastikanBarPagination() {
+    var bar = document.getElementById("pagination-pembukuan");
+    if (bar) return bar;
+    var tbl = document.getElementById("table-pembukuan");
+    if (!tbl) return null;
+    var wrap = tbl.closest(".overflow-x-auto") || tbl.parentElement;
+    var host = (wrap && wrap.parentElement) || tbl.parentElement;
+    bar = document.createElement("div");
+    bar.id = "pagination-pembukuan";
+    bar.innerHTML =
+      '<div class="pbk-pg-info" id="pbk-pg-info">Memuat data...</div>' +
+      '<div class="pbk-pg-ctrl">' +
+        '<select id="pbk-pg-size" class="pbk-pg-size" title="Jumlah baris per halaman">' +
+          '<option value="10">10 / hal</option>' +
+          '<option value="15">15 / hal</option>' +
+          '<option value="25">25 / hal</option>' +
+          '<option value="50">50 / hal</option>' +
+        '</select>' +
+        '<button type="button" id="pbk-pg-prev" class="pbk-pg-btn"><i class="fa-solid fa-chevron-left"></i> Prev</button>' +
+        '<span id="pbk-pg-badge" class="pbk-pg-badge">Hal 1 / 1</span>' +
+        '<button type="button" id="pbk-pg-next" class="pbk-pg-btn">Next <i class="fa-solid fa-chevron-right"></i></button>' +
+      '</div>';
+    if (host && host.parentElement) host.insertAdjacentElement("afterend", bar);
+    else if (wrap) wrap.insertAdjacentElement("afterend", bar);
+
+    var selSize = document.getElementById("pbk-pg-size");
+    if (selSize) {
+      selSize.value = String(perPage);
+      selSize.addEventListener("change", function () {
+        perPage = Number(selSize.value) || 15;
+        try { localStorage.setItem("pbk_per_page", String(perPage)); } catch (e) {}
+        curPage = 1;
+        renderHalamanAktif(true, true);
+      });
+    }
+    document.getElementById("pbk-pg-prev").addEventListener("click", function () {
+      if (curPage > 1) { curPage--; renderHalamanAktif(true, true); }
+    });
+    document.getElementById("pbk-pg-next").addEventListener("click", function () {
+      curPage++; renderHalamanAktif(true, true);
+    });
+    return bar;
+  }
+
+  function isiOpsiPusatPenuh(list) {
+    var sel = document.getElementById("filter-pusat");
+    if (!sel) return null;
+    var prev = sel.value;
+    var brands = Array.from(new Set(list.map(function (it) { return it && (it.brand || it.pusat); }).filter(Boolean))).sort();
+    var html = '<option value="">Semua Pusat/Brand</option>';
+    brands.forEach(function (b) {
+      var sv = String(b).replace(/"/g, "&quot;");
+      var sl = String(b).replace(/</g, "&lt;");
+      html += '<option value="' + sv + '"' + (b === prev ? " selected" : "") + ">" + sl + "</option>";
+    });
+    sel.innerHTML = html;
+    sel.value = prev;
+    return { html: html, val: prev };
+  }
+
+  function bersihkanFlatpickrTbody() {
+    var tbody = document.getElementById("pembukuan-body");
+    if (!tbody) return;
+    tbody.querySelectorAll("input").forEach(function (inp) {
+      if (inp._flatpickr) { try { inp._flatpickr.destroy(); } catch (e) {} }
+    });
+    tbody.innerHTML = "";
+  }
+
+  function ambilFilterAktif() {
+    var sEl = document.getElementById("filter-sarimbit");
+    var pEl = document.getElementById("filter-pusat");
+    var aEl = document.getElementById("filter-status-arsip");
+    var prEl = document.getElementById("filter-status-print");
+    return {
+      s: (sEl ? sEl.value : "").trim().toLowerCase(),
+      b: (pEl ? pEl.value : "").trim().toLowerCase(),
+      arsip: aEl ? aEl.value : "semua",
+      print: prEl ? prEl.value : "semua"
+    };
+  }
+
+  function saringDaftar(list, f) {
+    var aktif = [], arsip = [];
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (!it) continue;
+      var sName = String(it.sarimbit || "").toLowerCase();
+      var bName = String(it.brand || it.pusat || "").toLowerCase();
+      var isArs = Boolean(it.isarchived || it.isArchived);
+      var isPrt = Boolean(it.isPrinted || it.isprinted);
+      if (f.s && sName.indexOf(f.s) === -1 && bName.indexOf(f.s) === -1) continue;
+      if (f.b && normTxt(bName) !== normTxt(f.b)) continue;
+      if (f.arsip === "aktif" && isArs) continue;
+      if (f.arsip === "arsip" && !isArs) continue;
+      if (f.print === "sudah" && !isPrt) continue;
+      if (f.print === "belum" && isPrt) continue;
+      if (isArs) arsip.push(it); else aktif.push(it);
+    }
+    return aktif.concat(arsip);
+  }
+
+  function renderHalamanAktif(keepPage, scrollAtas) {
+    var f = ambilFilterAktif();
+    var fSig = f.s + "|" + f.b + "|" + f.arsip + "|" + f.print;
+    var filtered = saringDaftar(fullList, f);
+    var total = filtered.length;
+    var totalPages = Math.max(1, Math.ceil(total / perPage));
+    if (!keepPage) curPage = 1;
+    if (curPage < 1) curPage = 1;
+    if (curPage > totalPages) curPage = totalPages;
+
+    var startIdx = (curPage - 1) * perPage;
+    var endIdx = Math.min(total, startIdx + perPage);
+    var slice = filtered.slice(startIdx, endIdx);
+
+    var snapPusat = isiOpsiPusatPenuh(fullList);
+    if (curPage !== lastRenderedPage || fSig !== lastFilterSig) {
+      bersihkanFlatpickrTbody();
+    }
+    lastRenderedPage = curPage;
+    lastFilterSig = fSig;
+
+    renderingSlice = true;
+    try {
+      origRender(slice);
+    } finally {
+      renderingSlice = false;
+    }
+
+    if (typeof rawSummary !== "undefined") rawSummary = fullList;
+    if (snapPusat) {
+      var sel = document.getElementById("filter-pusat");
+      if (sel) { sel.innerHTML = snapPusat.html; sel.value = snapPusat.val; }
+    }
+
+    var tbody = document.getElementById("pembukuan-body");
+    if (tbody) {
+      if (total === 0 && fullList.length > 0) {
+        tbody.innerHTML = '<tr><td colspan="10" class="p-12 text-center text-slate-400 font-bold">Tidak ada koleksi yang cocok dengan filter.</td></tr>';
+      } else {
+        var no = startIdx + 1;
+        tbody.querySelectorAll("tr.item-row").forEach(function (tr) {
+          if (tr.id && tr.id.endsWith("-mobile")) return;
+          var nEl = tr.querySelector(".no-urut");
+          if (nEl) nEl.textContent = String(no);
+          no++;
+        });
+      }
+    }
+
+    var bar = pastikanBarPagination();
+    if (bar) {
+      bar.style.display = fullList.length > 0 ? "flex" : "none";
+      var info = document.getElementById("pbk-pg-info");
+      var badge = document.getElementById("pbk-pg-badge");
+      var btnP = document.getElementById("pbk-pg-prev");
+      var btnN = document.getElementById("pbk-pg-next");
+      if (info) info.textContent = total > 0 ? ("Menampilkan " + (startIdx + 1) + "–" + endIdx + " dari " + total + " koleksi") : "0 koleksi ditemukan";
+      if (badge) badge.textContent = "Hal " + curPage + " / " + totalPages;
+      if (btnP) btnP.disabled = curPage <= 1;
+      if (btnN) btnN.disabled = curPage >= totalPages;
+    }
+
+    if (scrollAtas) {
+      var tbl = document.getElementById("table-pembukuan");
+      if (tbl && typeof tbl.scrollIntoView === "function") {
+        try { tbl.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { window.scrollTo(0, 0); }
+      }
+    }
+  }
+
+  window.renderPembukuan = function (summaryArray) {
+    fullList = Array.isArray(summaryArray) ? summaryArray : [];
+    if (typeof rawSummary !== "undefined") rawSummary = fullList;
+    renderHalamanAktif(true, false);
+  };
+
+  window.filterTable = function () {
+    if (renderingSlice) return;
+    renderHalamanAktif(false, false);
+  };
+
+  if (typeof origSimpan === "function") {
+    window.simpanRow = async function (idAman, sarimbit) {
+      var target = fullList.find(function (x) { return x && x.sarimbit === sarimbit; });
+      if (target) {
+        var g = function (p) { return document.getElementById(p + "-" + idAman); };
+        if (g("brand")) target.brand = g("brand").value || "";
+        if (g("close")) target.close = g("close").value || "";
+        if (g("ready")) target.ready = g("ready").value || "";
+        if (g("c1")) target.c1 = g("c1").value || "";
+        if (g("c2")) target.c2 = g("c2").value || "";
+        if (g("lunas")) { target.Lunas = g("lunas").value || ""; target.lunas = target.Lunas; }
+        if (g("dp")) target.dp = Number(g("dp").value) || 0;
+        if (g("bayar")) target.bayar = Number(g("bayar").value) || 0;
+        if (g("kirim")) target.statusKirim = g("kirim").value || "";
+        if (g("alamat")) target.statusAlamat = g("alamat").value || "";
+        if (g("print")) target.isPrinted = Boolean(g("print").checked);
+        if (g("info")) target.isInformed = Boolean(g("info").checked);
+      }
+      return origSimpan.apply(this, arguments);
+    };
+  }
+})();
+</script>
 </body>
 </html>

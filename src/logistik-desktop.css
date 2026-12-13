@@ -61,3 +61,130 @@ html.is-logistik-android .ld-only-desk { display: none !important; }
   html:not(.is-logistik-android) .ld-items-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
   html:not(.is-logistik-android) #pagination-logistik > div { max-width: 460px; margin-left: auto; margin-right: auto; }
 }
+
+/* SOFT_DARK_MODE_LOGISTIK_START */
+html.theme-dark, html.theme-dark body, body.theme-dark {
+  background: #0b1120 !important;
+  background-image: none !important;
+  color: #e2e8f0 !important;
+}
+html.theme-dark header, body.theme-dark header {
+  background: rgba(15, 23, 42, 0.90) !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.32) !important;
+}
+html.theme-dark .ld-glass-table, html.theme-dark .ios-glass {
+  background: rgba(17, 24, 39, 0.92) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36) !important;
+}
+html.theme-dark .ld-glass-table thead, html.theme-dark .ld-glass-table thead tr {
+  background: #0f172a !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+html.theme-dark .ld-glass-table tbody tr {
+  background: #131c2e !important;
+  border-color: rgba(148, 163, 184, 0.12) !important;
+}
+html.theme-dark .ld-glass-table tbody tr:hover {
+  background: #19243a !important;
+}
+/* Redam seluruh latar putih & pastel terang di Logistik */
+html.theme-dark main [class*="bg-gradient-to-"] {
+  background-image: none !important;
+}
+html.theme-dark main [class*="bg-white"],
+html.theme-dark main [class*="bg-slate-50"],
+html.theme-dark main [class*="bg-slate-100"] {
+  background-color: #162033 !important;
+  border-color: rgba(148, 163, 184, 0.16) !important;
+  color: #e2e8f0 !important;
+}
+/* Kartu Berat Timbangan & Bukti Packing (Orange/Amber) */
+html.theme-dark main [class*="from-orange-50"],
+html.theme-dark main [class*="to-amber-50"],
+html.theme-dark main [class*="bg-orange-50"],
+html.theme-dark main [class*="bg-amber-50"],
+html.theme-dark main [class*="border-orange-100"],
+html.theme-dark main [class*="border-orange-200"],
+html.theme-dark main [class*="border-amber-200"] {
+  background-color: rgba(245, 158, 11, 0.11) !important;
+  border-color: rgba(245, 158, 11, 0.24) !important;
+}
+html.theme-dark main [class*="text-orange-600"],
+html.theme-dark main [class*="text-orange-500"],
+html.theme-dark main [class*="text-amber-600"],
+html.theme-dark main [class*="text-amber-500"] {
+  color: #fbbf24 !important;
+}
+/* Kartu Cek Paket (Blue) */
+html.theme-dark main [class*="from-blue-50"],
+html.theme-dark main [class*="bg-blue-50"],
+html.theme-dark main [class*="border-blue-100"],
+html.theme-dark main [class*="border-blue-200"] {
+  background-color: rgba(59, 130, 246, 0.12) !important;
+  border-color: rgba(96, 165, 250, 0.24) !important;
+}
+/* Kartu Bukti Resi (Emerald/Teal) */
+html.theme-dark main [class*="from-emerald-50"],
+html.theme-dark main [class*="bg-emerald-50"],
+html.theme-dark main [class*="border-emerald-100"],
+html.theme-dark main [class*="border-emerald-200"] {
+  background-color: rgba(16, 185, 129, 0.12) !important;
+  border-color: rgba(52, 211, 153, 0.24) !important;
+}
+/* Badge Qty (1x, 2x) agar tidak putih menyilaukan */
+html.theme-dark main [class*="bg-indigo-50"],
+html.theme-dark main [class*="bg-indigo-100"],
+html.theme-dark main [class*="bg-blue-100"],
+html.theme-dark main [class*="rounded-lg"][class*="bg-white"],
+html.theme-dark main [class*="rounded-xl"][class*="bg-white"][class*="w-6"],
+html.theme-dark main [class*="rounded-xl"][class*="bg-white"][class*="w-7"],
+html.theme-dark main [class*="rounded-md"][class*="bg-white"] {
+  background-color: rgba(99, 102, 241, 0.22) !important;
+  border-color: rgba(129, 140, 248, 0.30) !important;
+  color: #c7d2fe !important;
+}
+html.theme-dark main [class*="bg-orange-100"] {
+  background-color: rgba(245, 158, 11, 0.22) !important;
+  color: #fcd34d !important;
+}
+html.theme-dark main [class*="bg-emerald-100"] {
+  background-color: rgba(16, 185, 129, 0.22) !important;
+  color: #6ee7b7 !important;
+}
+/* Input berat timbangan & tombol Galeri/Kamera agar nyaman & jelas */
+html.theme-dark main input[type="number"],
+html.theme-dark main input[type="text"],
+html.theme-dark main select {
+  baground-color: rgba(15, 23, 42, 0.85) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  color: #f1f5f9 !important;
+}
+html.theme-dark main input[id^="berat-aktual-"] {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  color: #fde68a !important;
+}
+html.theme-dark main label[class*="from-blue-500"],
+html.theme-dark main button[class*="from-blue-500"] {
+  background-color: rgba(37, 99, 235, 0.28) !important;
+  border: 1px solid rgba(96, 165, 250, 0.35) !important;
+  color: #dbeafe !important;
+}
+html.theme-dark main label[class*="from-orange-500"],
+html.theme-dark main button[class*="from-orange-500"] {
+  background-color: rgba(234, 88, 12, 0.26) !important;
+  border: 1px solid rgba(251, 146, 60, 0.35) !important;
+  color: #ffedd5 !important;
+}
+html.theme-dark main label[class*="from-emerald-500"],
+html.theme-dark main button[class*="from-emerald-500"] {
+  background-color: rgba(5, 150, 105, 0.28) !important;
+  border: 1px solid rgba(52, 211, 153, 0.35) !important;
+  color: #d1fae5 !important;
+}
+html.theme-dark main .text-slate-800, html.theme-dark main .text-slate-900 { color: #e2e8f0 !important; }
+html.theme-dark main .text-slate-700, html.theme-dark main .text-slate-600 { color: #cbd5e1 !important; }
+html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { color: #94a3b8 !important; }
+/* SOFT_DARK_MODE_LOGISTIK_END */
