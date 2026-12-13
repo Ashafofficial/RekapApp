@@ -2495,7 +2495,7 @@
     function sinkronStatusAktifBar(tabName) {
       var bar = document.getElementById("hmr-mobile-bottom-bar");
       if (!bar) return;
-      Array.from(bar.children).forEach(function (btn) {
+      Array.from(bar.children).filter(function (c) { return c.id !== "hmr-mobile-bar-slider"; }).forEach(function (btn) {
         if (btn.getAttribute("data-owner-ka-btn") === "1") {
           var aktif = btn.getAttribute("data-owner-ka-tab") === tabName;
           btn.classList.toggle("active", aktif);
@@ -2632,7 +2632,7 @@
         if (!sedangModeKa) {
           sedangSinkronKa = true;
           try {
-            var anak = Array.from(bar.children);
+            var anak = Array.from(bar.children).filter(function (c) { return c.id !== "hmr-mobile-bar-slider"; });
             var tombolLainnya = anak.find(function (el) {
               return /lainnya/i.test(el.textContent || "");
             }) || anak[anak.length - 1];
@@ -2704,5 +2704,208 @@
     }
   })();
   /* OWNER_KELOLA_AKSES_BOTTOM_BAR_END */
+
+
+
+  /* SMOOTH_BOTTOM_BAR_SLIDER_START */
+  (function () {
+    var PREV_KEY = "hmr_bottom_bar_slider_prev_v1";
+    var inited = false;
+    var rafId = null;
+    var lastRect = null;
+
+    function daftarTombolBar(bar) {
+      return Array.from(bar.children).filter(function (el) {
+        if (!el || el.id === "hmr-mobile-bar-slider") return false;
+        var cs = getComputedStyle(el);
+        return cs.display !== "none" && cs.visibility !== "hidden" && el.offsetWidth > 0 && el.offsetHeight > 0;
+      });
+    }
+
+    function cariTombolAktif(bar) {
+      var btns = daftarTombolBar(bar);
+      return btns.find(function (el) {
+        return el.classList.contains("active") || el.classList.contains("is-active") || el.getAttribute("aria-current") === "page";
+      }) || null;
+    }
+
+    function ukurTombol(bar, btn) {
+      if (!bar || !btn) return null;
+      if (btn.offsetParent === bar && btn.offsetWidth > 0 && btn.offsetHeight > 0) {
+        return { x: btn.offsetLeft, y: btn.offsetTop, w: btn.offsetWidth, h: btn.offsetHeight };
+      }
+      var br = bar.getBoundingClientRect();
+      var r = btn.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      return {
+        x: r.left - br.left - (bar.clientLeft || 0),
+        y: r.top - br.top - (bar.clientTop || 0),
+        w: r.width,
+        h: r.height
+      };
+    }
+
+    function terapkanPosisi(slider, rect, pakaiAnimasi) {
+      if (!slider || !rect) return;
+      if (!pakaiAnimasi) slider.classList.add("hmr-slider-no-anim");
+      else slider.classList.remove("hmr-slider-no-anim");
+
+      slider.style.width = rect.w + "px";
+      slider.style.height = rect.h + "px";
+      slider.style.transform = "translate3d(" + rect.x + "px, " + rect.y + "px, 0)";
+      slider.style.opacity = "1";
+      lastRect = rect;
+
+      if (!pakaiAnimasi) {
+        void slider.offsetWidth;
+        requestAnimationFrame(function () {
+          slider.classList.remove("hmr-slider-no-anim");
+        });
+      }
+    }
+
+    function pastikanSlider(bar) {
+      var slider = document.getElementById("hmr-mobile-bar-slider");
+      if (!slider) {
+        slider = document.createElement("div");
+        slider.id = "hmr-mobile-bar-slider";
+        slider.setAttribute("aria-hidden", "true");
+      }
+      if (slider.parentElement !== bar) {
+        bar.insertBefore(slider, bar.firstChild);
+      }
+      bar.classList.add("hmr-has-slider");
+      return slider;
+    }
+
+    function simpanPosisiTerakhir(rect) {
+      if (!rect) return;
+      try {
+        sessionStorage.setItem(PREV_KEY, JSON.stringify({
+          x: rect.x,
+          y: rect.y,
+          w: rect.w,
+          h: rect.h,
+          ts: Date.now()
+        }));
+      } catch (e) {}
+    }
+
+    function sinkronSlider(pakaiAnimasi, targetOverride) {
+      var bar = document.getElementById("hmr-mobile-bottom-bar");
+      if (!bar) return;
+
+      var slider = pastikanSlider(bar);
+      var btn = targetOverride || cariTombolAktif(bar);
+      if (!btn) {
+        slider.style.opacity = "0";
+        return;
+      }
+
+      var rect = ukurTombol(bar, btn);
+      if (!rect) return;
+
+      if (!inited) {
+        inited = true;
+        var prev = null;
+        try {
+          var raw = sessionStorage.getItem(PREV_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && (Date.now() - Number(parsed.ts || 0) < 3500)) prev = parsed;
+          }
+          sessionStorage.removeItem(PREV_KEY);
+        } catch (e) {}
+
+        if (prev && (Math.abs(prev.x - rect.x) > 2 || Math.abs(prev.w - rect.w) > 2)) {
+          terapkanPosisi(slider, prev, false);
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              terapkanPosisi(slider, rect, true);
+            });
+          });
+          return;
+        }
+        terapkanPosisi(slider, rect, false);
+        return;
+      }
+
+      terapkanPosisi(slider, rect, pakaiAnimasi !== false);
+    }
+
+    function jadwalkanSinkron(pakaiAnimasi) {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(function () {
+        rafId = null;
+        sinkronSlider(pakaiAnimasi);
+      });
+    }
+
+    function pasangListenerBar(bar) {
+      if (!bar || bar.getAttribute("data-hmr-slider-bound") === "1") return;
+      bar.setAttribute("data-hmr-slider-bound", "1");
+
+      bar.addEventListener("click", function (ev) {
+        var btn = ev.target && ev.target.closest("#hmr-mobile-bottom-bar > *:not(#hmr-mobile-bar-slider)");
+        if (!btn) return;
+        var rect = ukurTombol(bar, btn);
+        if (rect) {
+          simpanPosisiTerakhir(lastRect || rect);
+          sinkronSlider(true, btn);
+        }
+        setTimeout(function () { jadwalkanSinkron(true); }, 110);
+        setTimeout(function () { jadwalkanSinkron(true); }, 320);
+      }, true);
+
+      try {
+        new MutationObserver(function () {
+          jadwalkanSinkron(true);
+        }).observe(bar, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class", "style", "data-owner-ka-mode"]
+        });
+      } catch (e) {}
+
+      if ("ResizeObserver" in window) {
+        try {
+          new ResizeObserver(function () {
+            jadwalkanSinkron(false);
+          }).observe(bar);
+        } catch (e) {}
+      }
+
+      jadwalkanSinkron(false);
+    }
+
+    function mulai() {
+      var bar = document.getElementById("hmr-mobile-bottom-bar");
+      if (bar) {
+        pasangListenerBar(bar);
+      } else if (document.body) {
+        try {
+          var bodyObs = new MutationObserver(function () {
+            var b = document.getElementById("hmr-mobile-bottom-bar");
+            if (b) {
+              bodyObs.disconnect();
+              pasangListenerBar(b);
+            }
+          });
+          bodyObs.observe(document.body, { childList: true, subtree: true });
+        } catch (e) {}
+      }
+
+      window.addEventListener("resize", function () { jadwalkanSinkron(false); });
+      window.addEventListener("load", function () { setTimeout(function () { jadwalkanSinkron(false); }, 150); });
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", mulai);
+    } else {
+      mulai();
+    }
+  })();
+  /* SMOOTH_BOTTOM_BAR_SLIDER_END */
 
 })();
