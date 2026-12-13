@@ -1942,33 +1942,33 @@ html body #hmr-notif-panel {
 html body #hmr-notif-panel::before {
   content: "";
   position: absolute;
-  inset: -32px -42px -44px -42px;
+  inset: -38px -48px -54px -48px;
   z-index: -1;
   pointer-events: none !important;
   border: none !important;
   outline: none !important;
   background: radial-gradient(
     ellipse closest-side at 50% 50%,
-    rgba(0, 0, 0, 0.22) 0%,
-    rgba(0, 0, 0, 0.14) 48%,
-    rgba(0, 0, 0, 0.05) 74%,
-    rgba(0, 0, 0, 0) 96%
+    rgba(10, 15, 28, 0.42) 0%,
+    rgba(10, 15, 28, 0.34) 56%,
+    rgba(10, 15, 28, 0.16) 78%,
+    rgba(10, 15, 28, 0) 98%
   );
-  backdrop-filter: blur(7px);
-  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   mask-image: radial-gradient(
     ellipse closest-side at 50% 50%,
     rgba(0, 0, 0, 1) 0%,
-    rgba(0, 0, 0, 0.82) 52%,
-    rgba(0, 0, 0, 0.28) 76%,
-    rgba(0, 0, 0, 0) 96%
+    rgba(0, 0, 0, 0.92) 60%,
+    rgba(0, 0, 0, 0.42) 80%,
+    rgba(0, 0, 0, 0) 98%
   );
   -webkit-mask-image: radial-gradient(
     ellipse closest-side at 50% 50%,
     rgba(0, 0, 0, 1) 0%,
-    rgba(0, 0, 0, 0.82) 52%,
-    rgba(0, 0, 0, 0.28) 76%,
-    rgba(0, 0, 0, 0) 96%
+    rgba(0, 0, 0, 0.92) 60%,
+    rgba(0, 0, 0, 0.42) 80%,
+    rgba(0, 0, 0, 0) 98%
   );
   opacity: 0;
   transition: opacity 0.24s ease;
@@ -1979,15 +1979,15 @@ html body #hmr-notif-center.is-open #hmr-notif-panel::before {
 html.theme-dark body #hmr-notif-panel::before {
   background: radial-gradient(
     ellipse closest-side at 50% 50%,
-    rgba(0, 0, 0, 0.34) 0%,
-    rgba(0, 0, 0, 0.20) 48%,
-    rgba(0, 0, 0, 0.06) 74%,
-    rgba(0, 0, 0, 0) 96%
+    rgba(0, 0, 0, 0.54) 0%,
+    rgba(0, 0, 0, 0.42) 56%,
+    rgba(0, 0, 0, 0.18) 78%,
+    rgba(0, 0, 0, 0) 98%
   );
 }
 @media (max-width: 767px) {
   html body #hmr-notif-panel::before {
-    inset: -24px -26px -34px -26px;
+    inset: -28px -32px -44px -32px;
   }
 }
 /* NC_SOFT_SHADOW_BACKDROP_END */
