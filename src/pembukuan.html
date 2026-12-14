@@ -40,7 +40,7 @@
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
   <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-  <script src="database.js?v=38"></script>
+  <script src="database.js?v=39"></script>
 
  <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -892,7 +892,7 @@ let rawSummary = [];
   }
 
     // Paksa mesin meraba sinyal setiap 4 detik (Detak Jantung)
-    setInterval(periksaSinyal, 4000);
+    setInterval(function(){ if (!document.hidden) periksaSinyal(); }, 20000);
 
     window.addEventListener('offline', () => { 
         periksaSinyal();
@@ -1847,7 +1847,7 @@ let rawSummary = [];
                 action: 'UPDATE',
                 module: 'PEMBUKUAN',
                 detail: `Pembukuan ${sarimbit}${brandBaru ? ` (${brandBaru})` : ''}: ${daftarPerubahan.join(' | ')} [KEY: ${sarimbit}${brandBaru ? `||${brandBaru}` : ''}]`,
-                synstatus: 1
+                syncstatus: 1
             };
             await dbLokal.logs.put(logPembukuan);
             if (navigator.onLine && typeof SUPABASE_URL !== 'undefined') {
@@ -2440,11 +2440,28 @@ window.updateBayarHp = function(idAman, field, value, sarimbit) {
 window.updateKirimHp = function(idAman, field, value, sarimbit) {
     const hiddenInputLama = document.getElementById(`${field}-${idAman}`);
     if (hiddenInputLama) {
-        // Bedakan cara menyimpan jika dia itu Checkbox (isPrinted / isInformed)
         if (field === 'print' || field === 'info') {
             hiddenInputLama.checked = value;
         } else {
             hiddenInputLama.value = value;
+        }
+        // Perbarui tampilan teks Close/Ready di tabel ringkas HP seketika
+        if (field === 'close' || field === 'ready') {
+            const rowMob = document.getElementById(`row-${idAman}-mobile`);
+            if (rowMob) {
+                const spans = rowMob.querySelectorAll('td:nth-child(4) span.block');
+                let teksTgl = '-';
+                if (value) {
+                    const d = new Date(value);
+                    if (!isNaN(d.getTime())) {
+                        const hari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+                        const bln = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+                        teksTgl = `${hari[d.getDay()]}, ${d.getDate()} ${bln[d.getMonth()]} ${d.getFullYear()}`;
+                    }
+                }
+                if (field === 'close' && spans[0]) spans[0].textContent = teksTgl;
+                if (field === 'ready' && spans[1]) spans[1].textContent = teksTgl;
+            }
         }
         if(typeof simpanRow === 'function') simpanRow(idAman, sarimbit);
     }

@@ -943,26 +943,7 @@ if (window.DatabaseAPI && !window.DatabaseAPI.__sachaIntegrated) {
         return out;
     };
 
-    const _origSaveOrders = window.DatabaseAPI.saveOrders;
-    window.DatabaseAPI.saveOrders = async function(items, onSuccess, onFailure) {
-        const mutasi = [];
-        for (const it of (items || [])) {
-            const qtyBaru = Number(it.jumlah) || 0;
-            let qtyLama = 0;
-            if (it.id && typeof dbLokal !== "undefined" && dbLokal.orders) {
-                try {
-                    const lama = await dbLokal.orders.get(it.id);
-                    if (lama && lama.syncstatus !== -1) qtyLama = Number(lama.jumlah) || 0;
-                } catch (e) {}
-            }
-            const delta = qtyBaru - qtyLama;
-            if (delta !== 0) mutasi.push({ item: it, deltaQty: delta });
-        }
-        const namaCust = (items && items[0] && items[0].customer) ? items[0].customer : "";
-        const res = await _origSaveOrders.call(this, items, onSuccess, onFailure);
-        if (mutasi.length > 0) prosesPotongStokKeduanya(mutasi, namaCust);
-        return res;
-    };
+    // Wrapper _origSaveOrders digabungkan langsung ke saveOrders V32 agar tidak potong stok 2x
 
     const _origHapusBaris = window.DatabaseAPI.hapusSatuBaris;
     window.DatabaseAPI.hapusSatuBaris = async function(idBaris, onSuccess) {
@@ -1416,18 +1397,21 @@ window.__autoRetryPendingSync = setInterval(async () => {
       const mutasi = [];
       const dataWithId = [];
 
+      const skipPotongStok = Boolean(items && items.__skipPotongStok);
       for (let idx = 0; idx < (items || []).length; idx++) {
         const it = items[idx];
         const qtyBaru = angkaAman(it.jumlah);
-        let qtyLama = 0;
-        if (it.id && typeof dbLokal !== 'undefined' && dbLokal.orders) {
-          try {
-            const lama = await dbLokal.orders.get(it.id);
-            if (lama && lama.syncstatus !== -1) qtyLama = angkaAman(lama.jumlah);
-          } catch (e) {}
+        if (!skipPotongStok) {
+          let qtyLama = 0;
+          if (it.id && typeof dbLokal !== 'undefined' && dbLokal.orders) {
+            try {
+              const lama = await dbLokal.orders.get(it.id);
+              if (lama && lama.syncstatus !== -1) qtyLama = angkaAman(lama.jumlah);
+            } catch (e) {}
+          }
+          const delta = qtyBaru - qtyLama;
+          if (delta !== 0) mutasi.push({ item: it, deltaQty: delta });
         }
-        const delta = qtyBaru - qtyLama;
-        if (delta !== 0) mutasi.push({ item: it, deltaQty: delta });
 
         const numId = Number(it.id);
         dataWithId.push(Object.assign({}, it, {
@@ -1492,7 +1476,8 @@ window.__autoRetryPendingSync = setInterval(async () => {
     window.DatabaseAPI.syncOfflineData = async function() {
       if (!navigator.onLine) return;
       try {
-        const pending = await dbLokal.orders.filter(o => o.syncstatus === 0).toArray();
+        const inFlight = window.__hmrInFlightOrderIds || new Set();
+        const pending = await dbLokal.orders.filter(o => o.syncstatus === 0 && !inFlight.has(String(o.id))).toArray();
         const deleted = await dbLokal.orders.filter(o => o.syncstatus === -1).toArray();
         if (pending.length > 0) {
           const waktuKirimSekarang = new Date().toISOString();

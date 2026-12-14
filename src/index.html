@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=38"></script>
+ <script src="database.js?v=39"></script>
   <script src="initial-sync-popup.js?v=4"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -740,7 +740,7 @@
      <div class="lg:col-span-8 space-y-6">
         <div class="bg-white p-6 md:p-8 rounded-[2rem] border border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-7 relative overflow-hidden">
 
-            <!-- BAGIAN 1: PEN<!-- BAGIAN 1: PENGIRIMAN & KEUANGAN (GAYA SAMSUNG ONE UI KAPSUL) -->
+            <!-- BAGIAN 1: PENGIRIMAN & KEUANGAN (GAYA SAMSUNG ONE UI KAPSUL) -->
               <div class="relative z-10">
                 <h3 class="text-base font-black text-slate-800 tracking-tight flex items-center gap-2 mb-5">
                     <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm"><i class="fa-solid fa-address-book"></i></div> Data Penerima
@@ -5884,7 +5884,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=38
+       // Memanggil API Sentral di database.js?v=39
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];
@@ -6380,10 +6380,29 @@ async function handleOrderSubmit(e) {
         showToast("✅ Pesanan Berhasil Disimpan!");
         if (typeof catatLog === 'function') catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog);
 
-        // 3. Simpan ke database lokal & kirim ke Supabase di latar belakang
+        // 3. Hitung selisih stok akurat saat mode edit & simpan ke database lokal + Supabase
+        if (isEditMode && typeof prosesPotongStokKeduanya === 'function') {
+            const mapDelta = new Map();
+            const keyStok = (x) => `${normGabung(x.sarimbit)}|${normGabung(x.barang)}|${normGabung(x.varian)}|${normGabung(x.size)}`;
+            oldItemsList.forEach(oldIt => {
+                const k = keyStok(oldIt);
+                const prev = mapDelta.get(k) || { item: oldIt, deltaQty: 0 };
+                prev.deltaQty -= (Number(oldIt.jumlah) || 0);
+                mapDelt;
+            itemsFinal.forEach(newIt => {
+                const k = keyStok(newIt);
+                const prev = mapDelta.get(k) || { item: newIt, deltaQty: 0 };
+                prev.item = newIt;
+                prev.deltaQty += (Number(newIt.jumlah) || 0);
+                mapDelta.set(k, prev);
+            });
+            const mutasiEdit = Array.from(mapDelta.values()).filter(m => m.deltaQty !== 0);
+            if (mutasiEdit.length > 0) prosesPotongStokKeduanya(mutasiEdit, customer);
+            itemsFinal.__skipPotongStok = true;
+        }
         if (window.DatabaseAPI && typeof window.DatabaseAPI.saveOrders === 'function') {
-            window.DatabaseAPI.saveOrders(itemsFinal, null, () => {
-                if (typeof showToast === 'function') showToast("⚠️ Tersimpan lokal, akan disinkronkan ulang otomatis.");
+            await window.DatabaseAPI.saveOrders(itemsFinal, null, (errMsg) => {
+                if (typeof showToast === 'function') showToast("⚠️ Tersimpan lokal (" + (errMsg || "akan disinkronkan otomatis") + ")");
             });
         }
     } catch (errFatal) {
