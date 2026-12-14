@@ -1453,17 +1453,29 @@ window.__autoRetryPendingSync = setInterval(async () => {
           prosesPotongStokKeduanya(mutasi, namaCust);
         }
         if (navigator.onLine) {
-          const hasilKirim = await window.kirimBatchOrdersAman(dataWithId);
-          if (hasilKirim.suksesOrigKeys.length > 0) {
-            await tandaiOrdersLokalTerkirim(hasilKirim.suksesOrigKeys, null);
+          const janjiKirim = window.kirimBatchOrdersAman(dataWithId)
+            .then(async (hasilKirim) => {
+              if (hasilKirim && Array.isArray(hasilKirim.suksesOrigKeys) && hasilKirim.suksesOrigKeys.length > 0) {
+                await tandaiOrdersLokalTerkirim(hasilKirim.suksesOrigKeys, null);
+              }
+              return hasilKirim;
+            })
+            .catch((err) => ({ ok: false, lastError: (err && err.message) || 'koneksi terputus' }));
+
+          const hasilCepat = await Promise.race([
+            janjiKirim,
+            new Promise((resolve) => setTimeout(() => resolve({ __lanjutLatar: true }), 1800))
+          ]);
+
+          if (hasilCepat && hasilCepat.__lanjutLatar) {
+            if (onSuccess) onSuccess('✅ Tersimpan! Mengirim ke server di latar...');
+          } else if (hasilCepat && !hasilCepat.ok) {
+            if (onSuccess) onSuccess('⚠️ Tersimpan di perangkat (sinkron otomatis di latar).');
+          } else {
+            if (onSuccess) onSuccess('✅ Data berhasil terkirim ke awan!');
           }
-          if (!hasilKirim.ok) {
-            if (onSuccess) onSuccess('❌ Gagal kirim ke awan: ' + hasilKirim.lastError + ' (tersimpan di lokal)');
-            return;
-          }
-          if (onSuccess) onSuccess('✅ Data berhasil terkirim ke awan!');
         } else {
-          if (onSuccess) onSuccess('⚠️ Offline: gagal kirim ke awan (tersimpan di lokal).');
+          if (onSuccess) onSuccess('⚠️ Offline: tersimpan di lokal.');
         }
       } catch (e) {
         if (onSuccess) onSuccess('❌ Gagal kirim ke awan: ' + (e.message || 'koneksi terputus') + ' (tersimpan di lokal)');

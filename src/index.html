@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=36"></script>
+ <script src="database.js?v=37"></script>
   <script src="initial-sync-popup.js?v=4"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -5884,7 +5884,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=36
+       // Memanggil API Sentral di database.js?v=37
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];
@@ -6092,6 +6092,12 @@ async function handleOrderSubmit(e) {
     btnSave.disabled = true;
     const originalBtnContent = btnSave.innerHTML;
     btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> MENYIMPAN...`;
+    const __pulihkanBtnSave = () => {
+        clearTimeout(__timerSafetyBtnSave);
+        btnSave.disabled = false;
+        btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk mr-2"></i> SIMPAN PESANAN`;
+    };
+    const __timerSafetyBtnSave = setTimeout(__pulihkanBtnSave, 7000);
 
     const form = e.target;
     const isEditMode = form.dataset.editMode; 
@@ -6208,8 +6214,7 @@ async function handleOrderSubmit(e) {
     mapItemsGabung.forEach(it => items.push(it));
 
     if (items.length === 0) {
-        btnSave.disabled = false;
-        btnSave.innerHTML = originalBtnContent;
+        __pulihkanBtnSave();
         return showToast("⚠️ Pesanan tidak boleh kosong!");
     }
 
@@ -6306,13 +6311,31 @@ async function handleOrderSubmit(e) {
             
             calculateOrderTotal();
              
+            __pulihkanBtnSave();
             showToast("✅ Pesanan Berhasil Disimpan!");
             catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog);
-            loadAllData();
+
+            // Perbarui memori lokal orderData secara instan tanpa tarik ulang seluruh cloud
+            if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+                if (isEditMode) {
+                    orderData = orderData.filter(o => String(o.idcustomer || o.idCustomer) !== String(isEditMode));
+                }
+                const itemMemoriBaru = items.map((it, i) => ({
+                    ...it,
+                    id: it.id || (Date.now() + i),
+                    syncstatus: 1,
+                    _wkt: it.tanggal ? new Date(it.tanggal).getTime() : Date.now()
+                }));
+                orderData = itemMemoriBaru.concat(orderData);
+                if (typeof renderSlip === 'function' && document.getElementById('page-slip')?.classList.contains('active')) {
+                    renderSlip();
+                }
+            } else if (typeof loadAllData === 'function') {
+                loadAllData(true);
+            }
         },
         () => {
-            btnSave.disabled = false;
-            btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk mr-2"></i> SIMPAN PESANAN`;
+            __pulihkanBtnSave();
             showToast("❌ Gagal menyimpan pesanan!");
         }
     );
