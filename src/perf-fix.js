@@ -101,3 +101,57 @@
         }
     });
 })();
+
+/* PERF_BOOST_V2_START */
+(function () {
+  if (window.__hmrPerfBoostV2) return;
+  window.__hmrPerfBoostV2 = true;
+
+  var css = [
+    /* Gambar baris/kartu hanya saat mendekati layar agar scroll ringan di HP & Windows */
+    "#tbody-slip > tr, #tbody-master > tr, #tbody-rekap > tr, #pembukuan-body > tr, #wadah-list-kelola-akses > div, #mobile-slip-list > div {",
+    "  content-visibility: auto;",
+    "  contain-intrinsic-size: auto 96px;",
+    "}",
+    /* Di mode ringan (HP / perangkat menengah), pangkas tumpukan backdrop-blur berat kecuali Pusat Notifikasi */
+    "body.perf-lite [class*='backdrop-blur']:not(#hmr-notif-panel):not(#hmr-notif-center) {",
+    "  backdrop-filter: none !important;",
+    "  -webkit-backdrop-filter: none !important;",
+    "}",
+    "body.perf-lite main .bg-white\/40, body.perf-lite main .bg-white\/50, body.perf-lite main .bg-white\/60, body.perf-lite main .bg-white\/70, body.perf-lite main .bg-white\/80 {",
+    "  background-color: rgba(255, 255, 255, 0.94) !important;",
+    "}",
+    "body.perf-lite.theme-dark main .bg-white\/40, body.perf-lite.theme-dark main .bg-white\/50, body.perf-lite.theme-dark main .bg-white\/60, body.perf-lite.theme-dark main .bg-white\/70, body.perf-lite.theme-dark main .bg-white\/80 {",
+    "  background-color: rgba(17, 24, 39, 0.94) !important;",
+    "}",
+    "body.perf-lite .animate-bounce, body.perf-lite .animate-pulse { animation: none !important; }",
+    /* Pastikan blur Pusat Notifikasi tetap aktif */
+    "html body #hmr-notif-panel::before { backdrop-filter: blur(14px) saturate(135%) !important; -webkit-backdrop-filter: blur(14px) saturate(135%) !important; }"
+  ].join("\n");
+
+  var st = document.createElement("style");
+  st.id = "hmr-perf-boost-v2-css";
+  st.textContent = css;
+  (document.head || document.documentElement).appendChild(st);
+
+  // Debounce tambahan untuk kolom cari katalog & rekap agar mengetik tidak lag
+  document.addEventListener("DOMContentLoaded", function () {
+    [
+      ["inputPencarianBesar", "cariProdukBesar", 160],
+      ["search-rekap", "renderRekap", 180]
+    ].forEach(function (cfg) {
+      var el = document.getElementById(cfg[0]);
+      if (!el || el.dataset.debouncedV2) return;
+      el.dataset.debouncedV2 = "1";
+      if (el.getAttribute("onkeyup")) el.removeAttribute("onkeyup");
+      var tm = null;
+      el.addEventListener("input", function () {
+        clearTimeout(tm);
+        tm = setTimeout(function () {
+          if (typeof window[cfg[1]] === "function") window[cfg[1]]();
+        }, cfg[2]);
+      });
+    });
+  });
+})();
+/* PERF_BOOST_V2_END */

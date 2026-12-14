@@ -32,15 +32,15 @@
   
  <!-- KEMBALIKAN KE CDN INTERNET (AKAN DI-CACHE OLEH SERVICE WORKER) -->
  <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
- <script src="vendor/unpkg-com-docx-7-1-0-build-index-js-2826594e.js"></script>
- <script src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
- <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
- <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
- <script src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
+ <script defer src="vendor/unpkg-com-docx-7-1-0-build-index-js-2826594e.js"></script>
+ <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
+ <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
+ <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
+ <script defer src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
  <!-- MESIN KALENDER FLATPICKR -->
  <link rel="stylesheet" href="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-flatpi-01e5beab.css">
- <script src="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js"></script>
- <script src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
+ <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js"></script>
+ <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
  
  <!-- 1. PANGGIL DEXIE TERLEBIH DAHULU (Pondasi Lokal) -->
  <script src="dexie.js"></script>
@@ -14128,10 +14128,10 @@ window.pilihFilterTanggalLog = function(mode) {
 </script>
 <script src="android-slip.js?v=6"></script>
 <script src="universal-download.js?v=4"></script>
-<script src="akses-dual-slot.js?v=40?v=silvi5_07794"></script>
+<script src="akses-dual-slot.js?v=41"></script>
 <script src="audit-ceklis.js?v=1"></script>
-<script src="perf-fix.js?v=1"></script>
-  <script src="onboarding-tour.js?v=7"></script>
+<script src="perf-fix.js?v=2"></script>
+  <script defer src="onboarding-tour.js?v=7"></script>
 
   <script id="script-notif-stack-2">
     (function () {
@@ -14167,7 +14167,7 @@ window.pilihFilterTanggalLog = function(mode) {
       });
     })();
   </script>
-  <script src="cloud-storage-modal.js?v=1"></script>
+  <script defer src="cloud-storage-modal.js?v=1"></script>
 <style>
     /* Penanda fokus biru jelas saat berpindah kolom pakai tombol Tab di Input Order */
     #page-order input:focus-visible,
@@ -15386,7 +15386,7 @@ window.pilihFilterTanggalLog = function(mode) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
     window.addEventListener('load', init);
-    setInterval(window.paksaSinkronMenuKelolaSilvi, 400);
+    setInterval(function(){ if (!document.hidden && typeof window.paksaSinkronMenuKelolaSilvi === 'function') window.paksaSinkronMenuKelolaSilvi(); }, 6000);
 })();
 </script>
   <script src="ota-updater.js?v=42"></script>
@@ -15433,8 +15433,8 @@ window.pilihFilterTanggalLog = function(mode) {
 })();
 </script>
 
-  <script src="pdf-stat-master.js"></script>
-  <script src="ota-rollout.js"></script>
+  <script defer src="pdf-stat-master.js"></script>
+  <script defer src="ota-rollout.js"></script>
 
 <!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH, MUNCUL SAAT SCROLL) -->
 <button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[150] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
@@ -15484,8 +15484,8 @@ window.pilihFilterTanggalLog = function(mode) {
   window.addEventListener('scroll', function () { updateScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="wa-nota-png.js?v=2"></script>
-  <script src="ux-upgrade-v2.js?v=45"></script>
+  <script defer src="wa-nota-png.js?v=2"></script>
+  <script src="ux-upgrade-v2.js?v=46"></script>
   <script src="mobile-spa-keepalive.js?v=4"></script>
 
 <!-- FIX_BTN_UNDUH_START -->
