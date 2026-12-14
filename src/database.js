@@ -276,7 +276,8 @@ window.DatabaseAPI = {
     syncOfflineData: async function() {
         if (!(await cekInternetAktif())) return;
         try {
-            const pending = await dbLokal.orders.filter(o => o.syncstatus === 0).toArray();
+            const inFlight = window.__hmrInFlightOrderIds || new Set();
+        const pending = await dbLokal.orders.filter(o => o.syncstatus === 0 && !inFlight.has(String(o.id))).toArray();
             const deleted = await dbLokal.orders.filter(o => o.syncstatus === -1).toArray();
             if (pending.length > 0) {
                 const waktuKirimSekarang = new Date().toISOString();
@@ -1447,6 +1448,8 @@ window.__autoRetryPendingSync = setInterval(async () => {
       }
 
       const namaCust = (items && items[0] && items[0].customer) ? items[0].customer : '';
+      if (!window.__hmrInFlightOrderIds) window.__hmrInFlightOrderIds = new Set();
+      dataWithId.forEach(d => window.__hmrInFlightOrderIds.add(String(d.id)));
       try {
         await dbLokal.orders.bulkPut(dataWithId);
         if (mutasi.length > 0 && typeof prosesPotongStokKeduanya === 'function') {
@@ -1479,6 +1482,10 @@ window.__autoRetryPendingSync = setInterval(async () => {
         }
       } catch (e) {
         if (onSuccess) onSuccess('❌ Gagal kirim ke awan: ' + (e.message || 'koneksi terputus') + ' (tersimpan di lokal)');
+      } finally {
+        if (window.__hmrInFlightOrderIds) {
+          dataWithId.forEach(d => window.__hmrInFlightOrderIds.delete(String(d.id)));
+        }
       }
     };
 

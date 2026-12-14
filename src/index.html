@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=37"></script>
+ <script src="database.js?v=38"></script>
   <script src="initial-sync-popup.js?v=4"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -5884,7 +5884,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=37
+       // Memanggil API Sentral di database.js?v=38
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];
@@ -6084,261 +6084,312 @@ function cekNotifikasiProduksi() {
     }
 }
 
-async function handleOrderSubmit(e) {
-    e.preventDefault();
-    
-    const btnSave = document.getElementById('btn-save-order');
-    if (btnSave.disabled) return; 
-    btnSave.disabled = true;
-    const originalBtnContent = btnSave.innerHTML;
-    btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> MENYIMPAN...`;
-    const __pulihkanBtnSave = () => {
-        clearTimeout(__timerSafetyBtnSave);
-        btnSave.disabled = false;
-        btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk mr-2"></i> SIMPAN PESANAN`;
+function resetFormOrderLengkap(isEditMode, formEl, btnSaveEl) {
+    const form = formEl || document.getElementById('form-order');
+    const btnSave = btnSaveEl || document.getElementById('btn-save-order');
+    if (form) form.reset();
+
+    // Reset nilai & label dropdown kustom (Ekspedisi, Sumber, Toko, Diskon, Tanggal)
+    const resetSelectCustom = (selId, lblId, defaultLabel, defaultVal = '') => {
+        const sel = document.getElementById(selId);
+        if (sel) sel.value = defaultVal;
+        const lbl = document.getElementById(lblId);
+        if (lbl) lbl.textContent = defaultLabel;
     };
-    const __timerSafetyBtnSave = setTimeout(__pulihkanBtnSave, 7000);
+    resetSelectCustom('o-ekspedisi', 'label-order-ekspedisi', 'Ekspedisi', '');
+    resetSelectCustom('o-sumber', 'label-order-sumber', 'Sumber', '');
+    resetSelectCustom('o-toko', 'label-order-toko', 'Toko', '');
+    resetSelectCustom('o-tipe-diskon', 'label-order-diskon', 'Tanpa Diskon', 'none');
 
-    const form = e.target;
-    const isEditMode = form.dataset.editMode; 
-    const customer = document.getElementById('o-nama').value.trim() || "-";
-    const telepon = document.getElementById('o-telp').value.trim() || "-";
-    const alamat = document.getElementById('o-alamat').value.trim() || "-";
-    const toko = document.getElementById('o-toko').value;
-    const ekspedisi = document.getElementById('o-ekspedisi').value; 
-    const asal_order = document.getElementById('o-sumber').value;
-    
-    // TARIK DATA DARI RIWAYAT PEMBAYARAN DINAMIS (ARRAY)
-    const daftarBayar = typeof window.getDaftarPembayaranForm === 'function' ? window.getDaftarPembayaranForm() : [];
-    const cicilan1 = daftarBayar.length > 0 ? daftarBayar[0].nominal : 0;
-    const cicilan2 = daftarBayar.length > 1 ? daftarBayar[1].nominal : 0;
-    const cicilan3 = daftarBayar.length > 2 ? daftarBayar[2].nominal : 0;
-    
-    const elOngkir = document.getElementById('o-ongkir');
-    const ongkir = isEditMode ? (elOngkir ? Number(elOngkir.value) : 0) : 0;
-    const elResi = document.getElementById('o-resi');
-    const resi = isEditMode ? (elResi ? elResi.value : "") : "";
+    if (document.getElementById('o-nilai-diskon')) document.getElementById('o-nilai-diskon').value = '';
+    if (document.getElementById('o-tanggal-asli')) document.getElementById('o-tanggal-asli').value = '';
+    if (document.getElementById('o-ongkir')) document.getElementById('o-ongkir').value = '';
+    if (document.getElementById('o-resi')) document.getElementById('o-resi').value = '';
+    if (typeof window.pilihTanggalOrder === 'function') {
+        try { window.pilihTanggalOrder('hari_ini', '', false); } catch (e) {}
+    }
 
-    const idToSave = isEditMode ? isEditMode : "CUST-" + Date.now();
-    const items = [];
-    const waktuSekarang = new Date().toISOString();
-    
-    let oldTotalPcs = 0;
-    let oldGrandTotal = 0;
-    let oldItemsList = []; // Siapkan keranjang kosong untuk memori barang lama
+    // Kosongkan daftar barang & siapkan 1 baris kosong tanpa memaksa pop-up katalog terbuka
+    const listBarang = document.getElementById('order-items-list');
+    if (listBarang) listBarang.innerHTML = '';
+    document.getElementById('modalPencarian')?.classList.add('hidden');
 
-    if (isEditMode) {
-        const allLocalOrders = await dbLokal.orders.toArray();
-        const oldItems = allLocalOrders.filter(o => 
-            (String(o.idcustomer) === String(isEditMode) || String(o.idCustomer) === String(isEditMode)) 
-            && o.syncstatus !== -1
-        );
-        oldItemsList = oldItems; // Kunci data lama ke keranjang
-        
-        if (oldItems.length > 0) {
-            let oldSubtotal = 0;
-            let oldDiskonTipe = oldItems[0].diskonTipe || 'none';
-            let oldDiskonNilai = Number(oldItems[0].diskonNilai) || 0;
-            
-            oldItems.forEach(o => {
-                oldTotalPcs += Number(o.jumlah) || 0;
-                oldSubtotal += Number(o.total) || 0;
-            });
-            
-            let oldDiskonFinal = 0;
-            if (oldDiskonTipe === 'persen') oldDiskonFinal = (oldSubtotal * oldDiskonNilai) / 100;
-            else if (oldDiskonTipe === 'angka') oldDiskonFinal = oldDiskonNilai;
-            oldGrandTotal = oldSubtotal - oldDiskonFinal;
-        }
+    // Reset daftar pembayaran / DP awal
+    const wadahBayar = document.getElementById('wadah-pembayaran-form');
+    if (wadahBayar) wadahBayar.innerHTML = '';
+    if (typeof window.tambahBarisPembayaranForm === 'function') {
+        try { window.tambahBarisPembayaranForm(); } catch (e) {}
+    }
 
-        const oldIds = oldItems.map(o => o.id);
-        
-        if (oldIds.length > 0) {
-            await dbLokal.orders.where('id').anyOf(oldIds).modify({ syncstatus: -1, updated_at: waktuSekarang });
-            if (navigator.onLine) {
-                supabaseFetch(`/rest/v1/orders?id=in.(${oldIds.join(',')})`, { 
-                    method: "PATCH", 
-                    body: JSON.stringify({ syncstatus: -1, updated_at: waktuSekarang })
-                }).then(res => {
-                    if (res !== null) dbLokal.orders.where('id').anyOf(oldIds).delete();
-                }).catch(err => console.log("Gagal soft delete:", err));
-            }
+    if (isEditMode && form) {
+        delete form.dataset.editMode;
+        if (btnSave) {
+            btnSave.classList.replace('bg-orange-500', 'bg-[#007AFF]');
+            btnSave.classList.replace('hover:bg-orange-600', 'hover:bg-[#0056b3]');
         }
     }
 
-    const normGabung = (v) => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
-    const mapItemsGabung = new Map();
+    if (typeof addOrderRow === 'function') {
+        addOrderRow(false);
+    }
+    if (typeof updateLiveStruk === 'function') {
+        updateLiveStruk();
+    }
+}
 
-    document.querySelectorAll('.order-row').forEach(row => {
-        const input = row.querySelector('.row-input');
-        const qty = Number(row.querySelector('.row-qty').value);
-        
-        if(input.dataset.meta && qty > 0) {
-            const meta = JSON.parse(input.dataset.meta);
-            const kunciItem = `${normGabung(meta.pusat)}|${normGabung(meta.sarimbit)}|${normGabung(meta.barang)}|${normGabung(meta.varian)}|${normGabung(meta.size)}|${Number(meta.harga) || 0}`;
+async function handleOrderSubmit(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
-            if (mapItemsGabung.has(kunciItem)) {
-                const itemAda = mapItemsGabung.get(kunciItem);
-                itemAda.jumlah += qty;
-                itemAda.total = (Number(itemAda.harga) || 0) * itemAda.jumlah;
-                return;
-            }
-
-            const tglDipilihInput = document.getElementById('o-tanggal-order')?.value;
-            let tanggalBarang = waktuSekarang;
-            if (tglDipilihInput && /^\d{4}-\d{2}-\d{2}$/.test(tglDipilihInput)) {
-                const [ty, tm, td] = tglDipilihInput.split('-').map(Number);
-                const nowObj = new Date();
-                tanggalBarang = new Date(ty, tm - 1, td, nowObj.getHours(), nowObj.getMinutes(), nowObj.getSeconds()).toISOString();
-            } else if (isEditMode) {
-                tanggalBarang = document.getElementById('o-tanggal-asli').value || waktuSekarang;
-            }
-
-            mapItemsGabung.set(kunciItem, {
-                idcustomer: idToSave, customer: customer, telepon: telepon, alamat: alamat, toko: toko,
-                pusat: meta.pusat, sarimbit: meta.sarimbit, barang: meta.barang, varian: meta.varian, 
-                size: meta.size, harga: meta.harga, berat: meta.berat, jumlah: qty, 
-                total: meta.harga * qty, 
-                cicilan1: cicilan1, cicilan2: cicilan2, cicilan3: cicilan3, 
-                ongkir: ongkir, resi: resi, 
-                ekspedisi: ekspedisi, 
-                asal_order: asal_order,
-                diskonTipe: document.getElementById('o-tipe-diskon').value,
-                diskonNilai: Number(document.getElementById('o-nilai-diskon').value) || 0,
-                tanggal: tanggalBarang,
-                riwayat_pembayaran: daftarBayar
-            });
-        }
-    });
-
-    mapItemsGabung.forEach(it => items.push(it));
-
-    if (items.length === 0) {
-        __pulihkanBtnSave();
-        return showToast("⚠️ Pesanan tidak boleh kosong!");
+    const btnSave = document.getElementById('btn-save-order');
+    if (window.__sedangSimpanOrder || (btnSave && btnSave.disabled)) return;
+    window.__sedangSimpanOrder = true;
+    if (btnSave) {
+        btnSave.disabled = true;
+        btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> MENYIMPAN...`;
     }
 
-    const totalPcsLog = items.reduce((sum, it) => sum + it.jumlah, 0);
-    const subtotalLog = items.reduce((sum, it) => sum + it.total, 0);
-    const tipeDiskonLog = document.getElementById('o-tipe-diskon').value;
-    const nilaiDiskonLog = Number(document.getElementById('o-nilai-diskon').value) || 0;
-    let diskonFinalLog = 0;
-    if (tipeDiskonLog === 'persen') diskonFinalLog = (subtotalLog * nilaiDiskonLog) / 100;
-    else if (tipeDiskonLog === 'angka') diskonFinalLog = nilaiDiskonLog;
-    const grandTotalLog = subtotalLog - diskonFinalLog;
-
-    window.DatabaseAPI.saveOrders(
-        items,
-        () => {
+    const bukaKunciSimpan = () => {
+        window.__sedangSimpanOrder = false;
+        if (btnSave) {
             btnSave.disabled = false;
             btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk mr-2"></i> SIMPAN PESANAN`;
-
-            form.reset();
-            if (typeof window.pilihTanggalOrder === 'function') window.pilihTanggalOrder('hari_ini', '', false);
-            document.getElementById('order-items-list').innerHTML = '';
-            /* FIX_POPUP_SIMPAN */ document.getElementById('modalPencarian')?.classList.add('hidden');
-            document.getElementById('o-tanggal-asli').value = '';
-            if(document.getElementById('o-ongkir')) document.getElementById('o-ongkir').value = '';
-            if(document.getElementById('o-resi')) document.getElementById('o-resi').value = '';
-            
-            // RESET DAFTAR PEMBAYARAN
-            const wadahBayar = document.getElementById('wadah-pembayaran-form');
-            if (wadahBayar) wadahBayar.innerHTML = '';
-            if (typeof window.tambahBarisPembayaranForm === 'function') window.tambahBarisPembayaranForm();
-
-            const daftarSarimbitLog = [...new Set(items.map(i => i.sarimbit).filter(Boolean))].join(', ') || '-';
-            let pesanLog = "";
-            if (isEditMode) {
-                let perubahan = [];
-                
-               // Merekam perubahan item pesanan (Melibatkan Barang, Varian, dan Size)
-               if (typeof oldItemsList !== 'undefined' && oldItemsList.length > 0) {
-                    const fmtItem = (x) => `${x.barang || ''} ${x.varian || ''} ${x.size || ''} (${x.jumlah || 0}x)`.replace(/\s+/g, ' ').trim();
-                    const normTxt = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
-                    const sisaBaru = items.map(fmtItem);
-                    const lamaBeda = [];
-                    oldItemsList.map(fmtItem).forEach(lbl => {
-                        const idx = sisaBaru.findIndex(b => normTxt(b) === normTxt(lbl));
-                        if (idx !== -1) sisaBaru.splice(idx, 1);
-                        else lamaBeda.push(lbl);
-                    });
-                    if (lamaBeda.length > 0 || sisaBaru.length > 0) {
-                        const tLama = lamaBeda.length ? lamaBeda.join(', ') : '-';
-                        const tBaru = sisaBaru.length ? sisaBaru.join(', ') : 'Dihapus';
-                        perubahan.push(`Detail Barang: ${tLama} ➔ ${tBaru}`);
-                    }
-                    const hL = oldItemsList[0] || {}, hB = items[0] || {};
-                    const cekInfo = (lbl, a, b) => {
-                        const vA = String(a || '').trim(), vB = String(b || '').trim();
-                        if (normTxt(vA) !== normTxt(vB)) perubahan.push(`${lbl}: ${vA || '-'} ➔ ${vB || '-'}`);
-                    };
-                    cekInfo('Nama', hL.customer, hB.customer);
-                    cekInfo('No WA', hL.telepon, hB.telepon);
-                    cekInfo('Alamat', hL.alamat, hB.alamat);
-                    cekInfo('Kurir', hL.ekspedisi, hB.ekspedisi);
-                    cekInfo('Toko', hL.toko, hB.toko);
-                    cekInfo('Sumber', hL.asal_order, hB.asal_order);
-                }
-
-                if (oldTotalPcs !== totalPcsLog) perubahan.push(`Qty: ${oldTotalPcs} ➔ ${totalPcsLog} Pcs`);
-                if (oldGrandTotal !== grandTotalLog) perubahan.push(`Tagihan: Rp ${oldGrandTotal.toLocaleString('id-ID')} ➔ Rp ${grandTotalLog.toLocaleString('id-ID')}`);
-                
-                if (perubahan.length > 0) pesanLog = `Revisi Pesanan ${customer} (${daftarSarimbitLog}): ${perubahan.join(' | ')} [ID: ${idToSave}]`;
-                else pesanLog = `Revisi Pesanan ${customer} (${daftarSarimbitLog}) - Detail Kurir/Alamat/Varian diubah [ID: ${idToSave}]`;
-                
-                delete form.dataset.editMode; 
-                btnSave.classList.replace('bg-orange-500', 'bg-[#007AFF]');
-                btnSave.classList.replace('hover:bg-orange-600', 'hover:bg-[#0056b3]');
-                
-                switchTab('slip');
-                
-                if (typeof window.posisiLayarSebelumEdit !== 'undefined') {
-                    setTimeout(() => {
-                        const mainElem = document.querySelector('main');
-                        if (mainElem) mainElem.scrollTop = window.posisiLayarSebelumEdit;
-                    }, 50);
-                }
-            } else {
-                pesanLog = `Pesanan Baru dari ${customer} (${toko} • Sarimbit: ${daftarSarimbitLog}) - ${totalPcsLog} Pcs | Total Tagihan: Rp ${grandTotalLog.toLocaleString('id-ID')} [ID: ${idToSave}]`;
-                document.getElementById('o-nama').focus(); 
-            }
-
-            if (isEditMode) {
-                addOrderRow(false); 
-            } else {
-                addOrderRow(true); 
-            }
-            
-            calculateOrderTotal();
-             
-            __pulihkanBtnSave();
-            showToast("✅ Pesanan Berhasil Disimpan!");
-            catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog);
-
-            // Perbarui memori lokal orderData secara instan tanpa tarik ulang seluruh cloud
-            if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
-                if (isEditMode) {
-                    orderData = orderData.filter(o => String(o.idcustomer || o.idCustomer) !== String(isEditMode));
-                }
-                const itemMemoriBaru = items.map((it, i) => ({
-                    ...it,
-                    id: it.id || (Date.now() + i),
-                    syncstatus: 1,
-                    _wkt: it.tanggal ? new Date(it.tanggal).getTime() : Date.now()
-                }));
-                orderData = itemMemoriBaru.concat(orderData);
-                if (typeof renderSlip === 'function' && document.getElementById('page-slip')?.classList.contains('active')) {
-                    renderSlip();
-                }
-            } else if (typeof loadAllData === 'function') {
-                loadAllData(true);
-            }
-        },
-        () => {
-            __pulihkanBtnSave();
-            showToast("❌ Gagal menyimpan pesanan!");
         }
-    );
+    };
+
+    try {
+        const form = (e && e.target && e.target.id === 'form-order') ? e.target : document.getElementById('form-order');
+        const isEditMode = form ? form.dataset.editMode : '';
+        const customer = (document.getElementById('o-nama')?.value || '').trim() || "-";
+        const telepon = (document.getElementById('o-telp')?.value || '').trim() || "-";
+        const alamat = (document.getElementById('o-alamat')?.value || '').trim() || "-";
+        const toko = document.getElementById('o-toko')?.value || "";
+        const ekspedisi = document.getElementById('o-ekspedisi')?.value || "";
+        const asal_order = document.getElementById('o-sumber')?.value || "";
+
+        const daftarBayar = typeof window.getDaftarPembayaranForm === 'function' ? window.getDaftarPembayaranForm() : [];
+        const cicilan1 = daftarBayar.length > 0 ? daftarBayar[0].nominal : 0;
+        const cicilan2 = daftarBayar.length > 1 ? daftarBayar[1].nominal : 0;
+        const cicilan3 = daftarBayar.length > 2 ? daftarBayar[2].nominal : 0;
+
+        const elOngkir = document.getElementById('o-ongkir');
+        const ongkir = isEditMode ? (elOngkir ? Number(elOngkir.value) : 0) : 0;
+        const elResi = document.getElementById('o-resi');
+        const resi = isEditMode ? (elResi ? elResi.value : "") : "";
+
+        const baseNow = Date.now();
+        const idToSave = isEditMode ? isEditMode : "CUST-" + baseNow;
+        const items = [];
+        const waktuSekarang = new Date().toISOString();
+
+        const normGabung = (v) => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const mapItemsGabung = new Map();
+
+        document.querySelectorAll('.order-row').forEach(row => {
+            const input = row.querySelector('.row-input');
+            const qty = Number(row.querySelector('.row-qty')?.value || 0);
+
+            if (input && input.dataset.meta && qty > 0) {
+                const meta = JSON.parse(input.dataset.meta);
+                const kunciItem = `${normGabung(meta.pusat)}|${normGabung(meta.sarimbit)}|${normGabung(meta.barang)}|${normGabung(meta.varian)}|${normGabung(meta.size)}|${Number(meta.harga) || 0}`;
+
+                if (mapItemsGabung.has(kunciItem)) {
+                    const itemAda = mapItemsGabung.get(kunciItem);
+                    itemAda.jumlah += qty;
+                    itemAda.total = (Number(itemAda.harga) || 0) * itemAda.jumlah;
+                    return;
+                }
+
+                const tglDipilihInput = document.getElementById('o-tanggal-order')?.value;
+                let tanggalBarang = waktuSekarang;
+                if (tglDipilihInput && /^\d{4}-\d{2}-\d{2}$/.test(tglDipilihInput)) {
+                    const [ty, tm, td] = tglDipilihInput.split('-').map(Number);
+                    const nowObj = new Date();
+                    tanggalBarang = new Date(ty, tm - 1, td, nowObj.getHours(), nowObj.getMinutes(), nowObj.getSeconds()).toISOString();
+                } else if (isEditMode) {
+                    tanggalBarang = document.getElementById('o-tanggal-asli')?.value || waktuSekarang;
+                }
+
+                mapItemsGabung.set(kunciItem, {
+                    idcustomer: idToSave, customer: customer, telepon: telepon, alamat: alamat, toko: toko,
+                    pusat: meta.pusat, sarimbit: meta.sarimbit, barang: meta.barang, varian: meta.varian,
+                    size: meta.size, harga: meta.harga, berat: meta.berat, jumlah: qty,
+                    total: meta.harga * qty,
+                    cicilan1: cicilan1, cicilan2: cicilan2, cicilan3: cicilan3,
+                    ongkir: ongkir, resi: resi,
+                    ekspedisi: ekspedisi,
+                    asal_order: asal_order,
+                    diskonTipe: document.getElementById('o-tipe-diskon')?.value || 'none',
+                    diskonNilai: Number(document.getElementById('o-nilai-diskon')?.value) || 0,
+                    tanggal: tanggalBarang,
+                    riwayat_pembayaran: daftarBayar
+                });
+            }
+        });
+
+        mapItemsGabung.forEach(it => items.push(it));
+
+        if (items.length === 0) {
+            bukaKunciSimpan();
+            return showToast("⚠️ Pesanan tidak boleh kosong!");
+        }
+
+        const totalPcsLog = items.reduce((sum, it) => sum + it.jumlah, 0);
+        const subtotalLog = items.reduce((sum, it) => sum + it.total, 0);
+        const tipeDiskonLog = document.getElementById('o-tipe-diskon')?.value || 'none';
+        const nilaiDiskonLog = Number(document.getElementById('o-nilai-diskon')?.value) || 0;
+        let diskonFinalLog = 0;
+        if (tipeDiskonLog === 'persen') diskonFinalLog = (subtotalLog * nilaiDiskonLog) / 100;
+        else if (tipeDiskonLog === 'angka') diskonFinalLog = nilaiDiskonLog;
+        const grandTotalLog = subtotalLog - diskonFinalLog;
+
+        // Cegah double order akibat klik ulang pesanan yang persis sama dalam 20 detik
+        if (!isEditMode) {
+            const sigOrder = [
+                normGabung(customer), normGabung(telepon), normGabung(alamat),
+                normGabung(toko), normGabung(ekspedisi),
+                items.map(x => `${normGabung(x.sarimbit)}:${normGabung(x.barang)}:${normGabung(x.varian)}:${normGabung(x.size)}:${x.jumlah}`).join(';'),
+                grandTotalLog
+            ].join('|');
+            if (window.__lastOrderSubmitSig === sigOrder && (Date.now() - (window.__lastOrderSubmitAt || 0)) < 20000) {
+                resetFormOrderLengkap(false, form, btnSave);
+                bukaKunciSimpan();
+                return showToast("⚠️ Pesanan yang sama baru saja disimpan!");
+            }
+            window.__lastOrderSubmitSig = sigOrder;
+            window.__lastOrderSubmitAt = Date.now();
+        }
+
+        let oldTotalPcs = 0;
+        let oldGrandTotal = 0;
+        let oldItemsList = [];
+
+        if (isEditMode && typeof dbLokal !== 'undefined') {
+            try {
+                const allLocalOrders = await dbLokal.orders.toArray();
+                const oldItems = allLocalOrders.filter(o =>
+                    (String(o.idcustomer) === String(isEditMode) || String(o.idCustomer) === String(isEditMode)) &&
+                    o.syncstatus !== -1
+                );
+                oldItemsList = oldItems;
+                if (oldItems.length > 0) {
+                    let oldSubtotal = 0;
+                    const oldDiskonTipe = oldItems[0].diskonTipe || 'none';
+                    const oldDiskonNilai = Number(oldItems[0].diskonNilai) || 0;
+                    oldItems.forEach(o => {
+                        oldTotalPcs += Number(o.jumlah) || 0;
+                        oldSubtotal += Number(o.total) || 0;
+                    });
+                    let oldDiskonFinal = 0;
+                    if (oldDiskonTipe === 'persen') oldDiskonFinal = (oldSubtotal * oldDiskonNilai) / 100;
+                    else if (oldDiskonTipe === 'angka') oldDiskonFinal = oldDiskonNilai;
+                    oldGrandTotal = oldSubtotal - oldDiskonFinal;
+                }
+                const oldIds = oldItems.map(o => o.id);
+                if (oldIds.length > 0) {
+                    await dbLokal.orders.where('id').anyOf(oldIds).modify({ syncstatus: -1, updated_at: waktuSekarang });
+                    if (navigator.onLine && typeof supabaseFetch === 'function') {
+                        supabaseFetch(`/rest/v1/orders?id=in.(${oldIds.join(',')})`, {
+                            method: "PATCH",
+                            body: JSON.stringify({ syncstatus: -1, updated_at: waktuSekarang })
+                        }).then(res => {
+                            if (res !== null) dbLokal.orders.where('id').anyOf(oldIds).delete();
+                        }).catch(() => {});
+                    }
+                }
+            } catch (errEdit) {}
+        }
+
+        // Tetapkan ID final sejak awal agar memori, database lokal, dan Supabase identik
+        const itemsFinal = items.map((it, idx) => ({
+            ...it,
+            id: it.id || (baseNow + idx),
+            updated_at: waktuSekarang,
+            syncstatus: 0
+        }));
+
+        const daftarSarimbitLog = [...new Set(itemsFinal.map(i => i.sarimbit).filter(Boolean))].join(', ') || '-';
+        let pesanLog = "";
+        if (isEditMode) {
+            let perubahan = [];
+            if (oldItemsList.length > 0) {
+                const fmtItem = (x) => `${x.barang || ''} ${x.varian || ''} ${x.size || ''} (${x.jumlah || 0}x)`.replace(/\s+/g, ' ').trim();
+                const normTxt = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                const sisaBaru = itemsFinal.map(fmtItem);
+                const lamaBeda = [];
+                oldItemsList.map(fmtItem).forEach(lbl => {
+                    const idx = sisaBaru.findIndex(b => normTxt(b) === normTxt(lbl));
+                    if (idx !== -1) sisaBaru.splice(idx, 1);
+                    else lamaBeda.push(lbl);
+                });
+                if (lamaBeda.length > 0 || sisaBaru.length > 0) {
+                    perubahan.push(`Detail Barang: ${lamaBeda.length ? lamaBeda.join(', ') : '-'} ➔ ${sisaBaru.length ? sisaBaru.join(', ') : 'Dihapus'}`);
+                }
+                const hL = oldItemsList[0] || {}, hB = itemsFinal[0] || {};
+                const cekInfo = (lbl, a, b) => {
+                    const vA = String(a || '').trim(), vB = String(b || '').trim();
+                    if (normTxt(vA) !== normTxt(vB)) perubahan.push(`${lbl}: ${vA || '-'} ➔ ${vB || '-'}`);
+                };
+                cekInfo('Nama', hL.customer, hB.customer);
+                cekInfo('No WA', hL.telepon, hB.telepon);
+                cekInfo('Alamat', hL.alamat, hB.alamat);
+                cekInfo('Kurir', hL.ekspedisi, hB.ekspedisi);
+                cekInfo('Toko', hL.toko, hB.toko);
+                cekInfo('Sumber', hL.asal_order, hB.asal_order);
+            }
+            if (oldTotalPcs !== totalPcsLog) perubahan.push(`Qty: ${oldTotalPcs} ➔ ${totalPcsLog} Pcs`);
+            if (oldGrandTotal !== grandTotalLog) perubahan.push(`Tagihan: Rp ${oldGrandTotal.toLocaleString('id-ID')} ➔ Rp ${grandTotalLog.toLocaleString('id-ID')}`);
+            pesanLog = perubahan.length > 0
+                ? `Revisi Pesanan ${customer} (${daftarSarimbitLog}): ${perubahan.join(' | ')} [ID: ${idToSave}]`
+                : `Revisi Pesanan ${customer} (${daftarSarimbitLog}) - Detail Kurir/Alamat/Varian diubah [ID: ${idToSave}]`;
+        } else {
+            pesanLog = `Pesanan Baru dari ${customer} (${toko} • Sarimbit: ${daftarSarimbitLog}) - ${totalPcsLog} Pcs | Total Tagihan: Rp ${grandTotalLog.toLocaleString('id-ID')} [ID: ${idToSave}]`;
+        }
+
+        // 1. Perbarui memori lokal orderData seketika
+        if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+            if (isEditMode) {
+                orderData = orderData.filter(o => String(o.idcustomer || o.idCustomer) !== String(isEditMode));
+            }
+            const itemMemoriBaru = itemsFinal.map(it => ({
+                ...it,
+                syncstatus: 1,
+                _wkt: it.tanggal ? new Date(it.tanggal).getTime() : baseNow
+            }));
+            orderData = itemMemoriBaru.concat(orderData);
+        }
+
+        // 2. Kosongkan SELURUH kolom inputan & pratinjau Nota SEKETIKA
+        resetFormOrderLengkap(Boolean(isEditMode), form, btnSave);
+
+        if (isEditMode) {
+            if (typeof switchTab === 'function') switchTab('slip');
+            if (typeof window.posisiLayarSebelumEdit !== 'undefined') {
+                setTimeout(() => {
+                    const mainElem = document.querySelector('main');
+                    if (mainElem) mainElem.scrollTop = window.posisiLayarSebelumEdit;
+                }, 50);
+            }
+        } else {
+            if (typeof renderSlip === 'function' && document.getElementById('page-slip')?.classList.contains('active')) {
+                renderSlip();
+            }
+            setTimeout(() => document.getElementById('o-nama')?.focus(), 30);
+        }
+
+        bukaKunciSimpan();
+        showToast("✅ Pesanan Berhasil Disimpan!");
+        if (typeof catatLog === 'function') catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog);
+
+        // 3. Simpan ke database lokal & kirim ke Supabase di latar belakang
+        if (window.DatabaseAPI && typeof window.DatabaseAPI.saveOrders === 'function') {
+            window.DatabaseAPI.saveOrders(itemsFinal, null, () => {
+                if (typeof showToast === 'function') showToast("⚠️ Tersimpan lokal, akan disinkronkan ulang otomatis.");
+            });
+        }
+    } catch (errFatal) {
+        bukaKunciSimpan();
+        if (typeof showToast === 'function') showToast("❌ Terjadi kendala: " + (errFatal.message || "coba lagi"));
+    }
 }
     function updateDataDirect(idCustomer, field, nilai) {
         // HAPUS PENGECEKAN GOOGLE! Biarkan fungsi berjalan walau bukan di server Google
@@ -10426,11 +10477,12 @@ function unduhPdfSumber(tipe) {
     window.addEventListener("resize", cekTampilanKhususAndroid);
 
 // 1. FUNGSI TAMBAH BARANG: BUKA POP-UP OTOMATIS (DIPERBAIKI)
-function addOrderRow() {
+function addOrderRow(autoOpenModal = true) {
     const container = document.getElementById('order-items-list');
     const clone = document.getElementById('order-row-tmpl').content.cloneNode(true);
     container.appendChild(clone);
     updateLiveStruk();
+    if (autoOpenModal === false) return;
     
     // Memberi sedikit jeda napas agar browser selesai mencetak elemen HTML ke layar
     setTimeout(() => {
