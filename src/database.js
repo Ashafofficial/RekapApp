@@ -34,7 +34,7 @@ async function cekInternetAktif() {
     try {
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 4000);
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/master?select=id&limit=1`, {
+        const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/master?select=id&limit=1`, {
             method: 'GET',
             headers: {
                 "apikey": SUPABASE_KEY,
@@ -49,6 +49,18 @@ async function cekInternetAktif() {
         return false;
     }
 }
+
+
+async function fetchDenganTimeout(url, options = {}, timeoutMs = 15000) {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 15000) : null;
+    try {
+        return await fetch(url, ctrl ? Object.assign({}, options, { signal: ctrl.signal }) : options);
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
+window.fetchDenganTimeout = fetchDenganTimeout;
 
 async function supabaseFetch(endpoint, options = {}) {
     try {
@@ -309,12 +321,18 @@ window.DatabaseAPI = {
                 const dataLama = await dbLokal.master.filter(m => m.pusat === isEditMode.pusat && m.sarimbit === isEditMode.sarimbit && m.barang === isEditMode.barang && m.varian === isEditMode.varian && m.size === isEditMode.size).first();
                 if (dataLama) {
                     await dbLokal.master.update(dataLama.id, { ...payload, updated_at: now });
-                    if (await cekInternetAktif()) await supabaseFetch(`/rest/v1/master?id=eq.${dataLama.id}`, { method: 'PATCH', body: JSON.stringify({ ...payload, updated_at: now }) });
+                    if (await cekInternetAktif()) {
+                        const resM = await supabaseFetch(`/rest/v1/master?id=eq.${dataLama.id}`, { method: 'PATCH', headers: { "Prefer": "return=representation" }, body: JSON.stringify({ ...payload, updated_at: now }) });
+                        if (resM === null && typeof showToast === 'function') showToast('⚠️ Perubahan master tersimpan lokal, gagal kirim ke server.');
+                    }
                 }
             } else {
                 const newData = { id: generateNumericID(), ...payload, updated_at: now };
                 await dbLokal.master.add(newData);
-                if (await cekInternetAktif()) await supabaseFetch(`/rest/v1/master`, { method: 'POST', body: JSON.stringify(newData) });
+                if (await cekInternetAktif()) {
+                    const resM = await supabaseFetch(`/rest/v1/master`, { method: 'POST', headers: { "Prefer": "return=representation" }, body: JSON.stringify(newData) });
+                    if (resM === null && typeof showToast === 'function') showToast('⚠️ Master baru tersimpan lokal, gagal kirim ke server.');
+                }
             }
             if (onSuccess) onSuccess();
         } catch (e) { if (onFailure) onFailure(e); }
@@ -330,7 +348,8 @@ window.DatabaseAPI = {
             await dbLokal.master.bulkPut(dataArray); 
             if(await cekInternetAktif()) {
                 for (let i = 0; i < dataArray.length; i += 500) {
-                    await supabaseFetch('/rest/v1/master?on_conflict=id', { method: "POST", headers: { "Prefer": "resolution=merge-duplicates" }, body: JSON.stringify(dataArray.slice(i, i + 500)) });
+                    const resImp = await supabaseFetch('/rest/v1/master?on_conflict=id', { method: "POST", headers: { "Prefer": "return=representation,resolution=merge-duplicates" }, body: JSON.stringify(dataArray.slice(i, i + 500)) });
+                    if (resImp === null) throw new Error("Gagal mengunggah sebagian batch master ke server.");
                 }
             }
             if (onSuccess) onSuccess();
@@ -344,7 +363,8 @@ window.DatabaseAPI = {
             return;
         }
         try {
-            await supabaseFetch(`/rest/v1/master?sarimbit=eq.${encodeURIComponent(namaSarimbit)}`, { method: "DELETE" });
+            const resDelM = await supabaseFetch(`/rest/v1/master?sarimbit=eq.${encodeURIComponent(namaSarimbit)}`, { method: "DELETE", headers: { "Prefer": "return=representation" } });
+            if (resDelM === null) throw new Error("Server menolak penghapusan master.");
             await dbLokal.master.where('sarimbit').equals(namaSarimbit).delete();
             if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
         } catch(e) { if(onFailure) onFailure(e); }
@@ -365,7 +385,7 @@ window.DatabaseAPI = {
             if (navigator.onLine) {
                 let body = { updated_at: now };
                 body[field] = nilaiBersih;
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idStr)}`, {
+                const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idStr)}`, {
                     method: "PATCH",
                     headers: {
                         "apikey": SUPABASE_KEY,
@@ -402,7 +422,7 @@ window.DatabaseAPI = {
         const isOnline = await cekInternetAktif();
         await dbLokal.orders.where("id").equals(idBaris).modify({ syncstatus: -1, updated_at: now });
         if (isOnline) {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${idBaris}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
+            const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=eq.${idBaris}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
             if (res.ok) await dbLokal.orders.where("id").equals(idBaris).delete();
         }
         if (onSuccess) onSuccess();
@@ -413,7 +433,7 @@ window.DatabaseAPI = {
         const isOnline = await cekInternetAktif();
         await dbLokal.orders.where("idcustomer").equals(idCustomer).modify({ syncstatus: -1, updated_at: now });
         if (isOnline) {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
+            const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${idCustomer}`, { method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, body: JSON.stringify({ syncstatus: -1, updated_at: now }) });
             if (res.ok) await dbLokal.orders.where("idcustomer").equals(idCustomer).delete();
         }
         if (onSuccess) onSuccess("Dihapus");
@@ -426,7 +446,7 @@ window.DatabaseAPI = {
         try {
             await dbLokal.setoran_pusat.put({ ...payload, syncstatus: 0 });
             if (await cekInternetAktif()) {
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/setoran_pusat?on_conflict=id`, {
+                const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/setoran_pusat?on_conflict=id`, {
                     method: "POST",
                     headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"},
                     body: JSON.stringify([payload])
@@ -455,7 +475,10 @@ window.DatabaseAPI = {
             else await dbLokal.pembukuan.add(archivePayload);
 
             const tNow = new Date().toISOString();
-            if (isOnline) await supabaseFetch(`/rest/v1/orders?sarimbit=eq.${encodeURIComponent(fSarimbit)}`, { method: 'PATCH', headers: headersJSON, body: JSON.stringify({ isarchived: true, updated_at: tNow }) });
+            if (isOnline) {
+                const resArsOrd = await supabaseFetch(`/rest/v1/orders?sarimbit=eq.${encodeURIComponent(fSarimbit)}`, { method: 'PATCH', headers: headersJSON, body: JSON.stringify({ isarchived: true, updated_at: tNow }) });
+                if (resArsOrd === null && typeof showToast === 'function') showToast('⚠️ Arsip order di server tertunda, akan disinkronkan ulang.');
+            }
             await dbLokal.orders.where('sarimbit').equals(fSarimbit).modify({ isarchived: true, syncstatus: isOnline ? 1 : 0, updated_at: tNow });
 
             if (isOnline) await supabaseFetch(`/rest/v1/master?sarimbit=eq.${encodeURIComponent(fSarimbit)}`, { method: 'DELETE' });
@@ -511,7 +534,7 @@ window.catatLog = async function(action, module, detail) {
                 synstatus: 1 // Disengaja tanpa huruf 'c' menyesuaikan tabel Supabase
             };
 
-            fetch(`${SUPABASE_URL}/rest/v1/logs`, {
+            fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/logs`, {
                 method: "POST",
                 headers: {
                     "apikey": SUPABASE_KEY,
@@ -533,7 +556,7 @@ async function cekKapasitasSupabase() {
     }
     
     try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_db_size`, {
+        const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/rpc/get_db_size`, {
             method: "POST",
             headers: {
                 "apikey": SUPABASE_KEY,
@@ -825,7 +848,7 @@ window.gabungkanStokSachaKeMaster = function(listMasterAsli) {
 window.muatMasterStokSachaOtomatis = async function(paksaCloud = true) {
     if (navigator.onLine && paksaCloud) {
         try {
-            const res = await fetch(`${SACHA_SUPABASE_URL}/rest/v1/master_barang?select=*&order=kode.asc&limit=5000`, {
+            const res = await fetchDenganTimeout(`${SACHA_SUPABASE_URL}/rest/v1/master_barang?select=*&order=kode.asc&limit=5000`, {
                 headers: getHeadersSacha()
             });
             if (res.ok) {
@@ -893,7 +916,7 @@ async function prosesPotongStokKeduanya(daftarMutasi, keterangan = "") {
 
             if (navigator.onLine) {
                 try {
-                    await fetch(`${SACHA_SUPABASE_URL}/rest/v1/master_barang?kode=eq.${encodeURIComponent(sachaItem.kode)}`, {
+                    await fetchDenganTimeout(`${SACHA_SUPABASE_URL}/rest/v1/master_barang?kode=eq.${encodeURIComponent(sachaItem.kode)}`, {
                         method: "PATCH",
                         headers: getHeadersSacha(),
                         body: JSON.stringify({ stok: stokBaru })
@@ -901,7 +924,7 @@ async function prosesPotongStokKeduanya(daftarMutasi, keterangan = "") {
 
                     const jenisLog = deltaQty > 0 ? "barangKeluar" : "barangMasuk";
                     const labelKet = keterangan ? ` (PO: ${keterangan})` : " (Order PO)";
-                    await fetch(`${SACHA_SUPABASE_URL}/rest/v1/transaksi`, {
+                    await fetchDenganTimeout(`${SACHA_SUPABASE_URL}/rest/v1/transaksi`, {
                         method: "POST",
                         headers: getHeadersSacha(),
                         body: JSON.stringify([{
@@ -1396,8 +1419,8 @@ window.__autoRetryPendingSync = setInterval(async () => {
       const baseId = Date.now();
       const mutasi = [];
       const dataWithId = [];
-
       const skipPotongStok = Boolean(items && items.__skipPotongStok);
+
       for (let idx = 0; idx < (items || []).length; idx++) {
         const it = items[idx];
         const qtyBaru = angkaAman(it.jumlah);
@@ -1434,42 +1457,69 @@ window.__autoRetryPendingSync = setInterval(async () => {
       const namaCust = (items && items[0] && items[0].customer) ? items[0].customer : '';
       if (!window.__hmrInFlightOrderIds) window.__hmrInFlightOrderIds = new Set();
       dataWithId.forEach(d => window.__hmrInFlightOrderIds.add(String(d.id)));
+      const lepasInFlight = () => {
+        if (window.__hmrInFlightOrderIds) {
+          dataWithId.forEach(d => window.__hmrInFlightOrderIds.delete(String(d.id)));
+        }
+      };
+
       try {
         await dbLokal.orders.bulkPut(dataWithId);
         if (mutasi.length > 0 && typeof prosesPotongStokKeduanya === 'function') {
           prosesPotongStokKeduanya(mutasi, namaCust);
         }
-        if (navigator.onLine) {
-          const janjiKirim = window.kirimBatchOrdersAman(dataWithId)
-            .then(async (hasilKirim) => {
-              if (hasilKirim && Array.isArray(hasilKirim.suksesOrigKeys) && hasilKirim.suksesOrigKeys.length > 0) {
-                await tandaiOrdersLokalTerkirim(hasilKirim.suksesOrigKeys, null);
+
+        if (!navigator.onLine) {
+          lepasInFlight();
+          if (onFailure) onFailure('Perangkat sedang offline');
+          else if (onSuccess) onSuccess('⚠️ Offline: tersimpan di lokal.');
+          return { ok: false, offline: true };
+        }
+
+        const janjiKirim = window.kirimBatchOrdersAman(dataWithId)
+          .then(async (hasilKirim) => {
+            if (hasilKirim && Array.isArray(hasilKirim.suksesOrigKeys) && hasilKirim.suksesOrigKeys.length > 0) {
+              await tandaiOrdersLokalTerkirim(hasilKirim.suksesOrigKeys, null);
+            }
+            if (hasilKirim && !hasilKirim.ok) {
+              console.warn('Gagal kirim order ke awan:', hasilKirim.lastError);
+              if (typeof showToast === 'function') {
+                showToast('⚠️ Gagal kirim order ke awan: ' + (hasilKirim.lastError || 'cek koneksi') + ' (tersimpan lokal)');
               }
-              return hasilKirim;
-            })
-            .catch((err) => ({ ok: false, lastError: (err && err.message) || 'koneksi terputus' }));
+            }
+            return hasilKirim;
+          })
+          .catch((err) => {
+            const msgErr = (err && err.message) || 'koneksi terputus';
+            console.warn('Error kirim order ke awan:', msgErr);
+            if (typeof showToast === 'function') {
+              showToast('⚠️ Gagal kirim order ke awan: ' + msgErr + ' (tersimpan lokal)');
+            }
+            return { ok: false, lastError: msgErr };
+          })
+          .finally(lepasInFlight);
 
-          const hasilCepat = await Promise.race([
-            janjiKirim,
-            new Promise((resolve) => setTimeout(() => resolve({ __lanjutLatar: true }), 1800))
-          ]);
+        const hasilCepat = await Promise.race([
+          janjiKirim,
+          new Promise((resolve) => setTimeout(() => resolve({ __lanjutLatar: true }), 3000))
+        ]);
 
-          if (hasilCepat && hasilCepat.__lanjutLatar) {
-            if (onSuccess) onSuccess('✅ Tersimpan! Mengirim ke server di latar...');
-          } else if (hasilCepat && !hasilCepat.ok) {
-            if (onSuccess) onSuccess('⚠️ Tersimpan di perangkat (sinkron otomatis di latar).');
-          } else {
-            if (onSuccess) onSuccess('✅ Data berhasil terkirim ke awan!');
-          }
+        if (hasilCepat && hasilCepat.__lanjutLatar) {
+          if (onSuccess) onSuccess('✅ Tersimpan di perangkat! Mengirim ke server di latar...');
+          return { ok: true, pendingCloud: true };
+        } else if (hasilCepat && !hasilCepat.ok) {
+          if (onFailure) onFailure(hasilCepat.lastError || 'Gagal kirim ke awan');
+          return hasilCepat;
         } else {
-          if (onSuccess) onSuccess('⚠️ Offline: tersimpan di lokal.');
+          if (onSuccess) onSuccess('✅ Data berhasil terkirim ke awan!');
+          return { ok: true, pendingCloud: false };
         }
       } catch (e) {
-        if (onSuccess) onSuccess('❌ Gagal kirim ke awan: ' + (e.message || 'koneksi terputus') + ' (tersimpan di lokal)');
-      } finally {
-        if (window.__hmrInFlightOrderIds) {
-          dataWithId.forEach(d => window.__hmrInFlightOrderIds.delete(String(d.id)));
-        }
+        lepasInFlight();
+        const errMsg = (e && e.message) || 'gagal tulis database lokal';
+        if (typeof showToast === 'function') showToast('❌ Gagal menyimpan pesanan: ' + errMsg);
+        if (onFailure) onFailure(errMsg);
+        return { ok: false, lastError: errMsg };
       }
     };
 

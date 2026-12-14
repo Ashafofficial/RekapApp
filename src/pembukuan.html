@@ -40,7 +40,7 @@
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
   <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-  <script src="database.js?v=39"></script>
+  <script src="database.js?v=40"></script>
 
  <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -1851,7 +1851,7 @@ let rawSummary = [];
             };
             await dbLokal.logs.put(logPembukuan);
             if (navigator.onLine && typeof SUPABASE_URL !== 'undefined') {
-                fetch(`${SUPABASE_URL}/rest/v1/logs`, {
+                (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/logs`, {
                     method: 'POST',
                     headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
                     body: JSON.stringify([logPembukuan])
@@ -2881,6 +2881,24 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
       return origSimpan.apply(this, arguments);
     };
   }
+})();
+</script>
+
+<script id="hmr-debounce-pbk">
+(function () {
+  document.addEventListener("DOMContentLoaded", function () {
+    var el = document.getElementById("filter-sarimbit");
+    if (!el || el.__hmrDebounced) return;
+    el.__hmrDebounced = true;
+    el.removeAttribute("onkeyup");
+    var t = null;
+    el.addEventListener("input", function () {
+      clearTimeout(t);
+      t = setTimeout(function () {
+        if (typeof window.filterTable === "function") window.filterTable();
+      }, 180);
+    });
+  });
 })();
 </script>
 </body>

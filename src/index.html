@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=39"></script>
+ <script src="database.js?v=40"></script>
   <script src="initial-sync-popup.js?v=4"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -5884,7 +5884,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=39
+       // Memanggil API Sentral di database.js?v=40
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];
@@ -6375,10 +6375,7 @@ async function handleOrderSubmit(e) {
             setTimeout(() => document.getElementById('o-nama')?.focus(), 30);
         }
 
-        showToast("✅ Pesanan Berhasil Disimpan!");
-        if (typeof catatLog === 'function') catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog);
-
-        // 3. Hitung delta stok akurat saat mode edit & simpan ke lokal + Supabase
+        // 3. Hitung delta stok akurat saat mode edit & simpan ke lokal + Supabase terlebih dahulu
         if (isEditMode && typeof prosesPotongStokKeduanya === 'function') {
             const mapDelta = new Map();
             const keyStok = (x) => `${normGabung(x.sarimbit)}|${normGabung(x.barang)}|${normGabung(x.varian)}|${normGabung(x.size)}`;
@@ -6400,10 +6397,19 @@ async function handleOrderSubmit(e) {
             itemsFinal.__skipPotongStok = true;
         }
 
+        let hasilSimpan = { ok: true, pendingCloud: false };
         if (window.DatabaseAPI && typeof window.DatabaseAPI.saveOrders === 'function') {
-            await window.DatabaseAPI.saveOrders(itemsFinal, null, (errMsg) => {
-                if (typeof showToast === 'function') showToast("⚠️ Tersimpan lokal (" + (errMsg || "akan disinkronkan otomatis") + ")");
-            });
+            hasilSimpan = await window.DatabaseAPI.saveOrders(
+                itemsFinal,
+                (msgOk) => { if (typeof showToast === 'function') showToast(msgOk || "✅ Pesanan Berhasil Disimpan!"); },
+                (errMsg) => { if (typeof showToast === 'function') showToast("⚠️ Tersimpan lokal (" + (errMsg || "akan disinkronkan otomatis") + ")"); }
+            ) || hasilSimpan;
+        } else {
+            showToast("✅ Pesanan Berhasil Disimpan!");
+        }
+        if (typeof catatLog === 'function') {
+            const sufiksSync = (hasilSimpan && hasilSimpan.ok === false) ? ' [PENDING LOKAL]' : '';
+            catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog + sufiksSync);
         }
     } catch (errFatal) {
         if (typeof showToast === 'function') showToast("❌ Terjadi kendala: " + (errFatal.message || "coba lagi"));
@@ -6578,7 +6584,7 @@ async function handleOrderSubmit(e) {
                                 const chunkSize = 100;
                                 for (let i = 0; i < bersihTerdampak.length; i += chunkSize) {
                                     const chunk = bersihTerdampak.slice(i, i + chunkSize);
-                                    const resSync = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
+                                    const resSync = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
                                         method: "POST", headers: headersJSON, body: JSON.stringify(chunk)
                                     });
                                     if (resSync.ok) {
@@ -11724,7 +11730,7 @@ function pilihProdukModal(metaString) {
                     if (statusOnline && typeof SUPABASE_URL !== 'undefined') {
                         const body = { riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now };
                         try {
-                            const resBayar = await fetch(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idCustStr)}`, {
+                            const resBayar = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idCustStr)}`, {
                                 method: "PATCH",
                                 headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "return=representation" },
                                 body: JSON.stringify(body)
@@ -12005,7 +12011,7 @@ function pilihProdukModal(metaString) {
 
         if (navigator.onLine && typeof SUPABASE_URL !== 'undefined') {
             try {
-                await fetch(`${SUPABASE_URL}/rest/v1/logs`, {
+                await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/logs`, {
                     method: 'POST',
                     headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
                     body: JSON.stringify([logData])
@@ -12139,7 +12145,7 @@ window.pilihFilterTanggalLog = function(mode) {
         // 3. Tarik dari tabel akses_perangkat di Supabase (hanya akun yang sudah pernah login)
         if (navigator.onLine && typeof SUPABASE_URL !== 'undefined' && (paksaCloud || mapAdmin.size === 0)) {
             try {
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?select=nama,first_login_at,last_seen,device_uid&order=nama.asc`, {
+                const res = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/akses_perangkat?select=nama,first_login_at,last_seen,device_uid&order=nama.asc`, {
                     headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
                 });
                 if (res.ok) {
@@ -13718,7 +13724,7 @@ window.pilihFilterTanggalLog = function(mode) {
         }
 
         try {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}&select=*`, {
+            const res = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}&select=*`, {
                 headers: headerAksesSupabase()
             });
             if (!res.ok) return { ok: false, pesan: 'Tabel akses_perangkat belum siap di Supabase.' };
@@ -13751,7 +13757,7 @@ window.pilihFilterTanggalLog = function(mode) {
                 }
                 if (!row.device_uid && isManualLogin) {
                     // Ikat perangkat baru ini ke ID tersebut di Supabase
-                    const bindRes = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}&device_uid=is.null`, {
+                    const bindRes = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}&device_uid=is.null`, {
                         method: 'PATCH',
                         headers: headerAksesSupabase({ 'Prefer': 'return=representation' }),
                         body: JSON.stringify({ device_uid: uidLokal, device_info: deteksiInfoPerangkatAkses(), first_login_at: row.first_login_at || new Date().toISOString(), last_seen: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -13766,7 +13772,7 @@ window.pilihFilterTanggalLog = function(mode) {
             }
 
             // Catat waktu terakhir aktif secara senyap
-            fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
+            (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
                 method: 'PATCH',
                 headers: headerAksesSupabase(),
                 body: JSON.stringify(!row.first_login_at ? { first_login_at: new Date().toISOString(), device_info: row.device_info || deteksiInfoPerangkatAkses(), last_seen: new Date().toISOString() } : { last_seen: new Date().toISOString(), ...(row.device_info ? {} : { device_info: deteksiInfoPerangkatAkses() }) })
@@ -13861,7 +13867,7 @@ window.pilihFilterTanggalLog = function(mode) {
                 izin_aksi: preset.izin_aksi,
                 updated_at: new Date().toISOString()
             };
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat`, {
+            const res = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/akses_perangkat`, {
                 method: 'POST',
                 headers: headerAksesSupabase(),
                 body: JSON.stringify([payload])
@@ -13898,7 +13904,7 @@ window.pilihFilterTanggalLog = function(mode) {
         wadah.innerHTML = `<div class="py-16 text-center text-slate-400 font-bold animate-pulse"><i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3 block text-indigo-500"></i>Memuat data akses dari Supabase...</div>`;
 
         try {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?select=*&order=role.asc,nama.asc`, {
+            const res = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/akses_perangkat?select=*&order=role.asc,nama.asc`, {
                 headers: headerAksesSupabase()
             });
             if (!res.ok) throw new Error('Gagal ambil data');
@@ -14063,7 +14069,7 @@ window.pilihFilterTanggalLog = function(mode) {
         const aktif = cbAktif ? cbAktif.checked : true;
 
         try {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
+            const res = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
                 method: 'PATCH',
                 headers: headerAksesSupabase(),
                 body: JSON.stringify({ izin_menu, izin_aksi, aktif, updated_at: new Date().toISOString() })
@@ -14082,7 +14088,7 @@ window.pilihFilterTanggalLog = function(mode) {
         if (!confirm(`Lepas ikatan perangkat untuk ${nama} (${kode})?\nPerangkat lama akan otomatis masuk Mode Baca Saja, dan ID ini bisa dipakai di perangkat baru.`)) return;
 
         try {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
+            const res = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
                 method: 'PATCH',
                 headers: headerAksesSupabase(),
                 body: JSON.stringify({ device_uid: null, device_info: null, first_login_at: null, updated_at: new Date().toISOString() })
@@ -14101,7 +14107,7 @@ window.pilihFilterTanggalLog = function(mode) {
         if (!confirm(`Hapus permanen ID "${kode}" (${nama})?`)) return;
 
         try {
-            const res = await fetch(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
+            const res = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/akses_perangkat?kode_akses=eq.${encodeURIComponent(kode)}`, {
                 method: 'DELETE',
                 headers: headerAksesSupabase()
             });
@@ -15646,5 +15652,30 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
 <!-- FIX_BACKDROP_INFO_PENAGIHAN_END -->
 
   <script src="silent-sync-bridge.js?v=1"></script>
+
+<script id="hmr-debounce-cari">
+(function () {
+  function pasangDebounce(id, fnName, delay) {
+    var el = document.getElementById(id);
+    if (!el || el.__hmrDebounced) return;
+    el.__hmrDebounced = true;
+    var attrEvt = el.hasAttribute("onkeyup") ? "keyup" : (el.hasAttribute("oninput") ? "input" : "input");
+    el.removeAttribute("onkeyup");
+    el.removeAttribute("oninput");
+    var t = null;
+    el.addEventListener(attrEvt, function () {
+      clearTimeout(t);
+      t = setTimeout(function () {
+        if (typeof window[fnName] === "function") window[fnName]();
+      }, delay);
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    pasangDebounce("search-master", "renderMaster", 180);
+    pasangDebounce("search-customer", "renderSlip", 200);
+    pasangDebounce("inputPencarianBesar", "cariProdukBesar", 160);
+  });
+})();
+</script>
 </body>
 </html>
