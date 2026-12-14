@@ -33,7 +33,7 @@ async function cekInternetAktif() {
     if (!navigator.onLine) return false;
     try {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 4000);
+        const t = setTimeout(() => ctrl.abort(), 10000);
         const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/master?select=id&limit=1`, {
             method: 'GET',
             headers: {
@@ -76,7 +76,7 @@ async function supabaseFetch(endpoint, options = {}) {
                 ...baseHeaders,
                 ...options.headers
             }
-        }, options.timeoutMs || 15000);
+        }, options.timeoutMs || 25000);
         if (!res.ok) return null;
         const textData = await res.text();
         if (!textData) return null;
@@ -92,6 +92,16 @@ async function supabaseFetch(endpoint, options = {}) {
             return value;
         });
     } catch (e) { return null; }
+}
+
+
+async function supabaseFetchRetry(endpoint, options = {}, maxRetry = 2) {
+    for (let coba = 0; coba <= maxRetry; coba++) {
+        const res = await supabaseFetch(endpoint, Object.assign({ timeoutMs: 25000 }, options));
+        if (res !== null) return res;
+        if (coba < maxRetry) await new Promise(r => setTimeout(r, 700 * (coba + 1)));
+    }
+    return null;
 }
 
 async function bacaDbLokalAman(fnBaca) {
@@ -147,115 +157,189 @@ window.DatabaseAPI = {
             let localMasterRaw = await bacaDbLokalAman(() => dbLokal.master.toArray());
             let localOrdersRaw = await bacaDbLokalAman(() => dbLokal.orders.toArray());
             let localPembukuanRaw = await bacaDbLokalAman(() => dbLokal.pembukuan.toArray());
-            
+
             let localMaster = [...localMasterRaw];
             let localOrders = localOrdersRaw.filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true);
-            let localPembukuan = [...localPembukuanRaw]; 
-            
-            // PERCEPATAN SORTING: Waktu instan
+            let localPembukuan = [...localPembukuanRaw];
+
             localOrders.forEach(o => { o._wkt = o.tanggal ? new Date(o.tanggal).getTime() : 0; });
-            localOrders.sort((a, b) => {
-                return a._wkt === b._wkt ? a.id - b.id : b._wkt - a._wkt;
-            });
-            
-            // TEMBAK DATA LOKAL KE LAYAR SEKARANG JUGA!
+            localOrders.sort((a, b) => (a._wkt === b._wkt ? a.id - b.id : b._wkt - a._wkt));
+
             if (onSuccess) onSuccess({ master: localMaster, orders: localOrders, pembukuan: localPembukuan });
-        } catch(e) {
+        } catch (e) {
             console.error("Gagal membaca database lokal:", e);
         }
 
-        // 2. SINKRONISASI CLOUD DIBELAKANG LAYAR (JIKA ONLINE NYATA)
+        // 2. SINKRONISASI CLOUD DI BELAKANG LAYAR
         try {
+            if (!navigator.onLine) return;
             const isOnline = await cekInternetAktif();
-            if (!isOnline) return; // Hentikan proses jika offline
-            
+            if (!isOnline) return;
+
             await this.syncOfflineData();
 
-            // --- SINKRONISASI MASTER ---
-            const lastSyncMaster = (await dbLokal.metadata.get("last_sync_master"))?.value || "1970-01-01T00:00:00Z";
-            let cloudMaster = []; let offsetMaster = 0; let keepFetchingMaster = true;
-            while (keepFetchingMaster) {
-                const batchMaster = await supabaseFetch(`/rest/v1/master?select=*&updated_at=gt.${encodeURIComponent(lastSyncMaster)}&order=updated_at.asc&limit=1000&offset=${offsetMaster}`);
-                if (batchMaster && batchMaster.length > 0) { cloudMaster = cloudMaster.concat(batchMaster); if (batchMaster.length < 1000) keepFetchingMaster = false; else offsetMaster += 1000; } else keepFetchingMaster = false;
-            }
-            if (cloudMaster.length > 0) {
-                const mapMaster = new Map();
-                (await dbLokal.master.toArray()).forEach(l => mapMaster.set(String(l.id), l));
-                const toPutMaster = cloudMaster.filter(cm => {
-                    const lm = mapMaster.get(String(cm.id));
-                    if (!lm) return true; return new Date(cm.updated_at).getTime() > new Date(lm.updated_at).getTime();
-                });
-                if (toPutMaster.length > 0) await dbLokal.master.bulkPut(toPutMaster);
-                const maxM = cloudMaster.reduce((max, p) => p.updated_at > max ? p.updated_at : max, lastSyncMaster); await dbLokal.metadata.put({ key: "last_sync_master", value: maxM });
-            }
-
-            // --- SINKRONISASI ORDER (Jendela overlap 24 jam agar data yang didorong terlambat tidak pernah terlewat) ---
-            const lastSyncOrderRaw = (await dbLokal.metadata.get("last_sync_order"))?.value || "1970-01-01T00:00:00Z";
-            const lastSyncMs = new Date(lastSyncOrderRaw).getTime();
-            const lastSyncOrder = (Number.isFinite(lastSyncMs) && lastSyncMs > 86400000)
-                ? new Date(lastSyncMs - 86400000).toISOString()
-                : "1970-01-01T00:00:00Z";
-            let cloudOrders = []; let offsetOrder = 0; let keepFetchingOrder = true;
-            while (keepFetchingOrder) {
-                const batch = await supabaseFetch(`/rest/v1/orders?select=*&updated_at=gte.${encodeURIComponent(lastSyncOrder)}&order=updated_at.asc&limit=1000&offset=${offsetOrder}`);
-                if (batch && batch.length > 0) { cloudOrders = cloudOrders.concat(batch); if (batch.length < 1000) keepFetchingOrder = false; else offsetOrder += 1000; } else keepFetchingOrder = false;
-            }
-            if (cloudOrders.length > 0) {
-                const dataAktif = cloudOrders.filter(o => o.syncstatus !== -1);
-                const dataDihapusPusat = cloudOrders.filter(o => o.syncstatus === -1);
-                if (dataAktif.length > 0) {
-                    const mapOrder = new Map();
-                    (await dbLokal.orders.toArray()).forEach(l => mapOrder.set(String(l.id), l));
-                    const toPutOrders = dataAktif.filter(co => {
-                        const lo = mapOrder.get(String(co.id));
-                        if (!lo) return true;
-                        if (lo.syncstatus === 0 || lo.syncstatus === -1) return false; 
-                        return new Date(co.updated_at).getTime() > new Date(lo.updated_at).getTime();
-                    });
-                    if (toPutOrders.length > 0) await dbLokal.orders.bulkPut(toPutOrders.map(o => ({...o, syncstatus: 1})));
+            const segarkanLayarDariLokal = async (panggilGlobal = false) => {
+                let fMaster = await dbLokal.master.toArray();
+                let fOrders = await dbLokal.orders.filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true).toArray();
+                let fPembukuan = await dbLokal.pembukuan.toArray();
+                fOrders.forEach(o => { o._wkt = o.tanggal ? new Date(o.tanggal).getTime() : 0; });
+                fOrders.sort((a, b) => (a._wkt === b._wkt ? a.id - b.id : b._wkt - a._wkt));
+                const paket = { master: fMaster, orders: fOrders, pembukuan: fPembukuan };
+                if (onSuccess) onSuccess(paket);
+                if (panggilGlobal && typeof window.segarkanTampilanSemuaHalaman === 'function') {
+                    window.segarkanTampilanSemuaHalaman(paket);
                 }
-                if (dataDihapusPusat.length > 0) { const idsToDel = dataDihapusPusat.map(o => o.id); await dbLokal.orders.where('id').anyOf(idsToDel).delete(); }
-                const maxO = cloudOrders.reduce((max, p) => p.updated_at > max ? p.updated_at : max, lastSyncOrder); await dbLokal.metadata.put({ key: "last_sync_order", value: maxO });
+            };
+
+            // --- A. PRIORITAS #1: SINKRONISASI ORDER (TERBARU DULUAN / DESC!) ---
+            const lastSyncOrderRaw = (await dbLokal.metadata.get("last_sync_order"))?.value || "";
+            const lastSyncMs = lastSyncOrderRaw ? new Date(lastSyncOrderRaw).getTime() : 0;
+            const isFullSyncOrder = !lastSyncOrderRaw || !Number.isFinite(lastSyncMs) || lastSyncMs <= 86400000;
+            const batasOrderIso = isFullSyncOrder
+                ? ""
+                : new Date(lastSyncMs - 86400000).toISOString();
+
+            const BATCH_SIZE = 500;
+            let cloudOrders = [];
+            let offsetOrder = 0;
+            let keepFetchingOrder = true;
+            let orderGagalBatch = false;
+            let maxOrderMs = lastSyncMs || 0;
+
+            while (keepFetchingOrder) {
+                const filterQuery = isFullSyncOrder
+                    ? "syncstatus=neq.-1&isarchived=eq.false"
+                    : `updated_at=gte.${encodeURIComponent(batasOrderIso)}`;
+                const ep = `/rest/v1/orders?select=*&${filterQuery}&order=updated_at.desc&limit=${BATCH_SIZE}&offset=${offsetOrder}`;
+                const batch = await supabaseFetchRetry(ep, {}, 2);
+
+                if (batch === null) {
+                    orderGagalBatch = true;
+                    keepFetchingOrder = false;
+                    break;
+                }
+                if (batch.length === 0) {
+                    keepFetchingOrder = false;
+                    break;
+                }
+
+                cloudOrders = cloudOrders.concat(batch);
+
+                // Simpan batch ini langsung ke lokal agar orderan hari ini (batch pertama) LANGSUNG MUNCUL!
+                const mapOrderLokal = new Map();
+                (await dbLokal.orders.toArray()).forEach(l => mapOrderLokal.set(String(l.id), l));
+                const dataAktif = batch.filter(o => o.syncstatus !== -1);
+                const dataDihapusPusat = batch.filter(o => o.syncstatus === -1);
+
+                if (dataAktif.length > 0) {
+                    const toPutOrders = dataAktif.filter(co => {
+                        const lo = mapOrderLokal.get(String(co.id));
+                        if (!lo) return true;
+                        if (lo.syncstatus === 0 || lo.syncstatus === -1) return false;
+                        return new Date(co.updated_at || 0).getTime() >= new Date(lo.updated_at || 0).getTime();
+                    });
+                    if (toPutOrders.length > 0) {
+                        await dbLokal.orders.bulkPut(toPutOrders.map(o => ({ ...o, syncstatus: 1 })));
+                    }
+                }
+                if (dataDihapusPusat.length > 0) {
+                    const idsToDel = dataDihapusPusat.map(o => o.id);
+                    await dbLokal.orders.where('id').anyOf(idsToDel).delete();
+                }
+
+                batch.forEach(p => {
+                    const t = new Date(p.updated_at || 0).getTime();
+                    if (Number.isFinite(t) && t > maxOrderMs) maxOrderMs = t;
+                });
+
+                // Segarkan layar SEGERA setelah batch pertama (500 order terbaru termasuk hari ini!)
+                if (offsetOrder === 0) {
+                    await segarkanLayarDariLokal(true);
+                }
+
+                if (batch.length < BATCH_SIZE) {
+                    keepFetchingOrder = false;
+                } else {
+                    offsetOrder += BATCH_SIZE;
+                }
             }
 
-            // --- SINKRONISASI PEMBUKUAN ---
+            // Jika tarik penuh selesai 100% tanpa gagal, bersihkan order lokal lama yang sudah diarsip/dihapus di server
+            if (isFullSyncOrder && !orderGagalBatch && cloudOrders.length > 0) {
+                const setIdAktifCloud = new Set(cloudOrders.map(o => String(o.id)));
+                const semuaLokal = await dbLokal.orders.toArray();
+                const idUsang = semuaLokal
+                    .filter(lo => lo.syncstatus === 1 && !setIdAktifCloud.has(String(lo.id)))
+                    .map(lo => lo.id);
+                if (idUsang.length > 0) {
+                    await dbLokal.orders.where('id').anyOf(idUsang).delete();
+                }
+            }
+
+            if (!orderGagalBatch && maxOrderMs > 0) {
+                await dbLokal.metadata.put({ key: "last_sync_order", value: new Date(maxOrderMs).toISOString() });
+            } else if (orderGagalBatch && typeof showToast === 'function') {
+                showToast("⚠️ Sebagian data order gagal ditarik karena koneksi lambat. Coba tarik ulang saat sinyal stabil.");
+            }
+
+            // --- B. SINKRONISASI PEMBUKUAN ---
             const lastSyncPembukuan = (await dbLokal.metadata.get("last_sync_pembukuan"))?.value || "1970-01-01T00:00:00Z";
-            const cloudPembukuan = await supabaseFetch(`/rest/v1/pembukuan?select=*&updated_at=gt.${encodeURIComponent(lastSyncPembukuan)}`);
-            if (cloudPembukuan && cloudPembukuan.length > 0) {
+            const cloudPembukuan = await supabaseFetchRetry(`/rest/v1/pembukuan?select=*&updated_at=gt.${encodeURIComponent(lastSyncPembukuan)}&order=updated_at.desc&limit=2000`, {}, 2);
+            if (Array.isArray(cloudPembukuan) && cloudPembukuan.length > 0) {
                 const mapBuku = new Map();
                 (await dbLokal.pembukuan.toArray()).forEach(l => mapBuku.set(String(l.id), l));
                 const toPutBuku = cloudPembukuan.filter(cb => {
                     const lb = mapBuku.get(String(cb.id));
                     if (!lb) return true;
-                    return new Date(cb.updated_at).getTime() > new Date(lb.updated_at).getTime();
+                    return new Date(cb.updated_at || 0).getTime() >= new Date(lb.updated_at || 0).getTime();
                 });
                 if (toPutBuku.length > 0) await dbLokal.pembukuan.bulkPut(toPutBuku);
-                const maxP = cloudPembukuan.reduce((max, p) => p.updated_at > max ? p.updated_at : max, lastSyncPembukuan); await dbLokal.metadata.put({ key: "last_sync_pembukuan", value: maxP });
+                const maxPMs = cloudPembukuan.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
+                if (maxPMs > 0) await dbLokal.metadata.put({ key: "last_sync_pembukuan", value: new Date(maxPMs).toISOString() });
             }
 
-            // TARIK DATA SETORAN PUSAT DARI SUPABASE
-            const cloudSetoran = await supabaseFetch(`/rest/v1/setoran_pusat`);
-            if (cloudSetoran && cloudSetoran.length > 0) {
+            // --- C. SINKRONISASI SETORAN PUSAT ---
+            const cloudSetoran = await supabaseFetchRetry(`/rest/v1/setoran_pusat?select=*&limit=5000`, {}, 1);
+            if (Array.isArray(cloudSetoran) && cloudSetoran.length > 0) {
                 await dbLokal.setoran_pusat.bulkPut(cloudSetoran);
                 let memoriSetoran = JSON.parse(localStorage.getItem('DataSetoranPusat')) || {};
                 cloudSetoran.forEach(s => memoriSetoran[s.id] = s.disetor);
                 localStorage.setItem('DataSetoranPusat', JSON.stringify(memoriSetoran));
             }
 
-            // 3. RENDER ULANG JIKA ADA PERUBAHAN DARI CLOUD
-            let finalMaster = await dbLokal.master.toArray();
-            let finalOrders = await dbLokal.orders.filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true).toArray();
-            let finalPembukuan = await dbLokal.pembukuan.toArray(); 
-            finalOrders.sort((a, b) => {
-                const dateA = a.tanggal ? new Date(a.tanggal).getTime() : 0;
-                const dateB = b.tanggal ? new Date(b.tanggal).getTime() : 0;
-                return dateA === dateB ? a.id - b.id : dateB - dateA;
-            });
-            if (onSuccess) onSuccess({ master: finalMaster, orders: finalOrders, pembukuan: finalPembukuan });
-            if (typeof window.segarkanTampilanSemuaHalaman === 'function' && cloudOrders.length > 0) {
-                window.segarkanTampilanSemuaHalaman({ master: finalMaster, orders: finalOrders, pembukuan: finalPembukuan });
+            // --- D. SINKRONISASI MASTER BARANG (Batch 500 + Retry) ---
+            const lastSyncMaster = (await dbLokal.metadata.get("last_sync_master"))?.value || "1970-01-01T00:00:00Z";
+            let cloudMaster = []; let offsetMaster = 0; let keepFetchingMaster = true; let masterGagal = false;
+            while (keepFetchingMaster) {
+                const batchMaster = await supabaseFetchRetry(`/rest/v1/master?select=*&updated_at=gt.${encodeURIComponent(lastSyncMaster)}&order=updated_at.desc&limit=500&offset=${offsetMaster}`, {}, 2);
+                if (batchMaster === null) { masterGagal = true; keepFetchingMaster = false; break; }
+                if (batchMaster.length > 0) {
+                    cloudMaster = cloudMaster.concat(batchMaster);
+                    if (batchMaster.length < 500) keepFetchingMaster = false;
+                    else offsetMaster += 500;
+                } else keepFetchingMaster = false;
             }
-        } catch(e) { console.error("Sinkronisasi gagal, menggunakan data lokal:", e); }
+            if (cloudMaster.length > 0) {
+                const mapMaster = new Map();
+                (await dbLokal.master.toArray()).forEach(l => mapMaster.set(String(l.id), l));
+                const toPutMaster = cloudMaster.filter(cm => {
+                    const lm = mapMaster.get(String(cm.id));
+                    if (!lm) return true;
+                    return new Date(cm.updated_at || 0).getTime() >= new Date(lm.updated_at || 0).getTime();
+                });
+                if (toPutMaster.length > 0) await dbLokal.master.bulkPut(toPutMaster);
+                if (!masterGagal) {
+                    const maxMMs = cloudMaster.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
+                    if (maxMMs > 0) await dbLokal.metadata.put({ key: "last_sync_master", value: new Date(maxMMs).toISOString() });
+                }
+            }
+
+            // 3. RENDER ULANG FINAL SETELAH SEMUA TABEL SELESAI
+            await segarkanLayarDariLokal(cloudOrders.length > 0 || (Array.isArray(cloudPembukuan) && cloudPembukuan.length > 0) || cloudMaster.length > 0);
+        } catch (e) {
+            console.error("Sinkronisasi gagal, menggunakan data lokal:", e);
+            if (typeof showToast === 'function') showToast("⚠️ Kendala sinkronisasi: " + (e.message || "coba lagi"));
+        }
     },
     saveOrders: async function(items, onSuccess, onFailure) {
         const now = new Date().toISOString();
