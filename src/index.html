@@ -302,7 +302,7 @@
     ::-webkit-scrollbar-thumb:hover { background-color: rgba(148, 163, 184, 0.7); }
 
     input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-    input[type="number"] { -moz-appearance: textfield; }
+    input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
     button:active { transform: scale(0.96); }
 
     /* ANIMASI DIAGRAM DONAT BERGRADASI (SVG) */
@@ -6299,7 +6299,6 @@ async function handleOrderSubmit(e) {
             } catch (errEdit) {}
         }
 
-        // Tetapkan ID final sejak awal agar memori, database lokal, dan Supabase identik
         const itemsFinal = items.map((it, idx) => ({
             ...it,
             id: it.id || (baseNow + idx),
@@ -6317,8 +6316,8 @@ async function handleOrderSubmit(e) {
                 const sisaBaru = itemsFinal.map(fmtItem);
                 const lamaBeda = [];
                 oldItemsList.map(fmtItem).forEach(lbl => {
-                    const idx = sisaBaru.findIndex(b => normTxt(b) === normTxt(lbl));
-                    if (idx !== -1) sisaBaru.splice(idx, 1);
+                    const idxItem = sisaBaru.findIndex(b => normTxt(b) === normTxt(lbl));
+                    if (idxItem !== -1) sisaBaru.splice(idxItem, 1);
                     else lamaBeda.push(lbl);
                 });
                 if (lamaBeda.length > 0 || sisaBaru.length > 0) {
@@ -6358,7 +6357,7 @@ async function handleOrderSubmit(e) {
             orderData = itemMemoriBaru.concat(orderData);
         }
 
-        // 2. Kosongkan SELURUH kolom inputan & pratinjau Nota SEKETIKA
+        // 2. Kosongkan seluruh kolom inputan & pratinjau Nota seketika
         resetFormOrderLengkap(Boolean(isEditMode), form, btnSave);
 
         if (isEditMode) {
@@ -6376,11 +6375,10 @@ async function handleOrderSubmit(e) {
             setTimeout(() => document.getElementById('o-nama')?.focus(), 30);
         }
 
-        bukaKunciSimpan();
         showToast("✅ Pesanan Berhasil Disimpan!");
         if (typeof catatLog === 'function') catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog);
 
-        // 3. Hitung selisih stok akurat saat mode edit & simpan ke database lokal + Supabase
+        // 3. Hitung delta stok akurat saat mode edit & simpan ke lokal + Supabase
         if (isEditMode && typeof prosesPotongStokKeduanya === 'function') {
             const mapDelta = new Map();
             const keyStok = (x) => `${normGabung(x.sarimbit)}|${normGabung(x.barang)}|${normGabung(x.varian)}|${normGabung(x.size)}`;
@@ -6388,7 +6386,8 @@ async function handleOrderSubmit(e) {
                 const k = keyStok(oldIt);
                 const prev = mapDelta.get(k) || { item: oldIt, deltaQty: 0 };
                 prev.deltaQty -= (Number(oldIt.jumlah) || 0);
-                mapDelt;
+                mapDelta.set(k, prev);
+            });
             itemsFinal.forEach(newIt => {
                 const k = keyStok(newIt);
                 const prev = mapDelta.get(k) || { item: newIt, deltaQty: 0 };
@@ -6400,14 +6399,16 @@ async function handleOrderSubmit(e) {
             if (mutasiEdit.length > 0) prosesPotongStokKeduanya(mutasiEdit, customer);
             itemsFinal.__skipPotongStok = true;
         }
+
         if (window.DatabaseAPI && typeof window.DatabaseAPI.saveOrders === 'function') {
             await window.DatabaseAPI.saveOrders(itemsFinal, null, (errMsg) => {
                 if (typeof showToast === 'function') showToast("⚠️ Tersimpan lokal (" + (errMsg || "akan disinkronkan otomatis") + ")");
             });
         }
     } catch (errFatal) {
-        bukaKunciSimpan();
         if (typeof showToast === 'function') showToast("❌ Terjadi kendala: " + (errFatal.message || "coba lagi"));
+    } finally {
+        bukaKunciSimpan();
     }
 }
     function updateDataDirect(idCustomer, field, nilai) {
