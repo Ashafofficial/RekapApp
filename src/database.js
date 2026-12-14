@@ -33,7 +33,7 @@ async function cekInternetAktif() {
     if (!navigator.onLine) return false;
     try {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 12000);
+        const t = setTimeout(() => ctrl.abort(), 4000);
         const res = await fetch(`${SUPABASE_URL}/rest/v1/master?select=id&limit=1`, {
             method: 'GET',
             headers: {
@@ -58,13 +58,13 @@ async function supabaseFetch(endpoint, options = {}) {
             "Authorization": `Bearer ${SUPABASE_KEY}`
         };
         if (options.body) baseHeaders["Content-Type"] = "application/json";
-        const res = await fetch(`${SUPABASE_URL}${endpoint}`, {
+        const res = await fetchDenganTimeout(`${SUPABASE_URL}${endpoint}`, {
             ...options,
             headers: {
                 ...baseHeaders,
                 ...options.headers
             }
-        });
+        }, options.timeoutMs || 15000);
         if (!res.ok) return null;
         const textData = await res.text();
         if (!textData) return null;
@@ -250,20 +250,26 @@ window.DatabaseAPI = {
         }));
 
         try {
-            await dbLokal.orders.bulkPut(dataWithId); 
-            if (await cekInternetAktif()) {
-                const payloadCloud = window.samakanKunciBatch(dataWithId.map(item => window.bersihkanOrderUntukSupabase(item)));
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
-                    method: "POST",
-                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"},
-                    body: JSON.stringify(payloadCloud)
-                });
-                if (res.ok) {
-                    const idsToUpdate = dataWithId.map(d => d.id);
-                    await dbLokal.orders.where('id').anyOf(idsToUpdate).modify({ syncstatus: 1 });
+                        await dbLokal.orders.bulkPut(dataWithId);
+            let suksesCloud = false;
+            if (navigator.onLine) {
+                try {
+                    const payloadCloud = window.samakanKunciBatch(dataWithId.map(item => window.bersihkanOrderUntukSupabase(item)));
+                    const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
+                        method: "POST",
+                        headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
+                        body: JSON.stringify(payloadCloud)
+                    }, 6000);
+                    if (res && res.ok) {
+                        suksesCloud = true;
+                        const idsToUpdate = dataWithId.map(d => d.id);
+                        await dbLokal.orders.where('id').anyOf(idsToUpdate).modify({ syncstatus: 1 });
+                    }
+                } catch (errUpload) {
+                    // Timeout / sinyal tersendat: data sudah aman di dbLokal (syncstatus: 0), akan otomatis terkirim di latar
                 }
             }
-            if(onSuccess) onSuccess("Data Berhasil Disimpan!");
+            if (onSuccess) onSuccess(suksesCloud ? "Data Berhasil Disimpan!" : "Tersimpan di perangkat (sinkron otomatis di latar).");
         } catch(e) { if(onSuccess) onSuccess("Tersimpan secara Offline."); }
     },
 
@@ -277,7 +283,7 @@ window.DatabaseAPI = {
                 const payloadCloud = window.samakanKunciBatch(pending.map(o => window.bersihkanOrderUntukSupabase({ ...o, updated_at: waktuKirimSekarang })));
                 for (let i = 0; i < payloadCloud.length; i += 100) {
                     const chunk = payloadCloud.slice(i, i + 100);
-                    const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, { 
+                    const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, { 
                         method: "POST", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"}, body: JSON.stringify(chunk) 
                     });
                     if (res.ok) await dbLokal.orders.where('id').anyOf(chunk.map(d => d.id)).modify({ syncstatus: 1, updated_at: waktuKirimSekarang });
@@ -286,7 +292,7 @@ window.DatabaseAPI = {
             }
             if (deleted.length > 0) {
                 for (let d of deleted) {
-                    const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${d.id}`, { 
+                    const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=eq.${d.id}`, { 
                         method: "PATCH", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json"}, body: JSON.stringify({ syncstatus: -1, updated_at: new Date().toISOString() })
                     });
                     if (res.ok) await dbLokal.orders.where("id").equals(d.id).delete();

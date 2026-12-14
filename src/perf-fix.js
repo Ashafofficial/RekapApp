@@ -155,3 +155,83 @@
   });
 })();
 /* PERF_BOOST_V2_END */
+
+/* PERF_TYPING_DEBOUNCE_V3_START */
+(function () {
+  if (window.__hmrTypingDebounceV3) return;
+  window.__hmrTypingDebounceV3 = true;
+
+  function pasangDebouncePenuh(idEl, fnName, ms) {
+    var el = document.getElementById(idEl);
+    if (!el || el.dataset.debouncedV3) return;
+    el.dataset.debouncedV3 = "1";
+    // Lepas KEDUA atribut inline agar tidak jalan ganda di setiap huruf
+    if (el.hasAttribute("oninput")) el.removeAttribute("oninput");
+    if (el.hasAttribute("onkeyup")) el.removeAttribute("onkeyup");
+    el.oninput = null;
+    el.onkeyup = null;
+
+    var timer = null;
+    el.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        if (typeof window[fnName] === "function") window[fnName]();
+      }, ms);
+    });
+  }
+
+  function bungkusCariCepat() {
+    if (typeof window.jalankanQuickSearchGlobal === "function" && !window.jalankanQuickSearchGlobal.__debouncedV3) {
+      var origQs = window.jalankanQuickSearchGlobal;
+      var qsTimer = null;
+      var wrapped = function () {
+        var args = arguments;
+        var ctx = this;
+        var inp = document.getElementById("input-quick-search-global");
+        // Jika dikosongkan, langsung bersihkan tanpa tunggu
+        if (inp && inp.value.trim().length < 2) {
+          clearTimeout(qsTimer);
+          return origQs.apply(ctx, args);
+        }
+        clearTimeout(qsTimer);
+        qsTimer = setTimeout(function () {
+          origQs.apply(ctx, args);
+        }, 160);
+      };
+      wrapped.__debouncedV3 = true;
+      window.jalankanQuickSearchGlobal = wrapped;
+    }
+  }
+
+  function terapkanSemuaDebounce() {
+    [
+      ["inputPencarianBesar", "cariProdukBesar", 180],
+      ["o-nama", "updateLiveStruk", 160],
+      ["o-telp", "updateLiveStruk", 160],
+      ["o-alamat", "updateLiveStruk", 180],
+      ["o-nilai-diskon", "updateLiveStruk", 150],
+      ["search-customer", "renderSlip", 200],
+      ["search-master", "renderMaster", 200],
+      ["search-rekap", "renderRekap", 200],
+      ["cari-riwayat-sesi-akses", "renderTabelRiwayatSesiAkses", 180],
+      ["cari-stat-mst-sarimbit", "renderTabelStatistikMaster", 180],
+      ["cari-stat-rkp-tabel", "renderTabelStatistikRekap", 180],
+      ["filter-sarimbit", "filterTable", 180]
+    ].forEach(function (cfg) {
+      pasangDebouncePenuh(cfg[0], cfg[1], cfg[2]);
+    });
+    bungkusCariCepat();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      terapkanSemuaDebounce();
+      setTimeout(bungkusCariCepat, 600);
+      setTimeout(bungkusCariCepat, 1800);
+    });
+  } else {
+    terapkanSemuaDebounce();
+    setTimeout(bungkusCariCepat, 600);
+  }
+})();
+/* PERF_TYPING_DEBOUNCE_V3_END */

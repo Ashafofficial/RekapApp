@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=34"></script>
+ <script src="database.js?v=35"></script>
   <script src="initial-sync-popup.js?v=3"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -5884,7 +5884,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=34
+       // Memanggil API Sentral di database.js?v=35
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];
@@ -14130,7 +14130,7 @@ window.pilihFilterTanggalLog = function(mode) {
 <script src="universal-download.js?v=4"></script>
 <script src="akses-dual-slot.js?v=41"></script>
 <script src="audit-ceklis.js?v=1"></script>
-<script src="perf-fix.js?v=2"></script>
+<script src="perf-fix.js?v=3"></script>
   <script defer src="onboarding-tour.js?v=7"></script>
 
   <script id="script-notif-stack-2">
