@@ -931,10 +931,14 @@ if (window.DatabaseAPI && !window.DatabaseAPI.__sachaIntegrated) {
             if (typeof onSuccess === "function") onSuccess(res);
         };
         const out = await _origGetAllData.call(this, wrappedSuccess, onFailure);
-        await window.muatMasterStokSachaOtomatis(true);
-        if (typeof masterData !== "undefined" && Array.isArray(masterData)) {
-            if (typeof updateGlobalFilters === "function") updateGlobalFilters();
-        }
+        Promise.resolve()
+            .then(() => window.muatMasterStokSachaOtomatis(true))
+            .then(() => {
+                if (typeof masterData !== "undefined" && Array.isArray(masterData)) {
+                    if (typeof updateGlobalFilters === "function") updateGlobalFilters();
+                }
+            })
+            .catch(() => {});
         return out;
     };
 

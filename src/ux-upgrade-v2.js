@@ -3693,6 +3693,31 @@
 
       window.addEventListener("hmr-ota-update-tersedia", function (ev) { if (ev && ev.detail) terimaOtaUpdate(ev.detail, false); });
       window.addEventListener("hmr-ota-beta-revoked", function () { if (otaItem && otaItem.isBeta && !apakahOwnerAktif()) { otaItem = null; simpanOta(); renderDaftar(true); } });
+            function terimaSyncDataBaru(detail) {
+        if (!detail || typeof detail !== "object") return;
+        var now = Date.now();
+        var syncId = "sync-data-" + now;
+        masterItems = masterItems.filter(function (x) { return !(x && String(x.id || "").indexOf("sync-data-") === 0); });
+        var item = {
+          id: syncId,
+          clickKey: syncId,
+          kind: "sync",
+          tone: "ota-stable",
+          tag: "DATA TERBARU",
+          name: String(detail.judul || "Data Terbaru Tersinkron"),
+          meta: String(detail.ringkasan || "Data aplikasi telah diperbarui di latar belakang"),
+          ts: now,
+          freshUntil: now + 7000,
+          clearedUsers: []
+        };
+        masterItems.unshift(item);
+        if (masterItems.length > 25) masterItems = masterItems.slice(0, 25);
+        simpanMaster();
+        renderDaftar(true);
+        autoPeek([item.id], 4500);
+      }
+      if (window.__hmrLastDataSyncNotif) terimaSyncDataBaru(window.__hmrLastDataSyncNotif);
+      window.addEventListener("hmr-data-sync-baru", function (ev) { if (ev && ev.detail) terimaSyncDataBaru(ev.detail); });
       window.addEventListener("hmr-master-baru", function (ev) { if (ev && ev.detail) antreMaster(ev.detail, "add"); });
       window.addEventListener("hmr-master-ubah", function (ev) {
         var row = ev && ev.detail ? (ev.detail.baru || ev.detail) : null;
