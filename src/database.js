@@ -189,11 +189,15 @@ window.DatabaseAPI = {
                 const maxM = cloudMaster.reduce((max, p) => p.updated_at > max ? p.updated_at : max, lastSyncMaster); await dbLokal.metadata.put({ key: "last_sync_master", value: maxM });
             }
 
-            // --- SINKRONISASI ORDER ---
-            const lastSyncOrder = (await dbLokal.metadata.get("last_sync_order"))?.value || "1970-01-01T00:00:00Z";
+            // --- SINKRONISASI ORDER (Jendela overlap 24 jam agar data yang didorong terlambat tidak pernah terlewat) ---
+            const lastSyncOrderRaw = (await dbLokal.metadata.get("last_sync_order"))?.value || "1970-01-01T00:00:00Z";
+            const lastSyncMs = new Date(lastSyncOrderRaw).getTime();
+            const lastSyncOrder = (Number.isFinite(lastSyncMs) && lastSyncMs > 86400000)
+                ? new Date(lastSyncMs - 86400000).toISOString()
+                : "1970-01-01T00:00:00Z";
             let cloudOrders = []; let offsetOrder = 0; let keepFetchingOrder = true;
             while (keepFetchingOrder) {
-                const batch = await supabaseFetch(`/rest/v1/orders?select=*&updated_at=gt.${encodeURIComponent(lastSyncOrder)}&order=updated_at.asc&limit=1000&offset=${offsetOrder}`);
+                const batch = await supabaseFetch(`/rest/v1/orders?select=*&updated_at=gte.${encodeURIComponent(lastSyncOrder)}&order=updated_at.asc&limit=1000&offset=${offsetOrder}`);
                 if (batch && batch.length > 0) { cloudOrders = cloudOrders.concat(batch); if (batch.length < 1000) keepFetchingOrder = false; else offsetOrder += 1000; } else keepFetchingOrder = false;
             }
             if (cloudOrders.length > 0) {
@@ -248,6 +252,9 @@ window.DatabaseAPI = {
                 return dateA === dateB ? a.id - b.id : dateB - dateA;
             });
             if (onSuccess) onSuccess({ master: finalMaster, orders: finalOrders, pembukuan: finalPembukuan });
+            if (typeof window.segarkanTampilanSemuaHalaman === 'function' && cloudOrders.length > 0) {
+                window.segarkanTampilanSemuaHalaman({ master: finalMaster, orders: finalOrders, pembukuan: finalPembukuan });
+            }
         } catch(e) { console.error("Sinkronisasi gagal, menggunakan data lokal:", e); }
     },
     saveOrders: async function(items, onSuccess, onFailure) {
