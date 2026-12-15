@@ -15495,7 +15495,7 @@ window.pilihFilterTanggalLog = function(mode) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
     window.addEventListener('load', init);
-    setInterval(function(){ if (!document.hidden && typeof window.paksaSinkronMenuKelolaSilvi === 'function') window.paksaSinkronMenuKelolaSilvi(); }, 6000);
+    setInterval(function(){ if (!document.hidden && typeof window.paksaSinkronMenuKelolaSilvi === 'function') window.paksaSinkronMenuKelolaSilvi(); }, 300000);
 })();
 </script>
   <script src="ota-updater.js?v=42"></script>
@@ -15685,6 +15685,6 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
   });
 })();
 </script>
-  <script src="supabase-monitor.js?v=1"></script>
+  <script src="supabase-monitor.js?v=2"></script>
 </body>
 </html>

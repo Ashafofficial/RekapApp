@@ -101,8 +101,35 @@
       } catch (e) {}
 
       var isWrite = method === "POST" || method === "PATCH" || method === "PUT" || method === "DELETE";
+      window.__hmrGetCache = window.__hmrGetCache || {};
+
+      // Jika ada tulis/ubah data, hapus cache tabel terkait agar data selalu baru
+      if (isWrite) {
+        Object.keys(window.__hmrGetCache).forEach(function (ck) {
+          if (ck.indexOf("/rest/v1/" + tabel) !== -1) delete window.__hmrGetCache[ck];
+        });
+      }
+
+      // Rem penarikan ganda (GET) untuk akses_perangkat (60 detik) & logs (15 detik)
+      var ttlMs = tabel === "akses_perangkat" ? 60000 : (tabel === "logs" ? 15000 : 0);
+      if (!isWrite && method === "GET" && ttlMs > 0) {
+        var cached = window.__hmrGetCache[urlStr];
+        if (cached && (Date.now() - cached.ts) < ttlMs) {
+          return Promise.resolve(new Response(cached.body, {
+            status: cached.status,
+            headers: { "Content-Type": "application/json" }
+          }));
+        }
+      }
 
       return origFetch.apply(this, arguments).then(function (res) {
+        if (!isWrite && method === "GET" && ttlMs > 0 && res.ok) {
+          try {
+            res.clone().text().then(function (txt) {
+              window.__hmrGetCache[urlStr] = { ts: Date.now(), status: res.status, body: txt };
+            }).catch(function () {});
+          } catch (e) {}
+        }
         if (isWrite && upBytes > 0) {
           catatLaluLintas("KIRIM", tabel, upBytes, res.ok);
         } else if (!isWrite && method !== "HEAD") {

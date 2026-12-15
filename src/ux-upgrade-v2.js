@@ -3804,7 +3804,7 @@
 
       setTimeout(function () { bacaNotifProduksi(); sesuaikanPosisi(); cekMaster(); cekStatusLoginUlang(); }, 900);
       setInterval(function () { if (document.hidden) return; cekMaster(); bacaNotifProduksi(); sesuaikanPosisi(); }, 18000);
-      setInterval(function () { if (!document.hidden) cekStatusLoginUlang(); }, 10000);
+      setInterval(function () { if (!document.hidden) cekStatusLoginUlang(); }, 300000);
       setTimeout(function () { prodInitDone = true; }, 3500);
 
       function cekMasterCloudRealtime() {
@@ -3831,7 +3831,7 @@
           try { window.cekUpdateAplikasi(false); } catch (e) {}
         }
       }
-      setInterval(function () { if (!document.hidden && navigator.onLine) cekMasterCloudRealtime(); }, 60000);
+      setInterval(function () { if (!document.hidden && navigator.onLine) cekMasterCloudRealtime(); }, 600000);
       setInterval(function () { if (!document.hidden && navigator.onLine) cekOtaLatarBelakang(); }, 180000);
       document.addEventListener("visibilitychange", function () {
         if (document.visibilityState === "visible") {
