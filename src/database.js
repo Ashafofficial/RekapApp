@@ -364,8 +364,46 @@ window.DatabaseAPI = {
                 localStorage.setItem('DataSetoranPusat', JSON.stringify(memoriSetoran));
             }
 
-            // --- D. SINKRONISASI MASTER BARANG (Batch 500 + Retry) ---
-            const lastSyncMaster = (await dbLokal.metadata.get("last_sync_master"))?.value || "1970-01-01T00:00:00Z";
+            // --- D. SINKRONISASI MASTER BARANG (Awan #2 GitHub Pages untuk Tarik Penuh + Incremental Supabase) ---
+            let lastSyncMaster = (await dbLokal.metadata.get("last_sync_master"))?.value || "1970-01-01T00:00:00Z";
+            let masterDariGithub = false;
+            const localMasterCount = await dbLokal.master.count();
+            const butuhTarikPenuhMaster = lastSyncMaster === "1970-01-01T00:00:00Z" || localMasterCount < 1000;
+
+            if (butuhTarikPenuhMaster) {
+                try {
+                    const resGh = await fetch("./master-katalog.json?v=" + Math.floor(Date.now() / 3600000), { cache: "no-cache" });
+                    if (resGh && resGh.ok) {
+                        const pak = await resGh.json();
+                        if (pak && pak.d && Array.isArray(pak.r) && pak.r.length > 0) {
+                            const { p, s, b, v, z } = pak.d;
+                            const snapUpd = pak.updated_at || new Date().toISOString();
+                            const CHUNK = 5000;
+                            for (let i = 0; i < pak.r.length; i += CHUNK) {
+                                const slice = pak.r.slice(i, i + CHUNK).map(row => ({
+                                    id: row[0],
+                                    pusat: p[row[1]] || "",
+                                    sarimbit: s[row[2]] || "",
+                                    barang: b[row[3]] || "",
+                                    varian: v[row[4]] || "",
+                                    size: z[row[5]] || "",
+                                    harga: row[6] || 0,
+                                    berat: row[7] || 0,
+                                    updated_at: snapUpd
+                                }));
+                                await dbLokal.master.bulkPut(slice);
+                            }
+                            lastSyncMaster = snapUpd;
+                            await dbLokal.metadata.put({ key: "last_sync_master", value: snapUpd });
+                            masterDariGithub = true;
+                            console.log("✅ Katalog Master (" + pak.r.length + " baris) berhasil dimuat dari Awan #2 (GitHub Pages) - 0 MB Egress Supabase.");
+                        }
+                    }
+                } catch (errGh) {
+                    console.warn("⚠️ Awan #2 (GitHub Pages) gagal diakses, otomatis beralih ke Supabase:", errGh);
+                }
+            }
+
             let cloudMaster = []; let offsetMaster = 0; let keepFetchingMaster = true; let masterGagal = false;
             while (keepFetchingMaster) {
                 const batchMaster = await supabaseFetchRetry(`/rest/v1/master?select=*&updated_at=gt.${encodeURIComponent(lastSyncMaster)}&order=updated_at.desc&limit=500&offset=${offsetMaster}`, {}, 2);
@@ -392,7 +430,7 @@ window.DatabaseAPI = {
             }
 
             // 3. RENDER ULANG FINAL SETELAH SEMUA TABEL SELESAI
-            await segarkanLayarDariLokal(cloudOrders.length > 0 || cloudSetoranAll.length > 0 || (Array.isArray(cloudPembukuan) && cloudPembukuan.length > 0) || cloudMaster.length > 0);
+            await segarkanLayarDariLokal(cloudOrders.length > 0 || cloudSetoranAll.length > 0 || (Array.isArray(cloudPembukuan) && cloudPembukuan.length > 0) || cloudMaster.length > 0 || masterDariGithub);
         } catch (e) {
             console.error("Sinkronisasi gagal, menggunakan data lokal:", e);
             if (typeof showToast === 'function') showToast("⚠️ Kendala sinkronisasi: " + (e.message || "coba lagi"));
