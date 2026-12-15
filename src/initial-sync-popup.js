@@ -118,6 +118,7 @@
         }
         clearInterval(pulseTimer);
         pulseTimer = setInterval(function () {
+      if (document.hidden) return;
             if (trackingMode !== "popup") return;
             if (currentPct < 92) setProgress(currentPct + 1);
         }, 1200);

@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=42"></script>
+ <script src="database.js?v=43"></script>
   <script src="initial-sync-popup.js?v=4"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -574,6 +574,7 @@
   <link rel="stylesheet" href="ux-upgrade-v2.css?v=56">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
+  <link rel="stylesheet" href="cool-mode.css?v=1">
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -608,7 +609,7 @@
       </header>
 
   <!-- KUNCI 1: Efek kaca dipindah ke wadah utama agar tidak ada garis potong -->
-  <div class="flex flex-1 overflow-hidden relative bg-white/40 backdrop-blur-3xl border-none">
+  <div class="flex flex-1 overflow-hidden relative bg-white/75 border-none">
 
  <!-- KUNCI 2: Menu kiri dibuat transparan di laptop agar menyatu tanpa batas (Lebar Adaptif) -->
  <aside id="main-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 md:w-72 bg-white/95 md:bg-transparent backdrop-blur-2xl md:backdrop-blur-none flex flex-col h-full transform -translate-x-full transition-transform duration-300 ease-in-out md:translate-x-0 md:static shrink-0 rounded-r-[1.5rem] md:rounded-none overflow-hidden border-r border-white/50 md:border-none shadow-[4px_0_24px_rgba(0,0,0,0.05)] md:shadow-none outline-none ring-0">
@@ -5884,7 +5885,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=42
+       // Memanggil API Sentral di database.js?v=43
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];

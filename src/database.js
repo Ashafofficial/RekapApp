@@ -685,6 +685,10 @@ async function cekKapasitasSupabase() {
 }
 
 async function inisialisasiSupabaseRealtime() {
+    if (window.__hmrRealtimeChannel) {
+        try { window.__hmrRealtimeClient && window.__hmrRealtimeClient.removeChannel(window.__hmrRealtimeChannel); } catch (e) {}
+        window.__hmrRealtimeChannel = null;
+    }
     if (!(await cekInternetAktif())) {
         console.warn("⚠️ Offline: Supabase Realtime ditunda.");
         return;
@@ -756,6 +760,7 @@ async function inisialisasiSupabaseRealtime() {
         })
         .subscribe((status, err) => {
             if (status === 'SUBSCRIBED') {
+                window.__hmrRealtimeChannel = channel;
                 console.log("✅ KONEKSI REALTIME AKTIF: Siap mendengar perubahan data spesifik!");
             } else if (status === 'CHANNEL_ERROR') {
                 console.error("❌ Gagal terhubung ke Realtime channel:", err);
@@ -1150,7 +1155,7 @@ if (typeof window !== "undefined" && !window.__autoLoadSachaDone) {
 // Auto-kirim ulang data lokal yang tertahan (syncstatus === 0) setiap 25 detik
 window.__autoRetryPendingSync = setInterval(async () => {
     try {
-        if (!navigator.onLine || typeof window.DatabaseAPI === 'undefined') return;
+        if (document.hidden || !navigator.onLine || typeof window.DatabaseAPI === 'undefined') return;
         const jmlPending = await dbLokal.orders.where('syncstatus').equals(0).count();
         if (jmlPending > 0) await window.DatabaseAPI.syncOfflineData();
     } catch (e) {}
@@ -1452,9 +1457,9 @@ window.__autoRetryPendingSync = setInterval(async () => {
     if (typeof orderData !== 'undefined') orderData = res.orders || [];
     if (typeof pembukuanData !== 'undefined') pembukuanData = res.pembukuan || [];
     if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
-    if (typeof renderSlip === 'function') renderSlip();
-    if (typeof renderRekap === 'function') renderRekap();
-    if (typeof renderMaster === 'function') renderMaster();
+    if (document.getElementById('page-slip')?.classList.contains('active') && typeof renderSlip === 'function') renderSlip();
+    if (document.getElementById('page-rekap')?.classList.contains('active') && typeof renderRekap === 'function') renderRekap();
+    if (document.getElementById('page-master')?.classList.contains('active') && typeof renderMaster === 'function') renderMaster();
     if (typeof muatDataPembukuan === 'function') muatDataPembukuan();
     if (mainElement) {
       setTimeout(() => { mainElement.scrollTop = posisiScrollAsli; }, 20);

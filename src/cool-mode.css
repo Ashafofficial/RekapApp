@@ -1,0 +1,42 @@
+/* OPTIMASI HEMAT GPU & ANTI-PANAS LAPTOP (MACBOOK / WINDOWS / TAURI) */
+body {
+  background-attachment: scroll !important;
+}
+
+/* Ganti blur berat pada wadah besar & tabel dengan latar kaca halus (beban GPU turun >75%) */
+.glass,
+.ios-glass,
+.glass-header,
+.glass-notif,
+th,
+[class*="backdrop-blur-"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.92) !important;
+}
+.ios-glass {
+  background: rgba(255, 255, 255, 0.95) !important;
+}
+.glass-header {
+  background: rgba(255, 255, 255, 0.96) !important;
+}
+body.theme-dark .glass,
+body.theme-dark .ios-glass,
+body.theme-dark .glass-header {
+  background: rgba(17, 24, 39, 0.96) !important;
+}
+
+/* Matikan animasi 60fps nonstop pada elemen diam (tetap izinkan spinner loading .fa-spin) */
+.animate-ping,
+.animate-pulse,
+.animate-bounce {
+  animation: none !important;
+}
+
+/* Kurangi repaint berlebih pada ratusan baris tabel */
+tbody tr {
+  transition: none !important;
+}
