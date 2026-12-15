@@ -2008,6 +2008,34 @@ window.__autoRetryPendingSync = setInterval(async () => {
         if (typeof showToast === 'function') showToast('❌ Gagal mengunduh data: ' + (err && err.message ? err.message : err));
       }
     };
+
+    window.tarikDataRentangSupabase = async function(hari) {
+      try {
+        if (!navigator.onLine) {
+          if (typeof showToast === 'function') showToast('❌ Gagal mengunduh data: perangkat sedang offline!');
+          return;
+        }
+        const nHari = Math.max(1, Number(hari) || 1);
+        const nowMs = Date.now();
+        // orders & setoran_pusat sudah punya overlap mundur 24 jam di getAllData, jadi dikurangi (nHari - 1)
+        const isoOverlap = new Date(nowMs - (nHari - 1) * 86400000).toISOString();
+        const isoExact = new Date(nowMs - nHari * 86400000).toISOString();
+
+        await dbLokal.metadata.bulkPut([
+          { key: 'last_sync_order', value: isoOverlap },
+          { key: 'last_sync_setoran', value: isoOverlap },
+          { key: 'last_sync_pembukuan', value: isoExact },
+          { key: 'last_sync_master', value: isoExact }
+        ]);
+
+        if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
+          await window.DatabaseAPI.getAllData(window.segarkanTampilanSemuaHalaman);
+        }
+        if (typeof showToast === 'function') showToast('✅ Selesai menarik data ' + nHari + ' hari terakhir!');
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('❌ Gagal mengunduh data: ' + (err && err.message ? err.message : err));
+      }
+    };
   };
 
   pasangFungsiSinkronPenuh();
