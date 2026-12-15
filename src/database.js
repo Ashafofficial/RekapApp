@@ -266,6 +266,37 @@ async function appwriteRouteFetch(endpoint, options = {}) {
     return null;
   }
 }
+
+window.appwriteRouteFetch = appwriteRouteFetch;
+if (typeof window !== "undefined" && typeof window.fetch === "function" && !window.__awGlobalFetchHooked) {
+  window.__awGlobalFetchHooked = true;
+  const _nativeFetchAw = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    try {
+      const urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
+      if (urlStr && urlStr.indexOf("supabase.co/rest/v1/") !== -1) {
+        const m = urlStr.match(/\/rest\/v1\/(pembukuan|setoran_pusat|logs|master)(\?|$)/);
+        if (m) {
+          const ep = urlStr.slice(urlStr.indexOf("/rest/v1/"));
+          const awData = await appwriteRouteFetch(ep, init || {});
+          const ok = awData !== null;
+          const bodyStr = ok ? JSON.stringify(awData) : JSON.stringify({ error: "Appwrite sync error" });
+          if (typeof window.__catatTrafikAppwrite === "function") {
+            const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
+            const isWrite = method === "POST" || method === "PATCH" || method === "PUT" || method === "DELETE";
+            const upLen = (init && init.body && typeof init.body === "string") ? init.body.length : 0;
+            window.__catatTrafikAppwrite(isWrite ? "KIRIM" : "TARIK", m[1], isWrite ? upLen : bodyStr.length, ok);
+          }
+          return new Response(bodyStr, {
+            status: ok ? 200 : 502,
+            headers: { "Content-Type": "application/json" }
+          });
+        }
+      }
+    } catch (errHook) {}
+    return _nativeFetchAw(input, init);
+  };
+}
 // === END APPWRITE_AWAN2_ROUTER ===
 
 async function fetchDenganTimeout(url, options = {}, timeoutMs = 15000) {

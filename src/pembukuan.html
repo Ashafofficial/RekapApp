@@ -1091,25 +1091,36 @@ let rawSummary = [];
             olahDanGambarTabel(localPembukuan);
 
             if (navigator.onLine) {
-                await sinkronisasiSenyap();
-                if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === 'function') {
-                    await window.DatabaseAPI.syncOfflineData();
-                }
-                const cloudData = await supabaseFetch('/rest/v1/pembukuan?select=*&order=updated_at.asc&limit=5000');
-                if (Array.isArray(cloudData) && cloudData.length > 0) {
-                    const mapLokalBuku = new Map();
-                    (await dbLokal.pembukuan.toArray()).forEach(l => mapLokalBuku.set(String(l.id), l));
-                    const dataBaruDariCloud = cloudData.filter(cb => {
-                        const lb = mapLokalBuku.get(String(cb.id));
-                        if (!lb) return true;
-                        if (lb.syncstatus === 0) return false;
-                        return new Date(cb.updated_at || 0).getTime() > new Date(lb.updated_at || 0).getTime();
-                    });
-                    if (dataBaruDariCloud.length > 0) {
-                        await dbLokal.pembukuan.bulkPut(dataBaruDariCloud.map(cb => ({ ...cb, syncstatus: 1 })));
-                        const newLocalPembukuan = await dbLokal.pembukuan.toArray();
-                        olahDanGambarTabel(newLocalPembukuan);
+                const jalankanSyncAwan = async () => {
+                    try {
+                        await sinkronisasiSenyap();
+                        if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === 'function') {
+                            await window.DatabaseAPI.syncOfflineData();
+                        }
+                        const cloudData = await supabaseFetch('/rest/v1/pembukuan?select=*&order=updated_at.asc&limit=5000');
+                        if (Array.isArray(cloudData) && cloudData.length > 0) {
+                            const mapLokalBuku = new Map();
+                            (await dbLokal.pembukuan.toArray()).forEach(l => mapLokalBuku.set(String(l.id), l));
+                            const dataBaruDariCloud = cloudData.filter(cb => {
+                                const lb = mapLokalBuku.get(String(cb.id));
+                                if (!lb) return true;
+                                if (lb.syncstatus === 0) return false;
+                                return new Date(cb.updated_at || 0).getTime() > new Date(lb.updated_at || 0).getTime();
+                            });
+                            if (dataBaruDariCloud.length > 0) {
+                                await dbLokal.pembukuan.bulkPut(dataBaruDariCloud.map(cb => ({ ...cb, syncstatus: 1 })));
+                                const newLocalPembukuan = await dbLokal.pembukuan.toArray();
+                                olahDanGambarTabel(newLocalPembukuan);
+                            }
+                        }
+                    } catch (errBg) {
+                        console.warn("Background sync pembukuan:", errBg);
                     }
+                };
+                if (localPembukuan.length > 0) {
+                    jalankanSyncAwan(); // Non-blocking: HP langsung tampil instan dari cache lokal
+                } else {
+                    await jalankanSyncAwan();
                 }
             }
         } catch(e) {

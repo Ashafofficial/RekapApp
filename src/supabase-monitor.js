@@ -1,10 +1,12 @@
-/* MONITOR LALU LINTAS SUPABASE (REALTIME) & PILIHAN RENTANG TARIK DATA */
+/* MONITOR LALU LINTAS DUAL-CLOUD (SUPABASE AWAN #1 & APPWRITE AWAN #2) */
 (function () {
   if (window.__hmrSupaMonitorLoaded) return;
   window.__hmrSupaMonitorLoaded = true;
 
-  var STORAGE_KEY = "hmr_supa_traffic_v1";
-  var BATAS_BULAN_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB Free Plan
+  var STORAGE_KEY = "hmr_dual_traffic_v2";
+  var BATAS_SUPA_BYTES = 5 * 1024 * 1024 * 1024;   // 5 GB Supabase Free
+  var BATAS_AW_BYTES = 10 * 1024 * 1024 * 1024;    // 10 GB Appwrite Free
+  var AW_TABLES = { pembukuan: 1, setoran_pusat: 1, logs: 1, master: 1 };
   var riwayatLive = [];
   var saveTimer = null;
 
@@ -19,14 +21,14 @@
 
   function muatStat() {
     var def = {
-      hari: { tgl: tglHariIni(), down: 0, up: 0, req: 0 },
-      bulan: { bln: blnIni(), down: 0, up: 0, req: 0 }
+      hari: { tgl: tglHariIni(), down: 0, up: 0, req: 0, awDown: 0, awUp: 0, awReq: 0 },
+      bulan: { bln: blnIni(), down: 0, up: 0, req: 0, awDown: 0, awUp: 0, awReq: 0 }
     };
     try {
       var raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       if (!raw) return def;
-      if (raw.hari && raw.hari.tgl === def.hari.tgl) def.hari = raw.hari;
-      if (raw.bulan && raw.bulan.bln === def.bulan.bln) def.bulan = raw.bulan;
+      if (raw.hari && raw.hari.tgl === def.hari.tgl) def.hari = Object.assign(def.hari, raw.hari);
+      if (raw.bulan && raw.bulan.bln === def.bulan.bln) def.bulan = Object.assign(def.bulan, raw.bulan);
     } catch (e) {}
     return def;
   }
@@ -52,45 +54,55 @@
   function ekstrakTabel(urlStr) {
     var m = String(urlStr || "").match(/\/rest\/v1\/([a-zA-Z0-9_]+)/);
     if (m && m[1]) return m[1];
+    var ma = String(urlStr || "").match(/\/tables\/([a-zA-Z0-9_]+)\/rows/);
+    if (ma && ma[1]) return ma[1];
     if (String(urlStr).indexOf("/rpc/") !== -1) return "rpc";
     return "supabase";
   }
 
-  function catatLaluLintas(arah, tabel, bytes, ok) {
+  function catatLaluLintas(arah, tabel, bytes, ok, cloudSource) {
+    var isAw = cloudSource === "aw" || Boolean(AW_TABLES[tabel]);
     var hari = tglHariIni();
     var bln = blnIni();
-    if (stat.hari.tgl !== hari) stat.hari = { tgl: hari, down: 0, up: 0, req: 0 };
-    if (stat.bulan.bln !== bln) stat.bulan = { bln: bln, down: 0, up: 0, req: 0 };
+    if (stat.hari.tgl !== hari) stat.hari = { tgl: hari, down: 0, up: 0, req: 0, awDown: 0, awUp: 0, awReq: 0 };
+    if (stat.bulan.bln !== bln) stat.bulan = { bln: bln, down: 0, up: 0, req: 0, awDown: 0, awUp: 0, awReq: 0 };
 
-    stat.hari.req += 1;
-    stat.bulan.req += 1;
-    if (arah === "KIRIM") {
-      stat.hari.up += bytes;
-      stat.bulan.up += bytes;
+    if (isAw) {
+      stat.hari.awReq += 1;
+      stat.bulan.awReq += 1;
+      if (arah === "KIRIM") { stat.hari.awUp += bytes; stat.bulan.awUp += bytes; }
+      else { stat.hari.awDown += bytes; stat.bulan.awDown += bytes; }
     } else {
-      stat.hari.down += bytes;
-      stat.bulan.down += bytes;
+      stat.hari.req += 1;
+      stat.bulan.req += 1;
+      if (arah === "KIRIM") { stat.hari.up += bytes; stat.bulan.up += bytes; }
+      else { stat.hari.down += bytes; stat.bulan.down += bytes; }
     }
 
     var now = new Date();
     var jam = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0") + ":" + String(now.getSeconds()).padStart(2, "0");
-    riwayatLive.unshift({ jam: jam, arah: arah, tabel: tabel, bytes: bytes, ok: ok });
-    if (riwayatLive.length > 6) riwayatLive.length = 6;
+    riwayatLive.unshift({ jam: jam, arah: arah, tabel: tabel, bytes: bytes, ok: ok, isAw: isAw });
+    if (riwayatLive.length > 7) riwayatLive.length = 7;
 
     simpanStatTunda();
     perbaruiKartuMonitor();
   }
 
-  // Bungkus window.fetch secara ringan khusus URL supabase.co
+  window.__catatTrafikAppwrite = function (arah, tabel, bytes, ok) {
+    catatLaluLintas(arah, tabel, bytes, ok, "aw");
+  };
+
   var origFetch = window.fetch;
   if (typeof origFetch === "function") {
     window.fetch = function (input, init) {
       var urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
       var isSupa = urlStr.indexOf("supabase.co") !== -1;
-      if (!isSupa) return origFetch.apply(this, arguments);
+      var isAwDirect = urlStr.indexOf("appwrite.io/v1/tablesdb/") !== -1;
+      if (!isSupa && !isAwDirect) return origFetch.apply(this, arguments);
 
       var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
       var tabel = ekstrakTabel(urlStr);
+      var isAwTable = isAwDirect || Boolean(AW_TABLES[tabel]);
       var upBytes = 0;
       try {
         if (init && init.body) {
@@ -103,14 +115,12 @@
       var isWrite = method === "POST" || method === "PATCH" || method === "PUT" || method === "DELETE";
       window.__hmrGetCache = window.__hmrGetCache || {};
 
-      // Jika ada tulis/ubah data, hapus cache tabel terkait agar data selalu baru
       if (isWrite) {
         Object.keys(window.__hmrGetCache).forEach(function (ck) {
-          if (ck.indexOf("/rest/v1/" + tabel) !== -1) delete window.__hmrGetCache[ck];
+          if (ck.indexOf("/" + tabel) !== -1) delete window.__hmrGetCache[ck];
         });
       }
 
-      // Rem penarikan ganda (GET) untuk akses_perangkat (60 detik) & logs (15 detik)
       var ttlMs = tabel === "akses_perangkat" ? 60000 : (tabel === "logs" ? 15000 : 0);
       if (!isWrite && method === "GET" && ttlMs > 0) {
         var cached = window.__hmrGetCache[urlStr];
@@ -130,16 +140,20 @@
             }).catch(function () {});
           } catch (e) {}
         }
+        // Jika tabel non-order dipanggil lewat URL supabase.co, biarkan hook database.js mencatatnya sbg Appwrite agar tidak double-count
+        if (isSupa && isAwTable) return res;
+
+        var cloudTag = isAwTable ? "aw" : "supa";
         if (isWrite && upBytes > 0) {
-          catatLaluLintas("KIRIM", tabel, upBytes, res.ok);
+          catatLaluLintas("KIRIM", tabel, upBytes, res.ok, cloudTag);
         } else if (!isWrite && method !== "HEAD") {
-          var cl = res.headers && res.headers.get("content-length");
-          if (cl && Number(cl) > 0) {
-            catatLaluLintas("TARIK", tabel, Number(cl), res.ok);
+          var cl = res.headers ? Number(res.headers.get("content-length") || 0) : 0;
+          if (cl > 0) {
+            catatLaluLintas("TARIK", tabel, cl, res.ok, cloudTag);
           } else {
             try {
-              res.clone().blob().then(function (b) {
-                catatLaluLintas("TARIK", tabel, b.size || 0, res.ok);
+              res.clone().text().then(function (txt) {
+                catatLaluLintas("TARIK", tabel, txt ? txt.length : 0, res.ok, cloudTag);
               }).catch(function () {});
             } catch (e) {}
           }
@@ -150,24 +164,25 @@
   }
 
   function perbaruiKartuMonitor() {
-    var card = document.getElementById("hmr-monitor-egress-card");
-    if (!card) return;
-
     var elDownHari = document.getElementById("hmr-mon-down-hari");
     var elUpHari = document.getElementById("hmr-mon-up-hari");
     var elDownBln = document.getElementById("hmr-mon-down-bln");
     var elPctBln = document.getElementById("hmr-mon-pct-bln");
     var elBarBln = document.getElementById("hmr-mon-bar-bln");
     var elReqHari = document.getElementById("hmr-mon-req-hari");
+    var elAwInfo = document.getElementById("hmr-mon-aw-info");
     var elList = document.getElementById("hmr-mon-riwayat");
 
-    var pct = Math.min(100, (stat.bulan.down / BATAS_BULAN_BYTES) * 100);
+    var pct = Math.min(100, (stat.bulan.down / BATAS_SUPA_BYTES) * 100);
     if (elDownHari) elDownHari.textContent = formatBytes(stat.hari.down);
     if (elUpHari) elUpHari.textContent = formatBytes(stat.hari.up);
     if (elDownBln) elDownBln.textContent = formatBytes(stat.bulan.down) + " / 5 GB";
     if (elPctBln) elPctBln.textContent = pct.toFixed(2) + "%";
     if (elBarBln) elBarBln.style.width = Math.max(1, pct).toFixed(1) + "%";
-    if (elReqHari) elReqHari.textContent = stat.hari.req + " aktivitas hari ini";
+    if (elReqHari) elReqHari.textContent = stat.hari.req + " aktivitas Supabase hari ini";
+    if (elAwInfo) {
+      elAwInfo.textContent = "Tarik " + formatBytes(stat.hari.awDown) + " · Kirim " + formatBytes(stat.hari.awUp) + " (" + stat.hari.awReq + " req · Kuota 10 GB)";
+    }
 
     if (elList) {
       if (riwayatLive.length === 0) {
@@ -177,10 +192,13 @@
           var badge = r.arah === "KIRIM"
             ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">↑ KIRIM</span>'
             : '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold text-[10px]">↓ TARIK</span>';
+          var srv = r.isAw
+            ? '<span class="px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[8.5px] font-black">Appwrite #2</span>'
+            : '<span class="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[8.5px] font-black">Supabase</span>';
           var st = r.ok ? "" : ' <span class="text-rose-500 font-bold">✕</span>';
-          return '<div class="flex items-center justify-between text-[11px] py-1 border-b border-slate-100 last:border-0">' +
-            '<div class="flex items-center gap-1.5">' + badge + '<span class="font-semibold text-slate-700">' + r.tabel + '</span>' + st + '</div>' +
-            '<div class="text-slate-500 font-mono text-[10.5px]">' + formatBytes(r.bytes) + ' · ' + r.jam + '</div>' +
+          return '<div class="flex items-center justify-between text-[11px] py-1.5 border-b border-slate-100 last:border-0 gap-1">' +
+            '<div class="flex items-center gap-1.5 min-w-0">' + badge + '<span class="font-semibold text-slate-700 truncate">' + r.tabel + '</span>' + srv + st + '</div>' +
+            '<div class="text-slate-500 font-mono text-[10px] shrink-0">' + formatBytes(r.bytes) + ' · ' + r.jam + '</div>' +
           '</div>';
         }).join("");
       }
@@ -190,16 +208,16 @@
   function buatElemenKartu() {
     var div = document.createElement("div");
     div.id = "hmr-monitor-egress-card";
-    div.className = "rounded-3xl bg-white border border-slate-200/80 shadow-sm p-4 my-3 text-slate-800";
+    div.className = "rounded-3xl bg-white/85 border border-slate-200/80 shadow-sm p-4 my-3 text-slate-800 space-y-3";
     div.innerHTML =
-      '<div class="flex items-center justify-between mb-2.5">' +
+      '<div class="flex items-center justify-between">' +
         '<div class="flex items-center gap-2">' +
-          '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>' +
-          '<span class="text-[11px] font-black uppercase tracking-wider text-slate-500">LALU LINTAS SUPABASE (LIVE)</span>' +
+          '<span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>' +
+          '<span class="text-[11px] font-black uppercase tracking-wider text-slate-600">LALU LINTAS SUPABASE (AWAN #1)</span>' +
         '</div>' +
         '<span id="hmr-mon-pct-bln" class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-600 text-[11px] font-black">0.00%</span>' +
       '</div>' +
-      '<div class="grid grid-cols-2 gap-2.5 mb-3">' +
+      '<div class="grid grid-cols-2 gap-2.5">' +
         '<div class="rounded-2xl bg-blue-50/70 border border-blue-100 p-3">' +
           '<div class="text-[10px] font-bold uppercase text-blue-500">Ditarik Hari Ini</div>' +
           '<div id="hmr-mon-down-hari" class="text-base font-black text-blue-700 mt-0.5">0 B</div>' +
@@ -209,24 +227,27 @@
           '<div id="hmr-mon-up-hari" class="text-base font-black text-emerald-700 mt-0.5">0 B</div>' +
         '</div>' +
       '</div>' +
-      '<div class="mb-3">' +
+      '<div>' +
         '<div class="flex justify-between text-[11px] font-bold text-slate-500 mb-1">' +
-          '<span>Perkiraan Tarik Bulan Ini (Perangkat Ini)</span>' +
+          '<span>Kuota Tarik Bulan Ini (Khusus Orders)</span>' +
           '<span id="hmr-mon-down-bln" class="text-slate-700">0 B / 5 GB</span>' +
         '</div>' +
         '<div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">' +
           '<div id="hmr-mon-bar-bln" class="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full" style="width:1%"></div>' +
         '</div>' +
-        '<div id="hmr-mon-req-hari" class="text-[10.5px] text-slate-400 mt-1">0 aktivitas hari ini</div>' +
+        '<div id="hmr-mon-req-hari" class="text-[10.5px] text-slate-400 mt-1">0 aktivitas Supabase hari ini</div>' +
+      '</div>' +
+      '<div class="rounded-2xl bg-emerald-50/60 border border-emerald-200/70 px-3 py-2 flex items-center justify-between gap-2">' +
+        '<div class="text-[10px] font-black uppercase text-emerald-700 shrink-0"><i class="fa-solid fa-server mr-1"></i>Awan #2 (Appwrite)</div>' +
+        '<div id="hmr-mon-aw-info" class="text-[10px] font-bold text-emerald-800 text-right truncate">Tarik 0 B · Kirim 0 B</div>' +
       '</div>' +
       '<div class="pt-2 border-t border-slate-100">' +
-        '<div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Aktivitas Terbaru</div>' +
+        '<div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">Aktivitas Terbaru (Live)</div>' +
         '<div id="hmr-mon-riwayat"></div>' +
       '</div>';
     return div;
   }
 
-  // Suntikkan otomatis di atas blok "RINCIAN TERBESAR" saat halaman Statistik dibuka
   function cobaSuntikKartuStatistik() {
     if (document.getElementById("hmr-monitor-egress-card")) {
       perbaruiKartuMonitor();
@@ -258,9 +279,6 @@
     setTimeout(cobaSuntikKartuStatistik, 600);
   });
 
-  // ============================================================
-  // MODAL PILIH RENTANG TARIK DATA DI PENGATURAN (1 HARI / 2 HARI / 7 HARI / SEMUA)
-  // ============================================================
   window.bukaModalPilihTarikSupabase = function () {
     var lama = document.getElementById("hmr-modal-pilih-tarik");
     if (lama) lama.remove();

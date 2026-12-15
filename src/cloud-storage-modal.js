@@ -2,16 +2,19 @@
     if (window.__hmrCloudModalLoaded) return;
     window.__hmrCloudModalLoaded = true;
 
-    const MAX_BYTES = 500 * 1024 * 1024;
+    const MAX_SUPA_BYTES = 500 * 1024 * 1024;       // 500 MB Free Supabase
+    const MAX_AW_BYTES = 2 * 1024 * 1024 * 1024;    // 2 GB Free Appwrite
+    const AW_TABLES = new Set(["master", "pembukuan", "setoran_pusat", "logs"]);
+
     const TABLE_META = {
-        orders: { label: "Data Pesanan (Orderan)", icon: "fa-cart-shopping", color: "#3b82f6", grad: "from-blue-500 to-indigo-500", bg: "bg-blue-50 text-blue-600" },
-        master: { label: "Master Barang", icon: "fa-box-open", color: "#6366f1", grad: "from-indigo-500 to-violet-500", bg: "bg-indigo-50 text-indigo-600" },
-        logs: { label: "Log Aktivitas Tim", icon: "fa-bell-concierge", color: "#f59e0b", grad: "from-amber-400 to-orange-500", bg: "bg-amber-50 text-amber-600" },
-        pembukuan: { label: "Pembukuan PO", icon: "fa-book-open", color: "#10b981", grad: "from-emerald-400 to-teal-500", bg: "bg-emerald-50 text-emerald-600" },
-        setoran_pusat: { label: "Setoran Pusat", icon: "fa-hand-holding-dollar", color: "#ec4899", grad: "from-pink-500 to-rose-500", bg: "bg-rose-50 text-rose-600" },
-        akses_karyawan: { label: "Akses & Perangkat Tim", icon: "fa-user-shield", color: "#8b5cf6", grad: "from-violet-500 to-purple-500", bg: "bg-violet-50 text-violet-600" },
-        akses_perangkat: { label: "Akses & Perangkat Tim", icon: "fa-user-shield", color: "#8b5cf6", grad: "from-violet-500 to-purple-500", bg: "bg-violet-50 text-violet-600" },
-        __system__: { label: "Sistem & Engine Supabase", icon: "fa-microchip", color: "#94a3b8", grad: "from-slate-400 to-slate-500", bg: "bg-slate-100 text-slate-600" }
+        orders: { label: "Data Pesanan (Orderan)", icon: "fa-cart-shopping", color: "#3b82f6", grad: "from-blue-500 to-indigo-500", bg: "bg-blue-50 text-blue-600", cloud: "supa" },
+        master: { label: "Master Barang", icon: "fa-box-open", color: "#10b981", grad: "from-emerald-500 to-teal-500", bg: "bg-emerald-50 text-emerald-600", cloud: "aw" },
+        logs: { label: "Log Aktivitas Tim", icon: "fa-bell-concierge", color: "#f59e0b", grad: "from-amber-400 to-orange-500", bg: "bg-amber-50 text-amber-600", cloud: "aw" },
+        pembukuan: { label: "Pembukuan PO", icon: "fa-book-open", color: "#06b6d4", grad: "from-cyan-500 to-blue-500", bg: "bg-cyan-50 text-cyan-600", cloud: "aw" },
+        setoran_pusat: { label: "Setoran Pusat", icon: "fa-hand-holding-dollar", color: "#ec4899", grad: "from-pink-500 to-rose-500", bg: "bg-rose-50 text-rose-600", cloud: "aw" },
+        akses_karyawan: { label: "Akses & Perangkat Tim", icon: "fa-user-shield", color: "#8b5cf6", grad: "from-violet-500 to-purple-500", bg: "bg-violet-50 text-violet-600", cloud: "supa" },
+        akses_perangkat: { label: "Akses & Perangkat Tim", icon: "fa-user-shield", color: "#8b5cf6", grad: "from-violet-500 to-purple-500", bg: "bg-violet-50 text-violet-600", cloud: "supa" },
+        __system__: { label: "Sistem & Engine Supabase", icon: "fa-microchip", color: "#94a3b8", grad: "from-slate-400 to-slate-500", bg: "bg-slate-100 text-slate-600", cloud: "supa" }
     };
     const FALLBACK_COLORS = [
         { color: "#06b6d4", grad: "from-cyan-400 to-sky-500", bg: "bg-cyan-50 text-cyan-600" },
@@ -22,6 +25,7 @@
 
     function fmtSize(bytes) {
         const b = Math.max(0, Number(bytes) || 0);
+        if (b >= 1024 * 1024 * 1024) return (b / (1024 * 1024 * 1024)).toFixed(2) + " GB";
         if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(2) + " MB";
         if (b >= 1024) return (b / 1024).toFixed(1) + " KB";
         return b + " B";
@@ -38,13 +42,10 @@
         if (TABLE_META[key]) return TABLE_META[key];
         const pal = FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
         const pretty = key.replace(/_/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-        return { label: pretty || "Tabel Lainnya", icon: "fa-database", color: pal.color, grad: pal.grad, bg: pal.bg };
+        return { label: pretty || "Tabel Lainnya", icon: "fa-database", color: pal.color, grad: pal.grad, bg: pal.bg, cloud: AW_TABLES.has(key) ? "aw" : "supa" };
     }
 
     function getAuthHeaders() {
-        const tok = typeof getTokenUtama === "function"
-            ? getTokenUtama()
-            : (localStorage.getItem("sarimbit_vip_token") || "TIDAK-ADA-SERTIFIKAT");
         return {
             apikey: typeof SUPABASE_KEY !== "undefined" ? SUPABASE_KEY : "",
             Authorization: "Bearer " + (typeof SUPABASE_KEY !== "undefined" ? SUPABASE_KEY : ""),
@@ -57,10 +58,10 @@
         const st = document.createElement("style");
         st.id = "style-cloud-storage-ios";
         st.textContent = [
-            "#modal-cloud-storage-ios .ios-sheet-card { background: rgba(255,255,255,0.78); backdrop-filter: blur(28px) saturate(190%); -webkit-backdrop-filter: blur(28px) saturate(190%); border: 1.5px solid rgba(255,255,255,0.92); box-shadow: 0 28px 70px -12px rgba(15,23,42,0.32), inset 0 1px 1px rgba(255,255,255,0.9); }",
-            "body.theme-dark #modal-cloud-storage-ios .ios-sheet-card { background: rgba(15,23,42,0.84) !important; border-color: rgba(71,85,105,0.75) !important; }",
+            "#modal-cloud-storage-ios .ios-sheet-card { background: rgba(255,255,255,0.82); backdrop-filter: blur(28px) saturate(190%); -webkit-backdrop-filter: blur(28px) saturate(190%); border: 1.5px solid rgba(255,255,255,0.92); box-shadow: 0 28px 70px -12px rgba(15,23,42,0.32), inset 0 1px 1px rgba(255,255,255,0.9); }",
+            "body.theme-dark #modal-cloud-storage-ios .ios-sheet-card { background: rgba(15,23,42,0.88) !important; border-color: rgba(71,85,105,0.75) !important; }",
             "body.theme-dark #modal-cloud-storage-ios .ios-inner-glass { background: rgba(30,41,59,0.78) !important; border-color: rgba(51,65,85,0.8) !important; }",
-            "#modal-cloud-storage-ios .ios-inner-glass { background: rgba(255,255,255,0.68); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.88); }",
+            "#modal-cloud-storage-ios .ios-inner-glass { background: rgba(255,255,255,0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.9); }",
             "#modal-cloud-storage-ios .ios-scroll::-webkit-scrollbar { width: 4px; }",
             "#modal-cloud-storage-ios .ios-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 999px; }",
             ".cloud-widget-clickable { cursor: pointer; transition: transform 0.22s cubic-bezier(0.22,1,0.36,1), box-shadow 0.22s ease, border-color 0.22s ease; }",
@@ -86,8 +87,8 @@
                             '<i class="fa-solid fa-cloud text-base"></i>' +
                         "</div>" +
                         '<div class="min-w-0">' +
-                            '<h3 class="font-black text-[15px] text-slate-800 tracking-tight leading-tight">Penyimpanan Cloud</h3>' +
-                            '<p class="text-[10.5px] font-bold text-slate-500 mt-0.5 truncate" id="cloud-ios-sub">Supabase · Kuota 500 MB</p>' +
+                            '<h3 class="font-black text-[15px] text-slate-800 tracking-tight leading-tight">Penyimpanan Dual-Cloud</h3>' +
+                            '<p class="text-[10.5px] font-bold text-slate-500 mt-0.5 truncate" id="cloud-ios-sub">Awan #1 Supabase · Awan #2 Appwrite</p>' +
                         "</div>" +
                     "</div>" +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
@@ -120,7 +121,6 @@
     }
 
     function bukaModalCloudStorage() {
-        // Tutup sidebar di HP agar modal tampil lega
         const sb = document.getElementById("main-sidebar");
         if (sb && window.innerWidth < 768 && !sb.classList.contains("-translate-x-full") && typeof window.toggleSidebar === "function") {
             try { window.toggleSidebar(); } catch (e) {}
@@ -138,47 +138,48 @@
 
     function sinkronWidgetSidebar(totalBytes) {
         const sizeMB = (totalBytes / (1024 * 1024)).toFixed(2);
-        const pct = Math.min(100, (totalBytes / MAX_BYTES) * 100);
+        const pct = Math.min(100, (totalBytes / MAX_SUPA_BYTES) * 100);
         const bar = document.getElementById("db-usage-bar");
         const txt = document.getElementById("db-usage-text");
         const pctEl = document.getElementById("db-usage-percent");
         if (bar) bar.style.width = pct.toFixed(2) + "%";
         if (pctEl) pctEl.textContent = pct.toFixed(1) + "%";
-        if (txt) txt.textContent = sizeMB + " MB Terpakai";
+        if (txt) txt.textContent = sizeMB + " MB (Supabase)";
     }
 
-    async function ambilFallbackEstimasi() {
-        let totalBytes = 0;
-        if (typeof SUPABASE_URL !== "undefined" && navigator.onLine) {
-            try {
-                const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/get_db_size", { method: "POST", headers: getAuthHeaders() });
-                if (r.ok) totalBytes = Number(await r.json()) || 0;
-            } catch (e) {}
-        }
-        const tables = [];
-        if (typeof dbLokal !== "undefined") {
-            const names = ["orders", "master", "pembukuan", "logs", "setoran_pusat"];
-            for (let i = 0; i < names.length; i++) {
-                const n = names[i];
-                if (!dbLokal[n]) continue;
+    async function ambilStatAppwrite() {
+        const awNames = ["master", "pembukuan", "setoran_pusat", "logs"];
+        const res = [];
+        for (let i = 0; i < awNames.length; i++) {
+            const n = awNames[i];
+            let estBytes = 0;
+            let rowCount = 0;
+            if (typeof dbLokal !== "undefined" && dbLokal[n]) {
                 try {
                     const rows = await dbLokal[n].toArray();
-                    let est = 0;
-                    for (let j = 0; j < rows.length; j++) est += JSON.stringify(rows[j]).length;
-                    tables.push({ table_name: n, total_bytes: est, data_bytes: est, index_bytes: 0, row_count: rows.length });
+                    rowCount = rows.length;
+                    for (let j = 0; j < rows.length; j++) estBytes += JSON.stringify(rows[j]).length;
                 } catch (e) {}
             }
+            if (navigator.onLine) {
+                try {
+                    const q = encodeURIComponent(JSON.stringify({ method: "limit", values: [1] }));
+                    const r = await fetch("https://sgp.cloud.appwrite.io/v1/tablesdb/sarimbit_db/tables/" + n + "/rows?queries[]=" + q, {
+                        headers: { "X-Appwrite-Project": "6b212acb000de2a6508f" }
+                    });
+                    if (r.ok) {
+                        const j = await r.json();
+                        if (typeof j.total === "number") {
+                            const avgRow = rowCount > 0 ? Math.max(180, Math.round(estBytes / rowCount)) : 320;
+                            rowCount = j.total;
+                            estBytes = Math.max(estBytes, rowCount * avgRow);
+                        }
+                    }
+                } catch (e) {}
+            }
+            res.push({ table_name: n, total_bytes: estBytes, data_bytes: estBytes, index_bytes: 0, row_count: rowCount, cloud: "aw" });
         }
-        tables.sort(function (a, b) { return b.total_bytes - a.total_bytes; });
-        const sumLocal = tables.reduce(function (s, t) { return s + t.total_bytes; }, 0);
-        if (totalBytes <= 0) totalBytes = sumLocal;
-        return {
-            accurate: false,
-            total_bytes: totalBytes,
-            system_bytes: Math.max(0, totalBytes - sumLocal),
-            max_bytes: MAX_BYTES,
-            tables: tables
-        };
+        return res;
     }
 
     async function muatRincianCloud(isManualRefresh) {
@@ -189,11 +190,11 @@
             body.innerHTML =
                 '<div class="py-12 text-center space-y-3">' +
                     '<div class="w-11 h-11 mx-auto rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shadow-inner"><i class="fa-solid fa-circle-notch fa-spin text-lg"></i></div>' +
-                    '<div class="text-xs font-extrabold text-slate-600">Menghitung rincian memori Supabase...</div>' +
+                    '<div class="text-xs font-extrabold text-slate-600">Menghitung memori Awan #1 & Awan #2...</div>' +
                 "</div>";
         }
 
-        let data = null;
+        let supaServer = null;
         if (typeof SUPABASE_URL !== "undefined" && navigator.onLine) {
             try {
                 const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/get_db_size_breakdown", {
@@ -202,101 +203,115 @@
                 });
                 if (res.ok) {
                     const json = await res.json();
-                    if (json && typeof json.total_bytes !== "undefined") {
-                        data = Object.assign({ accurate: true }, json);
-                    }
+                    if (json && typeof json.total_bytes !== "undefined") supaServer = json;
                 }
             } catch (e) {}
         }
 
-        if (!data) {
-            data = await ambilFallbackEstimasi();
+        const supaTables = [];
+        let systemBytes = 0;
+        let accurateSupa = false;
+
+        if (supaServer && Array.isArray(supaServer.tables)) {
+            accurateSupa = true;
+            systemBytes = Number(supaServer.system_bytes) || 0;
+            supaServer.tables.forEach(function (t) {
+                const key = String(t.table_name || "").toLowerCase();
+                if (!AW_TABLES.has(key)) {
+                    supaTables.push({
+                        table_name: key,
+                        total_bytes: Number(t.total_bytes) || 0,
+                        data_bytes: Number(t.data_bytes) || 0,
+                        index_bytes: Number(t.index_bytes) || 0,
+                        row_count: Number(t.row_count) || 0,
+                        cloud: "supa"
+                    });
+                }
+            });
+        } else if (typeof dbLokal !== "undefined" && dbLokal.orders) {
+            try {
+                const rows = await dbLokal.orders.toArray();
+                let est = 0;
+                for (let j = 0; j < rows.length; j++) est += JSON.stringify(rows[j]).length;
+                supaTables.push({ table_name: "orders", total_bytes: est, data_bytes: est, index_bytes: 0, row_count: rows.length, cloud: "supa" });
+            } catch (e) {}
         }
+
+        const awTables = await ambilStatAppwrite();
         if (btnRef) btnRef.querySelector("i").classList.remove("fa-spin");
-        renderIsiModal(data);
-        if (data.total_bytes > 0) sinkronWidgetSidebar(data.total_bytes);
-        if (isManualRefresh && typeof showToast === "function") showToast("Kapasitas cloud diperbarui");
+
+        const supaDataBytes = supaTables.reduce(function (s, t) { return s + t.total_bytes; }, 0);
+        const supaTotalBytes = supaDataBytes + systemBytes;
+        const awTotalBytes = awTables.reduce(function (s, t) { return s + t.total_bytes; }, 0);
+
+        renderIsiModal({
+            accurateSupa: accurateSupa,
+            supaTotalBytes: supaTotalBytes,
+            systemBytes: systemBytes,
+            awTotalBytes: awTotalBytes,
+            supaTables: supaTables,
+            awTables: awTables
+        });
+
+        if (supaTotalBytes > 0) sinkronWidgetSidebar(supaTotalBytes);
+        if (isManualRefresh && typeof showToast === "function") showToast("Kapasitas Dual-Cloud diperbarui");
     }
 
-    function renderIsiModal(data) {
+    function renderIsiModal(st) {
         const body = document.getElementById("cloud-ios-body");
         const sub = document.getElementById("cloud-ios-sub");
         if (!body) return;
 
-        const maxB = Number(data.max_bytes) || MAX_BYTES;
-        const totalB = Math.max(0, Number(data.total_bytes) || 0);
-        const sisaB = Math.max(0, maxB - totalB);
-        const pctQuota = Math.min(100, (totalB / maxB) * 100);
-
-        const rawTables = Array.isArray(data.tables) ? data.tables.slice() : [];
-        const items = rawTables.map(function (t, i) {
-            const m = getMeta(t.table_name, i);
-            return {
-                key: t.table_name,
-                label: m.label,
-                icon: m.icon,
-                color: m.color,
-                grad: m.grad,
-                bg: m.bg,
-                total_bytes: Number(t.total_bytes) || 0,
-                data_bytes: Number(t.data_bytes) || 0,
-                index_bytes: Number(t.index_bytes) || 0,
-                row_count: Number(t.row_count) || 0,
-                isSystem: false
-            };
-        });
-
-        const sysB = Number(data.system_bytes) || 0;
-        if (sysB > 0) {
-            const ms = TABLE_META.__system__;
-            items.push({
-                key: "__system__",
-                label: ms.label,
-                icon: ms.icon,
-                color: ms.color,
-                grad: ms.grad,
-                bg: ms.bg,
-                total_bytes: sysB,
-                data_bytes: sysB,
-                index_bytes: 0,
-                row_count: null,
-                isSystem: true
-            });
-        }
-
-        items.sort(function (a, b) { return b.total_bytes - a.total_bytes; });
-        const sumItems = items.reduce(function (s, x) { return s + x.total_bytes; }, 0) || totalB || 1;
-        const topDataTable = items.find(function (x) { return !x.isSystem; }) || items[0];
-
         if (sub) {
             const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-            sub.textContent = (data.accurate ? "Data Akurat Server · " : "Estimasi Lokal · ") + "Diperbarui " + jam;
+            sub.textContent = "Dual-Cloud Aktif · Diperbarui " + jam;
         }
 
-        const badgeCls = pctQuota >= 85
-            ? "bg-rose-500/15 text-rose-600 border-rose-300/60"
-            : (pctQuota >= 65 ? "bg-amber-500/15 text-amber-600 border-amber-300/60" : "bg-blue-500/15 text-blue-600 border-blue-300/60");
+        const pctSupa = Math.min(100, (st.supaTotalBytes / MAX_SUPA_BYTES) * 100);
+        const sisaSupa = Math.max(0, MAX_SUPA_BYTES - st.supaTotalBytes);
+        const pctAw = Math.min(100, (st.awTotalBytes / MAX_AW_BYTES) * 100);
+        const sisaAw = Math.max(0, MAX_AW_BYTES - st.awTotalBytes);
 
-        // Segmented iOS Storage Bar (berdasarkan total terpakai)
-        let segHtml = "";
-        let legendHtml = "";
-        items.forEach(function (it, idx) {
-            const share = (it.total_bytes / sumItems) * 100;
-            if (share < 0.8) return;
-            segHtml += '<div style="width:' + share.toFixed(2) + '%;background:' + it.color + '" class="h-full transition-all duration-700 first:rounded-l-full last:rounded-r-full" title="' + esc(it.label) + ": " + fmtSize(it.total_bytes) + '"></div>';
-            if (idx < 6) {
-                legendHtml += '<span class="inline-flex items-center gap-1 text-[9.5px] font-bold text-slate-600"><span class="w-2 h-2 rounded-full shrink-0" style="background:' + it.color + '"></span>' + esc(it.label.split(" (")[0]) + "</span>";
-            }
+        const badgeSupa = pctSupa >= 85
+            ? "bg-rose-500/15 text-rose-600 border-rose-300/60"
+            : (pctSupa >= 65 ? "bg-amber-500/15 text-amber-600 border-amber-300/60" : "bg-blue-500/15 text-blue-600 border-blue-300/60");
+
+        const allItems = [];
+        st.supaTables.forEach(function (t, i) {
+            const m = getMeta(t.table_name, i);
+            allItems.push(Object.assign({}, m, t, { key: t.table_name, isSystem: false, cloud: "supa" }));
+        });
+        if (st.systemBytes > 0) {
+            const ms = TABLE_META.__system__;
+            allItems.push({
+                key: "__system__", label: ms.label, icon: ms.icon, color: ms.color, grad: ms.grad, bg: ms.bg,
+                total_bytes: st.systemBytes, data_bytes: st.systemBytes, index_bytes: 0, row_count: null, isSystem: true, cloud: "supa"
+            });
+        }
+        st.awTables.forEach(function (t, i) {
+            const m = getMeta(t.table_name, i + 2);
+            allItems.push(Object.assign({}, m, t, { key: t.table_name, isSystem: false, cloud: "aw" }));
         });
 
+        allItems.sort(function (a, b) { return b.total_bytes - a.total_bytes; });
+        const grandSum = allItems.reduce(function (s, x) { return s + x.total_bytes; }, 0) || 1;
+        const topData = allItems.find(function (x) { return !x.isSystem; });
+
         let listHtml = "";
-        items.forEach(function (it, idx) {
-            const pctUsed = (it.total_bytes / sumItems) * 100;
-            const pctMax = (it.total_bytes / maxB) * 100;
-            const isTop = topDataTable && it.key === topDataTable.key && !it.isSystem;
+        allItems.forEach(function (it) {
+            const isAw = it.cloud === "aw";
+            const maxRef = isAw ? MAX_AW_BYTES : MAX_SUPA_BYTES;
+            const pctQuotaItem = (it.total_bytes / maxRef) * 100;
+            const pctShare = (it.total_bytes / grandSum) * 100;
+            const isTop = topData && it.key === topData.key && !it.isSystem;
+
+            const cloudPill = isAw
+                ? '<span class="px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 border border-emerald-300/60 text-[8px] font-black">Awan #2 · Appwrite</span>'
+                : '<span class="px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-700 border border-blue-300/60 text-[8px] font-black">Awan #1 · Supabase</span>';
+
             const subInfo = it.isSystem
                 ? "Auth, katalog Postgres & metadata internal Supabase"
-                : (it.row_count.toLocaleString("id-ID") + " baris" + (data.accurate ? " · Data " + fmtSize(it.data_bytes) + " · Index " + fmtSize(it.index_bytes) : ""));
+                : (it.row_count.toLocaleString("id-ID") + " baris" + (!isAw && st.accurateSupa ? " · Data " + fmtSize(it.data_bytes) + " · Index " + fmtSize(it.index_bytes) : " · Tersinkron di Appwrite"));
 
             listHtml +=
                 '<div class="ios-inner-glass rounded-2xl p-3.5 shadow-sm transition-all">' +
@@ -308,61 +323,69 @@
                             '<div class="min-w-0">' +
                                 '<div class="flex items-center gap-1.5 flex-wrap">' +
                                     '<span class="font-black text-xs text-slate-800 truncate">' + esc(it.label) + "</span>" +
-                                    (isTop ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[8px] font-black uppercase tracking-wider shadow-sm">Terbesar</span>' : "") +
+                                    cloudPill +
+                                    (isTop ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[8px] font-black uppercase">Terbesar</span>' : "") +
                                 "</div>" +
                                 '<div class="text-[10px] font-semibold text-slate-500 truncate mt-0.5">' + esc(subInfo) + "</div>" +
                             "</div>" +
                         "</div>" +
                         '<div class="text-right shrink-0">' +
                             '<div class="font-black text-xs text-slate-800 tabular-nums">' + fmtSize(it.total_bytes) + "</div>" +
-                            '<div class="text-[10px] font-extrabold tabular-nums" style="color:' + it.color + '">' + pctUsed.toFixed(1) + '% <span class="text-slate-400 font-bold">(' + pctMax.toFixed(2) + '%)</span></div>' +
+                            '<div class="text-[10px] font-extrabold tabular-nums" style="color:' + it.color + '">' + pctQuotaItem.toFixed(2) + '% <span class="text-slate-400 font-bold">kuota</span></div>' +
                         "</div>" +
                     "</div>" +
                     '<div class="mt-2.5 w-full h-1.5 rounded-full bg-slate-200/75 overflow-hidden">' +
-                        '<div class="h-full rounded-full bg-gradient-to-r ' + it.grad + ' transition-all duration-700" style="width:' + Math.max(2, pctUsed).toFixed(1) + '%"></div>' +
+                        '<div class="h-full rounded-full bg-gradient-to-r ' + it.grad + ' transition-all duration-700" style="width:' + Math.max(2, pctShare).toFixed(1) + '%"></div>' +
                     "</div>" +
                 "</div>";
         });
 
-        const noticeFallback = !data.accurate
-            ? '<div class="p-3 rounded-2xl bg-amber-50/90 border border-amber-200/80 text-[10.5px] font-semibold text-amber-800 leading-relaxed flex items-start gap-2">' +
-                  '<i class="fa-solid fa-circle-info text-amber-500 mt-0.5 shrink-0"></i>' +
-                  '<span>Menampilkan estimasi data lokal. Jalankan fungsi SQL <b>get_db_size_breakdown</b> di Supabase SQL Editor agar angka MB & index 100% akurat langsung dari server.</span>' +
-              "</div>"
-            : "";
-
         body.innerHTML =
-            '<div class="ios-inner-glass rounded-3xl p-4 shadow-sm space-y-3">' +
-                '<div class="flex items-end justify-between gap-2">' +
-                    '<div>' +
-                        '<div class="text-[10px] font-black uppercase tracking-widest text-slate-400">Total Terpakai</div>' +
-                        '<div class="flex items-baseline gap-1.5 mt-0.5">' +
-                            '<span class="text-2xl font-black text-slate-800 tabular-nums">' + fmtSize(totalB) + "</span>" +
-                            '<span class="text-xs font-bold text-slate-400">/ 500 MB</span>' +
+            '<div class="grid grid-cols-1 gap-3">' +
+                '<div class="ios-inner-glass rounded-3xl p-4 shadow-sm space-y-2.5 border-l-4 border-l-blue-500">' +
+                    '<div class="flex items-center justify-between gap-2">' +
+                        '<div>' +
+                            '<div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-blue-500"></span><span class="text-[10px] font-black uppercase tracking-wider text-blue-600">Awan #1 · Supabase (Khusus Order)</span></div>' +
+                            '<div class="flex items-baseline gap-1.5 mt-1">' +
+                                '<span class="text-xl font-black text-slate-800 tabular-nums">' + fmtSize(st.supaTotalBytes) + "</span>" +
+                                '<span class="text-xs font-bold text-slate-400">/ 500 MB</span>' +
+                            "</div>" +
                         "</div>" +
+                        '<span class="px-2.5 py-1 rounded-full border text-xs font-black tabular-nums ' + badgeSupa + '">' + pctSupa.toFixed(1) + "%</span>" +
                     "</div>" +
-                    '<span class="px-3 py-1 rounded-full border text-xs font-black tabular-nums ' + badgeCls + '">' + pctQuota.toFixed(1) + "%</span>" +
-                "</div>" +
-                '<div class="w-full h-3.5 rounded-full bg-slate-200/80 overflow-hidden flex gap-[2px] p-[2px] shadow-inner">' +
-                    (segHtml || '<div class="h-full rounded-full bg-blue-500" style="width:4%"></div>') +
-                "</div>" +
-                '<div class="flex flex-wrap gap-x-3 gap-y-1 pt-0.5">' + legendHtml + "</div>" +
-                '<div class="grid grid-cols-2 gap-2 pt-1">' +
-                    '<div class="rounded-2xl bg-white/75 border border-white px-3 py-2">' +
-                        '<div class="text-[9px] font-black uppercase tracking-wider text-slate-400">Sisa Kuota</div>' +
-                        '<div class="text-xs font-black text-emerald-600 tabular-nums mt-0.5">' + fmtSize(sisaB) + "</div>" +
+                    '<div class="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">' +
+                        '<div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-700" style="width:' + Math.max(2, pctSupa).toFixed(1) + '%"></div>' +
                     "</div>" +
-                    '<div class="rounded-2xl bg-white/75 border border-white px-3 py-2 min-w-0">' +
-                        '<div class="text-[9px] font-black uppercase tracking-wider text-slate-400">Data Terbesar</div>' +
-                        '<div class="text-xs font-black text-indigo-600 truncate mt-0.5">' + esc(topDataTable ? topDataTable.label.split(" (")[0] : "-") + "</div>" +
+                    '<div class="flex justify-between text-[10px] font-bold text-slate-500">' +
+                        '<span>Sisa Kuota: <b class="text-emerald-600">' + fmtSize(sisaSupa) + '</b></span>' +
+                        '<span>Tabel: Orders & Akses</span>' +
+                    "</div>" +
+                "</div>" +
+
+                '<div class="ios-inner-glass rounded-3xl p-4 shadow-sm space-y-2.5 border-l-4 border-l-emerald-500">' +
+                    '<div class="flex items-center justify-between gap-2">' +
+                        '<div>' +
+                            '<div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-[10px] font-black uppercase tracking-wider text-emerald-600">Awan #2 · Appwrite (Non-Order)</span></div>' +
+                            '<div class="flex items-baseline gap-1.5 mt-1">' +
+                                '<span class="text-xl font-black text-slate-800 tabular-nums">' + fmtSize(st.awTotalBytes) + "</span>" +
+                                '<span class="text-xs font-bold text-slate-400">/ 2.00 GB</span>' +
+                            "</div>" +
+                        "</div>" +
+                        '<span class="px-2.5 py-1 rounded-full border bg-emerald-500/15 text-emerald-700 border-emerald-300/60 text-xs font-black tabular-nums">' + pctAw.toFixed(2) + "%</span>" +
+                    "</div>" +
+                    '<div class="w-full h-2.5 rounded-full bg-slate-200/80 overflow-hidden">' +
+                        '<div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 transition-all duration-700" style="width:' + Math.max(2, pctAw).toFixed(1) + '%"></div>' +
+                    "</div>" +
+                    '<div class="flex justify-between text-[10px] font-bold text-slate-500">' +
+                        '<span>Sisa Kuota: <b class="text-emerald-600">' + fmtSize(sisaAw) + '</b></span>' +
+                        '<span>Master, Pembukuan, Setoran, Logs</span>' +
                     "</div>" +
                 "</div>" +
             "</div>" +
-            noticeFallback +
             '<div class="space-y-2">' +
                 '<div class="flex items-center justify-between px-1">' +
                     '<span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Rincian Terbesar → Terkecil</span>' +
-                    '<span class="text-[9.5px] font-bold text-slate-400">% Pakai (% dari 500MB)</span>' +
+                    '<span class="text-[9.5px] font-bold text-slate-400">% dari Kuota Server</span>' +
                 "</div>" +
                 listHtml +
             "</div>";
@@ -375,7 +398,7 @@
         if (!card || card.__cloudModalBound) return;
         card.__cloudModalBound = true;
         card.classList.add("cloud-widget-clickable");
-        card.title = "Klik untuk lihat rincian memori Supabase";
+        card.title = "Klik untuk lihat rincian Dual-Cloud";
         card.setAttribute("role", "button");
         card.setAttribute("tabindex", "0");
 
