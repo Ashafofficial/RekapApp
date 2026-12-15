@@ -750,139 +750,144 @@ async function inisialisasiSupabaseRealtime() {
         console.warn("⚠️ Offline: Supabase Realtime ditunda.");
         return;
     }
-
     try {
         if (typeof supabase === 'undefined') {
             console.error("❌ Library Supabase JS belum siap!");
             return;
         }
+        const supabaseClient = window.__hmrRealtimeClient || supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        window.__hmrRealtimeClient = supabaseClient;
 
-        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        let debounceTimer = null;
+        let debounceSetoranTimer = null;
+        let debounceLogTimer = null;
+
+        function jalankanPenyegaranLayarWindows() {
+            if (typeof DatabaseAPI === 'undefined') return;
+            DatabaseAPI.getAllData((res) => {
+                const mainElement = document.querySelector('main');
+                const posisiScrollAsli = mainElement ? mainElement.scrollTop : 0;
+
+                if (typeof masterData !== 'undefined') {
+                    masterData = res.master || [];
+                    window.cacheBeratMaster = null;
+                }
+                if (typeof orderData !== 'undefined') orderData = res.orders || [];
+                if (typeof pembukuanData !== 'undefined') pembukuanData = res.pembukuan || [];
+
+                if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
+
+                if (document.getElementById('page-slip')?.classList.contains('active') && typeof renderSlip === 'function') renderSlip();
+                if (document.getElementById('page-rekap')?.classList.contains('active') && typeof renderRekap === 'function') renderRekap();
+                if (document.getElementById('page-master')?.classList.contains('active') && typeof renderMaster === 'function') renderMaster();
+                if (typeof muatDataPembukuan === 'function') muatDataPembukuan();
+
+                // Segarkan Smart Alarm / Notifikasi Produksi jika fungsinya tersedia
+                if (typeof cekNotifikasiProduksi === 'function') {
+                    try { cekNotifikasiProduksi(); } catch (e) {}
+                } else if (typeof renderNotifikasiProduksi === 'function') {
+                    try { renderNotifikasiProduksi(); } catch (e) {}
+                }
+
+                if (mainElement) {
+                    setTimeout(() => { mainElement.scrollTop = posisiScrollAsli; }, 20);
+                }
+            });
+        }
+        window.jalankanPenyegaranLayarWindows = jalankanPenyegaranLayarWindows;
+
+        function handleSmartRefresh() {
+            const elemenAktif = document.activeElement;
+            const adminSedangNgetik = elemenAktif && ['INPUT', 'TEXTAREA', 'SELECT'].includes(elemenAktif.tagName);
+            const formOrder = document.querySelector('form');
+            const adminSedangEdit = formOrder && formOrder.dataset.editMode;
+
+            if (adminSedangNgetik || adminSedangEdit) {
+                window.pendingSyncFromAndroid = true;
+                if (!window._listenerSelesaiNgetik) {
+                    const handlerFocusOut = () => {
+                        setTimeout(() => {
+                            const masihNgetik = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+                            if (!masihNgetik && window.pendingSyncFromAndroid) {
+                                window.pendingSyncFromAndroid = false;
+                                document.removeEventListener('focusout', handlerFocusOut);
+                                window._listenerSelesaiNgetik = null;
+                                clearTimeout(debounceTimer);
+                                debounceTimer = setTimeout(() => { jalankanPenyegaranLayarWindows(); }, 800);
+                            }
+                        }, 500);
+                    };
+                    window._listenerSelesaiNgetik = handlerFocusOut;
+                    document.addEventListener('focusout', handlerFocusOut);
+                }
+            } else {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => {
+                    jalankanPenyegaranLayarWindows();
+                }, 800);
+            }
+        }
 
         const channel = supabaseClient
         .channel('public-db-changes')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload) => {
-            let pesan = "Perubahan pada data Pesanan";
-            const namaCust = payload.new?.customer || payload.old?.customer || "Customer";
-            const lama = payload.old || {}; const baru = payload.new || {};
-            
-            if (payload.eventType === 'INSERT') {
-                pesan = `Pesanan Baru: ${namaCust} telah ditambahkan`;
-            } else if (payload.eventType === 'UPDATE') {
-                if (baru.isarchived === true || baru.isArchived === true) pesan = `Data Diarsipkan: Pesanan ${namaCust} dipindah ke riwayat`;
-                else if (baru.syncstatus === -1) pesan = `Data Dibatalkan: Pesanan ${namaCust} telah dihapus`;
-                else if (lama.cicilan3 !== undefined && baru.cicilan3 !== lama.cicilan3) pesan = `Update Keuangan: ${namaCust} melakukan Pelunasan`;
-                else if (lama.cicilan2 !== undefined && baru.cicilan2 !== lama.cicilan2) pesan = `Update Keuangan: ${namaCust} menambah Cicilan 2`;
-                else if (lama.cicilan1 !== undefined && baru.cicilan1 !== lama.cicilan1) pesan = `Update Keuangan: DP ${namaCust} diperbarui`;
-                else pesan = `Perubahan Data: Detail pesanan milik ${namaCust} diperbarui`;
-            } else if (payload.eventType === 'DELETE') {
-                pesan = `Data Dihapus: Pesanan ditarik dari server`;
-            }
-            handleSmartRefresh(payload, pesan);
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
+            handleSmartRefresh();
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'pembukuan' }, (payload) => {
-            let pesan = "Perubahan pada data Pembukuan";
-            const namaSarimbit = payload.new?.sarimbit || payload.old?.sarimbit || "Koleksi";
-            const lama = payload.old || {}; const baru = payload.new || {};
-            
-            if (payload.eventType === 'INSERT') {
-                pesan = `Pembukuan Baru: Koleksi ${namaSarimbit} ditambahkan`;
-            } else if (payload.eventType === 'UPDATE') {
-                if (baru.isarchived === true && lama.isarchived !== true) pesan = `Arsip: Koleksi ${namaSarimbit} resmi dipindahkan ke riwayat`;
-                else if (lama.close !== undefined && baru.close !== lama.close) pesan = `Jadwal Produksi: Tanggal Close PO ${namaSarimbit} diperbarui`;
-                else if (lama.ready !== undefined && baru.ready !== lama.ready) pesan = `Jadwal Produksi: Tanggal Ready ${namaSarimbit} diperbarui`;
-                else if (lama.bayar !== undefined && baru.bayar !== lama.bayar) pesan = `Keuangan Pusat: Setoran Lunas ${namaSarimbit} berubah`;
-                else if (lama.dp !== undefined && baru.dp !== lama.dp) pesan = `Keuangan Pusat: Setoran DP ${namaSarimbit} berubah`;
-                else if (lama.isPrinted !== undefined && baru.isPrinted !== lama.isPrinted) pesan = `Status Pembukuan: Ceklis Print ${namaSarimbit} diubah`;
-                else pesan = `Update Pembukuan: Detail ${namaSarimbit} diperbarui`;
-            }
-            handleSmartRefresh(payload, pesan);
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pembukuan' }, () => {
+            handleSmartRefresh();
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'master' }, (payload) => {
-        if (payload && payload.eventType === 'INSERT' && payload.new) {
-            try { window.dispatchEvent(new CustomEvent('hmr-master-baru', { detail: payload.new })); } catch (e) {}
-        } else if (payload && payload.eventType === 'UPDATE' && payload.new) {
-            try { window.dispatchEvent(new CustomEvent('hmr-master-ubah', { detail: { baru: payload.new, lama: payload.old || null } })); } catch (e) {}
-        }
-            let pesan = "Perubahan pada Katalog Master";
-            const namaBrg = payload.new?.barang || payload.old?.barang || "Barang";
-            if (payload.eventType === 'INSERT') {
-            pesan = `Katalog Baru: ${payload.new?.sarimbit} ${namaBrg} ditambahkan`;
-            } else if (payload.eventType === 'UPDATE') {
-                pesan = `Update Katalog: Detail/Harga ${namaBrg} diperbarui`;
-            } else if (payload.eventType === 'DELETE') {
-                pesan = `Katalog Dihapus: Koleksi ditarik dari sistem`;
+            if (payload && payload.eventType === 'INSERT' && payload.new) {
+                try { window.dispatchEvent(new CustomEvent('hmr-master-baru', { detail: payload.new })); } catch (e) {}
+            } else if (payload && payload.eventType === 'UPDATE' && payload.new) {
+                try { window.dispatchEvent(new CustomEvent('hmr-master-ubah', { detail: { baru: payload.new, lama: payload.old || null } })); } catch (e) {}
             }
-            handleSmartRefresh(payload, pesan);
+            handleSmartRefresh();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'setoran_pusat' }, async (payload) => {
+            try {
+                const rec = payload && payload.new;
+                if (!rec || !rec.id) return;
+                const lokal = await dbLokal.setoran_pusat.get(rec.id).catch(() => null);
+                if (lokal && lokal.syncstatus === 0) return;
+                const tCloud = new Date(rec.updated_at || 0).getTime() || 0;
+                const tLokal = lokal ? (new Date(lokal.updated_at || 0).getTime() || 0) : 0;
+                if (lokal && tCloud < tLokal) return;
+
+                await dbLokal.setoran_pusat.put(Object.assign({}, rec, { disetor: Number(rec.disetor) || 0, syncstatus: 1 }));
+                let mem = {};
+                try { mem = JSON.parse(localStorage.getItem('DataSetoranPusat')) || {}; } catch (e) { mem = {}; }
+                mem[rec.id] = Number(rec.disetor) || 0;
+                localStorage.setItem('DataSetoranPusat', JSON.stringify(mem));
+
+                // Debounce 500ms: jika "Setor Semua" kirim 100 event, renderRekap cukup jalan 1x
+                if (document.getElementById('page-rekap')?.classList.contains('active') && typeof renderRekap === 'function') {
+                    clearTimeout(debounceSetoranTimer);
+                    debounceSetoranTimer = setTimeout(() => { renderRekap(); }, 500);
+                }
+            } catch (e) {}
+        })
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'logs' }, async (payload) => {
+            try {
+                const rec = payload && payload.new;
+                if (rec && rec.id) {
+                    await dbLokal.logs.put(Object.assign({}, rec, { syncstatus: 1 })).catch(() => {});
+                    try { window.dispatchEvent(new CustomEvent('hmr-log-baru', { detail: rec })); } catch (e) {}
+                }
+                if (document.getElementById('page-notif')?.classList.contains('active') && typeof renderLogAktivitas === 'function') {
+                    clearTimeout(debounceLogTimer);
+                    debounceLogTimer = setTimeout(() => { renderLogAktivitas(true, false); }, 1000);
+                }
+            } catch (e) {}
         })
         .subscribe((status, err) => {
             if (status === 'SUBSCRIBED') {
                 window.__hmrRealtimeChannel = channel;
-                console.log("✅ KONEKSI REALTIME AKTIF: Siap mendengar perubahan data spesifik!");
+                console.log("✅ KONEKSI REALTIME AKTIF (orders, pembukuan, master, setoran_pusat, logs)!");
             } else if (status === 'CHANNEL_ERROR') {
                 console.error("❌ Gagal terhubung ke Realtime channel:", err);
             }
         });
-
-// PERBAIKAN: Sync Senyap (Tanpa Notif/Toast Sama Sekali) & Anti-Lag
-let debounceTimer;
-function handleSmartRefresh() {
-    const elemenAktif = document.activeElement;
-    const adminSedangNgetik = elemenAktif && ['INPUT', 'TEXTAREA', 'SELECT'].includes(elemenAktif.tagName);
-    const formOrder = document.querySelector('form');
-    const adminSedangEdit = formOrder && formOrder.dataset.editMode;
-
-    if (adminSedangNgetik || adminSedangEdit) {
-        window.pendingSyncFromAndroid = true;
-        if (!window._listenerSelesaiNgetik) {
-            window._listenerSelesaiNgetik = () => {
-                setTimeout(() => {
-                    const masihNgetik = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
-                    if (!masihNgetik && window.pendingSyncFromAndroid) {
-                        window.pendingSyncFromAndroid = false;
-                        window._listenerSelesaiNgetik = null;
-                        document.removeEventListener('focusout', window._listenerSelesaiNgetik);
-                        clearTimeout(debounceTimer);
-                        debounceTimer = setTimeout(() => { jalankanPenyegaranLayarWindows(); }, 800);
-                    }
-                }, 500);
-            };
-            document.addEventListener('focusout', window._listenerSelesaiNgetik);
-        }
-    } else {
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-            jalankanPenyegaranLayarWindows();
-        }, 800); 
-    }
-}
-
-function jalankanPenyegaranLayarWindows() {
-    if (typeof DatabaseAPI !== 'undefined') {
-        DatabaseAPI.getAllData((res) => {
-            const mainElement = document.querySelector('main');
-            const posisiScrollAsli = mainElement ? mainElement.scrollTop : 0;
-            
-            if (typeof masterData !== 'undefined') {
-                masterData = res.master || [];
-                window.cacheBeratMaster = null; // REVISI: Reset cache berat agar anti-lag
-            }
-            if (typeof orderData !== 'undefined') orderData = res.orders || [];
-            if (typeof pembukuanData !== 'undefined') pembukuanData = res.pembukuan || []; // REVISI: Mencegah error jadwal
-            
-            if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
-            
-            if (document.getElementById('page-slip')?.classList.contains('active') && typeof renderSlip === 'function') renderSlip();
-            if (document.getElementById('page-rekap')?.classList.contains('active') && typeof renderRekap === 'function') renderRekap();
-            if (document.getElementById('page-master')?.classList.contains('active') && typeof renderMaster === 'function') renderMaster();
-            if (typeof muatDataPembukuan === 'function') muatDataPembukuan(); // Tetap aman walau ada di halaman terpisah
-            
-            if (mainElement) {
-                setTimeout(() => { mainElement.scrollTop = posisiScrollAsli; }, 20);
-            }
-        });
-    }
-}
     } catch (e) {
         console.error("Gagal menginisialisasi Realtime:", e);
     }
