@@ -49,7 +49,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=43"></script>
+ <script src="database.js?v=44"></script>
   <script src="initial-sync-popup.js?v=4"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (OFFLINE FIRST - NATIVE OPEN) -->
@@ -5885,7 +5885,7 @@ function switchTab(t, opsi = {}) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=43
+       // Memanggil API Sentral di database.js?v=44
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];
@@ -7504,11 +7504,18 @@ async function handleOrderSubmit(e) {
             summary[key].total += qty;
         });
 
-        // Terapkan Filter Status Setoran untuk Tampilan
+        // Terapkan Filter Status Setoran untuk Tampilan (tahan beda spasi & huruf besar/kecil)
         const memoriSetoran = JSON.parse(localStorage.getItem('DataSetoranPusat')) || {};
+        const normKunciSetor = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const mapSetoranNorm = new Map();
+        Object.keys(memoriSetoran).forEach(mk => {
+            const nk = normKunciSetor(mk);
+            const val = Number(memoriSetoran[mk]) || 0;
+            if (!mapSetoranNorm.has(nk) || val > mapSetoranNorm.get(nk)) mapSetoranNorm.set(nk, val);
+        });
         for (const k in summary) {
             const dataTotal = summary[k].total;
-            const disetor = memoriSetoran[k] || 0;
+            const disetor = (memoriSetoran[k] !== undefined ? Number(memoriSetoran[k]) : mapSetoranNorm.get(normKunciSetor(k))) || 0;
             const antre = dataTotal - disetor;
             let qtyValid = 0;
 

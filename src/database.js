@@ -298,12 +298,69 @@ window.DatabaseAPI = {
                 if (maxPMs > 0) await dbLokal.metadata.put({ key: "last_sync_pembukuan", value: new Date(maxPMs).toISOString() });
             }
 
-            // --- C. SINKRONISASI SETORAN PUSAT ---
-            const cloudSetoran = await supabaseFetchRetry(`/rest/v1/setoran_pusat?select=*&limit=5000`, {}, 1);
-            if (Array.isArray(cloudSetoran) && cloudSetoran.length > 0) {
-                await dbLokal.setoran_pusat.bulkPut(cloudSetoran);
-                let memoriSetoran = JSON.parse(localStorage.getItem('DataSetoranPusat')) || {};
-                cloudSetoran.forEach(s => memoriSetoran[s.id] = s.disetor);
+            // --- C. SINKRONISASI SETORAN PUSAT (Pagination 1000/batch + Incremental 24 jam + Anti-Timpa Lokal Pending) ---
+            const lastSyncSetoranRaw = (await dbLokal.metadata.get("last_sync_setoran"))?.value || "";
+            const lastSyncSetMs = lastSyncSetoranRaw ? new Date(lastSyncSetoranRaw).getTime() : 0;
+            const localSetoranCount = await dbLokal.setoran_pusat.count();
+            const isFullSetoran = !lastSyncSetoranRaw || !Number.isFinite(lastSyncSetMs) || lastSyncSetMs <= 86400000 || localSetoranCount < 500;
+            const batasSetoranIso = isFullSetoran ? "" : new Date(lastSyncSetMs - 86400000).toISOString();
+
+            const SETORAN_BATCH = 1000;
+            let cloudSetoranAll = [];
+            let offsetSetoran = 0;
+            let keepFetchSetoran = true;
+            let setoranGagal = false;
+            let maxSetoranMs = lastSyncSetMs || 0;
+
+            while (keepFetchSetoran) {
+                const filterSet = isFullSetoran ? "" : `&updated_at=gte.${encodeURIComponent(batasSetoranIso)}`;
+                const epSet = `/rest/v1/setoran_pusat?select=*${filterSet}&order=updated_at.desc,id.asc&limit=${SETORAN_BATCH}&offset=${offsetSetoran}`;
+                const batchSet = await supabaseFetchRetry(epSet, {}, 2);
+                if (batchSet === null) { setoranGagal = true; keepFetchSetoran = false; break; }
+                if (batchSet.length === 0) { keepFetchSetoran = false; break; }
+                cloudSetoranAll = cloudSetoranAll.concat(batchSet);
+                batchSet.forEach(s => {
+                    const t = new Date(s.updated_at || 0).getTime();
+                    if (Number.isFinite(t) && t > maxSetoranMs) maxSetoranMs = t;
+                });
+                if (batchSet.length < SETORAN_BATCH) keepFetchSetoran = false;
+                else offsetSetoran += SETORAN_BATCH;
+            }
+
+            if (cloudSetoranAll.length > 0) {
+                const mapSetLokal = new Map();
+                (await dbLokal.setoran_pusat.toArray()).forEach(l => mapSetLokal.set(String(l.id), l));
+                const toPutSetoran = [];
+                cloudSetoranAll.forEach(cs => {
+                    const ls = mapSetLokal.get(String(cs.id));
+                    if (!ls) {
+                        toPutSetoran.push(Object.assign({}, cs, { syncstatus: 1 }));
+                        return;
+                    }
+                    // Jangan pernah menimpa setoran lokal yang masih menunggu terkirim (syncstatus === 0)
+                    if (ls.syncstatus === 0) return;
+                    const tCloud = new Date(cs.updated_at || 0).getTime() || 0;
+                    const tLokal = new Date(ls.updated_at || 0).getTime() || 0;
+                    if (tCloud >= tLokal) {
+                        toPutSetoran.push(Object.assign({}, cs, { syncstatus: 1 }));
+                    }
+                });
+                if (toPutSetoran.length > 0) {
+                    await dbLokal.setoran_pusat.bulkPut(toPutSetoran);
+                }
+                if (!setoranGagal && maxSetoranMs > 0) {
+                    await dbLokal.metadata.put({ key: "last_sync_setoran", value: new Date(maxSetoranMs).toISOString() });
+                }
+            }
+
+            // Bangun ulang cache DataSetoranPusat dari gabungan utuh dbLokal.setoran_pusat
+            const semuaSetoranLokal = await dbLokal.setoran_pusat.toArray();
+            if (semuaSetoranLokal.length > 0) {
+                let memoriSetoran = {};
+                try { memoriSetoran = JSON.parse(localStorage.getItem('DataSetoranPusat')) || {}; } catch (e) { memoriSetoran = {}; }
+                semuaSetoranLokal.forEach(s => {
+                    if (s && s.id) memoriSetoran[s.id] = Number(s.disetor) || 0;
+                });
                 localStorage.setItem('DataSetoranPusat', JSON.stringify(memoriSetoran));
             }
 
@@ -335,7 +392,7 @@ window.DatabaseAPI = {
             }
 
             // 3. RENDER ULANG FINAL SETELAH SEMUA TABEL SELESAI
-            await segarkanLayarDariLokal(cloudOrders.length > 0 || (Array.isArray(cloudPembukuan) && cloudPembukuan.length > 0) || cloudMaster.length > 0);
+            await segarkanLayarDariLokal(cloudOrders.length > 0 || cloudSetoranAll.length > 0 || (Array.isArray(cloudPembukuan) && cloudPembukuan.length > 0) || cloudMaster.length > 0);
         } catch (e) {
             console.error("Sinkronisasi gagal, menggunakan data lokal:", e);
             if (typeof showToast === 'function') showToast("⚠️ Kendala sinkronisasi: " + (e.message || "coba lagi"));
@@ -1157,7 +1214,8 @@ window.__autoRetryPendingSync = setInterval(async () => {
     try {
         if (document.hidden || !navigator.onLine || typeof window.DatabaseAPI === 'undefined') return;
         const jmlPending = await dbLokal.orders.where('syncstatus').equals(0).count();
-        if (jmlPending > 0) await window.DatabaseAPI.syncOfflineData();
+        const jmlPendingSetoran = await dbLokal.setoran_pusat.where('syncstatus').equals(0).count();
+        if (jmlPending > 0 || jmlPendingSetoran > 0) await window.DatabaseAPI.syncOfflineData();
     } catch (e) {}
 }, 25000);
 
@@ -1641,6 +1699,27 @@ window.__autoRetryPendingSync = setInterval(async () => {
         if (deleted.length > 0) {
           await kirimAntreanHapusOrders(deleted);
         }
+        // Kirim antrean setoran_pusat lokal yang belum terkirim (syncstatus === 0)
+        const pendingSetoran = await dbLokal.setoran_pusat.filter(s => s.syncstatus === 0).toArray();
+        if (pendingSetoran.length > 0) {
+          const waktuSet = new Date().toISOString();
+          const cleanedSet = [];
+          const keysSet = [];
+          pendingSetoran.forEach(s => {
+            const c = window.bersihkanSetoranUntukSupabase(s, waktuSet);
+            if (c) { cleanedSet.push(c); keysSet.push(s.id); }
+          });
+          for (let i = 0; i < cleanedSet.length; i += 100) {
+            const chunkSet = cleanedSet.slice(i, i + 100);
+            const keysChunk = keysSet.slice(i, i + 100);
+            const resSet = await window.kirimBatchTabelAman('setoran_pusat', chunkSet, keysChunk);
+            if (resSet && Array.isArray(resSet.suksesOrigKeys) && resSet.suksesOrigKeys.length > 0) {
+              for (const k of resSet.suksesOrigKeys) {
+                try { await dbLokal.setoran_pusat.update(k, { syncstatus: 1, updated_at: waktuSet }); } catch (e) {}
+              }
+            }
+          }
+        }
       } catch (e) {}
     };
   }
@@ -1915,7 +1994,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
           if (typeof showToast === 'function') showToast('❌ Gagal mengunduh data: perangkat sedang offline!');
           return;
         }
-        await dbLokal.metadata.bulkDelete(['last_sync_order', 'last_sync_master', 'last_sync_pembukuan']);
+        await dbLokal.metadata.bulkDelete(['last_sync_order', 'last_sync_master', 'last_sync_pembukuan', 'last_sync_setoran']);
         if (typeof window.__resetCekBootPopupSync === 'function') window.__resetCekBootPopupSync();
         if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
           await window.DatabaseAPI.getAllData(window.segarkanTampilanSemuaHalaman);
