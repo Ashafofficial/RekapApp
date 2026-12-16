@@ -435,7 +435,7 @@ window.bersihkanOrderUntukSupabase = function(o) {
     };
     delete p.isArchived;
     delete p.idCustomer;
-    delete p._wkt;
+    Object.keys(p).forEach(k => { if (k.startsWith('_')) delete p[k]; });
     return p;
 };
 
@@ -619,6 +619,37 @@ window.DatabaseAPI = {
                 if (idUsang.length > 0) {
                     await dbLokal.orders.where('id').anyOf(idUsang).delete();
                 }
+            } else if (!orderGagalBatch && (!window.__lastOrderIdReconcile || Date.now() - window.__lastOrderIdReconcile > 45000)) {
+                try {
+                    const activeCloudIds = new Set();
+                    let offId = 0;
+                    let okIdFetch = true;
+                    while (true) {
+                        const batchIds = await supabaseFetchRetry(`/rest/v1/orders?select=id&syncstatus=neq.-1&isarchived=eq.false&order=id.asc&limit=1000&offset=${offId}`, {}, 1);
+                        if (!Array.isArray(batchIds)) { okIdFetch = false; break; }
+                        batchIds.forEach(r => { if (r && r.id !== undefined && r.id !== null) activeCloudIds.add(String(r.id)); });
+                        if (batchIds.length < 1000) break;
+                        offId += 1000;
+                    }
+                    if (okIdFetch && activeCloudIds.size > 0) {
+                        window.__lastOrderIdReconcile = Date.now();
+                        const semuaLokalInc = await dbLokal.orders.toArray();
+                        const batasAmanInc = Date.now() - 600000;
+                        const idUsangInc = semuaLokalInc
+                            .filter(lo => {
+                                if (lo.syncstatus !== 1 || activeCloudIds.has(String(lo.id))) return false;
+                                if (window.__hmrRecentOrdersMap && window.__hmrRecentOrdersMap.has(String(lo.id))) return false;
+                                const tUpd = new Date(lo.updated_at || lo.tanggal || 0).getTime();
+                                if (Number.isFinite(tUpd) && tUpd > batasAmanInc) return false;
+                                return true;
+                            })
+                            .map(lo => lo.id);
+                        if (idUsangInc.length > 0) {
+                            await dbLokal.orders.where('id').anyOf(idUsangInc).delete();
+                            await segarkanLayarDariLokal(true);
+                        }
+                    }
+                } catch (eRecId) {}
             }
 
             if (!orderGagalBatch && maxOrderMs > 0) {
