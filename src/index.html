@@ -6345,17 +6345,28 @@ async function handleOrderSubmit(e) {
             pesanLog = `Pesanan Baru dari ${customer} (${toko} • Sarimbit: ${daftarSarimbitLog}) - ${totalPcsLog} Pcs | Total Tagihan: Rp ${grandTotalLog.toLocaleString('id-ID')} [ID: ${idToSave}]`;
         }
 
-        // 1. Perbarui memori lokal orderData seketika
+        // 1. Perbarui memori lokal orderData seketika & tandai menu terkait agar wajib render ulang
         if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
             if (isEditMode) {
                 orderData = orderData.filter(o => String(o.idcustomer || o.idCustomer) !== String(isEditMode));
             }
             const itemMemoriBaru = itemsFinal.map(it => ({
                 ...it,
+                isarchived: false,
+                isArchived: false,
                 syncstatus: 1,
                 _wkt: it.tanggal ? new Date(it.tanggal).getTime() : baseNow
             }));
             orderData = itemMemoriBaru.concat(orderData);
+        }
+
+        if (window.tabStateMemori && window.tabStateMemori.perluUpdate) {
+            window.tabStateMemori.perluUpdate.slip = true;
+            window.tabStateMemori.perluUpdate.rekap = true;
+            window.tabStateMemori.perluUpdate.dashboardsumber = true;
+        }
+        if (!isEditMode && typeof currentPageSlip !== 'undefined') {
+            currentPageSlip = 1;
         }
 
         // 2. Kosongkan seluruh kolom inputan & pratinjau Nota seketika
