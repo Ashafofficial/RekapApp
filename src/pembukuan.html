@@ -466,18 +466,27 @@ to { opacity: 0; transform: scale(0.95); filter: blur(4px); }
             </button>
             <!-- SMART DROPDOWN: Tombol Unduh Gabungan -->
             <div class="relative z-[100]" id="wadah-dropdown-unduh-buku">
-                <!-- Tombol Utama -->
-                <button onclick="toggleDropdownUnduhBuku()" class="h-9 px-5 flex items-center justify-center bg-gradient-to-r from-slate-800 to-slate-900 text-white rounded-full font-black text-[10px] uppercase tracking-widest shadow-[0_4px_12px_rgba(15,23,42,0.3)] hover:shadow-[0_8px_20px_rgba(15,23,42,0.6)] border border-slate-700 hover:border-slate-500 hover:-translate-y-0.5 transition-all duration-300 active:scale-95 gap-2 group relative overflow-hidden">
-                    <!-- Efek Cahaya Timbul -->
-                    <div class="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
-                    
-                    <i class="fa-solid fa-cloud-arrow-down text-slate-300 group-hover:text-emerald-400 group-hover:-translate-y-0.5 group-hover:scale-110 transition-all duration-300 relative z-10"></i> 
-                    <span class="relative z-10">UNDUH</span>
-                    <i class="fa-solid fa-chevron-down text-[8px] ml-1 text-slate-400 group-hover:text-white transition-all duration-300 relative z-10" id="ikon-chevron-unduh-buku"></i>
+                <style>
+                  #btn-unduh-utama-buku {
+                    background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+                    color: #ffffff !important;
+                    -webkit-text-fill-color: #ffffff !important;
+                    border: 1.5px solid rgba(191, 219, 254, 0.85) !important;
+                    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.38) !important;
+                  }
+                  #btn-unduh-utama-buku span,
+                  #btn-unduh-utama-buku i {
+                    color: #ffffff !important;
+                    -webkit-text-fill-color: #ffffff !important;
+                    opacity: 1 !important;
+                  }
+                </style>
+                <button id="btn-unduh-utama-buku" type="button" onclick="toggleDropdownUnduhBuku()" class="h-9 px-5 flex items-center justify-center rounded-full font-black text-[10px] uppercase tracking-widest hover:-translate-y-0.5 transition-all duration-300 active:scale-95 gap-2 group relative overflow-hidden">
+                    <i class="fa-solid fa-cloud-arrow-down text-xs relative z-10"></i>
+                    <span class="relative z-10 font-black tracking-widest">UNDUH</span>
+                    <i class="fa-solid fa-chevron-down text-[8px] ml-0.5 transition-all duration-300 relative z-10" id="ikon-chevron-unduh-buku"></i>
                 </button>
-                
-                <!-- Pop-up Menu Transparan (Kaca Blur) -->
-                <div id="dropdown-unduh-buku" class="hidden absolute right-0 top-[calc(100%+10px)] w-44 bg-white/70 backdrop-blur-2xl rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.15)] border border-white/80 p-2 opacity-0 scale-95 origin-top-right transition-all duration-300 flex flex-col gap-1.5">
+                <div id="dropdown-unduh-buku" class="hidden absolute right-0 top-[calc(100%+10px)] w-44 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-slate-200/90 p-2 opacity-0 scale-95 origin-top-right transition-all duration-300 flex flex-col gap-1.5">
                     
                     <button onclick="tutupDropdownUnduhBuku(); exportToExcel()" class="w-full flex items-center justify-between px-3 py-2.5 hover:bg-gradient-to-r hover:from-emerald-500 hover:to-teal-500 text-emerald-600 hover:text-white rounded-xl font-black text-[10px] uppercase tracking-widest transition-all hover:shadow-[0_4px_12px_rgba(16,185,129,0.3)] border border-transparent hover:border-emerald-100 group relative overflow-hidden">
                         <span class="relative z-10">Excel</span> 

@@ -606,23 +606,54 @@
             return true;
         };
 
-        window.hapusTransaksiGS = async (waktu, kode) => {
-            const { data: transList, error: findError } = await _supabase.from('transaksi').select('*').eq('waktu', waktu.toString()).eq('kode', kode.toString());
-            if (findError || !transList || transList.length === 0) return await window.getData();
+        window.hapusTransaksiGS = async (waktu, kode, id, jenis) => {
+            const waktuStr = String(waktu || '').trim();
+            const kodeStr = String(kode || '').trim();
+            const idStr = String(id ?? '').trim();
+            const jenisStr = String(jenis || '').trim();
 
-            const targetTrans = transList[0];
-            const { data: barang, error: barangError } = await _supabase.from('master_barang').select('stok').eq('kode', kode.toString()).single();
+            let targetTrans = null;
+            if (idStr && idStr !== 'undefined' && idStr !== 'null') {
+                const { data: byId } = await _supabase.from('transaksi').select('*').eq('id', idStr).maybeSingle();
+                if (byId) targetTrans = byId;
+            }
+            if (!targetTrans) {
+                let q = _supabase.from('transaksi').select('*').eq('waktu', waktuStr).eq('kode', kodeStr);
+                if (jenisStr) q = q.eq('jenis', jenisStr);
+                const { data: transList, error: findError } = await q;
+                if (findError) throw new Error("Gagal mencari transaksi: " + findError.message);
+                if (Array.isArray(transList) && transList.length > 0) {
+                    targetTrans = transList[0];
+                }
+            }
+            if (!targetTrans && Array.isArray(transaksiList)) {
+                const lokalMatch = transaksiList.find(x =>
+                    (idStr && String(x.id) === idStr) ||
+                    (String(x.waktu).trim() === waktuStr && String(x.kode).trim() === kodeStr && (!jenisStr || x.jenis === jenisStr))
+                );
+                if (lokalMatch && lokalMatch.id != null) targetTrans = lokalMatch;
+            }
+            if (!targetTrans) return await window.getData();
+
+            const kodeBarang = String(targetTrans.kode || kodeStr).trim();
+            const { data: barang, error: barangError } = await _supabase.from('master_barang').select('kode, stok').ilike('kode', kodeBarang).maybeSingle();
             let stokLama = 0, stokBaru = 0;
             if (!barangError && barang) {
                 stokLama = Number(barang.stok) || 0;
-                stokBaru = targetTrans.jenis === 'barangMasuk' ? Math.max(0, stokLama - Number(targetTrans.jumlah)) : stokLama + Number(targetTrans.jumlah);
-                await _supabase.from('master_barang').update({ stok: stokBaru }).eq('kode', kode.toString());
+                const qty = Number(targetTrans.jumlah) || 0;
+                stokBaru = targetTrans.jenis === 'barangMasuk' ? Math.max(0, stokLama - qty) : stokLama + qty;
+                const { error: updErr } = await _supabase.from('master_barang').update({ stok: stokBaru }).eq('kode', barang.kode);
+                if (updErr) throw new Error("Gagal mengembalikan stok: " + updErr.message);
             }
-            const { error: deleteError } = await _supabase.from('transaksi').delete().eq('id', targetTrans.id);
-            if (deleteError) throw deleteError;
+
+            const { data: deletedRows, error: deleteError } = await _supabase.from('transaksi').delete().eq('id', targetTrans.id).select();
+            if (deleteError) throw new Error("Gagal menghapus riwayat: " + deleteError.message);
+            if (!deletedRows || deletedRows.length === 0) {
+                throw new Error("Data transaksi tidak dapat dihapus dari server (cek izin akses tabel transaksi).");
+            }
 
             const lbl = targetTrans.jenis === 'barangMasuk' ? 'Barang Masuk' : 'Barang Keluar';
-            catatLogSacha("DELETE", "Batal " + lbl + " Stok Sacha " + targetTrans.nama + " (" + kode + "): Stok: " + stokLama + " Pcs ➔ " + stokBaru + " Pcs [KEY: " + targetTrans.jenis + "||" + kode + "]");
+            catatLogSacha("DELETE", "Batal " + lbl + " Stok Sacha " + targetTrans.nama + " (" + kodeBarang + "): Stok: " + stokLama + " Pcs ➔ " + stokBaru + " Pcs [KEY: " + targetTrans.jenis + "||" + kodeBarang + "]");
             return await window.getData();
         };
 
@@ -1199,7 +1230,7 @@
                         </div>
                         <div class="flex items-center gap-2.5 shrink-0">
                             <span class="text-sm font-black tabular-nums ${isMasuk ? 'text-emerald-600' : 'text-rose-600'}">${isMasuk ? '+' : '-'}${formatTitik(t.jumlah)}</span>
-                            <button type="button" data-waktu="${escHtml(t.waktu)}" data-kode="${escHtml(t.kode)}" onclick="hapusTransaksi(this.dataset.waktu, this.dataset.kode)" class="w-8 h-8 rounded-xl bg-slate-50 hover:bg-rose-50 text-rose-500 border border-slate-200/80 flex items-center justify-center active:scale-95" title="Batalkan">
+                            <button type="button" data-id="${escHtml(t.id ?? '')}" data-waktu="${escHtml(t.waktu)}" data-kode="${escHtml(t.kode)}" data-jenis="${escHtml(type)}" onclick="hapusTransaksi(this.dataset.waktu, this.dataset.kode, this.dataset.id, this.dataset.jenis)" class="w-8 h-8 rounded-xl bg-slate-50 hover:bg-rose-50 text-rose-500 border border-slate-200/80 flex items-center justify-center active:scale-95" title="Batalkan">
                                 <i class="fa-solid fa-trash-can text-xs"></i>
                             </button>
                         </div>
@@ -1244,7 +1275,7 @@
                                         </td>
                                         <td class="py-3 px-4 text-right font-black tabular-nums ${isMasuk ? 'text-emerald-600' : 'text-rose-600'}">${isMasuk ? '+' : '-'}${formatTitik(t.jumlah)} Pcs</td>
                                         <td class="py-3 px-4 text-right">
-                                            <button type="button" data-waktu="${escHtml(t.waktu)}" data-kode="${escHtml(t.kode)}" onclick="hapusTransaksi(this.dataset.waktu, this.dataset.kode)" class="w-8 h-8 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 inline-flex items-center justify-center" title="Batalkan Transaksi">
+                                            <button type="button" data-id="${escHtml(t.id ?? '')}" data-waktu="${escHtml(t.waktu)}" data-kode="${escHtml(t.kode)}" data-jenis="${escHtml(type)}" onclick="hapusTransaksi(this.dataset.waktu, this.dataset.kode, this.dataset.id, this.dataset.jenis)" class="w-8 h-8 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 inline-flex items-center justify-center" title="Batalkan Transaksi">
                                                 <i class="fa-solid fa-trash-can text-xs"></i>
                                             </button>
                                         </td>
@@ -1671,13 +1702,13 @@
             bukaModalSacha('deleteConfirmModal');
         }
 
-        function hapusTransaksi(waktu, kode) {
+        function hapusTransaksi(waktu, kode, id, jenis) {
             const btn = document.getElementById('btnConfirmDelete');
             btn.onclick = async () => {
                 tutupModalSacha('deleteConfirmModal');
                 showLoader("Membatalkan Transaksi...");
                 try {
-                    const res = await window.hapusTransaksiGS(waktu, kode);
+                    const res = await window.hapusTransaksiGS(waktu, kode, id, jenis);
                     masterBarang = res.masterBarang || []; filteredMasterBarang = [...masterBarang];
                     transaksiList = res.transaksi || [];
                     loadPage(currentPage);
