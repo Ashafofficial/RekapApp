@@ -451,6 +451,15 @@ window.samakanKunciBatch = function(arr) {
     });
 };
 
+function isOrderDihapusMemori(o) {
+    if (!o) return true;
+    if (o.syncstatus === -1 || o.isarchived === true || o.isArchived === true) return true;
+    if (window.__hmrDeletedOrderIds && window.__hmrDeletedOrderIds.has(String(o.id))) return true;
+    const cid = String(o.idcustomer || o.idCustomer || "").trim();
+    if (cid && window.__hmrDeletedCustomerIds && window.__hmrDeletedCustomerIds.has(cid)) return true;
+    return false;
+}
+
 window.DatabaseAPI = {
     getAllData: async function(onSuccess, onFailure) {
         // 1. RENDER LOKAL TERLEBIH DAHULU (BENTENG OFFLINE)
@@ -460,7 +469,7 @@ window.DatabaseAPI = {
             let localPembukuanRaw = await bacaDbLokalAman(() => dbLokal.pembukuan.toArray());
 
             let localMaster = [...localMasterRaw];
-            let localOrders = localOrdersRaw.filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true);
+            let localOrders = localOrdersRaw.filter(o => !isOrderDihapusMemori(o));
             let localPembukuan = [...localPembukuanRaw];
 
             localOrders.forEach(o => { o._wkt = o.tanggal ? new Date(o.tanggal).getTime() : 0; });
@@ -481,7 +490,7 @@ window.DatabaseAPI = {
 
             const segarkanLayarDariLokal = async (panggilGlobal = false) => {
                 let fMaster = await dbLokal.master.toArray();
-                let fOrders = await dbLokal.orders.filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true).toArray();
+                let fOrders = (await dbLokal.orders.toArray()).filter(o => !isOrderDihapusMemori(o));
                 if (window.__hmrRecentOrdersMap && window.__hmrRecentOrdersMap.size > 0) {
                     const sudahAdaIds = new Set(fOrders.map(o => String(o.id)));
                     const batasUmur = Date.now() - 600000;
@@ -490,7 +499,7 @@ window.DatabaseAPI = {
                             window.__hmrRecentOrdersMap.delete(k);
                             continue;
                         }
-                        if (!sudahAdaIds.has(String(rec.id)) && !(window.__hmrDeletedOrderIds && window.__hmrDeletedOrderIds.has(String(rec.id))) && rec.syncstatus !== -1 && rec.isarchived !== true && rec.isArchived !== true) {
+                        if (!sudahAdaIds.has(String(rec.id)) && !isOrderDihapusMemori(rec)) {
                             fOrders.unshift(rec);
                             sudahAdaIds.add(String(rec.id));
                         }
@@ -999,39 +1008,46 @@ window.DatabaseAPI = {
         if (!window.__hmrDeletedOrderIds) window.__hmrDeletedOrderIds = new Set();
         window.__hmrDeletedOrderIds.add(idStr);
         if (window.__hmrRecentOrdersMap) window.__hmrRecentOrdersMap.delete(idStr);
-        try {
-            await dbLokal.orders.filter(o => String(o.id) === idStr).modify({ syncstatus: -1, updated_at: now });
-            if (navigator.onLine) {
-                const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(idStr)}`, {
-                    method: "PATCH",
-                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-                    body: JSON.stringify({ syncstatus: -1, updated_at: now })
-                }, 12000);
-                if (res && res.ok) {
-                    await dbLokal.orders.filter(o => String(o.id) === idStr).delete();
-                }
-            }
-        } catch (e) { console.warn("Hapus baris tertunda:", e); }
+
+        if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
+            orderData = orderData.filter(o => String(o.id) !== idStr);
+        }
         if (onSuccess) onSuccess();
+
+        (async () => {
+            try {
+                const keyCandidates = [idBaris, idStr];
+                const numId = Number(idBaris);
+                if (!isNaN(numId)) keyCandidates.push(numId);
+                await dbLokal.orders.where("id").anyOf(keyCandidates).modify({ syncstatus: -1, updated_at: now });
+                if (navigator.onLine) {
+                    const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(idStr)}`, {
+                        method: "PATCH",
+                        headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+                        body: JSON.stringify({ syncstatus: -1, updated_at: now })
+                    }, 10000);
+                    if (res && res.ok) {
+                        await dbLokal.orders.where("id").anyOf(keyCandidates).delete();
+                    }
+                }
+            } catch (e) { console.warn("Sinkron hapus baris di latar:", e); }
+        })();
     },
 
     hapusDataCustomer: async function(idCustomer, onSuccess) {
         const now = new Date().toISOString();
         const idClean = String(idCustomer || "").trim();
         if (!window.__hmrDeletedOrderIds) window.__hmrDeletedOrderIds = new Set();
+        if (!window.__hmrDeletedCustomerIds) window.__hmrDeletedCustomerIds = new Set();
+        window.__hmrDeletedCustomerIds.add(idClean);
         const cocokCust = (o) => String(o.idcustomer || o.idCustomer || "").trim() === idClean;
 
         let targetRowIds = [];
-        try {
-            const lokalRows = await dbLokal.orders.filter(cocokCust).toArray();
-            targetRowIds = lokalRows.map(r => r.id).filter(v => v !== undefined && v !== null);
-        } catch (e) {}
         if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
             orderData.filter(cocokCust).forEach(r => {
-                if (r.id !== undefined && r.id !== null && !targetRowIds.some(x => String(x) === String(r.id))) {
-                    targetRowIds.push(r.id);
-                }
+                if (r.id !== undefined && r.id !== null) targetRowIds.push(r.id);
             });
+            orderData = orderData.filter(o => !cocokCust(o));
         }
 
         targetRowIds.forEach(rid => {
@@ -1048,29 +1064,58 @@ window.DatabaseAPI = {
             }
         }
 
-        try {
-            await dbLokal.orders.filter(cocokCust).modify({ syncstatus: -1, updated_at: now });
-            if (navigator.onLine) {
-                const hdrPatch = { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" };
-                const bodyPatch = JSON.stringify({ syncstatus: -1, updated_at: now });
-                let okCloud = false;
-                if (targetRowIds.length > 0) {
-                    const rIds = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=in.(${targetRowIds.map(encodeURIComponent).join(",")})`, {
-                        method: "PATCH", headers: hdrPatch, body: bodyPatch
-                    }, 12000);
-                    if (rIds && rIds.ok) okCloud = true;
-                }
-                const rCust = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idClean)}`, {
-                    method: "PATCH", headers: hdrPatch, body: bodyPatch
-                }, 12000);
-                if (rCust && rCust.ok) okCloud = true;
-
-                if (okCloud) {
-                    await dbLokal.orders.filter(cocokCust).delete();
-                }
-            }
-        } catch (e) { console.warn("Hapus customer tertunda:", e); }
+        // Segarkan UI seketika (< 50 ms) sebelum transaksi lokal & cloud berjalan di latar
         if (onSuccess) onSuccess("Pesanan berhasil dihapus!");
+
+        (async () => {
+            try {
+                const lokalRows = await dbLokal.orders.where("idcustomer").equals(idClean).toArray().catch(() => []);
+                lokalRows.forEach(r => {
+                    if (r && r.id !== undefined && r.id !== null && !targetRowIds.some(x => String(x) === String(r.id))) {
+                        targetRowIds.push(r.id);
+                        window.__hmrDeletedOrderIds.add(String(r.id));
+                    }
+                });
+
+                if (targetRowIds.length > 0) {
+                    const allKeys = [];
+                    targetRowIds.forEach(rid => {
+                        allKeys.push(rid, String(rid));
+                        const n = Number(rid);
+                        if (!isNaN(n)) allKeys.push(n);
+                    });
+                    await dbLokal.orders.where("id").anyOf(allKeys).modify({ syncstatus: -1, updated_at: now });
+                } else {
+                    await dbLokal.orders.where("idcustomer").equals(idClean).modify({ syncstatus: -1, updated_at: now });
+                }
+
+                if (navigator.onLine) {
+                    const hdrPatch = { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" };
+                    const bodyPatch = JSON.stringify({ syncstatus: -1, updated_at: now });
+                    const tasks = [
+                        fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idClean)}`, {
+                            method: "PATCH", headers: hdrPatch, body: bodyPatch
+                        }, 10000).catch(() => null)
+                    ];
+                    if (targetRowIds.length > 0) {
+                        tasks.push(
+                            fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=in.(${targetRowIds.map(encodeURIComponent).join(",")})`, {
+                                method: "PATCH", headers: hdrPatch, body: bodyPatch
+                            }, 10000).catch(() => null)
+                        );
+                    }
+                    const results = await Promise.all(tasks);
+                    if (results.some(r => r && r.ok)) {
+                        await dbLokal.orders.where("idcustomer").equals(idClean).delete().catch(() => {});
+                        if (targetRowIds.length > 0) {
+                            const delKeys = [];
+                            targetRowIds.forEach(rid => { delKeys.push(rid, String(rid)); const n = Number(rid); if (!isNaN(n)) delKeys.push(n); });
+                            await dbLokal.orders.where("id").anyOf(delKeys).delete().catch(() => {});
+                        }
+                    }
+                }
+            } catch (e) { console.warn("Sinkron hapus customer di latar:", e); }
+        })();
     },
 
     simpanSetoranPusat: async function(id_koleksi, jumlah_disetor) {
@@ -1656,10 +1701,8 @@ if (window.DatabaseAPI && !window.DatabaseAPI.__sachaIntegrated) {
     const _origHapusCustomer = window.DatabaseAPI.hapusDataCustomer;
     window.DatabaseAPI.hapusDataCustomer = async function(idCustomer, onSuccess) {
         let itemsHapus = [];
-        if (typeof dbLokal !== "undefined" && dbLokal.orders) {
-            try {
-                itemsHapus = await dbLokal.orders.where("idcustomer").equals(idCustomer).filter(o => o.syncstatus !== -1).toArray();
-            } catch (e) {}
+        if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
+            itemsHapus = orderData.filter(o => String(o.idcustomer || o.idCustomer || "").trim() === String(idCustomer || "").trim() && o.syncstatus !== -1);
         }
         const res = await _origHapusCustomer.call(this, idCustomer, onSuccess);
         if (itemsHapus.length > 0) {

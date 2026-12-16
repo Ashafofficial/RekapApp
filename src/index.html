@@ -6543,11 +6543,11 @@ async function handleOrderSubmit(e) {
                 (pesan) => { // onSuccess
                     if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
                         orderData = orderData.filter(o => String(o.idcustomer || o.idCustomer || '').trim() !== String(idCustomer || '').trim());
-                        if (typeof renderSlip === 'function') renderSlip();
                     }
+                    if (typeof renderSlip === 'function') renderSlip();
+                    if (typeof window.renderSlipAndroidCards === 'function') window.renderSlipAndroidCards();
                     showToast("✅ " + pesan); 
                     catatLog('DELETE', 'ORDER', `Menghapus pesanan ${namaHapus} (Sarimbit: ${sarimbitHapus})`);
-                    loadAllData();
                 }
             );
         }
@@ -6567,11 +6567,18 @@ async function handleOrderSubmit(e) {
             const namaCustHapus = (targetRow.customer || "Tanpa Nama").toUpperCase();
             const qtyHapus = Number(targetRow.jumlah) || 1;
             window.DatabaseAPI.hapusSatuBaris(targetRow.id, () => {
+                if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+                    orderData = orderData.filter(o => String(o.id) !== String(targetRow.id));
+                }
+                if (typeof renderSlip === 'function') renderSlip();
+                if (typeof window.renderSlipAndroidCards === 'function') window.renderSlipAndroidCards();
+                if (window.currentAndroidSlipId && typeof window.renderIsiModalDetailAndroidSlip === 'function') {
+                    window.renderIsiModalDetailAndroidSlip(window.currentAndroidSlipId);
+                }
                 showToast("✅ Item berhasil dihapus!");
                 if (typeof catatLog === 'function') {
                     catatLog('DELETE', 'ORDER', `Menghapus 1 item (${qtyHapus}x ${sarimbit} - ${barang} ${varian}/${size}) pada Customer: ${namaCustHapus} [ID: ${idCustomer}]`);
                 }
-                loadAllData();
             });
         }
     }
