@@ -2340,3 +2340,19 @@ window.__autoRetryPendingSync = setInterval(async () => {
 })();
 // === PATCH_SYNC_ANTI_GAGAL_V32_END ===
 
+
+
+// === REALTIME DUAL-CLOUD SYNC (SUPABASE + APPWRITE) ===
+window.__hmrRealtimeDualCloudSync = setInterval(async () => {
+  try {
+    if (document.hidden || !navigator.onLine) return;
+    const aktifEl = document.activeElement;
+    if (aktifEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(aktifEl.tagName)) return;
+    if (typeof window.DatabaseAPI !== 'undefined' && typeof window.DatabaseAPI.syncOfflineData === 'function') {
+      await window.DatabaseAPI.syncOfflineData();
+    }
+    if (typeof window.muatDataPembukuan === 'function') {
+      await window.muatDataPembukuan();
+    }
+  } catch (e) {}
+}, 8000);
