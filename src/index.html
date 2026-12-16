@@ -6149,13 +6149,16 @@ async function handleOrderSubmit(e) {
         btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> MENYIMPAN...`;
     }
 
+    let timerKunciSimpan = null;
     const bukaKunciSimpan = () => {
+        if (timerKunciSimpan) { clearTimeout(timerKunciSimpan); timerKunciSimpan = null; }
         window.__sedangSimpanOrder = false;
         if (btnSave) {
             btnSave.disabled = false;
             btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk mr-2"></i> SIMPAN PESANAN`;
         }
     };
+    timerKunciSimpan = setTimeout(bukaKunciSimpan, 6000);
 
     try {
         const form = (e && e.target && e.target.id === 'form-order') ? e.target : document.getElementById('form-order');
@@ -6350,18 +6353,29 @@ async function handleOrderSubmit(e) {
             pesanLog = `Pesanan Baru dari ${customer} (${toko} • Sarimbit: ${daftarSarimbitLog}) - ${totalPcsLog} Pcs | Total Tagihan: Rp ${grandTotalLog.toLocaleString('id-ID')} [ID: ${idToSave}]`;
         }
 
-        // 1. Perbarui memori lokal orderData seketika & tandai menu terkait agar wajib render ulang
+        // 1. Perbarui memori lokal orderData & brankas anti-hapus seketika
+        if (!window.__hmrRecentOrdersMap) window.__hmrRecentOrdersMap = new Map();
+        if (isEditMode) {
+            for (const [k, v] of window.__hmrRecentOrdersMap.entries()) {
+                if (v && String(v.idcustomer || v.idCustomer) === String(isEditMode)) {
+                    window.__hmrRecentOrdersMap.delete(k);
+                }
+            }
+        }
+        const itemMemoriBaru = itemsFinal.map(it => ({
+            ...it,
+            isarchived: false,
+            isArchived: false,
+            syncstatus: 0,
+            _wkt: it.tanggal ? new Date(it.tanggal).getTime() : baseNow,
+            _savedAt: Date.now()
+        }));
+        itemMemoriBaru.forEach(it => window.__hmrRecentOrdersMap.set(String(it.id), it));
+
         if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
             if (isEditMode) {
                 orderData = orderData.filter(o => String(o.idcustomer || o.idCustomer) !== String(isEditMode));
             }
-            const itemMemoriBaru = itemsFinal.map(it => ({
-                ...it,
-                isarchived: false,
-                isArchived: false,
-                syncstatus: 1,
-                _wkt: it.tanggal ? new Date(it.tanggal).getTime() : baseNow
-            }));
             orderData = itemMemoriBaru.concat(orderData);
         }
 

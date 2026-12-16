@@ -439,6 +439,20 @@ window.DatabaseAPI = {
             const segarkanLayarDariLokal = async (panggilGlobal = false) => {
                 let fMaster = await dbLokal.master.toArray();
                 let fOrders = await dbLokal.orders.filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true).toArray();
+                if (window.__hmrRecentOrdersMap && window.__hmrRecentOrdersMap.size > 0) {
+                    const sudahAdaIds = new Set(fOrders.map(o => String(o.id)));
+                    const batasUmur = Date.now() - 600000;
+                    for (const [k, rec] of window.__hmrRecentOrdersMap.entries()) {
+                        if (!rec || (rec._savedAt && rec._savedAt < batasUmur)) {
+                            window.__hmrRecentOrdersMap.delete(k);
+                            continue;
+                        }
+                        if (!sudahAdaIds.has(String(rec.id)) && rec.syncstatus !== -1 && rec.isarchived !== true && rec.isArchived !== true) {
+                            fOrders.unshift(rec);
+                            sudahAdaIds.add(String(rec.id));
+                        }
+                    }
+                }
                 let fPembukuan = await dbLokal.pembukuan.toArray();
                 fOrders.forEach(o => { o._wkt = o.tanggal ? new Date(o.tanggal).getTime() : 0; });
                 fOrders.sort((a, b) => (a._wkt === b._wkt ? a.id - b.id : b._wkt - a._wkt));
@@ -526,8 +540,15 @@ window.DatabaseAPI = {
             if (isFullSyncOrder && !orderGagalBatch && cloudOrders.length > 0) {
                 const setIdAktifCloud = new Set(cloudOrders.map(o => String(o.id)));
                 const semuaLokal = await dbLokal.orders.toArray();
+                const batasAmanMs = Date.now() - 600000;
                 const idUsang = semuaLokal
-                    .filter(lo => lo.syncstatus === 1 && !setIdAktifCloud.has(String(lo.id)))
+                    .filter(lo => {
+                        if (lo.syncstatus !== 1 || setIdAktifCloud.has(String(lo.id))) return false;
+                        if (window.__hmrRecentOrdersMap && window.__hmrRecentOrdersMap.has(String(lo.id))) return false;
+                        const tUpd = new Date(lo.updated_at || lo.tanggal || 0).getTime();
+                        if (Number.isFinite(tUpd) && tUpd > batasAmanMs) return false;
+                        return true;
+                    })
                     .map(lo => lo.id);
                 if (idUsang.length > 0) {
                     await dbLokal.orders.where('id').anyOf(idUsang).delete();
@@ -1919,7 +1940,17 @@ window.__autoRetryPendingSync = setInterval(async () => {
       };
 
       try {
-        await dbLokal.orders.bulkPut(dataWithId);
+        const simpanLokalCepat = async () => {
+          if (!dbLokal.isOpen()) await dbLokal.open();
+          await dbLokal.orders.bulkPut(dataWithId);
+        };
+        const statusLokal = await Promise.race([
+          simpanLokalCepat().then(() => 'ok').catch(() => 'err'),
+          new Promise((resolve) => setTimeout(() => resolve('timeout'), 2500))
+        ]);
+        if (statusLokal === 'timeout') {
+          setTimeout(() => { simpanLokalCepat().catch(() => {}); }, 1200);
+        }
         if (mutasi.length > 0 && typeof prosesPotongStokKeduanya === 'function') {
           prosesPotongStokKeduanya(mutasi, namaCust);
         }
