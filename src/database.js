@@ -463,6 +463,18 @@ window.DatabaseAPI = {
                 }
             };
 
+            // === MIGRASI OTOMATIS 1x: TARIK & COCOKKAN SEMUA DATA LAMA TANPA INPUT BARU ===
+            const flagReconcileLama = (await dbLokal.metadata.get("full_reconcile_20261216_v1"))?.value;
+            const butuhReconcilePenuh = !flagReconcileLama;
+            if (butuhReconcilePenuh) {
+                await dbLokal.metadata.bulkPut([
+                    { key: "last_sync_order", value: "" },
+                    { key: "last_sync_pembukuan", value: "1970-01-01T00:00:00Z" },
+                    { key: "last_sync_setoran", value: "" },
+                    { key: "last_sync_master", value: "1970-01-01T00:00:00Z" }
+                ]);
+            }
+
             // --- A. PRIORITAS #1: SINKRONISASI ORDER (TERBARU DULUAN / DESC!) ---
             const lastSyncOrderRaw = (await dbLokal.metadata.get("last_sync_order"))?.value || "";
             const lastSyncMs = lastSyncOrderRaw ? new Date(lastSyncOrderRaw).getTime() : 0;
@@ -713,6 +725,46 @@ window.DatabaseAPI = {
                 if (!masterGagal) {
                     const maxMMs = cloudMaster.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
                     if (maxMMs > 0) await dbLokal.metadata.put({ key: "last_sync_master", value: new Date(maxMMs).toISOString() });
+                }
+            }
+
+            // === DORONG DATA LAMA LOKAL (PEMBUKUAN & SETORAN) YANG BELUM ADA DI AWAN ===
+            if (butuhReconcilePenuh) {
+                try {
+                    const setCloudBukuIds = new Set((Array.isArray(cloudPembukuan) ? cloudPembukuan : []).map(x => String(x.id)));
+                    const lokalBukuSemua = await dbLokal.pembukuan.toArray();
+                    const bukuBelumDiAwan = lokalBukuSemua.filter(lb => lb && lb.id && !setCloudBukuIds.has(String(lb.id)));
+                    if (bukuBelumDiAwan.length > 0 && typeof window.bersihkanPembukuanUntukSupabase === 'function') {
+                        const payloadBuku = bukuBelumDiAwan.map(b => window.bersihkanPembukuanUntukSupabase(b)).filter(Boolean);
+                        if (payloadBuku.length > 0) {
+                            await supabaseFetch('/rest/v1/pembukuan?on_conflict=id', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+                                body: JSON.stringify(payloadBuku)
+                            });
+                        }
+                    }
+
+                    const setCloudSetoranIds = new Set((Array.isArray(cloudSetoranAll) ? cloudSetoranAll : []).map(x => String(x.id)));
+                    const lokalSetoranSemua = await dbLokal.setoran_pusat.toArray();
+                    const setoranBelumDiAwan = lokalSetoranSemua.filter(ls => ls && ls.id && !setCloudSetoranIds.has(String(ls.id)));
+                    if (setoranBelumDiAwan.length > 0 && typeof window.bersihkanSetoranUntukSupabase === 'function') {
+                        const payloadSetoran = setoranBelumDiAwan.map(s => window.bersihkanSetoranUntukSupabase(s)).filter(Boolean);
+                        if (payloadSetoran.length > 0) {
+                            await supabaseFetch('/rest/v1/setoran_pusat?on_conflict=id', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+                                body: JSON.stringify(payloadSetoran)
+                            });
+                        }
+                    }
+
+                    if (!orderGagalBatch && !setoranGagal && !masterGagal) {
+                        await dbLokal.metadata.put({ key: "full_reconcile_20261216_v1", value: new Date().toISOString() });
+                        console.log("✅ Sinkronisasi penuh seluruh data lama selesai!");
+                    }
+                } catch (errRec) {
+                    console.warn("⚠️ Reconcile data lama tertunda, akan diulang otomatis:", errRec);
                 }
             }
 
@@ -2433,3 +2485,14 @@ window.__hmrDualCloudAutoSyncLoop = setInterval(async () => {
     window.__hmrDualCloudSyncBusy = false;
   }
 }, 6000);
+
+window.paksaSinkronSemuaDataLama = async function() {
+  await dbLokal.metadata.delete("full_reconcile_20261216_v1");
+  if (typeof window.jalankanPenyegaranLayarWindows === 'function') {
+    window.jalankanPenyegaranLayarWindows();
+  } else if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
+    await window.DatabaseAPI.getAllData((res) => {
+      if (typeof window.segarkanTampilanSemuaHalaman === 'function') window.segarkanTampilanSemuaHalaman(res);
+    });
+  }
+};
