@@ -575,6 +575,19 @@
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=1">
+<style id="hmr-fix-filter-apk">
+html body [id^="drop-"] {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  z-index: 99999 !important;
+  box-shadow: 0 22px 50px rgba(15, 23, 42, 0.28) !important;
+}
+html.theme-dark body [id^="drop-"] {
+  background: #1e293b !important;
+  background-color: #1e293b !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+</style>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -12923,6 +12936,18 @@ window.pilihFilterTanggalLog = function(mode) {
                 || Array.from(selectAsli.options).find(opt => normFilterTeks(opt.value) === normFilterTeks(nilaiAsli));
             selectAsli.value = opsiCocok ? opsiCocok.value : nilaiAsli;
         }
+        if (tipe === 'modal-sarimbit' && !nilaiAsli) {
+            const elBrg = document.getElementById('filterBarangModal');
+            const elWrn = document.getElementById('filterWarnaModal');
+            if (elBrg) elBrg.value = '';
+            if (elWrn) elWrn.value = '';
+            try { localStorage.removeItem('sarimbit_memori_filter_katalog'); } catch (e) {}
+        } else if (tipe === 'modal-warna' && !nilaiAsli) {
+            try {
+                const srmNow = document.getElementById('filterSarimbitModal')?.value || '';
+                localStorage.setItem('sarimbit_memori_filter_katalog', JSON.stringify({ sarimbit: srmNow, warna: '' }));
+            } catch (e) {}
+        }
         window.tutupSemuaDropdownFilterSlip();
         if (tipe === 'berat-master' || tipe === 'sarimbit-master') {
             if (typeof window.renderMaster === 'function') window.renderMaster();
@@ -13016,6 +13041,37 @@ window.pilihFilterTanggalLog = function(mode) {
             const isDefault = (valAktifKunci === '' || valAktifKunci === 'semua' || valAktifKunci === 'none');
             if (lbl) lbl.innerText = isDefault ? teksDefault.replace(/^Semua\s+/i, '') : (opsiTerpilih ? opsiTerpilih.text : String(sel.value || '').trim());
             aturWarnaTombol(btn, chev, !isDefault, modeWarna);
+
+            const FILTER_BISA_HAPUS = new Set([
+                'toko', 'sarimbit', 'tagihan',
+                'berat-master', 'sarimbit-master',
+                'setor-rekap', 'sarimbit-rekap', 'varian-rekap', 'barang-rekap', 'size-rekap',
+                'modal-sarimbit', 'modal-barang', 'modal-warna',
+                'stat-chart-sarimbit', 'stat-chart-sumber'
+            ]);
+            if (btn && FILTER_BISA_HAPUS.has(tipe)) {
+                let clearBtn = btn.querySelector('[data-clear-filter="1"]');
+                if (!isDefault) {
+                    if (!clearBtn) {
+                        clearBtn = document.createElement('span');
+                        clearBtn.setAttribute('data-clear-filter', '1');
+                        clearBtn.setAttribute('role', 'button');
+                        clearBtn.setAttribute('title', 'Hapus filter');
+                        clearBtn.className = 'absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/25 hover:bg-white/45 active:scale-90 text-white flex items-center justify-center text-[10px] z-20 cursor-pointer';
+                        clearBtn.innerHTML = '<i class="fa-solid fa-xmark pointer-events-none"></i>';
+                        clearBtn.addEventListener('click', function(ev) {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            window.pilihCustomFilterSlip(tipe, '');
+                        });
+                        btn.appendChild(clearBtn);
+                    }
+                    if (chev) chev.style.display = 'none';
+                } else {
+                    if (clearBtn) clearBtn.remove();
+                    if (chev) chev.style.display = '';
+                }
+            }
         };
 
         // --- A. MENU RINCIAN CUSTOMER (SLIP) ---
