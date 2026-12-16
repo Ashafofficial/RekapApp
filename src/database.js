@@ -480,7 +480,11 @@ window.DatabaseAPI = {
             console.error("Gagal membaca database lokal:", e);
         }
 
-        // 2. SINKRONISASI CLOUD DI BELAKANG LAYAR
+        // 2. SINKRONISASI CLOUD DI BELAKANG LAYAR (DENGAN KUNCI ANTI-TUMPUK)
+        if (window.__hmrCloudSyncPromise) {
+            return await window.__hmrCloudSyncPromise;
+        }
+        window.__hmrCloudSyncPromise = (async () => {
         try {
             if (!navigator.onLine) return;
             const isOnline = await cekInternetAktif();
@@ -864,7 +868,11 @@ window.DatabaseAPI = {
         } catch (e) {
             console.error("Sinkronisasi gagal, menggunakan data lokal:", e);
             if (typeof showToast === 'function') showToast("⚠️ Kendala sinkronisasi: " + (e.message || "coba lagi"));
+        } finally {
+            window.__hmrCloudSyncPromise = null;
         }
+        })();
+        return await window.__hmrCloudSyncPromise;
     },
     saveOrders: async function(items, onSuccess, onFailure) {
         const now = new Date().toISOString();
@@ -1304,6 +1312,8 @@ async function cekKapasitasSupabase() {
 }
 
 async function inisialisasiSupabaseRealtime() {
+    if (window.__hmrRealtimeConnecting) return;
+    window.__hmrRealtimeConnecting = true;
     if (window.__hmrRealtimeChannel) {
         try { window.__hmrRealtimeClient && window.__hmrRealtimeClient.removeChannel(window.__hmrRealtimeChannel); } catch (e) {}
         window.__hmrRealtimeChannel = null;
@@ -1392,7 +1402,59 @@ async function inisialisasiSupabaseRealtime() {
 
         const channel = supabaseClient
         .channel('public-db-changes')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, async (payload) => {
+            try {
+                if (payload && payload.eventType === 'DELETE' && payload.old && payload.old.id !== undefined) {
+                    const delId = payload.old.id;
+                    if (typeof dbLokal !== 'undefined' && dbLokal.orders) {
+                        await dbLokal.orders.delete(delId).catch(() => {});
+                    }
+                    if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+                        orderData = orderData.filter(o => String(o.id) !== String(delId));
+                    }
+                    if (window.tabStateMemori && window.tabStateMemori.perluUpdate) {
+                        window.tabStateMemori.perluUpdate.slip = true;
+                        window.tabStateMemori.perluUpdate.rekap = true;
+                    }
+                    if (typeof renderSlip === 'function') renderSlip();
+                } else if (payload && payload.new && payload.new.id !== undefined) {
+                    const rec = payload.new;
+                    const numId = Number(rec.id);
+                    const cleanRec = Object.assign({}, rec, {
+                        id: (!isNaN(numId) && numId > 0) ? numId : rec.id,
+                        syncstatus: rec.syncstatus === -1 ? -1 : 1,
+                        _wkt: rec.tanggal ? new Date(rec.tanggal).getTime() : Date.now()
+                    });
+                    if (isOrderDihapusMemori(cleanRec)) {
+                        if (typeof dbLokal !== 'undefined' && dbLokal.orders) {
+                            await dbLokal.orders.delete(cleanRec.id).catch(() => {});
+                        }
+                        if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+                            orderData = orderData.filter(o => String(o.id) !== String(cleanRec.id));
+                        }
+                    } else {
+                        let adaPendingLokal = false;
+                        if (typeof dbLokal !== 'undefined' && dbLokal.orders) {
+                            const lokalNow = await dbLokal.orders.get(cleanRec.id).catch(() => null);
+                            if (lokalNow && lokalNow.syncstatus === 0) adaPendingLokal = true;
+                            else await dbLokal.orders.put(cleanRec).catch(() => {});
+                        }
+                        if (!adaPendingLokal && typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+                            const idxO = orderData.findIndex(o => String(o.id) === String(cleanRec.id));
+                            if (idxO !== -1) orderData[idxO] = Object.assign({}, orderData[idxO], cleanRec);
+                            else orderData.unshift(cleanRec);
+                            orderData.sort((a, b) => ((b._wkt || 0) === (a._wkt || 0) ? (Number(b.id) || 0) - (Number(a.id) || 0) : (b._wkt || 0) - (a._wkt || 0)));
+                        }
+                    }
+                    if (window.tabStateMemori && window.tabStateMemori.perluUpdate) {
+                        window.tabStateMemori.perluUpdate.slip = true;
+                        window.tabStateMemori.perluUpdate.rekap = true;
+                        window.tabStateMemori.perluUpdate.dashboardsumber = true;
+                    }
+                    if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
+                    if (typeof renderSlip === 'function') renderSlip();
+                }
+            } catch (e) {}
             handleSmartRefresh();
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'pembukuan' }, () => {
@@ -1466,10 +1528,12 @@ async function inisialisasiSupabaseRealtime() {
         })
         .subscribe((status, err) => {
             if (status === 'SUBSCRIBED') {
+                window.__hmrRealtimeConnecting = false;
                 window.__hmrRealtimeChannel = channel;
                 window.__hmrRealtimeConnected = true;
                 console.log("✅ KONEKSI REALTIME AKTIF (orders, pembukuan, master, setoran_pusat, logs)!");
             } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                window.__hmrRealtimeConnecting = false;
                 window.__hmrRealtimeConnected = false;
                 console.warn("⚠️ Koneksi Realtime terputus (" + status + "), menyambung ulang...", err || "");
                 clearTimeout(window.__hmrRtReconnectTimer);
@@ -1479,6 +1543,7 @@ async function inisialisasiSupabaseRealtime() {
             }
         });
     } catch (e) {
+        window.__hmrRealtimeConnecting = false;
         console.error("Gagal menginisialisasi Realtime:", e);
     }
 }
@@ -2107,8 +2172,14 @@ window.__autoRetryPendingSync = setInterval(async () => {
     }
     if (typeof orderData !== 'undefined') orderData = res.orders || [];
     if (typeof pembukuanData !== 'undefined') pembukuanData = res.pembukuan || [];
+    if (window.tabStateMemori && window.tabStateMemori.perluUpdate) {
+      window.tabStateMemori.perluUpdate.slip = true;
+      window.tabStateMemori.perluUpdate.rekap = true;
+      window.tabStateMemori.perluUpdate.master = true;
+      window.tabStateMemori.perluUpdate.dashboardsumber = true;
+    }
     if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
-    if (document.getElementById('page-slip')?.classList.contains('active') && typeof renderSlip === 'function') renderSlip();
+    if (typeof renderSlip === 'function') renderSlip();
     if (document.getElementById('page-rekap')?.classList.contains('active') && typeof renderRekap === 'function') renderRekap();
     if (document.getElementById('page-master')?.classList.contains('active') && typeof renderMaster === 'function') renderMaster();
     if (typeof muatDataPembukuan === 'function') muatDataPembukuan();
@@ -2671,7 +2742,7 @@ window.__hmrDualCloudAutoSyncLoop = setInterval(async () => {
 
     window.__hmrDualCloudSyncBusy = true;
     try {
-      if (!window.__hmrRealtimeConnected && typeof inisialisasiSupabaseRealtime === 'function') {
+      if (!window.__hmrRealtimeConnected && !window.__hmrRealtimeConnecting && typeof inisialisasiSupabaseRealtime === 'function') {
         inisialisasiSupabaseRealtime();
       }
       if (typeof window.jalankanPenyegaranLayarWindows === 'function') {
