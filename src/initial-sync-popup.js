@@ -305,13 +305,17 @@
                 try {
                     const out = await origGetAll(onSuccess, onFailure);
                     trackingMode = "none";
-                    const totalMasuk = gotOrders + gotMaster + gotBuku;
+                    const dSync = window.__hmrLastCommittedSyncDelta;
+                    const realOrd = (dSync && typeof dSync.orders === "number") ? dSync.orders : 0;
+                    const realMst = (dSync && typeof dSync.master === "number") ? dSync.master : 0;
+                    const realBku = (dSync && typeof dSync.pembukuan === "number") ? dSync.pembukuan : 0;
+                    const totalMasuk = realOrd + realMst + realBku;
                     if (!adaErrorUnduh) {
                         window.__lastCloudSyncOk = true;
                         try { localStorage.setItem(DONE_KEY, "1"); } catch (e) {}
                         if (totalMasuk > 0) {
-                            const ringkas = formatRingkasMasuk(gotOrders, gotMaster, gotBuku);
-                            kirimKePusatNotif(ringkas, { orders: gotOrders, master: gotMaster, pembukuan: gotBuku });
+                            const ringkas = formatRingkasMasuk(realOrd, realMst, realBku);
+                            kirimKePusatNotif(ringkas, { orders: realOrd, master: realMst, pembukuan: realBku });
                         }
                     }
                     return out;

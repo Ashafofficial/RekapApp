@@ -3514,8 +3514,12 @@
         var meta = isEdit
           ? (g.count > 1 ? (g.count + " data Master Barang diubah") : "Perubahan pada data Master Barang")
           : (g.count > 1 ? ("+" + g.count + " item baru di Master Barang") : "Data baru ditambahkan ke Master Barang");
+        var tagLbl = isEdit ? "MASTER DIUBAH" : "MASTER BARU";
+        masterItems = masterItems.filter(function (x) {
+          return !(x && x.kind === "master" && x.tag === tagLbl && norm(x.query) === norm(g.srm));
+        });
         var idUnik = "master-" + (isEdit ? "e-" : "n-") + now + "-" + Math.random().toString(36).slice(2, 6);
-        masterItems.unshift({ id: idUnik, clickKey: idUnik, kind: "master", tone: isEdit ? "master-edit" : "master", tag: isEdit ? "MASTER DIUBAH" : "MASTER BARU", name: label, meta: meta, query: g.srm, ts: now, freshUntil: now + 9000, clearedUsers: [] });
+        masterItems.unshift({ id: idUnik, clickKey: idUnik, kind: "master", tone: isEdit ? "master-edit" : "master", tag: tagLbl, name: label, meta: meta, query: g.srm, ts: now, freshUntil: now + 9000, clearedUsers: [] });
         newIds.push(idUnik);
       });
       if (!newIds.length) return;
@@ -3609,7 +3613,16 @@
       var now = Date.now(), semua = [];
       var oAktif = getAktifOta();
       if (oAktif) semua.push(oAktif);
-      semua = semua.concat(getAktifMaster(), prodItems);
+      var masterAktifTerverifikasi = getAktifMaster().filter(function (it) {
+        if (!it || it.kind !== "master") return true;
+        if (typeof masterData === "undefined" || !Array.isArray(masterData) || masterData.length === 0) return true;
+        var qNorm = norm(it.query);
+        if (!qNorm) return true;
+        return masterData.some(function (m) {
+          return m && (norm(m.sarimbit) === qNorm || norm(m.pusat) === qNorm || norm(m.barang) === qNorm);
+        });
+      });
+      semua = semua.concat(masterAktifTerverifikasi, prodItems);
       var total = semua.length;
 
       var sig = (peekMode ? "P:" + Array.from(peekIds).join(",") + "|" : "F|") + semua.map(function (x) {
@@ -3818,7 +3831,45 @@
         try { hdr["x-sacha-token"] = localStorage.getItem("sarimbit_vip_token") || "TIDAK-ADA-SERTIFIKAT"; } catch (e) {}
         fetch(u + "/rest/v1/master?select=id,pusat,sarimbit,barang,varian,size,harga,berat,updated_at&order=updated_at.desc.nullslast,id.desc&limit=30", { headers: hdr, cache: "no-store" })
           .then(function (r) { return r && r.ok ? r.json() : null; })
-          .then(function (rows) { if (Array.isArray(rows) && rows.length) periksaMasterLokal(rows); })
+          .then(async function (rows) {
+            if (!Array.isArray(rows) || !rows.length) return;
+            const cleanRows = rows.map(function (r) {
+              const nid = Number(r.id);
+              return Object.assign({}, r, {
+                id: (!isNaN(nid) && nid > 0) ? nid : r.id,
+                harga: Number(r.harga) || 0,
+                berat: Number(r.berat) || 0
+              });
+            });
+            try {
+              if (typeof dbLokal !== "undefined" && dbLokal && dbLokal.master) {
+                if (!dbLokal.isOpen()) await dbLokal.open();
+                await dbLokal.master.bulkPut(cleanRows);
+              }
+            } catch (e) {}
+            try {
+              if (typeof masterData !== "undefined" && Array.isArray(masterData)) {
+                const mapM = new Map(masterData.map(function (m) { return [String(m.id), m]; }));
+                let adaUbahMemori = false;
+                cleanRows.forEach(function (cr) {
+                  const prev = mapM.get(String(cr.id));
+                  if (!prev || String(prev.updated_at || "") !== String(cr.updated_at || "") || Number(prev.harga) !== Number(cr.harga) || Number(prev.berat) !== Number(cr.berat)) {
+                    mapM.set(String(cr.id), Object.assign({}, prev || {}, cr));
+                    adaUbahMemori = true;
+                  }
+                });
+                if (adaUbahMemori) {
+                  masterData = Array.from(mapM.values());
+                  window.cacheBeratMaster = null;
+                  if (typeof updateGlobalFilters === "function") updateGlobalFilters();
+                  if (document.getElementById("page-master") && document.getElementById("page-master").classList.contains("active") && typeof renderMaster === "function") {
+                    renderMaster();
+                  }
+                }
+              }
+            } catch (e) {}
+            periksaMasterLokal(cleanRows);
+          })
           .catch(function () {})
           .finally(function () { cloudBusy = false; });
       }

@@ -496,6 +496,7 @@ window.DatabaseAPI = {
                 ]);
             }
 
+            window.__hmrLastCommittedSyncDelta = { orders: 0, master: 0, pembukuan: 0, ts: Date.now() };
             // --- A. PRIORITAS #1: SINKRONISASI ORDER (TERBARU DULUAN / DESC!) ---
             const lastSyncOrderRaw = (await dbLokal.metadata.get("last_sync_order"))?.value || "";
             const lastSyncMs = lastSyncOrderRaw ? new Date(lastSyncOrderRaw).getTime() : 0;
@@ -541,10 +542,11 @@ window.DatabaseAPI = {
                         const lo = mapOrderLokal.get(String(co.id));
                         if (!lo) return true;
                         if (lo.syncstatus === 0 || lo.syncstatus === -1) return false;
-                        return new Date(co.updated_at || 0).getTime() >= new Date(lo.updated_at || 0).getTime();
+                        return new Date(co.updated_at || 0).getTime() > new Date(lo.updated_at || 0).getTime();
                     });
                     if (toPutOrders.length > 0) {
                         await dbLokal.orders.bulkPut(toPutOrders.map(o => ({ ...o, syncstatus: 1 })));
+                        if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.orders += toPutOrders.length;
                     }
                 }
                 if (dataDihapusPusat.length > 0) {
@@ -607,9 +609,12 @@ window.DatabaseAPI = {
                 const toPutBuku = cloudPembukuan.filter(cb => {
                     const lb = mapBuku.get(String(cb.id));
                     if (!lb) return true;
-                    return new Date(cb.updated_at || 0).getTime() >= new Date(lb.updated_at || 0).getTime();
+                    return new Date(cb.updated_at || 0).getTime() > new Date(lb.updated_at || 0).getTime();
                 });
-                if (toPutBuku.length > 0) await dbLokal.pembukuan.bulkPut(toPutBuku);
+                if (toPutBuku.length > 0) {
+                    await dbLokal.pembukuan.bulkPut(toPutBuku);
+                    if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.pembukuan += toPutBuku.length;
+                }
                 const maxPMs = cloudPembukuan.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
                 if (maxPMs > 0) await dbLokal.metadata.put({ key: "last_sync_pembukuan", value: new Date(maxPMs).toISOString() });
             }
@@ -740,9 +745,12 @@ window.DatabaseAPI = {
                 const toPutMaster = cloudMaster.filter(cm => {
                     const lm = mapMaster.get(String(cm.id));
                     if (!lm) return true;
-                    return new Date(cm.updated_at || 0).getTime() >= new Date(lm.updated_at || 0).getTime();
+                    return new Date(cm.updated_at || 0).getTime() > new Date(lm.updated_at || 0).getTime();
                 });
-                if (toPutMaster.length > 0) await dbLokal.master.bulkPut(toPutMaster);
+                if (toPutMaster.length > 0) {
+                    await dbLokal.master.bulkPut(toPutMaster);
+                    if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.master += toPutMaster.length;
+                }
                 if (!masterGagal) {
                     const maxMMs = cloudMaster.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
                     if (maxMMs > 0) await dbLokal.metadata.put({ key: "last_sync_master", value: new Date(maxMMs).toISOString() });
@@ -1234,12 +1242,34 @@ async function inisialisasiSupabaseRealtime() {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'pembukuan' }, () => {
             handleSmartRefresh();
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'master' }, (payload) => {
-            if (payload && payload.eventType === 'INSERT' && payload.new) {
-                try { window.dispatchEvent(new CustomEvent('hmr-master-baru', { detail: payload.new })); } catch (e) {}
-            } else if (payload && payload.eventType === 'UPDATE' && payload.new) {
-                try { window.dispatchEvent(new CustomEvent('hmr-master-ubah', { detail: { baru: payload.new, lama: payload.old || null } })); } catch (e) {}
-            }
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'master' }, async (payload) => {
+            try {
+                const rec = payload && payload.new;
+                if (rec && rec.id !== undefined && rec.id !== null) {
+                    const numId = Number(rec.id);
+                    const cleanRec = Object.assign({}, rec, {
+                        id: (!isNaN(numId) && numId > 0) ? numId : rec.id,
+                        harga: Number(rec.harga) || 0,
+                        berat: Number(rec.berat) || 0
+                    });
+                    if (typeof dbLokal !== 'undefined' && dbLokal.master) {
+                        await dbLokal.master.put(cleanRec).catch(() => {});
+                    }
+                    if (typeof masterData !== 'undefined' && Array.isArray(masterData)) {
+                        const idxM = masterData.findIndex(m => String(m.id) === String(cleanRec.id));
+                        if (idxM !== -1) masterData[idxM] = Object.assign({}, masterData[idxM], cleanRec);
+                        else masterData.unshift(cleanRec);
+                        window.cacheBeratMaster = null;
+                        if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
+                        if (document.getElementById('page-master')?.classList.contains('active') && typeof renderMaster === 'function') renderMaster();
+                    }
+                    if (payload.eventType === 'INSERT') {
+                        window.dispatchEvent(new CustomEvent('hmr-master-baru', { detail: cleanRec }));
+                    } else if (payload.eventType === 'UPDATE') {
+                        window.dispatchEvent(new CustomEvent('hmr-master-ubah', { detail: { baru: cleanRec, lama: payload.old || null } }));
+                    }
+                }
+            } catch (e) {}
             handleSmartRefresh();
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'setoran_pusat' }, async (payload) => {
