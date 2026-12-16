@@ -5234,7 +5234,7 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
             const textDisplay = row.querySelector('.teks-produk-terpilih');
 
             // Susun data rahasia
-            const metaDataPesanan = { pusat: it.pusat || "", sarimbit: it.sarimbit || "", barang: it.barang || "", varian: it.varian || "", size: it.size || "", harga: it.harga || 0, berat: it.berat || 0 };
+            const metaDataPesanan = { origId: it.id || null, pusat: it.pusat || "", sarimbit: it.sarimbit || "", barang: it.barang || "", varian: it.varian || "", size: it.size || "", harga: it.harga || 0, berat: it.berat || 0 };
 
             // Tempelkan data ke dalam kolom input
             input.value = `${metaDataPesanan.pusat} - ${metaDataPesanan.sarimbit} - ${metaDataPesanan.barang} (${metaDataPesanan.varian}/${metaDataPesanan.size})`;
@@ -6197,6 +6197,7 @@ async function handleOrderSubmit(e) {
                     const itemAda = mapItemsGabung.get(kunciItem);
                     itemAda.jumlah += qty;
                     itemAda.total = (Number(itemAda.harga) || 0) * itemAda.jumlah;
+                    if (!itemAda.id && meta.origId) itemAda.id = meta.origId;
                     return;
                 }
 
@@ -6211,6 +6212,7 @@ async function handleOrderSubmit(e) {
                 }
 
                 mapItemsGabung.set(kunciItem, {
+                    id: (isEditMode && meta.origId) ? meta.origId : undefined,
                     idcustomer: idToSave, customer: customer, telepon: telepon, alamat: alamat, toko: toko,
                     pusat: meta.pusat, sarimbit: meta.sarimbit, barang: meta.barang, varian: meta.varian,
                     size: meta.size, harga: meta.harga, berat: meta.berat, jumlah: qty,
@@ -6285,23 +6287,26 @@ async function handleOrderSubmit(e) {
                     else if (oldDiskonTipe === 'angka') oldDiskonFinal = oldDiskonNilai;
                     oldGrandTotal = oldSubtotal - oldDiskonFinal;
                 }
-                const oldIds = oldItems.map(o => o.id);
-                if (oldIds.length > 0) {
-                    await dbLokal.orders.where('id').anyOf(oldIds).modify({ syncstatus: -1, updated_at: waktuSekarang });
+                const idDipakaiUlang = new Set(items.map(x => String(x.id || '')).filter(Boolean));
+                const removedOldIds = oldItems.map(o => o.id).filter(oid => !idDipakaiUlang.has(String(oid)));
+                if (removedOldIds.length > 0) {
+                    await dbLokal.orders.where('id').anyOf(removedOldIds).modify({ syncstatus: -1, updated_at: waktuSekarang });
                     if (navigator.onLine && typeof supabaseFetch === 'function') {
-                        supabaseFetch(`/rest/v1/orders?id=in.(${oldIds.join(',')})`, {
+                        supabaseFetch(`/rest/v1/orders?id=in.(${removedOldIds.join(',')})`, {
                             method: "PATCH",
                             body: JSON.stringify({ syncstatus: -1, updated_at: waktuSekarang })
                         }).then(res => {
-                            if (res !== null) dbLokal.orders.where('id').anyOf(oldIds).delete();
+                            if (res !== null) dbLokal.orders.where('id').anyOf(removedOldIds).delete();
                         }).catch(() => {});
                     }
                 }
             } catch (errEdit) {}
         }
 
+        const overrideLama = (isEditMode && oldItemsList.length > 0 && oldItemsList[0].kategori_override) ? oldItemsList[0].kategori_override : undefined;
         const itemsFinal = items.map((it, idx) => ({
             ...it,
+            ...(overrideLama ? { kategori_override: overrideLama } : {}),
             id: it.id || (baseNow + idx),
             updated_at: waktuSekarang,
             syncstatus: 0
