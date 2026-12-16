@@ -5178,7 +5178,15 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
 
     // Fungsi tambahan untuk menekan Edit Mode agar tidak pecah
     function editOrderan(idCustomer) {
-        const itemsToEdit = orderData.filter(o => o.idcustomer === idCustomer || o.idCustomer === idCustomer);
+        const seenEditIds = new Set();
+        const itemsToEdit = orderData.filter(o => {
+            if (o.syncstatus === -1 || o.isarchived === true || o.isArchived === true) return false;
+            if (String(o.idcustomer || o.idCustomer) !== String(idCustomer)) return false;
+            const kId = String(o.id || '');
+            if (kId && seenEditIds.has(kId)) return false;
+            if (kId) seenEditIds.add(kId);
+            return true;
+        });
         if (itemsToEdit.length === 0) return showToast("Data tidak ditemukan");
 
         // TANGKAP POSISI LAYAR SEBELUM PINDAH KE FORM EDIT
@@ -5272,7 +5280,9 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
         btnSave.classList.replace('bg-[#007AFF]', 'bg-orange-500');
         btnSave.classList.replace('hover:bg-[#0056b3]', 'hover:bg-orange-600');
         
-        document.querySelector('form').dataset.editMode = idCustomer;
+        const formTargetEdit = document.getElementById('form-order') || document.querySelector('form');
+        if (formTargetEdit) formTargetEdit.dataset.editMode = idCustomer;
+        if (typeof window.sinkronisasiUIFilterSlip === 'function') window.sinkronisasiUIFilterSlip();
         showToast("✍️ Mode Edit Aktif");
     }
 
@@ -6285,10 +6295,20 @@ async function handleOrderSubmit(e) {
         if (isEditMode && typeof dbLokal !== 'undefined') {
             try {
                 const allLocalOrders = await dbLokal.orders.toArray();
-                const oldItems = allLocalOrders.filter(o =>
-                    (String(o.idcustomer) === String(isEditMode) || String(o.idCustomer) === String(isEditMode)) &&
-                    o.syncstatus !== -1
-                );
+                const mapGabungOld = new Map();
+                allLocalOrders.forEach(o => {
+                    if ((String(o.idcustomer) === String(isEditMode) || String(o.idCustomer) === String(isEditMode)) && o.syncstatus !== -1) {
+                        mapGabungOld.set(String(o.id), o);
+                    }
+                });
+                if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+                    orderData.forEach(o => {
+                        if ((String(o.idcustomer) === String(isEditMode) || String(o.idCustomer) === String(isEditMode)) && o.syncstatus !== -1) {
+                            mapGabungOld.set(String(o.id), o);
+                        }
+                    });
+                }
+                const oldItems = Array.from(mapGabungOld.values());
                 oldItemsList = oldItems;
                 if (oldItems.length > 0) {
                     let oldSubtotal = 0;

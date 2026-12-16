@@ -278,19 +278,24 @@ if (typeof window !== "undefined" && typeof window.fetch === "function" && !wind
         const m = urlStr.match(/\/rest\/v1\/(pembukuan|setoran_pusat|logs|master)(\?|$)/);
         if (m) {
           const ep = urlStr.slice(urlStr.indexOf("/rest/v1/"));
+          const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
+          const isWrite = method === "POST" || method === "PATCH" || method === "PUT" || method === "DELETE";
           const awData = await appwriteRouteFetch(ep, init || {});
-          const ok = awData !== null;
-          const bodyStr = ok ? JSON.stringify(awData) : JSON.stringify({ error: "Appwrite sync error" });
-          if (typeof window.__catatTrafikAppwrite === "function") {
-            const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
-            const isWrite = method === "POST" || method === "PATCH" || method === "PUT" || method === "DELETE";
-            const upLen = (init && init.body && typeof init.body === "string") ? init.body.length : 0;
-            window.__catatTrafikAppwrite(isWrite ? "KIRIM" : "TARIK", m[1], isWrite ? upLen : bodyStr.length, ok);
+          if (awData !== null) {
+            const bodyStr = JSON.stringify(awData);
+            if (typeof window.__catatTrafikAppwrite === "function") {
+              const upLen = (init && init.body && typeof init.body === "string") ? init.body.length : 0;
+              window.__catatTrafikAppwrite(isWrite ? "KIRIM" : "TARIK", m[1], isWrite ? upLen : bodyStr.length, true);
+            }
+            if (isWrite) {
+              _nativeFetchAw(input, init).catch(() => {});
+            }
+            return new Response(bodyStr, {
+              status: 200,
+              headers: { "Content-Type": "application/json" }
+            });
           }
-          return new Response(bodyStr, {
-            status: ok ? 200 : 502,
-            headers: { "Content-Type": "application/json" }
-          });
+          // Fallback otomatis ke Supabase jika Appwrite limit kuota / gangguan
         }
       }
     } catch (errHook) {}
@@ -303,9 +308,10 @@ async function fetchDenganTimeout(url, options = {}, timeoutMs = 15000) {
     if (typeof url === 'string' && /\/rest\/v1\/(pembukuan|setoran_pusat|logs)(\?|$)/.test(url)) {
         const ep = url.slice(url.indexOf('/rest/v1/'));
         const awRes = await appwriteRouteFetch(ep, options);
-        const ok = awRes !== null;
-        const bodyStr = ok ? JSON.stringify(awRes) : '';
-        return { ok, status: ok ? 200 : 500, text: async () => bodyStr, json: async () => awRes };
+        if (awRes !== null) {
+            const bodyStr = JSON.stringify(awRes);
+            return { ok: true, status: 200, text: async () => bodyStr, json: async () => awRes };
+        }
     }
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 15000) : null;
@@ -320,7 +326,22 @@ window.fetchDenganTimeout = fetchDenganTimeout;
 async function supabaseFetch(endpoint, options = {}) {
     try {
         if (/^\/rest\/v1\/(pembukuan|setoran_pusat|logs|master)(\?|$)/.test(endpoint)) {
-            return await appwriteRouteFetch(endpoint, options);
+            const awRes = await appwriteRouteFetch(endpoint, options);
+            if (awRes !== null) {
+                const mtd = String(options.method || 'GET').toUpperCase();
+                if (mtd !== 'GET' && navigator.onLine) {
+                    fetchDenganTimeout(`${SUPABASE_URL}${endpoint}`, {
+                        ...options,
+                        headers: {
+                            "apikey": SUPABASE_KEY,
+                            "Authorization": `Bearer ${SUPABASE_KEY}`,
+                            ...(options.body ? { "Content-Type": "application/json" } : {}),
+                            ...options.headers
+                        }
+                    }, 15000).catch(() => {});
+                }
+                return awRes;
+            }
         }
         if (!navigator.onLine) return null;
         const baseHeaders = {
@@ -536,8 +557,8 @@ window.DatabaseAPI = {
                     if (Number.isFinite(t) && t > maxOrderMs) maxOrderMs = t;
                 });
 
-                // Segarkan layar SEGERA setelah batch pertama (500 order terbaru termasuk hari ini!)
-                if (offsetOrder === 0) {
+                // Segarkan layar SEGERA setelah batch pertama HANYA jika ada perubahan data
+                if (offsetOrder === 0 && (dataAktif.length > 0 || dataDihapusPusat.length > 0)) {
                     await segarkanLayarDariLokal(true);
                 }
 
@@ -759,7 +780,7 @@ window.DatabaseAPI = {
                         }
                     }
 
-                    if (!orderGagalBatch && !setoranGagal && !masterGagal) {
+                    if (!orderGagalBatch) {
                         await dbLokal.metadata.put({ key: "full_reconcile_20261216_v1", value: new Date().toISOString() });
                         console.log("✅ Sinkronisasi penuh seluruh data lama selesai!");
                     }
