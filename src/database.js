@@ -563,7 +563,11 @@ window.DatabaseAPI = {
 
             // --- B. SINKRONISASI PEMBUKUAN ---
             const lastSyncPembukuan = (await dbLokal.metadata.get("last_sync_pembukuan"))?.value || "1970-01-01T00:00:00Z";
-            const cloudPembukuan = await supabaseFetchRetry(`/rest/v1/pembukuan?select=*&updated_at=gt.${encodeURIComponent(lastSyncPembukuan)}&order=updated_at.desc&limit=2000`, {}, 2);
+            const lastSyncBukuMs = new Date(lastSyncPembukuan).getTime();
+            const batasPembukuanIso = (Number.isFinite(lastSyncBukuMs) && lastSyncBukuMs > 86400000)
+                ? new Date(lastSyncBukuMs - 86400000).toISOString()
+                : lastSyncPembukuan;
+            const cloudPembukuan = await supabaseFetchRetry(`/rest/v1/pembukuan?select=*&updated_at=gt.${encodeURIComponent(batasPembukuanIso)}&order=updated_at.desc&limit=2000`, {}, 2);
             if (Array.isArray(cloudPembukuan) && cloudPembukuan.length > 0) {
                 const mapBuku = new Map();
                 (await dbLokal.pembukuan.toArray()).forEach(l => mapBuku.set(String(l.id), l));
@@ -684,8 +688,12 @@ window.DatabaseAPI = {
             }
 
             let cloudMaster = []; let offsetMaster = 0; let keepFetchingMaster = true; let masterGagal = false;
+            const lastSyncMasterMs = new Date(lastSyncMaster).getTime();
+            const batasMasterIso = (Number.isFinite(lastSyncMasterMs) && lastSyncMasterMs > 86400000)
+                ? new Date(lastSyncMasterMs - 86400000).toISOString()
+                : lastSyncMaster;
             while (keepFetchingMaster) {
-                const batchMaster = await supabaseFetchRetry(`/rest/v1/master?select=*&updated_at=gt.${encodeURIComponent(lastSyncMaster)}&order=updated_at.desc&limit=500&offset=${offsetMaster}`, {}, 2);
+                const batchMaster = await supabaseFetchRetry(`/rest/v1/master?select=*&updated_at=gt.${encodeURIComponent(batasMasterIso)}&order=updated_at.desc&limit=500&offset=${offsetMaster}`, {}, 2);
                 if (batchMaster === null) { masterGagal = true; keepFetchingMaster = false; break; }
                 if (batchMaster.length > 0) {
                     cloudMaster = cloudMaster.concat(batchMaster);
@@ -1200,9 +1208,15 @@ async function inisialisasiSupabaseRealtime() {
         .subscribe((status, err) => {
             if (status === 'SUBSCRIBED') {
                 window.__hmrRealtimeChannel = channel;
+                window.__hmrRealtimeConnected = true;
                 console.log("✅ KONEKSI REALTIME AKTIF (orders, pembukuan, master, setoran_pusat, logs)!");
-            } else if (status === 'CHANNEL_ERROR') {
-                console.error("❌ Gagal terhubung ke Realtime channel:", err);
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                window.__hmrRealtimeConnected = false;
+                console.warn("⚠️ Koneksi Realtime terputus (" + status + "), menyambung ulang...", err || "");
+                clearTimeout(window.__hmrRtReconnectTimer);
+                window.__hmrRtReconnectTimer = setTimeout(() => {
+                    if (navigator.onLine) inisialisasiSupabaseRealtime();
+                }, 4000);
             }
         });
     } catch (e) {
@@ -2387,3 +2401,35 @@ window.__hmrRealtimeDualCloudSync = setInterval(async () => {
     }
   } catch (e) {}
 }, 8000);
+
+// === DUAL-CLOUD REALTIME POLLING & WATCHDOG (SUPABASE + APPWRITE) ===
+window.__hmrDualCloudSyncBusy = false;
+window.__hmrDualCloudAutoSyncLoop = setInterval(async () => {
+  try {
+    if (document.hidden || !navigator.onLine || window.__hmrDualCloudSyncBusy) return;
+    const ae = document.activeElement;
+    if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+    const formOrder = document.querySelector('form#form-order');
+    if (formOrder && formOrder.dataset && formOrder.dataset.editMode) return;
+
+    window.__hmrDualCloudSyncBusy = true;
+    try {
+      if (!window.__hmrRealtimeConnected && typeof inisialisasiSupabaseRealtime === 'function') {
+        inisialisasiSupabaseRealtime();
+      }
+      if (typeof window.jalankanPenyegaranLayarWindows === 'function') {
+        window.jalankanPenyegaranLayarWindows();
+      } else if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
+        await window.DatabaseAPI.getAllData((res) => {
+          if (typeof window.segarkanTampilanSemuaHalaman === 'function') {
+            window.segarkanTampilanSemuaHalaman(res);
+          }
+        });
+      }
+    } finally {
+      setTimeout(() => { window.__hmrDualCloudSyncBusy = false; }, 2500);
+    }
+  } catch (e) {
+    window.__hmrDualCloudSyncBusy = false;
+  }
+}, 6000);
