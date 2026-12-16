@@ -292,6 +292,14 @@
       localStorage.setItem(KV, releaseKey(r.version, r));
       sessionStorage.removeItem(KT);
 
+      if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === 'function' && navigator.onLine) {
+        setOtaProgres(99, 'Menyelesaikan sinkronisasi data lokal...', 'Memastikan inputan terbaru terkirim ke server...', false, false);
+        await Promise.race([
+          window.DatabaseAPI.syncOfflineData().catch(function () {}),
+          new Promise(function (resolve) { setTimeout(resolve, 3500); })
+        ]);
+      }
+
       setOtaProgres(
         100,
         'Pembaruan selesai diunduh!',
@@ -335,15 +343,38 @@
         location.replace(location.origin + ROOT_PATH + fn + '?ota=' + Date.now());
         return;
       }
+      var cmpSemver = function (a, b) {
+        var pa = String(a || '0').replace(/^v/i, '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+        var pb = String(b || '0').replace(/^v/i, '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+        for (var idx = 0; idx < Math.max(pa.length, pb.length); idx++) {
+          if ((pa[idx] || 0) > (pb[idx] || 0)) return 1;
+          if ((pa[idx] || 0) < (pb[idx] || 0)) return -1;
+        }
+        return 0;
+      };
+      var isBetaLebihBaru = function (bInfo, sInfo) {
+        if (!bInfo || !bInfo.version) return false;
+        if (!sInfo || !sInfo.version) return true;
+        if (bInfo.commit && sInfo.commit && bInfo.commit === sInfo.commit) return false;
+        var sv = cmpSemver(bInfo.appVersion, sInfo.appVersion);
+        if (sv !== 0) return sv > 0;
+        var tb = Date.parse(bInfo.builtAt || '') || 0;
+        var ts = Date.parse(sInfo.builtAt || '') || 0;
+        if (tb > 0 && ts > 0) return tb > ts;
+        return false;
+      };
+
       var lokal = localStorage.getItem(KV) || '';
       var remote = null, ch = 'stable';
       if (izin.allowed) {
         var bInfo = await xhrJson(location.origin + BETA_PATH + 'version.json?t=' + Date.now()).catch(function () { return null; });
         var sInfo = await xhrJson(location.origin + ROOT_PATH + 'version.json?t=' + Date.now()).catch(function () { return null; });
-        if (bInfo && bInfo.version) {
-          var bedaDariStabil = !sInfo || bInfo.commit !== sInfo.commit;
-          if (isBetaPage() || bedaDariStabil || paksa) { remote = bInfo; ch = 'beta'; }
-          else if (sInfo && sInfo.version) { remote = sInfo; ch = 'stable'; }
+        if (isBetaLebihBaru(bInfo, sInfo)) {
+          remote = bInfo; ch = 'beta';
+        } else if (sInfo && sInfo.version) {
+          remote = sInfo; ch = 'stable';
+        } else if (bInfo && bInfo.version) {
+          remote = bInfo; ch = 'beta';
         }
       } else {
         remote = await xhrJson(location.origin + ROOT_PATH + 'version.json?t=' + Date.now());
@@ -357,7 +388,13 @@
         if (!paksa) return;
       }
       var perluUpdate = (remoteKey !== lokalKey) || ((ch === 'beta') !== isBetaPage());
-      if (paksa || (perluUpdate && sessionStorage.getItem(KT) !== remoteKey && sessionStorage.getItem(KT) !== remote.version)) {
+      if (!perluUpdate) {
+        if (paksa && typeof showToast === 'function') {
+          showToast('✅ Aplikasi sudah versi terbaru (v' + (remote.appVersion || '-') + ' • ' + (remote.commit || 'terbaru') + ').');
+        }
+        return;
+      }
+      if (paksa || (sessionStorage.getItem(KT) !== remoteKey && sessionStorage.getItem(KT) !== remote.version)) {
         targetInfo = remote; targetCh = ch;
         var m = buatModal();
         var wrapProg = document.getElementById('ota-progress-wrap');
