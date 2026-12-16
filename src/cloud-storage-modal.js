@@ -161,12 +161,13 @@
                     for (let j = 0; j < rows.length; j++) estBytes += JSON.stringify(rows[j]).length;
                 } catch (e) {}
             }
-            if (navigator.onLine) {
+            if (navigator.onLine && !(window.__awBlockedUntil && Date.now() < window.__awBlockedUntil)) {
                 try {
                     const q = encodeURIComponent(JSON.stringify({ method: "limit", values: [1] }));
                     const r = await fetch("https://sgp.cloud.appwrite.io/v1/tablesdb/sarimbit_db/tables/" + n + "/rows?queries[]=" + q, {
                         headers: { "X-Appwrite-Project": "6b212acb000de2a6508f" }
                     });
+                    if (r.status === 402) window.__awBlockedUntil = Date.now() + 1800000;
                     if (r.ok) {
                         const j = await r.json();
                         if (typeof j.total === "number") {

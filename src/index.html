@@ -6541,6 +6541,10 @@ async function handleOrderSubmit(e) {
             window.DatabaseAPI.hapusDataCustomer(
                 idCustomer,
                 (pesan) => { // onSuccess
+                    if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+                        orderData = orderData.filter(o => String(o.idcustomer || o.idCustomer || '').trim() !== String(idCustomer || '').trim());
+                        if (typeof renderSlip === 'function') renderSlip();
+                    }
                     showToast("✅ " + pesan); 
                     catatLog('DELETE', 'ORDER', `Menghapus pesanan ${namaHapus} (Sarimbit: ${sarimbitHapus})`);
                     loadAllData();
