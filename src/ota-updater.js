@@ -423,4 +423,11 @@
   window.addEventListener('load', function () { setTimeout(function () { window.cekUpdateAplikasi(false); }, 2500); });
   window.addEventListener('online', function () { setTimeout(function () { window.cekUpdateAplikasi(false); }, 1800); });
   setInterval(function () { if (!document.hidden && navigator.onLine) window.cekUpdateAplikasi(false); }, 300000);
+  var __lastOtaVisCek = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && navigator.onLine && (Date.now() - __lastOtaVisCek > 15000)) {
+      __lastOtaVisCek = Date.now();
+      setTimeout(function () { window.cekUpdateAplikasi(false); }, 1500);
+    }
+  });
 })();

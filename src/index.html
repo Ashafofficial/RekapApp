@@ -6294,7 +6294,12 @@ async function handleOrderSubmit(e) {
 
         if (isEditMode && typeof dbLokal !== 'undefined') {
             try {
-                const allLocalOrders = await dbLokal.orders.toArray();
+                let allLocalOrders = [];
+                try {
+                    allLocalOrders = await dbLokal.orders.where('idcustomer').equals(String(isEditMode)).toArray();
+                } catch (eIdx) {
+                    allLocalOrders = await dbLokal.orders.toArray();
+                }
                 const mapGabungOld = new Map();
                 allLocalOrders.forEach(o => {
                     if ((String(o.idcustomer) === String(isEditMode) || String(o.idCustomer) === String(isEditMode)) && o.syncstatus !== -1) {
@@ -6326,6 +6331,9 @@ async function handleOrderSubmit(e) {
                 const idDipakaiUlang = new Set(items.map(x => String(x.id || '')).filter(Boolean));
                 const removedOldIds = oldItems.map(o => o.id).filter(oid => !idDipakaiUlang.has(String(oid)));
                 if (removedOldIds.length > 0) {
+                    if (!window.__hmrDeletedOrderIds) window.__hmrDeletedOrderIds = new Set();
+                    removedOldIds.forEach(oid => window.__hmrDeletedOrderIds.add(String(oid)));
+                    if (typeof window.__hapusVaultOrderPending === 'function') window.__hapusVaultOrderPending(removedOldIds);
                     await dbLokal.orders.where('id').anyOf(removedOldIds).modify({ syncstatus: -1, updated_at: waktuSekarang });
                     if (navigator.onLine && typeof supabaseFetch === 'function') {
                         supabaseFetch(`/rest/v1/orders?id=in.(${removedOldIds.join(',')})`, {
@@ -6461,19 +6469,31 @@ async function handleOrderSubmit(e) {
             itemsFinal.__skipPotongStok = true;
         }
 
-        let hasilSimpan = { ok: true, pendingCloud: false };
+        if (typeof window.__simpanVaultOrderPending === 'function') {
+            window.__simpanVaultOrderPending(itemsFinal.filter(x => x && x.id !== undefined && x.id !== null));
+        }
+        bukaKunciSimpan();
+
         if (window.DatabaseAPI && typeof window.DatabaseAPI.saveOrders === 'function') {
-            hasilSimpan = await window.DatabaseAPI.saveOrders(
+            window.DatabaseAPI.saveOrders(
                 itemsFinal,
                 (msgOk) => { if (typeof showToast === 'function') showToast(msgOk || "✅ Pesanan Berhasil Disimpan!"); },
                 (errMsg) => { if (typeof showToast === 'function') showToast("⚠️ Tersimpan lokal (" + (errMsg || "akan disinkronkan otomatis") + ")"); }
-            ) || hasilSimpan;
+            ).then((hasilSimpan) => {
+                if (typeof catatLog === 'function') {
+                    const sufiksSync = (hasilSimpan && hasilSimpan.ok === false) ? ' [PENDING LOKAL]' : '';
+                    catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog + sufiksSync);
+                }
+            }).catch(() => {
+                if (typeof catatLog === 'function') {
+                    catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog + ' [PENDING LOKAL]');
+                }
+            });
         } else {
             showToast("✅ Pesanan Berhasil Disimpan!");
-        }
-        if (typeof catatLog === 'function') {
-            const sufiksSync = (hasilSimpan && hasilSimpan.ok === false) ? ' [PENDING LOKAL]' : '';
-            catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog + sufiksSync);
+            if (typeof catatLog === 'function') {
+                catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog);
+            }
         }
     } catch (errFatal) {
         if (typeof showToast === 'function') showToast("❌ Terjadi kendala: " + (errFatal.message || "coba lagi"));
@@ -7214,8 +7234,8 @@ async function handleOrderSubmit(e) {
                 if (fTglAkhir && tglOrder > new Date(fTglAkhir).setHours(23,59,59,999)) return; 
             }
 
-            const cocokNama = o.customer.toLowerCase().includes(search);
-            const cocokSarimbit = o.sarimbit.toLowerCase().includes(search);
+            const cocokNama = String(o.customer || '').toLowerCase().includes(search);
+            const cocokSarimbit = String(o.sarimbit || '').toLowerCase().includes(search);
             if (search && !cocokNama && !cocokSarimbit) return;
             if (filterSarimbit && !cocokFilterTeks(o.sarimbit, filterSarimbit)) return;
             if (filterToko && o.toko !== filterToko) return;

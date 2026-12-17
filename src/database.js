@@ -451,6 +451,71 @@ window.samakanKunciBatch = function(arr) {
     });
 };
 
+const HMR_ORDER_VAULT_KEY = "hmr_pending_orders_vault_v1";
+
+function bacaVaultOrderPending() {
+    try {
+        const raw = localStorage.getItem(HMR_ORDER_VAULT_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === "object" && !Array.isArray(obj)) ? obj : {};
+    } catch (e) { return {}; }
+}
+
+function simpanVaultOrderPending(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) return;
+    try {
+        const vault = bacaVaultOrderPending();
+        rows.forEach(r => {
+            if (r && r.id !== undefined && r.id !== null) {
+                vault[String(r.id)] = Object.assign({}, r, { syncstatus: 0 });
+            }
+        });
+        localStorage.setItem(HMR_ORDER_VAULT_KEY, JSON.stringify(vault));
+    } catch (e) {}
+}
+
+function hapusVaultOrderPending(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) return;
+    try {
+        const vault = bacaVaultOrderPending();
+        let berubah = false;
+        ids.forEach(id => {
+            const k = String(id);
+            if (Object.prototype.hasOwnProperty.call(vault, k)) {
+                delete vault[k];
+                berubah = true;
+            }
+        });
+        if (berubah) localStorage.setItem(HMR_ORDER_VAULT_KEY, JSON.stringify(vault));
+    } catch (e) {}
+}
+
+window.__simpanVaultOrderPending = simpanVaultOrderPending;
+window.__hapusVaultOrderPending = hapusVaultOrderPending;
+
+async function pulihkanVaultOrderKeLokal() {
+    const vault = bacaVaultOrderPending();
+    const keys = Object.keys(vault);
+    if (keys.length === 0) return;
+    const toRestore = [];
+    const toClean = [];
+    keys.forEach(k => {
+        const item = vault[k];
+        if (!item || isOrderDihapusMemori(item)) {
+            toClean.push(k);
+        } else {
+            toRestore.push(Object.assign({}, item, { syncstatus: 0 }));
+        }
+    });
+    if (toClean.length > 0) hapusVaultOrderPending(toClean);
+    if (toRestore.length > 0 && typeof dbLokal !== "undefined" && dbLokal.orders) {
+        try {
+            if (!dbLokal.isOpen()) await dbLokal.open();
+            await dbLokal.orders.bulkPut(toRestore);
+        } catch (e) {}
+    }
+}
+
 function isOrderDihapusMemori(o) {
     if (!o) return true;
     if (o.syncstatus === -1 || o.isarchived === true || o.isArchived === true) return true;
@@ -490,6 +555,7 @@ window.DatabaseAPI = {
             const isOnline = await cekInternetAktif();
             if (!isOnline) return;
 
+            await pulihkanVaultOrderKeLokal();
             await this.syncOfflineData();
 
             const segarkanLayarDariLokal = async (panggilGlobal = false) => {
@@ -1419,7 +1485,7 @@ async function inisialisasiSupabaseRealtime() {
                         window.tabStateMemori.perluUpdate.slip = true;
                         window.tabStateMemori.perluUpdate.rekap = true;
                     }
-                    if (typeof renderSlip === 'function') renderSlip();
+                    if (document.getElementById('page-slip')?.classList.contains('active') && typeof renderSlip === 'function') renderSlip();
                 } else if (payload && payload.new && payload.new.id !== undefined) {
                     const rec = payload.new;
                     const numId = Number(rec.id);
@@ -1455,7 +1521,7 @@ async function inisialisasiSupabaseRealtime() {
                         window.tabStateMemori.perluUpdate.dashboardsumber = true;
                     }
                     if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
-                    if (typeof renderSlip === 'function') renderSlip();
+                    if (document.getElementById('page-slip')?.classList.contains('active') && typeof renderSlip === 'function') renderSlip();
                 }
             } catch (e) {}
             handleSmartRefresh();
@@ -2182,7 +2248,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
       window.tabStateMemori.perluUpdate.dashboardsumber = true;
     }
     if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
-    if (typeof renderSlip === 'function') renderSlip();
+    if (document.getElementById('page-slip')?.classList.contains('active') && typeof renderSlip === 'function') renderSlip();
     if (document.getElementById('page-rekap')?.classList.contains('active') && typeof renderRekap === 'function') renderRekap();
     if (document.getElementById('page-master')?.classList.contains('active') && typeof renderMaster === 'function') renderMaster();
     if (typeof muatDataPembukuan === 'function') muatDataPembukuan();
@@ -2193,6 +2259,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
 
   async function tandaiOrdersLokalTerkirim(origKeys, waktuUpdate) {
     if (!Array.isArray(origKeys) || origKeys.length === 0) return;
+    hapusVaultOrderPending(origKeys);
     for (const k of origKeys) {
       try {
         const updateObj = waktuUpdate ? { syncstatus: 1, updated_at: waktuUpdate } : { syncstatus: 1 };
@@ -2285,6 +2352,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
       };
 
       try {
+        simpanVaultOrderPending(dataWithId);
         const simpanLokalCepat = async () => {
           if (!dbLokal.isOpen()) await dbLokal.open();
           await dbLokal.orders.bulkPut(dataWithId);
@@ -2314,6 +2382,11 @@ window.__autoRetryPendingSync = setInterval(async () => {
             }
             if (hasilKirim && !hasilKirim.ok) {
               console.warn('Gagal kirim order ke awan:', hasilKirim.lastError);
+              setTimeout(() => {
+                if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === 'function') {
+                  window.DatabaseAPI.syncOfflineData();
+                }
+              }, 3000);
               if (typeof showToast === 'function') {
                 showToast('⚠️ Gagal kirim order ke awan: ' + (hasilKirim.lastError || 'cek koneksi') + ' (tersimpan lokal)');
               }
@@ -2357,6 +2430,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
     window.DatabaseAPI.syncOfflineData = async function() {
       if (!navigator.onLine) return;
       try {
+        await pulihkanVaultOrderKeLokal();
         const inFlight = window.__hmrInFlightOrderIds || new Set();
         const pending = await dbLokal.orders.filter(o => o.syncstatus === 0 && !inFlight.has(String(o.id))).toArray();
         const deleted = await dbLokal.orders.filter(o => o.syncstatus === -1).toArray();
@@ -2721,12 +2795,12 @@ window.__autoRetryPendingSync = setInterval(async () => {
 // === REALTIME DUAL-CLOUD SYNC (SUPABASE + APPWRITE) ===
 window.__hmrRealtimeDualCloudSync = setInterval(async () => {
   try {
-    if (document.hidden || !navigator.onLine) return;
-    const aktifEl = document.activeElement;
-    if (aktifEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(aktifEl.tagName)) return;
+    if (document.hidden || !navigator.onLine || window.__sedangSimpanOrder) return;
     if (typeof window.DatabaseAPI !== 'undefined' && typeof window.DatabaseAPI.syncOfflineData === 'function') {
       await window.DatabaseAPI.syncOfflineData();
     }
+    const aktifEl = document.activeElement;
+    if (aktifEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(aktifEl.tagName)) return;
     if (typeof window.muatDataPembukuan === 'function') {
       await window.muatDataPembukuan();
     }
@@ -2737,17 +2811,20 @@ window.__hmrRealtimeDualCloudSync = setInterval(async () => {
 window.__hmrDualCloudSyncBusy = false;
 window.__hmrDualCloudAutoSyncLoop = setInterval(async () => {
   try {
-    if (document.hidden || !navigator.onLine || window.__hmrDualCloudSyncBusy) return;
+    if (document.hidden || !navigator.onLine || window.__hmrDualCloudSyncBusy || window.__sedangSimpanOrder) return;
+    if (!window.__hmrRealtimeConnected && !window.__hmrRealtimeConnecting && typeof inisialisasiSupabaseRealtime === 'function') {
+      inisialisasiSupabaseRealtime();
+    }
+    const jedaPollMs = window.__hmrRealtimeConnected ? 30000 : 12000;
+    if (window.__hmrLastFallbackPollAt && (Date.now() - window.__hmrLastFallbackPollAt) < jedaPollMs) return;
     const ae = document.activeElement;
     if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
     const formOrder = document.querySelector('form#form-order');
     if (formOrder && formOrder.dataset && formOrder.dataset.editMode) return;
 
+    window.__hmrLastFallbackPollAt = Date.now();
     window.__hmrDualCloudSyncBusy = true;
     try {
-      if (!window.__hmrRealtimeConnected && !window.__hmrRealtimeConnecting && typeof inisialisasiSupabaseRealtime === 'function') {
-        inisialisasiSupabaseRealtime();
-      }
       if (typeof window.jalankanPenyegaranLayarWindows === 'function') {
         window.jalankanPenyegaranLayarWindows();
       } else if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
