@@ -55,12 +55,19 @@ try {
 try { sha = execSync('git rev-parse --short=7 HEAD', { cwd: gitDir, encoding: 'utf8' }).trim() || sha; } catch (e) {}
 try { notes = execSync('git log -1 --pretty=%s', { cwd: gitDir, encoding: 'utf8' }).trim() || notes; } catch (e) {}
 
+let otaTargetCfg = { lastTarget: 'semua', targets: { hp: 1, mac: 1, windows: 1 } };
+try {
+  const rawT = fs.readFileSync(path.join(gitDir, 'ota-targets.json'), 'utf8');
+  otaTargetCfg = JSON.parse(rawT);
+} catch (e) {}
 const versionId = `${appVersion}-${sha}`;
 fs.writeFileSync(path.join(outDir, 'version.json'), JSON.stringify({
   version: versionId,
   appVersion,
   commit: sha,
   channel,
+  target: otaTargetCfg.lastTarget || 'semua',
+  deviceTargets: otaTargetCfg.targets || { hp: 1, mac: 1, windows: 1 },
   notes,
   builtAt: new Date().toISOString(),
   totalFiles: assetManifest.length,

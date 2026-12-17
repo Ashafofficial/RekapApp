@@ -4,6 +4,16 @@
     if (obj && obj.appVersion && obj.commit) return String(obj.appVersion) + '-' + String(obj.commit);
     return String(v || '').replace(/-\d{10,}$/, '');
   }
+  var KTV = 'sarimbit_ota_target_ver';
+  function deteksiPerangkatOta() {
+    try {
+      var ua = navigator.userAgent || '';
+      var plat = navigator.platform || '';
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua) || window.innerWidth < 768) return 'hp';
+      if (/Mac|Macintosh/i.test(plat + ' ' + ua)) return 'mac';
+      return 'windows';
+    } catch (e) { return 'windows'; }
+  }
   var SUPA_URL = 'https://dhrnbqitaxykmufucucv.supabase.co';
   var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRocm5icWl0YXh5a211ZnVjdWN2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxMDI0NzcsImV4cCI6MjA5MzY3ODQ3N30.d88hqsXgANLqvtgr3boAEEYTr5u-Pl0jYb452NCWr5U';
   var ROOT_PATH = '/RekapApp/', BETA_PATH = '/RekapApp/beta/';
@@ -290,6 +300,12 @@
 
       localStorage.setItem(KC, targetCh);
       localStorage.setItem(KV, releaseKey(r.version, r));
+      try {
+        var devSave = deteksiPerangkatOta();
+        if (r && r.deviceTargets && typeof r.deviceTargets[devSave] === 'number') {
+          localStorage.setItem(KTV, String(r.deviceTargets[devSave]));
+        }
+      } catch (e) {}
       sessionStorage.removeItem(KT);
 
       if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === 'function' && navigator.onLine) {
@@ -381,16 +397,29 @@
         ch = 'stable';
       }
       if (!remote || !remote.version) return;
+      var devNow = deteksiPerangkatOta();
+      var devLabel = devNow === 'hp' ? 'HP' : (devNow === 'mac' ? 'MacBook' : 'Laptop Windows');
+      var remoteDevVer = (remote.deviceTargets && typeof remote.deviceTargets[devNow] === 'number') ? remote.deviceTargets[devNow] : null;
+      var lokalDevVer = Number(localStorage.getItem(KTV) || '0');
       var lokalKey = releaseKey(lokal);
       var remoteKey = releaseKey(remote.version, remote);
       if (!lokal && ((ch === 'beta') === isBetaPage())) {
         localStorage.setItem(KV, remoteKey);
+        if (remoteDevVer !== null) localStorage.setItem(KTV, String(remoteDevVer));
         if (!paksa) return;
       }
-      var perluUpdate = (remoteKey !== lokalKey) || ((ch === 'beta') !== isBetaPage());
+      var perluUpdate = false;
+      if (remoteDevVer !== null && lokalDevVer > 0) {
+        perluUpdate = (remoteDevVer > lokalDevVer) || ((ch === 'beta') !== isBetaPage());
+      } else {
+        perluUpdate = (remoteKey !== lokalKey) || ((ch === 'beta') !== isBetaPage());
+        if (!perluUpdate && remoteDevVer !== null && lokalDevVer === 0) {
+          localStorage.setItem(KTV, String(remoteDevVer));
+        }
+      }
       if (!perluUpdate) {
         if (paksa && typeof showToast === 'function') {
-          showToast('✅ Aplikasi sudah versi terbaru (v' + (remote.appVersion || '-') + ' • ' + (remote.commit || 'terbaru') + ').');
+          showToast('✅ Aplikasi ' + devLabel + ' sudah versi terbaru (v' + (remote.appVersion || '-') + ').');
         }
         return;
       }
