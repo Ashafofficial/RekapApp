@@ -325,7 +325,9 @@
       var hari = Number(btn.getAttribute("data-hari"));
       wrap.remove();
 
-      if (hari === 0) {
+      if (typeof window.jalankanTarikDataBerprogres === "function") {
+        window.jalankanTarikDataBerprogres({ mode: hari === 0 ? "full" : "range", hari: hari, sumber: "pengaturan" });
+      } else if (hari === 0) {
         if (typeof showToast === "function") showToast("🔄 Menarik ulang SEMUA data dari Supabase...", "info");
         if (typeof window.tarikPenuhDariSupabase === "function") window.tarikPenuhDariSupabase();
       } else {

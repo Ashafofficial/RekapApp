@@ -3247,7 +3247,10 @@
               '<span>Pusat Notifikasi</span>' +
               '<span id="hmr-notif-head-count" class="hmr-nc-head-count">0</span>' +
             '</div>' +
-            '<button type="button" id="hmr-nc-clear-master" class="hmr-nc-clear-btn">Bersihkan</button>' +
+            '<div style="display:flex;align-items:center;gap:6px;">' +
+    '<button type="button" id="hmr-nc-tarik-btn" class="hmr-nc-clear-btn" style="color:#047857;border-color:rgba(16,185,129,0.35);background:rgba(236,253,245,0.9);" title="Cek & tarik data terbaru"><i class="fa-solid fa-rotate" style="margin-right:4px;font-size:10px;"></i>Tarik</button>' +
+    '<button type="button" id="hmr-nc-clear-master" class="hmr-nc-clear-btn">Bersihkan</button>' +
+  '</div>' +
           '</div>' +
           '<div class="hmr-nc-peek-bar" aria-hidden="true"></div>' +
           '<div id="hmr-notif-list"></div>' +
@@ -3256,6 +3259,14 @@
 
       var trigger = document.getElementById("hmr-notif-trigger");
       var clearBtn = document.getElementById("hmr-nc-clear-master");
+      var tarikHeadBtn = document.getElementById("hmr-nc-tarik-btn");
+      if (tarikHeadBtn) {
+        tarikHeadBtn.addEventListener("click", function (ev) {
+          ev.preventDefault(); ev.stopPropagation();
+          if (typeof tutupPanel === "function") tutupPanel();
+          if (typeof window.jalankanTarikDataBerprogres === "function") window.jalankanTarikDataBerprogres({ mode: "delta", sumber: "notif-header" });
+        });
+      }
       var listEl = document.getElementById("hmr-notif-list");
 
       listEl.addEventListener("click", function (ev) {
@@ -3266,6 +3277,14 @@
         ev.preventDefault();
         ev.stopPropagation();
         if (ev.target.closest(".hmr-nc-close")) bersihkanSatuNotif(item);
+        else if ((item.kind === "sync-pending" || item.kind === "sync") && typeof window.jalankanTarikDataBerprogres === "function") {
+          if (typeof tutupPanel === "function") tutupPanel();
+          if (item.kind === "sync-pending") {
+            masterItems = masterItems.filter(function (x) { return !(x && x.kind === "sync-pending"); });
+            simpanMaster(); renderDaftar(true);
+          }
+          window.jalankanTarikDataBerprogres({ mode: "delta", sumber: "notif-card" });
+        }
         else navigasiDariNotif(item, false);
       });
 
@@ -3731,6 +3750,72 @@
       }
       if (window.__hmrLastDataSyncNotif) terimaSyncDataBaru(window.__hmrLastDataSyncNotif);
       window.addEventListener("hmr-data-sync-baru", function (ev) { if (ev && ev.detail) terimaSyncDataBaru(ev.detail); });
+      /* HMR_LIGHT_CLOUD_PROBE_V1 */
+      var __probeBusy = false, __lastProbeAt = 0;
+      function tampilkanNotifDataBaruTersedia(bagian) {
+        var now = Date.now(), ringkas = bagian.join(" & ") + " ada pembaruan di server • Ketuk untuk tarik data";
+        var ada = masterItems.find(function (x) { return x && x.kind === "sync-pending"; });
+        if (ada && ada.meta === ringkas && (now - (ada.ts || 0)) < 120000) return;
+        masterItems = masterItems.filter(function (x) { return !(x && x.kind === "sync-pending"); });
+        var item = { id: "sync-pending-cloud", clickKey: "sync-pending-cloud", kind: "sync-pending", tone: "ota-stable", tag: "DATA BARTERSEDIA", name: "Ada Pembaruan Data di Server", meta: ringkas, ts: now, freshUntil: now + 9000, clearedUsers: [] };
+        masterItems.unshift(item);
+        if (masterItems.length > 25) masterItems = masterItems.slice(0, 25);
+        simpanMaster(); renderDaftar(true); autoPeek([item.id], 5000);
+      }
+      async function cekLokalSudahPunya(tbl, row) {
+        try {
+          if (!row || row.id == null || typeof dbLokal === "undefined" || !dbLokal || !dbLokal[tbl]) return false;
+          if (!dbLokal.isOpen()) await dbLokal.open();
+          var lok = await dbLokal[tbl].get(row.id) || (!isNaN(Number(row.id)) ? await dbLokal[tbl].get(Number(row.id)) : null) || await dbLokal[tbl].get(String(row.id));
+          if (!lok) return false;
+          return !row.updated_at || String(lok.updated_at || "") >= String(row.updated_at || "");
+        } catch (e) { return false; }
+      }
+      async function cekAdaDataBaruRingan(init) {
+        if (__probeBusy || !navigator.onLine || window.__hmrManualSyncPopupActive) return;
+        if (document.visibilityState && document.visibilityState !== "visible") return;
+        var now = Date.now();
+        if (!init && (now - __lastProbeAt) < 25000) return;
+        __lastProbeAt = now;
+        var u = typeof SUPABASE_URL !== "undefined" ? SUPABASE_URL : SB_URL_FALLBACK;
+        var k = typeof SUPABASE_KEY !== "undefined" ? SUPABASE_KEY : SB_KEY_FALLBACK;
+        if (!u || !k) return;
+        __probeBusy = true;
+        try {
+          var hdr = { apikey: k, Authorization: "Bearer " + k };
+          try { hdr["x-sacha-token"] = localStorage.getItem("sarimbit_vip_token") || "TIDAK-ADA-SERTIFIKAT"; } catch (e) {}
+          var get1 = function (t) { return fetch(u + "/rest/v1/" + t + "?select=id,updated_at&order=updated_at.desc.nullslast,id.desc&limit=1", { headers: hdr, cache: "no-store" }).then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }); };
+          var res = await Promise.all([get1("orders"), get1("master")]);
+          var topO = Array.isArray(res[0]) && res[0][0] ? res[0][0] : null;
+          var topM = Array.isArray(res[1]) && res[1][0] ? res[1][0] : null;
+          var sigO = topO ? (topO.id + "|" + (topO.updated_at || "")) : "";
+          var sigM = topM ? (topM.id + "|" + (topM.updated_at || "")) : "";
+          if (init) {
+            if (sigO) localStorage.setItem("hmr_probe_seen_order", sigO);
+            if (sigM) localStorage.setItem("hmr_probe_seen_master", sigM);
+            return;
+          }
+          var bagian = [];
+          if (topO && sigO !== (localStorage.getItem("hmr_probe_seen_order") || "")) {
+            if (await cekLokalSudahPunya("orders", topO)) localStorage.setItem("hmr_probe_seen_order", sigO);
+            else bagian.push("Pesanan");
+          }
+          if (topM && sigM !== (localStorage.getItem("hmr_probe_seen_master") || "")) {
+            if (await cekLokalSudahPunya("master", topM)) localStorage.setItem("hmr_probe_seen_master", sigM);
+            else bagian.push("Master Barang");
+          }
+          if (bagian.length) tampilkanNotifDataBaruTersedia(bagian);
+        } catch (e) {} finally { __probeBusy = false; }
+      }
+      window.addEventListener("hmr-manual-sync-done", function () {
+        masterItems = masterItems.filter(function (x) { return !(x && x.kind === "sync-pending"); });
+        simpanMaster(); renderDaftar(true);
+        setTimeout(function () { cekAdaDataBaruRingan(true); }, 800);
+      });
+      setTimeout(function () { cekAdaDataBaruRingan(true); }, 9000);
+      setInterval(function () { if (!document.hidden && navigator.onLine) cekAdaDataBaruRingan(false); }, 60000);
+      document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && navigator.onLine) setTimeout(function () { cekAdaDataBaruRingan(false); }, 1500); });
+
       window.addEventListener("hmr-master-baru", function (ev) { if (ev && ev.detail) antreMaster(ev.detail, "add"); });
       window.addEventListener("hmr-master-ubah", function (ev) {
         var row = ev && ev.detail ? (ev.detail.baru || ev.detail) : null;

@@ -95,6 +95,7 @@
     }
 
     function showPopup(judul, stage, subInfo) {
+    if (window.__hmrManualSyncPopupActive) return;
         ensurePopupDom();
         window.__hmrInitialDownloadActive = true;
         currentPct = 0;
