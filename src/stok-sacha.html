@@ -173,6 +173,47 @@
     max-height: calc(100dvh - 24px) !important;
   }
 </style>
+<style id="hmr-multi-scan-save-fix">
+  /* Pastikan popup/modal/panel Multi Scan Masuk & Keluar bisa di-scroll sampai tombol Simpan */
+  [id*="multiScan"],
+  [id*="multi-scan"],
+  [id*="scanMasuk"],
+  [id*="scan-masuk"],
+  [id*="scanKeluar"],
+  [id*="scan-keluar"],
+  .multi-scan-modal,
+  .multi-scan-sheet,
+  .modal-multi-scan {
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Ruang aman di bawah tombol Simpan / proses pada Multi Scan */
+  [id*="multiScan"] button[type="submit"],
+  [id*="multi-scan"] button[type="submit"],
+  [id*="scanMasuk"] button[type="submit"],
+  [id*="scan-masuk"] button[type="submit"],
+  [id*="scanKeluar"] button[type="submit"],
+  [id*="scan-keluar"] button[type="submit"],
+  [id*="multiScan"] [id*="simpan"],
+  [id*="multi-scan"] [id*="simpan"],
+  [id*="scanMasuk"] [id*="simpan"],
+  [id*="scan-masuk"] [id*="simpan"],
+  [id*="scanKeluar"] [id*="simpan"],
+  [id*="scan-keluar"] [id*="simpan"],
+  .multi-scan-modal button[type="submit"],
+  .multi-scan-sheet button[type="submit"],
+  .multi-scan-modal [class*="simpan"],
+  .multi-scan-sheet [class*="simpan"] {
+    margin-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+    position: relative;
+    z-index: 20;
+    flex-shrink: 0;
+  }
+</style>
 </head>
 <body class="pb-24">
 
