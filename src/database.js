@@ -460,6 +460,68 @@ window.samakanKunciBatch = function(arr) {
     });
 };
 
+
+/* HMR_FIELD_PATCH_QUEUE_V1 */
+const HMR_FIELD_PATCH_KEY = "hmr_pending_field_patches_v1";
+function bacaAntreanFieldPatch() {
+  try { return JSON.parse(localStorage.getItem(HMR_FIELD_PATCH_KEY) || "{}") || {}; } catch (e) { return {}; }
+}
+function simpanAntreanFieldPatch(idCust, field, nilai, waktuIso) {
+  try {
+    const idStr = String(idCust || "").trim();
+    if (!idStr || !field) return;
+    const map = bacaAntreanFieldPatch();
+    if (!map[idStr]) map[idStr] = { updated_at: waktuIso, fields: {} };
+    map[idStr].fields[field] = nilai;
+    map[idStr].updated_at = waktuIso;
+    localStorage.setItem(HMR_FIELD_PATCH_KEY, JSON.stringify(map));
+  } catch (e) {}
+}
+function hapusAntreanFieldPatch(idCust, fieldOpsional) {
+  try {
+    const idStr = String(idCust || "").trim();
+    const map = bacaAntreanFieldPatch();
+    if (!map[idStr]) return;
+    if (fieldOpsional && map[idStr].fields) {
+      delete map[idStr].fields[fieldOpsional];
+      if (Object.keys(map[idStr].fields).length === 0) delete map[idStr];
+    } else {
+      delete map[idStr];
+    }
+    localStorage.setItem(HMR_FIELD_PATCH_KEY, JSON.stringify(map));
+  } catch (e) {}
+}
+async function kirimAntreanFieldPatch() {
+  const map = bacaAntreanFieldPatch();
+  const ids = Object.keys(map);
+  if (ids.length === 0) return;
+  for (const idStr of ids) {
+    const entry = map[idStr];
+    if (!entry || !entry.fields || Object.keys(entry.fields).length === 0) {
+      hapusAntreanFieldPatch(idStr);
+      continue;
+    }
+    try {
+      const body = Object.assign({ updated_at: entry.updated_at || new Date().toISOString() }, entry.fields);
+      const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idStr)}`, {
+        method: "PATCH",
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": `Bearer ${SUPABASE_KEY}`,
+          "Content-Type": "application/json",
+          "Prefer": "return=representation"
+        },
+        body: JSON.stringify(body)
+      });
+      if (res && res.ok) {
+        hapusAntreanFieldPatch(idStr);
+      } else if (res && (res.status === 401 || res.status === 403)) {
+        break;
+      }
+    } catch (e) {}
+  }
+}
+
 const HMR_ORDER_VAULT_KEY = "hmr_pending_orders_vault_v1";
 
 function bacaVaultOrderPending() {
@@ -1019,18 +1081,18 @@ window.DatabaseAPI = {
             if (isEditMode) {
                 const dataLama = await dbLokal.master.filter(m => m.pusat === isEditMode.pusat && m.sarimbit === isEditMode.sarimbit && m.barang === isEditMode.barang && m.varian === isEditMode.varian && m.size === isEditMode.size).first();
                 if (dataLama) {
-                    await dbLokal.master.update(dataLama.id, { ...payload, updated_at: now });
+                    /* HMR_MASTER_OFFLINE_SAFE */ await dbLokal.master.update(dataLama.id, { ...payload, updated_at: now, syncstatus: 0 });
                     if (await cekInternetAktif()) {
                         const resM = await supabaseFetch(`/rest/v1/master?id=eq.${dataLama.id}`, { method: 'PATCH', headers: { "Prefer": "return=representation" }, body: JSON.stringify({ ...payload, updated_at: now }) });
-                        if (resM === null && typeof showToast === 'function') showToast('⚠️ Perubahan master tersimpan lokal, gagal kirim ke server.');
+                        if (resM !== null) await dbLokal.master.update(dataLama.id, { syncstatus: 1 }); else if (typeof showToast === 'function') showToast('⚠️ Perubahan master tersimpan lokal, akan terkirim otomatis saat sinyal stabil.');
                     }
                 }
             } else {
-                const newData = { id: generateNumericID(), ...payload, updated_at: now };
+                const newData = { id: generateNumericID(), ...payload, updated_at: now, syncstatus: 0 };
                 await dbLokal.master.add(newData);
                 if (await cekInternetAktif()) {
                     const resM = await supabaseFetch(`/rest/v1/master`, { method: 'POST', headers: { "Prefer": "return=representation" }, body: JSON.stringify(newData) });
-                    if (resM === null && typeof showToast === 'function') showToast('⚠️ Master baru tersimpan lokal, gagal kirim ke server.');
+                    if (resM !== null) await dbLokal.master.update(newData.id, { syncstatus: 1 }); else if (typeof showToast === 'function') showToast('⚠️ Master baru tersimpan lokal, akan terkirim otomatis saat sinyal stabil.');
                 }
             }
             if (onSuccess) onSuccess();
@@ -1075,11 +1137,12 @@ window.DatabaseAPI = {
             const idStr = String(idCustomer || '').trim();
             const cocokCust = (o) => String(o.idcustomer || o.idCustomer || '').trim() === idStr;
 
-            await dbLokal.orders.filter(cocokCust).modify({
-                [field]: nilaiBersih,
-                updated_at: now,
-                syncstatus: 0
+            /* HMR_FIELD_PATCH_SAFE */
+            await dbLokal.orders.filter(cocokCust).modify(o => {
+                o[field] = nilaiBersih;
+                o.updated_at = now;
             });
+            simpanAntreanFieldPatch(idStr, field, nilaiBersih, now);
 
             if (navigator.onLine) {
                 let body = { updated_at: now };
@@ -1097,7 +1160,7 @@ window.DatabaseAPI = {
                 if (res.ok) {
                     const updatedRows = await res.json().catch(() => []);
                     if (Array.isArray(updatedRows) && updatedRows.length > 0) {
-                        await dbLokal.orders.filter(cocokCust).modify({ syncstatus: 1 });
+                        hapusAntreanFieldPatch(idStr, field);
                         if (typeof showToast === 'function') showToast('✅ Perubahan berhasil terkirim ke awan!');
                     } else if (typeof this.syncOfflineData === 'function') {
                         await this.syncOfflineData();
@@ -2906,6 +2969,43 @@ window.__autoRetryPendingSync = setInterval(async () => {
             await kirimAntreanHapusOrders(deleted);
           }
 
+          /* HMR_SYNC_MASTER_AND_PATCH */
+          // Kirim antrean PATCH per-kolom (ongkir/cicilan/resi) agar tidak menimpa kolom admin lain
+          await kirimAntreanFieldPatch();
+
+          // Kirim antrean Master Barang lokal yang tertunda saat offline
+          const pendingMaster = await dbLokal.master.filter(m => m && m.syncstatus === 0).toArray();
+          if (pendingMaster.length > 0) {
+            const waktuM = new Date().toISOString();
+            for (let i = 0; i < pendingMaster.length; i += 100) {
+              const chunkM = pendingMaster.slice(i, i + 100);
+              const payloadM = chunkM.map(m => {
+                const c = Object.assign({}, m, { updated_at: waktuM });
+                delete c.syncstatus;
+                return c;
+              });
+              try {
+                const resM = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/master?on_conflict=id`, {
+                  method: "POST",
+                  headers: {
+                    "apikey": SUPABASE_KEY,
+                    "Authorization": `Bearer ${SUPABASE_KEY}`,
+                    "Content-Type": "application/json",
+                    "Prefer": "resolution=merge-duplicates,return=representation"
+                  },
+                  body: JSON.stringify(payloadM)
+                });
+                if (resM && resM.ok) {
+                  for (const m of chunkM) {
+                    try { await dbLokal.master.update(m.id, { syncstatus: 1, updated_at: waktuM }); } catch (e) {}
+                  }
+                } else if (resM && (resM.status === 401 || resM.status === 403)) {
+                  break;
+                }
+              } catch (e) {}
+            }
+          }
+
           // Kirim antrean setoran_pusat lokal (tangkap 0, '0', null, undefined)
           const pendingSetoran = await dbLokal.setoran_pusat.filter(s => s && isPendingVal(s.syncstatus)).toArray();
           if (pendingSetoran.length > 0) {
@@ -3317,3 +3417,15 @@ window.paksaSinkronSemuaDataLama = async function() {
     });
   }
 };
+
+/* Auto-dorong data pending lokal saat sinyal kembali (HP & Laptop) */
+if (!window.__hmrMobileOnlinePushWired) {
+  window.__hmrMobileOnlinePushWired = true;
+  window.addEventListener("online", function () {
+    setTimeout(function () {
+      if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === "function") {
+        window.DatabaseAPI.syncOfflineData().catch(function () {});
+      }
+    }, 1500);
+  });
+}

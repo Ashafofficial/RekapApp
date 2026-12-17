@@ -1,8 +1,8 @@
 {
-  "lastTarget": "hp",
+  "lastTarget": "semua",
   "targets": {
-    "hp": 2,
-    "mac": 1,
-    "windows": 1
+    "hp": 3,
+    "mac": 2,
+    "windows": 2
   }
 }

@@ -5838,10 +5838,14 @@ function pulihkanMemoriTampilanDariSesi() {
 // FUNGSI TRANSISI PINDAH FILE HTML (SIMPAN MENU & SCROLL TERAKHIR SEBELUM KELUAR)
 function pindahHalaman(url) {
     simpanMemoriTampilanKeSesi();
+    if (window.innerWidth < 768 || (window.__hmrIsMobileHp && window.__hmrIsMobileHp())) {
+        window.location.href = url;
+        return;
+    }
     document.body.classList.add('fade-keluar');
     setTimeout(() => {
         window.location.href = url;
-    }, 450);
+    }, 120);
 }
 
 // LOGIKA TAB & SIDEBAR (TIDAK AUTO-REFRESH & KEMBALIKAN POSISI SCROLL TERAKHIR)
@@ -5890,10 +5894,16 @@ function switchTab(t, opsi = {}) {
     const adaPembaruan = (t !== 'notif') && !!window.tabStateMemori.perluUpdate[t];
 
     if (belumDimuat || adaPembaruan) {
-        setTimeout(() => {
+        requestAnimationFrame(() => {
             if (!newActive.classList.contains('active')) return;
             jalankanRenderTabParsial(t, false, !!opsi.dariSesi);
-        }, belumDimuat ? 120 : 40);
+            if (window.tabStateMemori && window.tabStateMemori.sudahRender) {
+                window.tabStateMemori.sudahRender[t] = true;
+            }
+            if (window.tabStateMemori && window.tabStateMemori.perluUpdate) {
+                window.tabStateMemori.perluUpdate[t] = false;
+            }
+        });
     }
 }
     function toggleSidebar() { 
@@ -14381,7 +14391,7 @@ window.pilihFilterTanggalLog = function(mode) {
 <script src="universal-download.js?v=4"></script>
 <script src="akses-dual-slot.js?v=41"></script>
 <script src="audit-ceklis.js?v=1"></script>
-<script src="perf-fix.js?v=3"></script>
+<script src="perf-fix.js?v=4"></script>
   <script defer src="onboarding-tour.js?v=7"></script>
 
   <script id="script-notif-stack-2">

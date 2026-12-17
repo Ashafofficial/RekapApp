@@ -167,7 +167,7 @@
     var el = document.getElementById(idEl);
     if (!el || el.dataset.debounced || el.dataset.debouncedV3 || el.__hmrDebounced) return;
     el.dataset.debounced = "1";
-   t.debouncedV3 = "1";
+    el.dataset.debouncedV3 = "1";
     el.__hmrDebounced = true;
     // Lepas KEDUA atribut inline agar tidak jalan ganda di setiap huruf
     if (el.hasAttribute("oninput")) el.removeAttribute("oninput");
