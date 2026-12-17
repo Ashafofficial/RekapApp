@@ -1312,18 +1312,21 @@ async function cekKapasitasSupabase() {
 }
 
 async function inisialisasiSupabaseRealtime() {
-    if (window.__hmrRealtimeConnecting) return;
+    if (window.__hmrRealtimeConnecting && (Date.now() - (window.__hmrRealtimeConnectingAt || 0) < 15000)) return;
     window.__hmrRealtimeConnecting = true;
+    window.__hmrRealtimeConnectingAt = Date.now();
     if (window.__hmrRealtimeChannel) {
         try { window.__hmrRealtimeClient && window.__hmrRealtimeClient.removeChannel(window.__hmrRealtimeChannel); } catch (e) {}
         window.__hmrRealtimeChannel = null;
     }
     if (!(await cekInternetAktif())) {
+        window.__hmrRealtimeConnecting = false;
         console.warn("⚠️ Offline: Supabase Realtime ditunda.");
         return;
     }
     try {
         if (typeof supabase === 'undefined') {
+            window.__hmrRealtimeConnecting = false;
             console.error("❌ Library Supabase JS belum siap!");
             return;
         }

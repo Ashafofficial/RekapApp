@@ -187,7 +187,7 @@
 
         // 1. GET Supabase REST -> Cache-First saat offline, Network-with-Fallback saat online
         if (method === "GET") {
-            const isDeltaQuery = urlStr.indexOf("updated_at=gt.") !== -1;
+            const isDeltaQuery = urlStr.indexOft.") !== -1 || urlStr.indexOf("updated_at=gte.") !== -1 || urlStr.indexOf("syncstatus=neq.-1") !== -1;
             if (isDeltaQuery) return rawFetch(input, init);
 
             const cacheKey = "GET:" + urlStr;
