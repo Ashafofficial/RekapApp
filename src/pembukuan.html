@@ -1039,23 +1039,23 @@ let rawSummary = [];
       }
 
       // Terapkan Gaya untuk pembukuan.html
-      if (statusSync && statusTxt) {
+      if (statusTxt) {
           if (isOnline) {
-              statusSync.style.backgroundColor = '#eff6ff'; statusSync.style.borderColor = '#bfdbfe'; statusSync.style.color = '#1d4ed8';
-              statusDot.style.backgroundColor = '#3b82f6'; statusDot.style.boxShadow = '0 0 8px rgba(59,130,246,0.8)';
-              if (statusPing) statusPing.style.backgroundColor = '#3b82f6'; // Ping biru
+              if (statusSync) { statusSync.style.backgroundColor = '#eff6ff'; statusSync.style.borderColor = '#bfdbfe'; statusSync.style.color = '#1d4ed8'; }
+              if (statusDot) { statusDot.style.backgroundColor = '#3b82f6'; statusDot.style.boxShadow = '0 0 8px rgba(59,130,246,0.8)'; }
+              if (statusPing) statusPing.style.backgroundColor = '#3b82f6';
               statusTxt.innerText = "ONLINE";
           } else {
-              statusSync.style.backgroundColor = '#fff1f2'; statusSync.style.borderColor = '#fecdd3'; statusSync.style.color = '#be123c';
-              statusDot.style.backgroundColor = '#e11d48'; statusDot.style.boxShadow = '0 0 8px rgba(225,29,72,0.8)';
-              if (statusPing) statusPing.style.backgroundColor = '#e11d48'; // Ping merah
+              if (statusSync) { statusSync.style.backgroundColor = '#fff1f2'; statusSync.style.borderColor = '#fecdd3'; statusSync.style.color = '#be123c'; }
+              if (statusDot) { statusDot.style.backgroundColor = '#e11d48'; statusDot.style.boxShadow = '0 0 8px rgba(225,29,72,0.8)'; }
+              if (statusPing) statusPing.style.backgroundColor = '#e11d48';
               statusTxt.innerText = "OFFLINE";
           }
       }
   }
 
     // Paksa mesin meraba sinyal setiap 4 detik (Detak Jantung)
-    setInterval(function(){ if (!document.hidden) periksaSinyal(); }, 20000);
+    setInterval(function(){ if (!document.hidden && !(window.__hmrBukuIsFrameHidden && window.__hmrBukuIsFrameHidden())) periksaSinyal(); }, 20000);
 
     window.addEventListener('offline', () => { 
         periksaSinyal();
@@ -1079,17 +1079,32 @@ let rawSummary = [];
             };
             
             let dataServerBuku = [];
+            let serverFetchOk = false;
             if (typeof supabaseFetch === 'function') {
                 const resServer = await supabaseFetch('/rest/v1/pembukuan?select=id,updated_at&limit=5000');
-                if (resServer) dataServerBuku = resServer;
+                if (Array.isArray(resServer)) {
+                    dataServerBuku = resServer;
+                    serverFetchOk = true;
+                }
             }
+
+            const mapServerBuku = new Map();
+            dataServerBuku.forEach(s => {
+                if (s && s.id !== undefined && s.id !== null) mapServerBuku.set(String(s.id), s);
+            });
 
             const semuaBukuLokal = await dbLokal.pembukuan.toArray();
             const dataSiapKirimBuku = [];
 
             semuaBukuLokal.forEach(lokal => {
-                const serverMatch = dataServerBuku.find(s => String(s.id) === String(lokal.id));
-                if (!serverMatch || lokal.syncstatus === 0) {
+                if (!lokal) return;
+                if (lokal.syncstatus === 0) {
+                    dataSiapKirimBuku.push(lokal);
+                    return;
+                }
+                if (!serverFetchOk) return;
+                const serverMatch = mapServerBuku.get(String(lokal.id));
+                if (!serverMatch) {
                     dataSiapKirimBuku.push(lokal);
                 } else {
                     const waktuLokal = new Date(lokal.updated_at || 0).getTime();
@@ -1156,8 +1171,11 @@ let rawSummary = [];
         window.__hmrBukuMuatSedangJalan = true;
         try {
             if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(25, "Membaca data pesanan lokal...", "Membuka database lokal (IndexedDB)");
-            const orders = await dbLokal.orders.filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true).toArray();
-            if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(48, "Membaca data pembukuan lokal...", orders.length.toLocaleString("id-ID") + " baris pesanan ditemukan");
+            const __tOrders = Date.now();
+            const __ordersRaw = await (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(() => dbLokal.orders.toArray()) : dbLokal.orders.toArray());
+            const orders = (__ordersRaw || []).filter(o => o && o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true);
+            const __dtOrders = ((Date.now() - __tOrders) / 1000).toFixed(1);
+            if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(48, "Membaca data pembukuan lokal...", orders.length.toLocaleString("id-ID") + " baris pesanan (" + __dtOrders + " dtk)");
             let localPembukuan = await dbLokal.pembukuan.toArray();
             if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(62, "Menghitung ringkasan & omset sarimbit...", localPembukuan.length.toLocaleString("id-ID") + " koleksi pembukuan lokal");
 
@@ -1327,10 +1345,17 @@ let rawSummary = [];
    });
 
    // MEMUAT DATA PERTAMA KALI HALAMAN DIBUKA
-   window.onload = function() {
+   function mulaiAwalPembukuanSekali() {
+       if (window.__hmrBukuInitStarted) return;
+       window.__hmrBukuInitStarted = true;
        periksaSinyal();
-       
        muatDataPembukuan();
+   }
+   window.addEventListener('DOMContentLoaded', function () {
+       setTimeout(mulaiAwalPembukuanSekali, 40);
+   });
+   window.onload = function() {
+       mulaiAwalPembukuanSekali();
 
        if (typeof initDeviceId === 'function') initDeviceId();
        
@@ -3102,11 +3127,44 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
 })();
 </script>
 <script>
+window.__hmrBukuIsFrameHidden = function () {
+  try {
+    if (document.hidden) return true;
+    var fe = window.frameElement;
+    if (!fe) return false;
+    var r = fe.getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) return true;
+    if (window.parent && typeof window.parent.getComputedStyle === 'function') {
+      var cs = window.parent.getComputedStyle(fe);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return true;
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+};
+if (typeof window.sinkronisasiSenyap === 'function' && !window.sinkronisasiSenyap.__hmrLocked) {
+  var __origSyncSenyap = window.sinkronisasiSenyap;
+  var __syncSenyapBusy = false;
+  var __wrappedSyncSenyap = async function () {
+    if (__syncSenyapBusy) return;
+    __syncSenyapBusy = true;
+    try { return await __origSyncSenyap.apply(this, arguments); }
+    finally { __syncSenyapBusy = false; }
+  };
+  __wrappedSyncSenyap.__hmrLocked = true;
+  window.sinkronisasiSenyap = __wrappedSyncSenyap;
+}
+window.__hmrBukuAutoPullBusy = false;
 window.__hmrPembukuanAutoPullLoop = setInterval(async function () {
   try {
-    if (document.hidden || !navigator.onLine || window.__hmrBukuMuatSedangJalan) return;
+    var isHp = (typeof window.__hmrIsMobileHp === 'function' && window.__hmrIsMobileHp()) || window.innerWidth < 768;
+    if (isHp) return;
+    if (window.__hmrBukuIsFrameHidden() || !navigator.onLine) return;
+    if (window.__hmrBukuMuatSedangJalan || window.__hmrBukuAutoPullBusy) return;
     const ae = document.activeElement;
     if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+    window.__hmrBukuAutoPullBusy = true;
     if (typeof sinkronisasiSenyap === 'function') await sinkronisasiSenyap();
     if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
       await window.DatabaseAPI.getAllData(function () {
@@ -3115,8 +3173,11 @@ window.__hmrPembukuanAutoPullLoop = setInterval(async function () {
     } else if (typeof muatDataPembukuan === 'function') {
       await muatDataPembukuan();
     }
-  } catch (e) {}
-}, 6000);
+  } catch (e) {
+  } finally {
+    window.__hmrBukuAutoPullBusy = false;
+  }
+}, 15000);
 </script>
 </body>
 </html>
