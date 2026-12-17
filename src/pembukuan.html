@@ -601,16 +601,176 @@ to { opacity: 0; transform: scale(0.95); filter: blur(4px); }
           
         </thead>
         <tbody id="pembukuan-body" class="divide-y divide-slate-200">
-          <tr>
-            <td colspan="10" class="p-20 text-center text-slate-400 font-bold animate-pulse">
-                <div class="flex flex-col items-center justify-center gap-3">
-                    <i class="fa-solid fa-circle-notch animate-spin text-3xl text-blue-500/50"></i>
-                    <span class="text-base">Sedang memuat & menyinkronkan data pembukuan...</span>
+          <tr id="buku-loading-row">
+            <td colspan="10" class="p-8 sm:p-14 text-center">
+              <div id="buku-loading-box" class="max-w-sm mx-auto flex flex-col items-center gap-3">
+                <div class="relative flex items-center justify-center">
+                  <i class="fa-solid fa-circle-notch animate-spin text-3xl text-blue-500/70"></i>
+                  <span class="sr-only animate-pulse">memuat</span>
                 </div>
+                <div id="buku-load-pct" class="text-3xl font-black tabular-nums text-blue-600 leading-none">5%</div>
+                <div class="w-full h-2.5 rounded-full bg-slate-200/90 overflow-hidden border border-slate-300/60" id="buku-load-track">
+                  <div id="buku-load-bar" class="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-300" style="width:5%"></div>
+                </div>
+                <div id="buku-load-stage" class="text-sm font-bold text-slate-700">Menunggu halaman &amp; database lokal siap...</div>
+                <div id="buku-load-detail" class="text-xs font-semibold text-slate-400">Memulai · <span id="buku-load-timer" class="tabular-nums">0</span> dtk</div>
+                <div id="buku-load-hint" class="hidden text-xs font-semibold text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"></div>
+                <div id="buku-load-actions" class="hidden flex items-center justify-center gap-2 pt-1">
+                  <button type="button" onclick="window.__hmrBukuRetryNow && window.__hmrBukuRetryNow()" class="px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">Coba Lagi</button>
+                  <button type="button" onclick="location.reload()" class="px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-300">Muat Ulang</button>
+                </div>
+              </div>
             </td>
-        </tr>
-    </tbody>
-  </table>
+          </tr>
+        </tbody>
+      </table>
+      <style id="hmr-buku-loading-css">
+        body.theme-dark #buku-load-stage { color: #f1f5f9 !important; }
+        body.theme-dark #buku-load-detail { color: #94a3b8 !important; }
+        body.theme-dark #buku-load-pct { color: #60a5fa !important; }
+        body.theme-dark #buku-load-track { background: #334155 !important; border-color: #475569 !important; }
+        body.theme-dark #buku-load-hint { background: rgba(120, 53, 15, 0.35) !important; border-color: rgba(245, 158, 11, 0.4) !important; color: #fcd34d !important; }
+      </style>
+      <script id="hmr-buku-loading-ctrl">
+      (function () {
+        var startedAt = Date.now();
+        var currentPct = 5;
+        var currentDetailBase = "Memulai";
+        var timerId = null;
+        var savedLoadingHtml = "";
+
+        var initRow = document.getElementById("buku-loading-row");
+        if (initRow) savedLoadingHtml = initRow.outerHTML;
+
+        function stopTimer() {
+          if (timerId) {
+            clearInterval(timerId);
+            timerId = null;
+          }
+        }
+
+        function updateTimerTick() {
+          var row = document.getElementById("buku-loading-row");
+          if (!row) { stopTimer(); return; }
+          var dtk = Math.floor((Date.now() - startedAt) / 1000);
+          var elTimer = document.getElementById("buku-load-timer");
+          var elDetail = document.getElementById("buku-load-detail");
+          if (elTimer) {
+            elTimer.textContent = String(dtk);
+          } else if (elDetail) {
+            elDetail.textContent = currentDetailBase + " · " + dtk + " dtk";
+          }
+          var hint = document.getElementById("buku-load-hint");
+          var actions = document.getElementById("buku-load-actions");
+          if (dtk >= 8 && hint && hint.classList.contains("hidden")) {
+            hint.textContent = "Proses lebih lama dari biasanya — masih berjalan, bukan macet.";
+            hint.classList.remove("hidden");
+          }
+          if (dtk >= 18) {
+            if (hint) {
+              hint.textContent = "Waktu tunggu sudah lama. Kemungkinan koneksi atau pembacaan database lokal terhambat.";
+              hint.classList.remove("hidden");
+            }
+            if (actions) actions.classList.remove("hidden");
+          }
+        }
+
+        function startTimer(reset) {
+          if (reset) startedAt = Date.now();
+          stopTimer();
+          timerId = setInterval(updateTimerTick, 1000);
+        }
+
+        window.__hmrBukuSetProgress = function (pct, stage, detail) {
+          var row = document.getElementById("buku-loading-row");
+          if (!row) { stopTimer(); return; }
+          var num = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+          if (num > currentPct) currentPct = num;
+          var elPct = document.getElementById("buku-load-pct");
+          var elBar = document.getElementById("buku-load-bar");
+          var elStage = document.getElementById("buku-load-stage");
+          var elDetail = document.getElementById("buku-load-detail");
+          if (elPct) elPct.textContent = currentPct + "%";
+          if (elBar) elBar.style.width = currentPct + "%";
+          if (stage && elStage) elStage.textContent = stage;
+          if (detail && elDetail) {
+            currentDetailBase = detail;
+            var dtk = Math.floor((Date.now() - startedAt) / 1000);
+            elDetail.innerHTML = "";
+            elDetail.appendChild(document.createTextNode(detail + " · "));
+            var sp = document.createElement("span");
+            sp.id = "buku-load-timer";
+            sp.className = "tabular-nums";
+            sp.textContent = String(dtk);
+            elDetail.appendChild(sp);
+            elDetail.appendChild(document.createTextNode(" dtk"));
+          }
+        };
+
+        window.__hmrBukuStopLoading = function () {
+          stopTimer();
+        };
+
+        window.__hmrBukuShowError = function (pesan) {
+          stopTimer();
+          var tbody = document.getElementById("pembukuan-body");
+          if (!tbody) return;
+          var tr = document.createElement("tr");
+          var td = document.createElement("td");
+          td.colSpan = 10;
+          td.className = "p-10 text-center";
+          var box = document.createElement("div");
+          box.className = "max-w-sm mx-auto flex flex-col items-center gap-3";
+          var title = document.createElement("div");
+          title.className = "text-sm font-black text-rose-600";
+          title.textContent = "Gagal memuat data pembukuan";
+          var sub = document.createElement("div");
+          sub.className = "text-xs font-semibold text-slate-500";
+          sub.textContent = String(pesan || "Periksa sistem penyimpanan atau koneksi internet.");
+          var btns = document.createElement("div");
+          btns.className = "flex items-center justify-center gap-2 pt-1";
+          var bRetry = document.createElement("button");
+          bRetry.type = "button";
+          bRetry.className = "px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold";
+          bRetry.textContent = "Coba Lagi";
+          bRetry.onclick = function () { window.__hmrBukuRetryNow(); };
+          var bReload = document.createElement("button");
+          bReload.type = "button";
+          bReload.className = "px-4 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-300";
+          bReload.textContent = "Muat Ulang";
+          bReload.onclick = function () { location.reload(); };
+          btns.appendChild(bRetry);
+          btns.appendChild(bReload);
+          box.appendChild(title);
+          box.appendChild(sub);
+          box.appendChild(btns);
+          td.appendChild(box);
+          tr.appendChild(td);
+          tbody.innerHTML = "";
+          tbody.appendChild(tr);
+        };
+
+        window.__hmrBukuRetryNow = function () {
+          if (window.__hmrBukuMuatSedangJalan || typeof window.muatDataPembukuan !== "function") {
+            location.reload();
+            return;
+          }
+          var tbody = document.getElementById("pembukuan-body");
+          if (tbody && savedLoadingHtml) {
+            tbody.innerHTML = savedLoadingHtml;
+          }
+          currentPct = 5;
+          startTimer(true);
+          window.__hmrBukuSetProgress(12, "Mencoba memuat ulang data...", "Memanggil ulang database lokal");
+          window.muatDataPembukuan();
+        };
+
+        startTimer(true);
+        document.addEventListener("DOMContentLoaded", function () {
+          window.__hmrBukuSetProgress(15, "Halaman siap, menyiapkan database lokal...", "Menunggu inisialisasi modul");
+        });
+      })();
+      </script>
 </div>
 </div>
 
@@ -992,9 +1152,14 @@ let rawSummary = [];
     }
 
     async function muatDataPembukuan() {
+        if (window.__hmrBukuMuatSedangJalan) return;
+        window.__hmrBukuMuatSedangJalan = true;
         try {
+            if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(25, "Membaca data pesanan lokal...", "Membuka database lokal (IndexedDB)");
             const orders = await dbLokal.orders.filter(o => o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true).toArray();
+            if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(48, "Membaca data pembukuan lokal...", orders.length.toLocaleString("id-ID") + " baris pesanan ditemukan");
             let localPembukuan = await dbLokal.pembukuan.toArray();
+            if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(62, "Menghitung ringkasan & omset sarimbit...", localPembukuan.length.toLocaleString("id-ID") + " koleksi pembukuan lokal");
 
             const olahDanGambarTabel = (bukuData) => {
                 const summaryMap = {};
@@ -1086,19 +1251,29 @@ let rawSummary = [];
                 const scrollContainer = tableElement ? tableElement.parentElement : null;
                 const currentScroll = scrollContainer ? scrollContainer.scrollTop : 0;
                 
+                if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(95, "Menampilkan tabel pembukuan...", mergedSummary.length.toLocaleString("id-ID") + " koleksi siap ditampilkan");
                 renderPembukuan(mergedSummary);
+                if (window.__hmrBukuStopLoading) window.__hmrBukuStopLoading();
                 if (scrollContainer) setTimeout(() => { scrollContainer.scrollTop = currentScroll; }, 15); 
             };
 
-            olahDanGambarTabel(localPembukuan);
+            const adaDataLokalAwal = localPembukuan.length > 0 || orders.length > 0;
+            if (adaDataLokalAwal || !navigator.onLine) {
+                olahDanGambarTabel(localPembukuan);
+            } else if (window.__hmrBukuSetProgress) {
+                window.__hmrBukuSetProgress(66, "Data lokal kosong, menyinkronkan ke awan...", "Menghubungi server");
+            }
 
             if (navigator.onLine) {
                 const jalankanSyncAwan = async () => {
                     try {
+                        if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(70, "Menyinkronkan perubahan tertunda...", "Menjalankan sinkronisasi senyap");
                         await sinkronisasiSenyap();
                         if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === 'function') {
+                            if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(78, "Mengirim antrean lokal yang tertunda...", "Memastikan data offline ikut terkirim");
                             await window.DatabaseAPI.syncOfflineData();
                         }
+                        if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(86, "Mengunduh tabel pembukuan dari awan...", "Menunggu respons server");
                         const cloudData = await supabaseFetch('/rest/v1/pembukuan?select=*&order=updated_at.asc&limit=5000');
                         if (Array.isArray(cloudData) && cloudData.length > 0) {
                             const mapLokalBuku = new Map();
@@ -1110,6 +1285,7 @@ let rawSummary = [];
                                 return new Date(cb.updated_at || 0).getTime() > new Date(lb.updated_at || 0).getTime();
                             });
                             if (dataBaruDariCloud.length > 0) {
+                                if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(92, "Menyimpan data baru ke lokal...", dataBaruDariCloud.length.toLocaleString("id-ID") + " koleksi diperbarui");
                                 await dbLokal.pembukuan.bulkPut(dataBaruDariCloud.map(cb => ({ ...cb, syncstatus: 1 })));
                                 const newLocalPembukuan = await dbLokal.pembukuan.toArray();
                                 olahDanGambarTabel(newLocalPembukuan);
@@ -1123,11 +1299,21 @@ let rawSummary = [];
                     jalankanSyncAwan(); // Non-blocking: HP langsung tampil instan dari cache lokal
                 } else {
                     await jalankanSyncAwan();
+                    if (!adaDataLokalAwal && document.getElementById("buku-loading-row")) {
+                        olahDanGambarTabel(await dbLokal.pembukuan.toArray());
+                    }
                 }
             }
         } catch(e) {
             console.error("Gagal memuat pembukuan:", e);
-            document.getElementById('pembukuan-body').innerHTML = `<tr><td colspan="10" class="p-10 text-center font-bold text-rose-500">Gagal memuat data. Periksa sistem penyimpanan.</td></tr>`;
+            if (window.__hmrBukuShowError) {
+                window.__hmrBukuShowError((e && e.message) ? e.message : "Periksa sistem penyimpanan atau koneksi internet.");
+            } else {
+                document.getElementById('pembukuan-body').innerHTML = `<tr><td colspan="10" class="p-10 text-center font-bold text-rose-500">Gagal memuat data. Periksa sistem penyimpanan.</td></tr>`;
+            }
+        } finally {
+            window.__hmrBukuMuatSedangJalan = false;
+        }
         }
     }
 
@@ -2919,7 +3105,7 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
 <script>
 window.__hmrPembukuanAutoPullLoop = setInterval(async function () {
   try {
-    if (document.hidden || !navigator.onLine) return;
+    if (document.hidden || !navigator.onLine || window.__hmrBukuMuatSedangJalan) return;
     const ae = document.activeElement;
     if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
     if (typeof sinkronisasiSenyap === 'function') await sinkronisasiSenyap();
