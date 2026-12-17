@@ -51,128 +51,6 @@
   <link rel="stylesheet" href="ux-upgrade-v2.css?v=56">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
-<style id="hmr-stok-sacha-layout-fix">
-  /* Cegah konten Stok Sacha (Masuk, Keluar & tombol aksi) tertutup bottom bar & sidebar */
-  #hmr-stok-main,
-  main.stok-main,
-  .stok-sacha-wrapper,
-  .stok-page-container,
-  #tab-masuk,
-  #tab-keluar,
-  #page-masuk,
-  #page-keluar,
-  #panel-masuk,
-  #panel-keluar,
-  #section-masuk,
-  #section-keluar,
-  [id*="stok-masuk"],
-  [id*="stokMasuk"],
-  [id*="stok-keluar"],
-  [id*="stokKeluar"],
-  [id*="barang-masuk"],
-  [id*="barangMasuk"],
-  [id*="barang-keluar"],
-  [id*="barangKeluar"],
-  [class*="stok-masuk"],
-  [class*="stokMasuk"],
-  [class*="stok-keluar"],
-  [class*="stokKeluar"],
-  [class*="barang-masuk"],
-  [class*="barangMasuk"],
-  [class*="barang-keluar"],
-  [class*="barangKeluar"] {
-    box-sizing: border-box;
-    padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
-    max-width: 100%;
-    overflow-x: clip;
-  }
-
-  /* Header & barisan tombol/tab tidak terpotong di layar sempit */
-  header.stok-header,
-  .stok-topbar,
-  .stok-subnav {
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
-  .stok-subnav,
-  .stok-tabs,
-  .stok-filter-tabs {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    gap: 8px;
-    padding-right: 12px;
-  }
-  .stok-subnav::-webkit-scrollbar,
-  .stok-tabs::-webkit-scrollbar,
-  .stok-filter-tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .stok-subnav > *,
-  .stok-tabs > *,
-  .stok-filter-tabs > * {
-    flex-shrink: 0;
-  }
-
-  /* Tombol aksi floating / sticky di area Masuk & Keluar tidak tertindih bottom bar */
-  [class*="fab"],
-  [id*="fab"],
-  .sticky-action-bar,
-  .stok-action-bar {
-    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
-    z-index: 35 !important;
-  }
-
-  /* Di layar desktop bila sidebar kiri muncul, geser konten & tombol agar tidak tertindih */
-  @media (min-width: 1024px) {
-    body.has-left-sidebar #hmr-stok-main,
-    body.has-left-sidebar main.stok-main,
-    body.has-left-sidebar .stok-sacha-wrapper,
-    body.has-left-sidebar .stok-page-container,
-    body.has-left-sidebar #tab-masuk,
-    body.has-left-sidebar #tab-keluar,
-    body.has-left-sidebar #page-masuk,
-    body.has-left-sidebar #page-keluar,
-    body.has-left-sidebar #panel-masuk,
-    body.has-left-sidebar #panel-keluar,
-    body.has-left-sidebar #section-masuk,
-    body.has-left-sidebar #section-keluar,
-    body.has-left-sidebar [id*="stok-masuk"],
-    body.has-left-sidebar [id*="stokMasuk"],
-    body.has-left-sidebar [id*="stok-keluar"],
-    body.has-left-sidebar [id*="stokKeluar"],
-    body.has-left-sidebar [id*="barang-masuk"],
-    body.has-left-sidebar [id*="barangMasuk"],
-    body.has-left-sidebar [id*="barang-keluar"],
-    body.has-left-sidebar [id*="barangKeluar"] {
-      padding-left: clamp(240px, 20vw, 290px) !important;
-      padding-bottom: 40px !important;
-    }
-    body.has-left-sidebar [class*="fab"],
-    body.has-left-sidebar [id*="fab"],
-    body.has-left-sidebar .sticky-action-bar,
-    body.has-left-sidebar .stok-action-bar {
-      bottom: 24px !important;
-    }
-  }
-
-  /* Ruang aman bagian bawah modal / bottom-sheet Multi Scan Masuk & Keluar */
-  [id*="modal"] .modal-content,
-  [id*="Modal"] .modal-content,
-  [id*="scanMasuk"],
-  [id*="scan-masuk"],
-  [id*="scanKeluar"],
-  [id*="scan-keluar"],
-  .multi-scan-masuk-sheet,
-  .multi-scan-sheet,
-  .bottom-sheet {
-    padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)) !important;
-    max-height: calc(100dvh - 24px) !important;
-  }
-</style>
 <style id="hmr-formmodal-top-fix">
   #formModal,
   #modalRetur,
@@ -190,6 +68,26 @@
     position: relative !important;
     z-index: 10 !important;
     margin-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+</style>
+<style id="hmr-stok-sacha-layout-fix">
+  main {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .tab-sacha,
+  #nav-barangMasuk,
+  #nav-barangKeluar {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+  }
+  @media (min-width: 1024px) {
+    main {
+      padding-bottom: 36px !important;
+    }
   }
 </style>
 </head>
@@ -2425,42 +2323,6 @@
 <!-- LIFT_FAB_STOK_KELUAR_END -->
 
   <script src="silent-sync-bridge.js?v=1"></script>
-<script id="hmr-stok-sacha-layout-guard">
-(function () {
-  function syncStokLayout() {
-    var mainEl = document.querySelector("main") || document.querySelector("#app") || document.querySelector(".container");
-    if (mainEl && !mainEl.id) mainEl.id = "hmr-stok-main";
-    var hasSidebar = !!(document.querySelector("aside#main-sidebar, aside.sidebar, .main-sidebar, nav.sidebar"));
-    if (document.body) {
-      document.body.classList.toggle("has-left-sidebar", hasSidebar && window.innerWidth >= 1024);
-    }
-    var bottomBar = document.querySelector("nav.bottom-nav, .bottom-nav, .mobile-bottom-nav, [class*='bottom-bar'], [class*='bottom_bar']");
-    var h = bottomBar ? Math.ceil(bottomBar.getBoundingClientRect().height || 0) : 0;
-    var padBottom = (h > 0 ? h + 28 : 108) + "px";
-    if (mainEl) {
-      mainEl.style.setProperty("padding-bottom", padBottom, "important");
-    }
-    var targets = document.querySelectorAll(
-      "#tab-masuk, #tab-keluar, #page-masuk, #page-keluar, #panel-masuk, #panel-keluar, " +
-      "[id*='stok-masuk'], [id*='stokMasuk'], [id*='stok-keluar'], [id*='stokKeluar'], " +
-      "[id*='barang-masuk'], [id*='barangMasuk'], [id*='barang-keluar'], [id*='barangKeluar']"
-    );
-    targets.forEach(function (el) {
-      if (window.innerWidth < 1024) {
-        el.style.setProperty("padding-bottom", padBottom, "important");
-      }
-    });
-  }
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", syncStokLayout);
-  } else {
-    syncStokLayout();
-  }
-  window.addEventListener("resize", syncStokLayout);
-  window.addEventListener("click", function () { setTimeout(syncStokLayout, 80); });
-  setTimeout(syncStokLayout, 300);
-})();
-</script>
 <script id="hmr-hide-bb-on-modal">
 (function () {
   var MODAL_IDS = ["formModal", "modalRetur", "scannerModal", "masterModal", "deleteConfirmModal", "printLabelModal"];
