@@ -7213,7 +7213,7 @@ async function handleOrderSubmit(e) {
 
         // Cache status mendesak pembukuan (15 detik / saat data berubah)
         const nowMs = Date.now();
-        const kunciMendesak = (pembukuembukuanData.length : 0) + "|" + (window.__hmrSyncVersion || 0);
+        const kunciMendesak = (pembukuanData ? pembukuanData.length : 0) + "|" + (window.__hmrSyncVersion || 0);
         if (!window.__hmrPetaMendesakCache || window.__hmrPetaMendesakKey !== kunciMendesak || (nowMs - (window.__hmrPetaMendesakAt || 0)) > 15000) {
             const pm = {};
             pembukuanData.forEach(b => {
