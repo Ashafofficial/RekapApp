@@ -173,45 +173,23 @@
     max-height: calc(100dvh - 24px) !important;
   }
 </style>
-<style id="hmr-multi-scan-save-fix">
-  /* Pastikan popup/modal/panel Multi Scan Masuk & Keluar bisa di-scroll sampai tombol Simpan */
-  [id*="multiScan"],
-  [id*="multi-scan"],
-  [id*="scanMasuk"],
-  [id*="scan-masuk"],
-  [id*="scanKeluar"],
-  [id*="scan-keluar"],
-  .multi-scan-modal,
-  .multi-scan-sheet,
-  .modal-multi-scan {
-    max-height: 92dvh !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
-    box-sizing: border-box !important;
+<style id="hmr-formmodal-top-fix">
+  #formModal,
+  #modalRetur,
+  #scannerModal,
+  #deleteConfirmModal,
+  #masterModal,
+  #printLabelModal {
+    z-index: 10050 !important;
   }
-
-  /* Ruang aman di bawah tombol Simpan / proses pada Multi Scan */
-  [id*="multiScan"] button[type="submit"],
-  [id*="multi-scan"] button[type="submit"],
-  [id*="scanMasuk"] button[type="submit"],
-  [id*="scan-masuk"] button[type="submit"],
-  [id*="scanKeluar"] button[type="submit"],
-  [id*="scan-keluar"] button[type="submit"],
-  [id*="multiScan"] [id*="simpan"],
-  [id*="multi-scan"] [id*="simpan"],
-  [id*="scanMasuk"] [id*="simpan"],
-  [id*="scan-masuk"] [id*="simpan"],
-  [id*="scanKeluar"] [id*="simpan"],
-  [id*="scan-keluar"] [id*="simpan"],
-  .multi-scan-modal button[type="submit"],
-  .multi-scan-sheet button[type="submit"],
-  .multi-scan-modal [class*="simpan"],
-  .multi-scan-sheet [class*="simpan"] {
-    margin-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
-    position: relative;
-    z-index: 20;
-    flex-shrink: 0;
+  #formModal {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #btnSimpanSemua,
+  #btnSimpanRetur {
+    position: relative !important;
+    z-index: 10 !important;
+    margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
   }
 </style>
 </head>
@@ -386,7 +364,7 @@
     </div>
 
     <!-- MODAL TRANSAKSI MULTI-SCAN -->
-    <div id="formModal" onclick="if(event.target===this) tutupModalSacha('formModal')" class="hidden fixed inset-0 z-[125] bg-slate-900/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="formModal" onclick="if(event.target===this) tutupModalSacha('formModal')" class="hidden fixed inset-0 z-[10050] bg-slate-900/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="modal-ios-glass rounded-t-[2rem] sm:rounded-[2rem] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
             <div class="px-5 py-3.5 border-b border-white/55 bg-transparent flex items-center justify-between shrink-0">
                 <h3 id="titleTransaksi" class="font-black text-sm text-slate-800 flex items-center gap-2">
@@ -460,7 +438,7 @@
     </div>
 
     <!-- MODAL CATAT RETUR -->
-    <div id="modalRetur" onclick="if(event.target===this) tutupModalSacha('modalRetur')" class="hidden fixed inset-0 z-[125] bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modalRetur" onclick="if(event.target===this) tutupModalSacha('modalRetur')" class="hidden fixed inset-0 z-[10050] bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-white">
             <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
                 <h3 class="font-black text-sm text-slate-800 flex items-center gap-2">
@@ -2481,6 +2459,26 @@
   window.addEventListener("resize", syncStokLayout);
   window.addEventListener("click", function () { setTimeout(syncStokLayout, 80); });
   setTimeout(syncStokLayout, 300);
+})();
+</script>
+<script id="hmr-hide-bb-on-modal">
+(function () {
+  function syncBottomBarWithModal() {
+    var modalIds = ["formModal", "modalRetur", "scannerModal", "masterModal", "deleteConfirmModal", "printLabelModal"];
+    var anyOpen = modalIds.some(function (id) {
+      var el = document.getElementById(id);
+      return el && !el.classList.contains("hidden");
+    });
+    var bb = document.getElementById("hmr-bottom-bar") || document.querySelector(".hmr-bottom-bar, nav[aria-label='Navigasi Cepat']");
+    if (bb) {
+      bb.style.setProperty("display", anyOpen ? "none" : "", "important");
+    }
+  }
+  setInterval(syncBottomBarWithModal, 200);
+  document.addEventListener("click", function () {
+    setTimeout(syncBottomBarWithModal, 50);
+    setTimeout(syncBottomBarWithModal, 200);
+  });
 })();
 </script>
 </body>
