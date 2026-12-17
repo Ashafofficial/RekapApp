@@ -183,13 +183,13 @@
     z-index: 10050 !important;
   }
   #formModal {
-    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
   }
   #btnSimpanSemua,
   #btnSimpanRetur {
     position: relative !important;
     z-index: 10 !important;
-    margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    margin-bottom: env(safe-area-inset-bottom, 0px) !important;
   }
 </style>
 </head>
@@ -2463,21 +2463,106 @@
 </script>
 <script id="hmr-hide-bb-on-modal">
 (function () {
-  function syncBottomBarWithModal() {
-    var modalIds = ["formModal", "modalRetur", "scannerModal", "masterModal", "deleteConfirmModal", "printLabelModal"];
-    var anyOpen = modalIds.some(function (id) {
-      var el = document.getElementById(id);
-      return el && !el.classList.contains("hidden");
+  var MODAL_IDS = ["formModal", "modalRetur", "scannerModal", "masterModal", "deleteConfirmModal", "printLabelModal"];
+
+  function kumpulkanTargetNav() {
+    var docs = [document];
+    try {
+      if (window.parent && window.parent !== window && window.parent.document) {
+        docs.push(window.parent.document);
+      }
+    } catch (e) {}
+    try {
+      if (window.top && window.top !== window && window.top !== window.parent && window.top.document) {
+        docs.push(window.top.document);
+      }
+    } catch (e) {}
+
+    var targets = [];
+    docs.forEach(function (doc) {
+      var selectors = [
+        'nav[aria-label="Navigasi Cepat"]',
+        '#hmr-bottom-bar',
+        '#hmr-mobile-bottom-bar',
+        '.hmr-bottom-bar',
+        'aside#main-sidebar'
+      ];
+      selectors.forEach(function (sel) {
+        doc.querySelectorAll(sel).forEach(function (el) {
+          if (targets.indexOf(el) === -1) targets.push(el);
+        });
+      });
+      var bbItem = doc.querySelector('.hmr-bb-item');
+      if (bbItem) {
+        var wrap = bbItem.closest('nav') || bbItem.parentElement;
+        if (wrap && targets.indexOf(wrap) === -1) targets.push(wrap);
+      }
     });
-    var bb = document.getElementById("hmr-bottom-bar") || document.querySelector(".hmr-bottom-bar, nav[aria-label='Navigasi Cepat']");
-    if (bb) {
-      bb.style.setProperty("display", anyOpen ? "none" : "", "important");
-    }
+    return targets;
   }
-  setInterval(syncBottomBarWithModal, 200);
+
+  function adaModalTerbuka() {
+    return MODAL_IDS.some(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return false;
+      if (el.classList.contains("hidden")) return false;
+      var st = window.getComputedStyle(el);
+      return st.display !== "none" && st.visibility !== "hidden";
+    });
+  }
+
+  function aturVisibilitasSidebar(sembunyikan) {
+    var targets = kumpulkanTargetNav();
+    targets.forEach(function (el) {
+      if (sembunyikan) {
+        if (!el.dataset.hmrHiddenByModal) {
+          el.dataset.hmrPrevDisplay = el.style.getPropertyValue("display") || "";
+          el.dataset.hmrHiddenByModal = "1";
+        }
+        el.style.setProperty("display", "none", "important");
+      } else if (el.dataset.hmrHiddenByModal === "1") {
+        var prev = el.dataset.hmrPrevDisplay || "";
+        if (prev) el.style.setProperty("display", prev);
+        else el.style.removeProperty("display");
+        delete el.dataset.hmrHiddenByModal;
+        delete el.dataset.hmrPrevDisplay;
+      }
+    });
+  }
+
+  function sinkronSidebarModal() {
+    aturVisibilitasSidebar(adaModalTerbuka());
+  }
+
+  function pasangObserver() {
+    if (typeof MutationObserver !== "undefined") {
+      var obs = new MutationObserver(sinkronSidebarModal);
+      MODAL_IDS.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) obs.observe(el, { attributes: true, attributeFilter: ["class", "style"] });
+      });
+    }
+    sinkronSidebarModal();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", pasangObserver);
+  } else {
+    pasangObserver();
+  }
+
   document.addEventListener("click", function () {
-    setTimeout(syncBottomBarWithModal, 50);
-    setTimeout(syncBottomBarWithModal, 200);
+    setTimeout(sinkronSidebarModal, 30);
+    setTimeout(sinkronSidebarModal, 200);
+  });
+  setInterval(sinkronSidebarModal, 400);
+
+  // Pastikan sidebar selalu muncul kembali bila keluar dari halaman/iframe
+  window.addEventListener("pagehide", function () { aturVisibilitasSidebar(false); });
+  window.addEventListener("beforeunload", function () { aturVisibilitasSidebar(false); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) aturVisibilitasSidebar(false);
+    else setTimeout(sinkronSidebarModal, 80);
   });
 })();
 </script>
