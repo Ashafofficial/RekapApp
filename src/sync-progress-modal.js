@@ -1,4 +1,4 @@
-/* HMR Manual Sync Progress Modal v1 */
+/* HMR Manual Sync Progress Modal v2 */
 (function () {
   if (window.__hmrSyncProgressModalLoaded) return;
   window.__hmrSyncProgressModalLoaded = true;
@@ -53,23 +53,17 @@
           '</div>' +
           '<div id="hmr-sp-result" class="hidden rounded-2xl px-3.5 py-3 text-xs font-bold leading-relaxed"></div>' +
         '</div>' +
-        '<div class="px-5 pb-5 pt-1 flex items-center justify-between gap-3">' +
-          '<span id="hmr-sp-hint" class="text-[11px] font-semibold text-slate-400">Mohon jangan tutup aplikasi...</span>' +
-          '<button type="button" id="hmr-sp-close-btn" disabled class="px-5 py-2.5 rounded-full bg-slate-200 text-slate-400 text-xs font-black cursor-not-allowed">Menunggu...</button>' +
+        '<div class="px-5 pb-5 pt-1 flex items-center justify-between gap-2">' +
+          '<span id="hmr-sp-hint" class="text-[11px] font-semibold text-slate-400 truncate">Mohon jangan tutup aplikasi...</span>' +
+          '<div class="flex items-center gap-2 shrink-0">' +
+            '<button type="button" id="hmr-sp-skip-btn" class="hidden px-3.5 py-2 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 text-[11px] font-black cursor-pointer active:scale-95">Lewati</button>' +
+            '<button type="button" id="hmr-sp-retry-btn" class="hidden px-3.5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-black cursor-pointer active:scale-95">Coba Lagi</button>' +
+            '<button type="button" id="hmr-sp-close-btn" disabled class="px-5 py-2.5 rounded-full bg-slate-200 text-slate-400 text-xs font-black cursor-not-allowed">Menunggu...</button>' +
+          '</div>' +
         '</div>' +
       '</div>';
     document.body.appendChild(w);
     return w;
-  }
-
-  function setPersen(pct, sub) {
-    var p = Math.max(0, Math.min(100, Math.round(pct)));
-    var eP = document.getElementById("hmr-sp-pct");
-    var eB = document.getElementById("hmr-sp-bar");
-    var eS = document.getElementById("hmr-sp-sub");
-    if (eP) eP.textContent = p + "%";
-    if (eB) eB.style.width = p + "%";
-    if (sub && eS) eS.textContent = sub;
   }
 
   function setBaris(tbl, html, cls) {
@@ -80,11 +74,36 @@
   }
 
   function deteksiTabel(url) {
-    var s = String(url || "");
+    var s = String(url || "").toLowerCase();
     for (var i = 0; i < TABLES.length; i++) {
-      if (s.indexOf("/rest/v1/" + TABLES[i]) !== -1) return TABLES[i];
+      var t = TABLES[i];
+      if (s.indexOf("/rest/v1/" + t) !== -1 || s.indexOf("/collections/" + t) !== -1) return t;
     }
     return null;
+  }
+
+  function isPingUrl(url) {
+    var s = String(url || "");
+    return /[?&]select=id(&|$)/i.test(s) && /[?&]limit=1(&|$)/i.test(s);
+  }
+
+  function getRequestMethod(input, init) {
+    var m = (init && init.method) || (input && typeof input === "object" && input.method) || "GET";
+    return String(m).toUpperCase();
+  }
+
+  function yieldPaint() {
+    return new Promise(function (resolve) {
+      if (document.hidden || typeof requestAnimationFrame !== "function") {
+        setTimeout(resolve, 20);
+        return;
+      }
+      var done = false;
+      setTimeout(function () { if (!done) { done = true; resolve(); } }, 60);
+      requestAnimationFrame(function () {
+        setTimeout(function () { if (!done) { done = true; resolve(); } }, 16);
+      });
+    });
   }
 
   function barisBerubah(lama, baru, tbl) {
@@ -117,13 +136,65 @@
     var hari = Number(opsi.hari) || 0;
     var modal = buatModal();
     var closeBtn = document.getElementById("hmr-sp-close-btn");
+    var skipBtn = document.getElementById("hmr-sp-skip-btn");
+    var retryBtn = document.getElementById("hmr-sp-retry-btn");
     var titleEl = document.getElementById("hmr-sp-title");
     var iconBox = document.getElementById("hmr-sp-icon-box");
     var iconEl = document.getElementById("hmr-sp-icon");
     var resEl = document.getElementById("hmr-sp-result");
     var hintEl = document.getElementById("hmr-sp-hint");
+    var startedAt = Date.now();
+    var pctNow = 6;
+    var currentSubBase = "Menghubungkan ke server...";
+    var showElapsed = true;
+    var activeTimerId = null;
 
-    function aktifkanTutup() {
+    function renderProgress() {
+      var p = Math.max(0, Math.min(100, Math.round(pctNow)));
+      var eP = document.getElementById("hmr-sp-pct");
+      var eB = document.getElementById("hmr-sp-bar");
+      var eS = document.getElementById("hmr-sp-sub");
+      if (eP) eP.textContent = p + "%";
+      if (eB) eB.style.width = p + "%";
+      if (eS && currentSubBase) {
+        var dtk = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+        eS.textContent = (showElapsed && dtk >= 2) ? (currentSubBase + " (" + dtk + " dtk)") : currentSubBase;
+      }
+    }
+
+    function setPersen(pct, sub) {
+      pctNow = pct;
+      if (sub) currentSubBase = sub;
+      renderProgress();
+    }
+
+    function naikPct(target, sub) {
+      if (target > pctNow) pctNow = target;
+      if (sub) currentSubBase = sub;
+      renderProgress();
+    }
+
+    function stopLiveTimer() {
+      showElapsed = false;
+      if (activeTimerId) {
+        clearInterval(activeTimerId);
+        activeTimerId = null;
+      }
+    }
+
+    function aktifkanTutup(tampilkanRetry) {
+      if (skipBtn) { skipBtn.classList.add("hidden"); skipBtn.onclick = null; }
+      if (retryBtn) {
+        if (tampilkanRetry) {
+          retryBtn.classList.remove("hidden");
+          retryBtn.onclick = function () {
+            modal.remove();
+            window.jalankanTarikDataBerprogres(opsi);
+          };
+        } else {
+          retryBtn.classList.add("hidden");
+        }
+      }
       if (closeBtn) {
         closeBtn.disabled = false;
         closeBtn.textContent = "Selesai";
@@ -137,6 +208,7 @@
       if (titleEl) titleEl.textContent = "Perangkat Sedang Offline";
       if (iconBox) iconBox.className = "w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0";
       if (iconEl) iconEl.className = "fa-solid fa-wifi text-base";
+      stopLiveTimer();
       setPersen(0, "Tidak ada koneksi internet.");
       if (resEl) {
         resEl.className = "rounded-2xl px-3.5 py-3 text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200";
@@ -144,7 +216,7 @@
         resEl.classList.remove("hidden");
       }
       if (hintEl) hintEl.textContent = "Gagal terhubung ke server.";
-      aktifkanTutup();
+      aktifkanTutup(true);
       return;
     }
 
@@ -157,21 +229,31 @@
     sedangBerjalan = true;
     window.__hmrManualSyncPopupActive = true;
     var stats = {};
-    TABLES.forEach(function (t) { stats[t] = { fetched: 0, changed: 0 }; });
-    var pctNow = 6;
+    TABLES.forEach(function (t) { stats[t] = { fetched: 0, changed: 0, succeeded: 0, errors: 0 }; });
+    var finishState = {
+      pushTimedOut: false,
+      pushSkipped: false,
+      pullTimedOut: false,
+      pullBackgrounded: false,
+      pullFailed: false
+    };
+    var pendingParses = [];
     var origFetch = window.fetch;
+    var wrappedFetch = null;
     var origBulkPuts = {};
 
-    function naikPct(target, sub) {
-      if (target > pctNow) pctNow = target;
-      setPersen(pctNow, sub);
+    function onVisChange() {
+      if (!document.hidden && sedangBerjalan) renderProgress();
     }
+    document.addEventListener("visibilitychange", onVisChange);
+    activeTimerId = setInterval(renderProgress, 1000);
 
     function updateBaris(tbl) {
       var st = stats[tbl];
       if (mode === "full") setBaris(tbl, '<i class="fa-solid fa-spinner fa-spin mr-1 text-blue-500"></i>' + fmt(st.fetched) + " data", "text-blue-600");
       else if (st.changed > 0) setBaris(tbl, "+" + fmt(st.changed) + " diperbarui", "text-emerald-600");
       else if (st.fetched > 0) setBaris(tbl, "Memeriksa " + fmt(st.fetched) + "...", "text-blue-600");
+      else if (st.errors > 0 && st.succeeded === 0) setBaris(tbl, "Mencoba ulang...", "text-amber-600");
       else setBaris(tbl, "Memeriksa...", "text-blue-500");
     }
 
@@ -179,26 +261,40 @@
       var labelMap = { orders: "Pesanan", master: "Master Barang", pembukuan: "Pembukuan", setoran_pusat: "Setoran Pusat" };
       var bobotMap = { orders: 48, master: 66, pembukuan: 78, setoran_pusat: 86 };
 
-      window.fetch = function (input) {
+      wrappedFetch = function (input, init) {
         var url = typeof input === "string" ? input : (input && input.url ? input.url : "");
-        var tbl = deteksiTabel(url);
+        var method = getRequestMethod(input, init);
+        var tbl = (method === "GET" && !isPingUrl(url)) ? deteksiTabel(url) : null;
         var p = origFetch.apply(this, arguments);
         if (tbl && stats[tbl]) {
           naikPct(Math.min(88, Math.max(pctNow + 4, bobotMap[tbl] - 10)), "Mengunduh " + labelMap[tbl] + "...");
           updateBaris(tbl);
-          p.then(function (resp) {
-            if (!resp || !resp.ok) return;
-            resp.clone().json().then(function (data) {
-              if (Array.isArray(data)) {
-                stats[tbl].fetched += data.length;
+          var parseP = p.then(function (resp) {
+            if (!resp || !resp.ok) {
+              stats[tbl].errors++;
+              updateBaris(tbl);
+              return;
+            }
+            stats[tbl].succeeded++;
+            return resp.clone().json().then(function (data) {
+              var arrLen = Array.isArray(data)
+                ? data.length
+                : (data && Array.isArray(data.documents) ? data.documents.length : -1);
+              if (arrLen >= 0) {
+                stats[tbl].fetched += arrLen;
                 naikPct(Math.min(89, bobotMap[tbl]), "Memproses " + labelMap[tbl] + " (" + fmt(stats[tbl].fetched) + " baris)...");
                 updateBaris(tbl);
               }
             }).catch(function () {});
-          }).catch(function () {});
+          }).catch(function () {
+            stats[tbl].errors++;
+            updateBaris(tbl);
+          });
+          pendingParses.push(parseP);
         }
         return p;
       };
+      window.fetch = wrappedFetch;
 
       if (typeof dbLokal !== "undefined" && dbLokal) {
         TABLES.forEach(function (tbl) {
@@ -206,7 +302,8 @@
           var orig = dbLokal[tbl].bulkPut.bind(dbLokal[tbl]);
           origBulkPuts[tbl] = dbLokal[tbl].bulkPut;
           dbLokal[tbl].bulkPut = async function (items) {
-            if (Array.isArray(items) && items.length > 0 && stats[tbl]) {
+            var inTx = (typeof Dexie !== "undefined" && Dexie.currentTransaction);
+            if (Array.isArray(items) && items.length > 0 && stats[tbl] && !inTx) {
               if (mode === "full" || items.length > 2500) {
                 stats[tbl].changed += items.length;
               } else {
@@ -234,8 +331,43 @@
       }
 
       naikPct(12, "Mengirim data lokal yang tertunda...");
+      await yieldPaint();
       if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === "function") {
-        await window.DatabaseAPI.syncOfflineData().catch(function () {});
+        var pushDone = false;
+        var pushResolve;
+        var pushRace = new Promise(function (resolve) { pushResolve = resolve; });
+        var showSkipTimer = setTimeout(function () {
+          if (!pushDone && skipBtn) {
+            skipBtn.textContent = "Lewati";
+            skipBtn.classList.remove("hidden");
+            skipBtn.onclick = function () {
+              if (pushDone) return;
+              pushDone = true;
+              finishState.pushSkipped = true;
+              pushResolve("skip");
+            };
+            if (hintEl) hintEl.textContent = "Dorong lokal agak lama — bisa klik Lewati.";
+          }
+        }, 4000);
+        var pushTimeoutTimer = setTimeout(function () {
+          if (!pushDone) {
+            pushDone = true;
+            finishState.pushTimedOut = true;
+            pushResolve("timeout");
+          }
+        }, 12000);
+        try {
+          Promise.resolve(window.DatabaseAPI.syncOfflineData())
+            .then(function () { if (!pushDone) { pushDone = true; pushResolve("ok"); } })
+            .catch(function () { if (!pushDone) { pushDone = true; pushResolve("err"); } });
+        } catch (ePush) {
+          if (!pushDone) { pushDone = true; pushResolve("err"); }
+        }
+        await pushRace;
+        clearTimeout(showSkipTimer);
+        clearTimeout(pushTimeoutTimer);
+        if (skipBtn) { skipBtn.classList.add("hidden"); skipBtn.onclick = null; }
+        if (hintEl) hintEl.textContent = "Mohon jangan tutup aplikasi...";
       }
 
       naikPct(20, "Menyiapkan permintaan ke server...");
@@ -257,11 +389,47 @@
         }
       }
 
-      naikPct(28, "Memeriksa pembaruan data di server...");
+      naikPct(28, (finishState.pushTimedOut || finishState.pushSkipped)
+        ? "Lanjut memeriksa data terbaru di server..."
+        : "Memeriksa pembaruan data di server...");
+      await yieldPaint();
+
+      window.__hmrSkipPushInGetAllDataUntil = Date.now() + 15000;
       if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === "function") {
         await new Promise(function (resolve, reject) {
           var done = false;
-          var timer = setTimeout(function () { if (!done) { done = true; resolve(); } }, mode === "full" ? 120000 : 45000);
+          var hasPromise = false;
+          var pullShowBgTimer = setTimeout(function () {
+            if (!done && skipBtn) {
+              skipBtn.textContent = "Lanjut di Latar";
+              skipBtn.classList.remove("hidden");
+              skipBtn.onclick = function () {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                finishState.pullBackgrounded = true;
+                resolve();
+              };
+              if (hintEl) hintEl.textContent = "Server agak lama — bisa lanjut di latar.";
+            }
+          }, 20000);
+          var timer = setTimeout(function () {
+            if (!done) {
+              done = true;
+              clearTimeout(pullShowBgTimer);
+              finishState.pullTimedOut = true;
+              resolve();
+            }
+          }, mode === "full" ? 120000 : 45000);
+
+          function selesaikan(fn) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            clearTimeout(pullShowBgTimer);
+            fn();
+          }
+
           var cb = function (res) {
             try {
               if (typeof window.segarkanTampilanSemuaHalaman === "function") window.segarkanTampilanSemuaHalaman(res);
@@ -271,19 +439,42 @@
                 if (Array.isArray(res.pembukuan)) pembukuanData = res.pembukuan;
               }
             } catch (e) {}
-            if (!done) { clearTimeout(timer); done = true; resolve(); }
+            setTimeout(function () {
+              if (!hasPromise) selesaikan(resolve);
+            }, 0);
           };
+
+          var errCb = function (err) {
+            finishState.pullFailed = true;
+            selesaikan(function () { reject(err || new Error("Gagal menarik data dari server.")); });
+          };
+
           try {
-            var r = window.DatabaseAPI.getAllData(cb);
+            var r = window.DatabaseAPI.getAllData(cb, errCb);
             if (r && typeof r.then === "function") {
-              r.then(function () { setTimeout(function () { if (!done) { clearTimeout(timer); done = true; resolve(); } }, 400); })
-               .catch(function (err) { if (!done) { clearTimeout(timer); done = true; reject(err); } });
+              hasPromise = true;
+              r.then(function () { selesaikan(resolve); })
+               .catch(function (err) {
+                 finishState.pullFailed = true;
+                 selesaikan(function () { reject(err || new Error("Gagal menarik data dari server.")); });
+               });
             }
-          } catch (err) { clearTimeout(timer); done = true; reject(err); }
+          } catch (err) {
+            finishState.pullFailed = true;
+            selesaikan(function () { reject(err); });
+          }
         });
       }
+      if (skipBtn) { skipBtn.classList.add("hidden"); skipBtn.onclick = null; }
 
-      if (mode === "delta" && typeof window.__hmrCekMasterCloudManual === "function") {
+      if (pendingParses.length > 0 && !finishState.pullTimedOut && !finishState.pullBackgrounded) {
+        await Promise.race([
+          Promise.all(pendingParses.map(function (pp) { return pp.catch(function () {}); })),
+          new Promise(function (r) { setTimeout(r, 600); })
+        ]);
+      }
+
+      if (mode === "delta" && !finishState.pullTimedOut && !finishState.pullBackgrounded && typeof window.__hmrCekMasterCloudManual === "function") {
         naikPct(90, "Memastikan pembaruan Master Barang...");
         await Promise.resolve(window.__hmrCekMasterCloudManual()).catch(function () {});
       }
@@ -306,51 +497,102 @@
         if (tab === "dashboardsumber" && typeof renderDashboardSumber === "function") renderDashboardSumber();
       }
 
-      var totalChanged = 0, totalFetched = 0;
+      var totalChanged = 0, totalFetched = 0, totalSucceeded = 0, failedTables = 0;
       TABLES.forEach(function (tbl) {
         var st = stats[tbl];
         totalChanged += st.changed;
         totalFetched += st.fetched;
-        if (mode === "full") {
+        totalSucceeded += st.succeeded;
+        if (st.errors > 0 && st.succeeded === 0) failedTables++;
+      });
+
+      var isIncomplete = finishState.pullTimedOut || finishState.pullBackgrounded;
+      var noServerResponse = (!isIncomplete && totalSucceeded === 0 && totalFetched === 0 && totalChanged === 0);
+      var notePush = (finishState.pushTimedOut || finishState.pushSkipped)
+        ? " (Pengiriman data lokal tetap dilanjutkan di latar.)"
+        : "";
+
+      TABLES.forEach(function (tbl) {
+        var st = stats[tbl];
+        if (isIncomplete) {
+          if (st.changed > 0) setBaris(tbl, "+" + fmt(st.changed) + " masuk", "text-emerald-600");
+          else if (st.fetched > 0) setBaris(tbl, fmt(st.fetched) + " diterima", "text-blue-600");
+          else setBaris(tbl, "Belum selesai", "text-amber-600");
+        } else if (st.errors > 0 && st.succeeded === 0) {
+          setBaris(tbl, '<i class="fa-solid fa-circle-exclamation mr-1"></i>Gagal / timeout', "text-rose-500");
+        } else if (mode === "full") {
           var jml = Math.max(st.fetched, st.changed);
-          setBaris(tbl, jml > 0 ? (fmt(jml) + " data diunduh") : "0 data", jml > 0 ? "text-emerald-600" : "text-slate-400");
+          setBaris(tbl, jml > 0 ? (fmt(jml) + " data diunduh") : (noServerResponse ? "Tidak terhubung" : "0 data"), jml > 0 ? "text-emerald-600" : (noServerResponse ? "text-amber-600" : "text-slate-400"));
         } else if (st.changed > 0) {
           setBaris(tbl, '<i class="fa-solid fa-circle-check mr-1"></i>+' + fmt(st.changed) + " diperbarui", "text-emerald-600");
+        } else if (noServerResponse) {
+          setBaris(tbl, "Belum dicek", "text-amber-600");
         } else {
           setBaris(tbl, "Sudah paling baru (0)", "text-slate-400");
         }
       });
 
-      setPersen(100, "Sinkronisasi selesai.");
-      if (iconBox) iconBox.className = "w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0";
-      if (iconEl) iconEl.className = "fa-solid fa-circle-check text-lg";
-
-      if (mode === "full") {
+      stopLiveTimer();
+      var butuhRetry = isIncomplete || noServerResponse || failedTables > 0;
+      if (isIncomplete) {
+        setPersen(Math.max(pctNow, 30), "Waktu tunggu habis — masih berjalan di latar.");
+        if (iconBox) iconBox.className = "w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0";
+        if (iconEl) iconEl.className = "fa-solid fa-clock text-base";
+        if (titleEl) titleEl.textContent = finishState.pullBackgrounded ? "Dilanjutkan di Latar" : "Sinkronisasi Belum Selesai";
+        if (resEl) {
+          resEl.className = "rounded-2xl px-3.5 py-3 text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200";
+          resEl.textContent = "⚠️ Koneksi atau antrean lokal sedang lambat. Penarikan masih berjalan di latar — silakan tunggu sebentar atau klik Coba Lagi." + notePush;
+          resEl.classList.remove("hidden");
+        }
+      } else if (failedTables > 0 || noServerResponse) {
+        setPersen(100, "Pemeriksaan server belum tuntas.");
+        if (iconBox) iconBox.className = "w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0";
+        if (iconEl) iconEl.className = "fa-solid fa-triangle-exclamation text-base";
+        if (titleEl) titleEl.textContent = noServerResponse ? "Server Belum Terjangkau" : "Sebagian Data Gagal Diperiksa";
+        if (resEl) {
+          resEl.className = "rounded-2xl px-3.5 py-3 text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200";
+          resEl.textContent = noServerResponse
+            ? "⚠️ Tidak ada respons dari server saat pemeriksaan — data lokal tetap ditampilkan. Pastikan sinyal stabil lalu klik Coba Lagi." + notePush
+            : ("⚠️ " + (totalChanged > 0 ? ("+" + fmt(totalChanged) + " data masuk, namun ") : "") + failedTables + " tabel gagal diperiksa karena koneksi tersendat." + notePush);
+          resEl.classList.remove("hidden");
+        }
+      } else if (mode === "full") {
+        setPersen(100, "Sinkronisasi selesai.");
+        if (iconBox) iconBox.className = "w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0";
+        if (iconEl) iconEl.className = "fa-solid fa-circle-check text-lg";
         if (titleEl) titleEl.textContent = "Penarikan Penuh Selesai";
         if (resEl) {
           resEl.className = "rounded-2xl px-3.5 py-3 text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200";
-          resEl.textContent = "✅ Data berhasil ditarik sempurna. Total " + fmt(Math.max(totalFetched, totalChanged)) + " data diunduh.";
+          resEl.textContent = "✅ Data berhasil ditarik. Total " + fmt(Math.max(totalFetched, totalChanged)) + " data diunduh." + notePush;
           resEl.classList.remove("hidden");
         }
       } else if (totalChanged > 0) {
+        setPersen(100, "Sinkronisasi selesai.");
+        if (iconBox) iconBox.className = "w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0";
+        if (iconEl) iconEl.className = "fa-solid fa-circle-check text-lg";
         if (titleEl) titleEl.textContent = "Data Berhasil Diperbarui";
         if (resEl) {
           resEl.className = "rounded-2xl px-3.5 py-3 text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200";
-          resEl.textContent = "✅ Penarikan selesai sempurna. Total " + fmt(totalChanged) + " data baru/perubahan masuk.";
+          resEl.textContent = "✅ Penarikan selesai. Total " + fmt(totalChanged) + " data baru/perubahan masuk." + notePush;
           resEl.classList.remove("hidden");
         }
       } else {
+        setPersen(100, "Sinkronisasi selesai.");
+        if (iconBox) iconBox.className = "w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0";
+        if (iconEl) iconEl.className = "fa-solid fa-circle-check text-lg";
         if (titleEl) titleEl.textContent = "Data Sudah Paling Baru";
         if (resEl) {
           resEl.className = "rounded-2xl px-3.5 py-3 text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200";
-          resEl.textContent = "ℹ️ Semua data di perangkat ini sudah paling baru — tidak ada data terbaru di server.";
+          resEl.textContent = "ℹ️ Semua tabel berhasil diperiksa — tidak ada data terbaru di server." + notePush;
           resEl.classList.remove("hidden");
         }
       }
       if (hintEl) hintEl.textContent = "Selesai pada " + new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-      window.dispatchEvent(new CustomEvent("hmr-manual-sync-done", { detail: {} }));
+      window.dispatchEvent(new CustomEvent("hmr-manual-sync-done", { detail: { incomplete: isIncomplete, failedTables: failedTables, changed: totalChanged } }));
+      aktifkanTutup(butuhRetry);
     } catch (err) {
       console.error("Penarikan data gagal:", err);
+      stopLiveTimer();
       if (titleEl) titleEl.textContent = "Penarikan Data Gagal";
       if (iconBox) iconBox.className = "w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0";
       if (iconEl) iconEl.className = "fa-solid fa-triangle-exclamation text-base";
@@ -361,14 +603,19 @@
         resEl.classList.remove("hidden");
       }
       if (hintEl) hintEl.textContent = "Silakan coba beberapa saat lagi.";
+      aktifkanTutup(true);
     } finally {
-      window.fetch = origFetch;
+      stopLiveTimer();
+      window.__hmrSkipPushInGetAllDataUntil = 0;
+      document.removeEventListener("visibilitychange", onVisChange);
+      if (wrappedFetch && window.fetch === wrappedFetch) window.fetch = origFetch;
       if (typeof dbLokal !== "undefined" && dbLokal) {
-        Object.keys(origBulkPuts).forEach(function (tbl) { if (dbLokal[tbl]) dbLokal[tbl].bulkPut = origBulkPuts[tbl]; });
+        Object.keys(origBulkPuts).forEach(function (tbl) {
+          if (dbLokal[tbl] && origBulkPuts[tbl]) dbLokal[tbl].bulkPut = origBulkPuts[tbl];
+        });
       }
       window.__hmrManualSyncPopupActive = false;
       sedangBerjalan = false;
-      aktifkanTutup();
     }
   };
 
