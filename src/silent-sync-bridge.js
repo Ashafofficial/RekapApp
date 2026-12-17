@@ -314,6 +314,7 @@
 
   // Pemeriksaan antrean tertunda saat user baru selesai menutup modal
   setInterval(function () {
+    if (window.__hmrIsMobileHp && window.__hmrIsMobileHp()) return;
     if (antreSinkron && halamanTerlihat() && !sedangInteraksi()) {
       jalankanSinkronDiamDiam(true);
     }

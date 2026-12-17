@@ -118,10 +118,27 @@
     return host;
   }
 
+  /* HMR_MOBILE_IFRAME_CLEANUP_V1 */
+  function isHpRinganSpa() {
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || window.innerWidth < 768;
+  }
+  function bersihkanIframeLain(kecualiKey) {
+    Object.keys(frames).forEach(function (k) {
+      if (k === kecualiKey) return;
+      try {
+        if (frames[k]) {
+          frames[k].src = 'about:blank';
+          if (frames[k].parentNode) frames[k].parentNode.removeChild(frames[k]);
+        }
+      } catch (e) {}
+      delete frames[k];
+    });
+  }
   window.tutupSubpageHmr = function () {
     activeSubpage = null;
     const host = document.getElementById('hmr-subpage-host');
     if (host) host.style.display = 'none';
+    if (isHpRinganSpa()) bersihkanIframeLain(null);
     sinkronAktifBarSpa();
   };
 
@@ -143,6 +160,9 @@
     host.style.display = 'block';
     sinkronAktifBarSpa();
 
+    if (isHpRinganSpa()) {
+      bersihkanIframeLain(key);
+    }
     Object.keys(frames).forEach(function (k) {
       if (frames[k]) frames[k].style.display = (k === key) ? 'block' : 'none';
     });

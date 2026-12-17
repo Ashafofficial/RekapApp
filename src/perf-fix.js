@@ -33,8 +33,10 @@
 
     function pasangDebounce(idEl, fnName, ms) {
         const el = document.getElementById(idEl);
-        if (!el || el.dataset.debounced) return;
+        if (!el || el.dataset.debounced || el.dataset.debouncedV3 || el.__hmrDebounced) return;
         el.dataset.debounced = "1";
+        el.dataset.debouncedV3 = "1";
+        el.__hmrDebounced = true;
         el.removeAttribute("onkeyup");
         let t = null;
         el.addEventListener("input", function () {
@@ -163,8 +165,10 @@
 
   function pasangDebouncePenuh(idEl, fnName, ms) {
     var el = document.getElementById(idEl);
-    if (!el || el.dataset.debouncedV3) return;
-    el.dataset.debouncedV3 = "1";
+    if (!el || el.dataset.debounced || el.dataset.debouncedV3 || el.__hmrDebounced) return;
+    el.dataset.debounced = "1";
+   t.debouncedV3 = "1";
+    el.__hmrDebounced = true;
     // Lepas KEDUA atribut inline agar tidak jalan ganda di setiap huruf
     if (el.hasAttribute("oninput")) el.removeAttribute("oninput");
     if (el.hasAttribute("onkeyup")) el.removeAttribute("onkeyup");

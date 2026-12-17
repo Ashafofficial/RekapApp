@@ -6946,7 +6946,8 @@ async function handleOrderSubmit(e) {
         
         // 1. Filter awal berdasarkan Pencarian dan Status Gramasi
         let dataTersaring = masterData.filter(m => {
-            const cocokSearch = m.barang.toLowerCase().includes(search) || m.sarimbit.toLowerCase().includes(search);
+            if (m._lcBrg === undefined) { m._lcBrg = String(m.barang || '').toLowerCase(); m._lcSar = String(m.sarimbit || '').toLowerCase(); }
+            const cocokSearch = m._lcBrg.includes(search) || m._lcSar.includes(search);
             if (search && !cocokSearch) return false;
             
             const berat = Number(m.berat || m.Berat || 0);
@@ -7188,90 +7189,94 @@ async function handleOrderSubmit(e) {
             });
         }
 
-        // 2. Kumpulkan sarimbit apa saja yang masih lolos dari filter DASAR
-        orderData.forEach(o => {
-            if (o.isArchived === true || o.isarchived === true) return; 
-            if (fTglMulai || fTglAkhir) {
-                const tglOrder = new Date(o.tanggal); 
-                if (fTglMulai && tglOrder < new Date(fTglMulai).setHours(0,0,0,0)) return; 
-                if (fTglAkhir && tglOrder > new Date(fTglAkhir).setHours(23,59,59,999)) return; 
-            }
-            // Filter Toko dan Jadwal tetap berlaku untuk Dropdown
-            if (filterToko && o.toko !== filterToko) return;
-            if (filterTagihan === "aktif" && !listMendesak.has(o.sarimbit)) return;
-            
-            // KUNCI PERBAIKAN: Baris evaluasi Filter Extra (Filter Lanjutan) SAYA HAPUS DARI SINI
-            // Agar nama-nama Sarimbit di Dropdown TIDAK MENGHILANG saat Filter Extra dinyalakan!
-            
-            sarimbitTersedia.add(o.sarimbit);
-        });
+        const fTglMulaiMs = fTglMulai ? new Date(fTglMulai).setHours(0, 0, 0, 0) : 0;
+        const fTglAkhirMs = fTglAkhir ? new Date(fTglAkhir).setHours(23, 59, 59, 999) : 0;
 
-       // 3. Susun ulang pilihan Dropdown Sarimbit secara cerdas (kebal spasi/karakter khusus)
-       if (filterSarimbitEl) {
+        // 2. Cache dropdown Sarimbit agar tidak memindai 15.600+ baris ulang setiap mengetik huruf
+        const kunciDropSlip = orderData.length + "|" + fTglMulai + "|" + fTglAkhir + "|" + filterToko + "|" + filterTagihan + "|" + (window.__hmrSyncVersion || 0);
+        if (filterSarimbitEl && window.__hmrSlipDropCacheKey !== kunciDropSlip) {
+            window.__hmrSlipDropCacheKey = kunciDropSlip;
+            for (let i = 0; i < orderData.length; i++) {
+                const o = orderData[i];
+                if (o.isArchived === true || o.isarchived === true) continue;
+                if (fTglMulaiMs || fTglAkhirMs) {
+                    if (o._tsTgl === undefined) o._tsTgl = o.tanggal ? new Date(o.tanggal).getTime() : 0;
+                    if (fTglMulaiMs && o._tsTgl < fTglMulaiMs) continue;
+                    if (fTglAkhirMs && o._tsTgl > fTglAkhirMs) continue;
+                }
+                if (filterToko && o.toko !== filterToko) continue;
+                if (filterTagihan === "aktif" && !listMendesak.has(o.sarimbit)) continue;
+                sarimbitTersedia.add(o.sarimbit);
+            }
             filterSarimbit = isiOpsiSelectAman(filterSarimbitEl, [...sarimbitTersedia], "Sarimbit", filterSarimbitEl.value);
         }
-        // =========================================================
 
-        // =========================================================
-        // OPTIMASI ANTI-LAG: Hitung status mendesak seluruh sarimbit 1x di awal
-        // =========================================================
-        const petaMendesak = {};
-        pembukuanData.forEach(b => {
-            const c1 = evaluasiTagihan(b.c1).mendesak;
-            const c2 = evaluasiTagihan(b.c2).mendesak;
-            const lunas = evaluasiTagihan(b.Lunas || b.lunas).mendesak;
-            petaMendesak[b.sarimbit] = c1 || c2 || lunas;
-        });
+        // Cache status mendesak pembukuan (15 detik / saat data berubah)
+        const nowMs = Date.now();
+        const kunciMendesak = (pembukuembukuanData.length : 0) + "|" + (window.__hmrSyncVersion || 0);
+        if (!window.__hmrPetaMendesakCache || window.__hmrPetaMendesakKey !== kunciMendesak || (nowMs - (window.__hmrPetaMendesakAt || 0)) > 15000) {
+            const pm = {};
+            pembukuanData.forEach(b => {
+                const c1 = evaluasiTagihan(b.c1).mendesak;
+                const c2 = evaluasiTagihan(b.c2).mendesak;
+                const lunas = evaluasiTagihan(b.Lunas || b.lunas).mendesak;
+                pm[b.sarimbit] = c1 || c2 || lunas;
+            });
+            window.__hmrPetaMendesakCache = pm;
+            window.__hmrPetaMendesakKey = kunciMendesak;
+            window.__hmrPetaMendesakAt = nowMs;
+        }
+        const petaMendesak = window.__hmrPetaMendesakCache;
 
         const groups = {};
-        orderData.forEach(o => {
-            if (o.isArchived === true || o.isarchived === true) return; 
+        for (let i = 0; i < orderData.length; i++) {
+            const o = orderData[i];
+            if (o.isArchived === true || o.isarchived === true) continue;
 
-            // FILTER TANGGAL
-            if (fTglMulai || fTglAkhir) {
-                const tglOrder = new Date(o.tanggal); 
-                if (fTglMulai && tglOrder < new Date(fTglMulai).setHours(0,0,0,0)) return; 
-                if (fTglAkhir && tglOrder > new Date(fTglAkhir).setHours(23,59,59,999)) return; 
+            if (fTglMulaiMs || fTglAkhirMs) {
+                if (o._tsTgl === undefined) o._tsTgl = o.tanggal ? new Date(o.tanggal).getTime() : 0;
+                if (fTglMulaiMs && o._tsTgl < fTglMulaiMs) continue;
+                if (fTglAkhirMs && o._tsTgl > fTglAkhirMs) continue;
             }
 
-            const cocokNama = String(o.customer || '').toLowerCase().includes(search);
-            const cocokSarimbit = String(o.sarimbit || '').toLowerCase().includes(search);
-            if (search && !cocokNama && !cocokSarimbit) return;
-            if (filterSarimbit && !cocokFilterTeks(o.sarimbit, filterSarimbit)) return;
-            if (filterToko && o.toko !== filterToko) return;
-            if (filterTagihan === "aktif" && !listMendesak.has(o.sarimbit)) return;
-
-            // FILTER LANJUTAN: Terapkan ke Tabel Data
-            if (advFilter && !evaluasiFilterLanjutan(o, advFilter)) return;
+            if (search) {
+                if (o._lcCust === undefined) {
+                    o._lcCust = String(o.customer || '').toLowerCase();
+                    o._lcSar = String(o.sarimbit || '').toLowerCase();
+                    o._lcTelp = String(o.telepon || '').toLowerCase();
+                }
+                if (!o._lcCust.includes(search) && !o._lcSar.includes(search) && !o._lcTelp.includes(search)) continue;
+            }
+            if (filterSarimbit && !cocokFilterTeks(o.sarimbit, filterSarimbit)) continue;
+            if (filterToko && o.toko !== filterToko) continue;
+            if (filterTagihan === "aktif" && !listMendesak.has(o.sarimbit)) continue;
+            if (advFilter && !evaluasiFilterLanjutan(o, advFilter)) continue;
 
             const idUnik = o.idcustomer || o.idCustomer;
-            const tglBarang = o.tanggal ? new Date(o.tanggal).getTime() : 0;
-            
-            if(!groups[idUnik]) {
-                // REVISI: Mengunci posisi urutan secara absolut (Prioritas 1: ID, Prioritas 2: Tanggal)
-                const matchAngka = idUnik ? String(idUnik).match(/\d{13}/) : null;
-                const waktuAsli = matchAngka ? parseInt(matchAngka[0]) : tglBarang;
+            if (o._tsTgl === undefined) o._tsTgl = o.tanggal ? new Date(o.tanggal).getTime() : 0;
+            const tglBarang = o._tsTgl;
 
-                // Gunakan Helper Cerdas untuk menarik riwayat secara aman (termasuk 0)
+            if (!groups[idUnik]) {
+                if (o._waktuAsli === undefined) {
+                    const matchAngka = idUnik ? String(idUnik).match(/\d{13}/) : null;
+                    o._waktuAsli = matchAngka ? parseInt(matchAngka[0], 10) : tglBarang;
+                    o._punyaTsId = !!matchAngka;
+                }
                 let riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(o) : (o.riwayat_pembayaran || []);
-
-                groups[idUnik] = { 
-                    idCustomer: idUnik, nama: o.customer, telp: o.telepon, alamat: o.alamat, toko: o.toko, 
-                    tanggal: waktuAsli,
+                groups[idUnik] = {
+                    idCustomer: idUnik, nama: o.customer, telp: o.telepon, alamat: o.alamat, toko: o.toko,
+                    tanggal: o._waktuAsli,
                     cicilan1: o.cicilan1, cicilan2: o.cicilan2, cicilan3: o.cicilan3, ongkir: o.ongkir, ekspedisi: o.ekspedisi || "", items: [],
                     adaTagihanMendesak: false,
                     riwayat_pembayaran: riwayat
                 };
-            }else {
-                if (!String(idUnik).match(/\d{13}/) && tglBarang > 0 && tglBarang < groups[idUnik].tanggal) {
-                    groups[idUnik].tanggal = tglBarang;
-                }
+            } else if (!o._punyaTsId && tglBarang > 0 && tglBarang < groups[idUnik].tanggal) {
+                groups[idUnik].tanggal = tglBarang;
             }
-            
+
             groups[idUnik].items.push(o);
-            // Langsung tentukan status mendesak dalam satu putaran! (Anti Lemot)
             if (petaMendesak[o.sarimbit]) groups[idUnik].adaTagihanMendesak = true;
-        });
+        }
         
         let customerNames = Object.keys(groups);
 
@@ -15798,31 +15803,7 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
 
   <script src="silent-sync-bridge.js?v=1"></script>
 
-<script id="hmr-debounce-cari">
-(function () {
-  function pasangDebounce(id, fnName, delay) {
-    var el = document.getElementById(id);
-    if (!el || el.__hmrDebounced) return;
-    el.__hmrDebounced = true;
-    var attrEvt = el.hasAttribute("onkeyup") ? "keyup" : (el.hasAttribute("oninput") ? "input" : "input");
-    el.removeAttribute("onkeyup");
-    el.removeAttribute("oninput");
-    var t = null;
-    el.addEventListener(attrEvt, function () {
-      clearTimeout(t);
-      t = setTimeout(function () {
-        if (typeof window[fnName] === "function") window[fnName]();
-      }, delay);
-    });
-  }
-  document.addEventListener("DOMContentLoaded", function () {
-    pasangDebounce("search-master", "renderMaster", 180);
-    pasangDebounce("search-customer", "renderSlip", 200);
-    pasangDebounce("inputPencarianBesar", "cariProdukBesar", 160);
-  });
-})();
-</script>
-  <script src="supabase-monitor.js?v=2"></script>
+<script src="supabase-monitor.js?v=2"></script>
 <script id="hmr-notif-filter-terbaru">
 (function () {
   window.__hmrFilterPesananTerbaruIds = null;
@@ -15931,6 +15912,134 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
   } else {
     setTimeout(pasangWrapperRender, 150);
   }
+})();
+</script>
+<script id="hmr-mobile-tarik-manual">
+(function () {
+  var sedangTarik = false;
+
+  function isHp() {
+    return (typeof window.__hmrIsMobileHp === "function")
+      ? window.__hmrIsMobileHp()
+      : (/AndroPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || window.innerWidth < 768);
+  }
+
+  window.tarikDataManualHp = async function (btnEl) {
+    if (sedangTarik) return;
+    if (!navigator.onLine) {
+      if (typeof showToast === "function") showToast("⚠️ Sedang offline. Sambungkan internet untuk menarik data.");
+      return;
+    }
+    sedangTarik = true;
+    var semuaBtn = document.querySelectorAll('[data-hmr-tarik-btn="1"]');
+    semuaBtn.forEach(function (b) {
+      b.disabled = true;
+      b.classList.add("opacity-75");
+      b.innerHTML = '<i class="fa-solid fa-rotate fa-spin mr-1.5"></i> Menarik...';
+    });
+
+    try {
+      // 1. Kirim dulu data lokal yang masih antre agar aman
+      if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === "function") {
+        await window.DatabaseAPI.syncOfflineData().catch(function () {});
+      }
+      // 2. Tarik delta order terbaru & master terbaru dari server
+      if (typeof window.__hmrTarikDeltaManual === "function") {
+        await Promise.resolve(window.__hmrTarikDeltaManual()).catch(function () {});
+      } else if (typeof window.__hmrJalankanPutaranCepat === "function") {
+        await Promise.resolve(window.__hmrJalankanPutaranCepat()).catch(function () {});
+      }
+      if (typeof window.__hmrCekMasterCloudManual === "function") {
+        await Promise.resolve(window.__hmrCekMasterCloudManual()).catch(function () {});
+      }
+      // 3. Muat ulang memori lokal ke tampilan aktif secara ringan
+      window.__hmrSyncVersion = (window.__hmrSyncVersion || 0) + 1;
+      window.__hmrSlipDropCacheKey = "";
+      window.__hmrPetaMendesakCache = null;
+
+      if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === "function") {
+        await new Promise(function (resolve) {
+          var selesai = false;
+          var t = setTimeout(function () { if (!selesai) { selesai = true; resolve(); } }, 6000);
+          try {
+            window.DatabaseAPI.getAllData(function (res) {
+              try {
+                if (typeof window.segarkanTampilanSemuaHalaman === "function") {
+                  window.segarkanTampilanSemuaHalaman(res);
+                } else {
+                  if (res && Array.isArray(res.orders)) orderData = res.orders;
+              if (res && Array.isArray(res.master)) masterData = res.master;
+                  if (res && Array.isArray(res.pembukuan)) pembukuanData = res.pembukuan;
+                }
+              } catch (e) {}
+              if (!selesai) { clearTimeout(t); selesai = true; resolve(); }
+            });
+          } catch (e) {
+            if (!selesai) { clearTimeout(t); selesai = true; resolve(); }
+          }
+        });
+      }
+
+      // 4. Segarkan hanya tab yang sedang aktif agar cepat
+      var aktif = document.querySelector(".page.active");
+      var tab = aktif ? aktif.id.replace("page-", "") : "";
+      if (window.tabStateMemori && window.tabStateMemori.perluUpdate) {
+        ["master", "rekap", "slip", "dashboardsumber"].forEach(function (k) {
+          window.tabStateMemori.perluUpdate[k] = true;
+        });
+      }
+      if (typeof jalankanRenderTabParsial === "function" && tab) {
+        jalankanRenderTabParsial(tab, false, false);
+      } else {
+        if (tab === "slip" && typeof renderSlip === "function") renderSlip();
+        if (tab === "master" && typeof renderMaster === "function") renderMaster();
+        if (tab === "rekap" && typeof renderRekap === "function") renderRekap();
+        if (tab === "dashboardsumber" && typeof renderDashboardSumber === "function") renderDashboardSumber();
+      }
+
+      if (typeof showToast === "function") showToast("✅ Data terbaru berhasil ditarik");
+    } catch (err) {
+      console.error("Tarik manual HP gagal:", err);
+      if (typeof showToast === "function") showToast("⚠️ Gagal menarik data, coba lagi.");
+    } finally {
+      sedik = false;
+      semuaBtn.forEach(function (b) {
+        b.disabled = false;
+        b.classList.remove("opacity-75");
+        b.innerHTML = '<i class="fa-solid fa-rotate mr-1.5"></i> Tarik Data';
+      });
+    }
+  };
+
+  function ubahTombolStatistikJadiTarikHp() {
+    if (!isHp()) return;
+    var targets = [
+      'button[onclick*="bukaModalStatistikMaster"]',
+      'button[onclick*="bukaModalStatistikRekap"]',
+      'button[onclick*="bukaModalStatistik()"]',
+      'button[onclick*="bukaModalStatistikSumber"]'
+    ];
+    document.querySelectorAll(targets.join(",")).forEach(function (btn) {
+      if (btn.dataset.hmrTarikBtn === "1") return;
+      btn.dataset.hmrTarikBtn = "1";
+      btn.removeAttribute("onclick");
+      btn.onclick = function (e) {
+        if (e) e.preventDefault();
+        window.tarikDataManualHp(btn);
+      };
+      btn.setAttribute("title", "Tarik data terbaru dari server");
+      btn.classList.remove("text-blue-600", "from-blue-50", "border-blue-200/80");
+      btn.classList.add("text-emerald-700", "from-emerald-50", "border-emerald-300/80");
+      btn.innerHTML = '<i class="fa-solid fa-rotate mr-1.5"></i> Tarik Data';
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ubahTombolStatistikJadiTarikHp);
+  } else {
+    ubahTombolStatistikJadiTarikHp();
+  }
+  setTimeout(ubahTombolStatistikJadiTarikHp, 400);
 })();
 </script>
 </body>

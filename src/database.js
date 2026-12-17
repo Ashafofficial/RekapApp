@@ -1,3 +1,12 @@
+/* HMR_MOBILE_SYNC_MODE_V1 */
+window.__hmrIsMobileHp = window.__hmrIsMobileHp || function () {
+  try {
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || window.innerWidth < 768;
+  } catch (e) {
+    return false;
+  }
+};
+
 try { localStorage.setItem("sacha_vip_token", "SACHA-VVIP-AUTH-999"); } catch (e) {}
 // ========================================================
 // DATABASE ENGINE: NUMERIC ID SYNC & OFFLINE FIRST (TAURI + SUPABASE)
@@ -1939,6 +1948,7 @@ if (typeof window !== "undefined" && !window.__autoLoadSachaDone) {
 // Auto-kirim ulang data lokal yang tertahan (syncstatus === 0) setiap 25 detik
 window.__autoRetryPendingSync = setInterval(async () => {
     try {
+        if (window.__hmrIsMobileHp && window.__hmrIsMobileHp()) return;
         if (document.hidden || !navigator.onLine || typeof window.DatabaseAPI === 'undefined') return;
         if (typeof window.DatabaseAPI.syncOfflineData === 'function') {
             await window.DatabaseAPI.syncOfflineData();
@@ -2802,13 +2812,16 @@ window.__autoRetryPendingSync = setInterval(async () => {
 
     // Start cepat sesudah halaman siap
     setTimeout(jalankanPutaranCepat, 1800);
-    setTimeout(rescueOrderLokalBelumDiAwan, 3500);
+    window.__hmrJalankanPutaranCepat = jalankanPutaranCepat;
+    window.__hmrTarikDeltaManual = tarikDeltaOrdersCepat;
+    if (!(window.__hmrIsMobileHp && window.__hmrIsMobileHp())) setTimeout(rescueOrderLokalBelumDiAwan, 3500);
 
     // Loop 5 detik (ringan) untuk auto-push & delta pull; loop 30 detik untuk rescue 7 hari
-    setInterval(jalankanPutaranCepat, 5000);
-    setInterval(rescueOrderLokalBelumDiAwan, 30000);
+    setInterval(() => { if (window.__hmrIsMobileHp && window.__hmrIsMobileHp()) return; jalankanPutaranCepat(); }, 5000);
+    setInterval(() => { if (window.__hmrIsMobileHp && window.__hmrIsMobileHp()) return; rescueOrderLokalBelumDiAwan(); }, 30000);
 
     window.addEventListener('online', () => {
+      if (window.__hmrIsMobileHp && window.__hmrIsMobileHp()) return;
       setTimeout(jalankanPutaranCepat, 700);
       setTimeout(rescueOrderLokalBelumDiAwan, 2500);
     });
@@ -2816,8 +2829,10 @@ window.__autoRetryPendingSync = setInterval(async () => {
       if (document.visibilityState === 'hidden') {
         kirimPendingKeepalive();
       } else if (document.visibilityState === 'visible') {
-        setTimeout(jalankanPutaranCepat, 600);
-        setTimeout(rescueOrderLokalBelumDiAwan, 2200);
+        if (!(window.__hmrIsMobileHp && window.__hmrIsMobileHp())) {
+          setTimeout(jalankanPutaranCepat, 600);
+          setTimeout(rescueOrderLokalBelumDiAwan, 2200);
+        }
       }
     });
     window.addEventListener('pagehide', kirimPendingKeepalive);
@@ -3243,6 +3258,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
 // === REALTIME DUAL-CLOUD SYNC (SUPABASE + APPWRITE) ===
 window.__hmrRealtimeDualCloudSync = setInterval(async () => {
   try {
+    if (window.__hmrIsMobileHp && window.__hmrIsMobileHp()) return;
     if (document.hidden || !navigator.onLine || window.__sedangSimpanOrder) return;
     if (typeof window.DatabaseAPI !== 'undefined' && typeof window.DatabaseAPI.syncOfflineData === 'function') {
       await window.DatabaseAPI.syncOfflineData();
@@ -3259,6 +3275,7 @@ window.__hmrRealtimeDualCloudSync = setInterval(async () => {
 window.__hmrDualCloudSyncBusy = false;
 window.__hmrDualCloudAutoSyncLoop = setInterval(async () => {
   try {
+    if (window.__hmrIsMobileHp && window.__hmrIsMobileHp()) return;
     if (document.hidden || !navigator.onLine || window.__hmrDualCloudSyncBusy || window.__sedangSimpanOrder) return;
     if (!window.__hmrRealtimeConnected && !window.__hmrRealtimeConnecting && typeof inisialisasiSupabaseRealtime === 'function') {
       inisialisasiSupabaseRealtime();

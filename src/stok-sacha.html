@@ -2417,7 +2417,7 @@
     setTimeout(sinkronSidebarModal, 30);
     setTimeout(sinkronSidebarModal, 200);
   });
-  setInterval(sinkronSidebarModal, 400);
+  /* Timer 400ms dimatikan untuk performa HP; MutationObserver + click handler tetap aktif */
 
   // Pastikan sidebar selalu muncul kembali bila keluar dari halaman/iframe
   window.addEventListener("pagehide", function () { aturVisibilitasSidebar(false); });
