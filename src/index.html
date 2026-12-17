@@ -15823,5 +15823,115 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
 })();
 </script>
   <script src="supabase-monitor.js?v=2"></script>
+<script id="hmr-notif-filter-terbaru">
+(function () {
+  window.__hmrFilterPesananTerbaruIds = null;
+  window.__hmrFilterMasterTerbaruIds = null;
+
+  window.bukaPesananTerbaruDariNotif = function (ids) {
+    var list = Array.isArray(ids) ? ids.map(String).filter(Boolean) : [];
+    window.__hmrFilterPesananTerbaruIds = list.length > 0 ? new Set(list) : null;
+    if (typeof switchTab === "function") switchTab("slip");
+    var idsReset = ["search-customer", "filter-sarimbit-slip", "filter-tgl-mulai-slip", "filter-tgl-akhir-slip"];
+    idsReset.forEach(function (elId) {
+      var el = document.getElementById(elId);
+      if (el) el.value = "";
+    });
+    if (typeof renderSlip === "function") renderSlip();
+    if (typeof showToast === "function") {
+      showToast(list.length > 0 ? ("📌 Menampilkan " + list.length + " pesanan terbaru") : "📌 Menampilkan Rincian Customer");
+    }
+  };
+
+  window.bukaMasterTerbaruDariNotif = function (ids) {
+    var list = Array.isArray(ids) ? ids.map(String).filter(Boolean) : [];
+    window.__hmrFilterMasterTerbaruIds = list.length > 0 ? new Set(list) : null;
+    if (typeof switchTab === "function") switchTab("master");
+    var idsReset = ["search-master", "filter-sarimbit-master"];
+    idsReset.forEach(function (elId) {
+      var el = document.getElementById(elId);
+      if (el) el.value = "";
+    });
+    if (typeof renderMaster === "function") renderMaster();
+    if (typeof showToast === "function") {
+      showToast(list.length > 0 ? ("📌 Menampilkan " + list.length + " master terbaru") : "📌 Menampilkan Master Barang");
+    }
+  };
+
+  window.resetFilterTerbaruNotif = function (tipe) {
+    if (tipe === "slip" || !tipe) window.__hmrFilterPesananTerbaruIds = null;
+    if (tipe === "master" || !tipe) window.__hmrFilterMasterTerbaruIds = null;
+    if (tipe === "slip" && typeof renderSlip === "function") renderSlip();
+    if (tipe === "master" && typeof renderMaster === "function") renderMaster();
+  };
+
+  // Otomatis lepas filter terbaru saat pengguna mulai mengetik / mengganti filter manual
+  document.addEventListener("input", function (e) {
+    if (!e || !e.target) return;
+    if (e.target.id === "search-customer" && window.__hmrFilterPesananTerbaruIds) {
+      window.__hmrFilterPesananTerbaruIds = null;
+    }
+    if (e.target.id === "search-master" && window.__hmrFilterMasterTerbaruIds) {
+      window.__hmrFilterMasterTerbaruIds = null;
+    }
+  });
+  document.addEventListener("change", function (e) {
+    if (!e || !e.target) return;
+    if (e.target.id === "filter-sarimbit-slip" && window.__hmrFilterPesananTerbaruIds) {
+      window.__hmrFilterPesananTerbaruIds = null;
+    }
+    if (e.target.id === "filter-sarimbit-master" && window.__hmrFilterMasterTerbaruIds) {
+      window.__hmrFilterMasterTerbaruIds = null;
+    }
+  });
+
+  // Bungkus renderSlip & renderMaster agar menghormati filter ID terbaru dari notifikasi
+  function pasangWrapperRender() {
+    if (typeof window.renderSlip === "function" && !window.__hmrRenderSlipWrapped) {
+      window.__hmrRenderSlipWrapped = true;
+      var asliSlip = window.renderSlip;
+      window.renderSlip = function () {
+        var fSet = window.__hmrFilterPesananTerbaruIds;
+        if (fSet && fSet.size > 0 && typeof orderData !== "undefined" && Array.isArray(orderData)) {
+          var backup = orderData;
+          try {
+            orderData = backup.filter(function (o) {
+              return o && (fSet.has(String(o.id)) || fSet.has(String(o.idcustomer || o.idCustomer || "")));
+            });
+            return asliSlip.apply(this, arguments);
+          } finally {
+            orderData = backup;
+          }
+        }
+        return asliSlip.apply(this, arguments);
+      };
+    }
+    if (typeof window.renderMaster === "function" && !window.__hmrRenderMasterWrapped) {
+      window.__hmrRenderMasterWrapped = true;
+      var asliMaster = window.renderMaster;
+      window.renderMaster = function () {
+        var fSet = window.__hmrFilterMasterTerbaruIds;
+        if (fSet && fSet.size > 0 && typeof masterData !== "undefined" && Array.isArray(masterData)) {
+          var backupM = masterData;
+          try {
+            masterData = backupM.filter(function (m) {
+              return m && (fSet.has(String(m.id)) || fSet.has(String(m.sarimbit || "")));
+            });
+            return asliMaster.apply(this, arguments);
+          } finally {
+            masterData = backupM;
+          }
+        }
+        return asliMaster.apply(this, arguments);
+      };
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(pasangWrapperRender, 150); });
+  } else {
+    setTimeout(pasangWrapperRender, 150);
+  }
+})();
+</script>
 </body>
 </html>
