@@ -1,4 +1,4 @@
-/* HMR Quick Search Anti-Overlap Fix v1 */
+/* HMR Quick Search Anti-Overlap Fix v2 */
 (function () {
   if (window.__hmrQuickSearchFixLoaded) return;
   window.__hmrQuickSearchFixLoaded = true;
@@ -6,154 +6,108 @@
   var style = document.createElement("style");
   style.id = "hmr-qs-overlap-fix-css";
   style.textContent =
-    "body.hmr-qs-active #hmr-notif-center," +
-    "body.hmr-qs-active #fab-menu-android," +
-    "body.hmr-qs-active #hmr-mobile-bottom-bar," +
-    "body.hmr-qs-active [data-hmr-qs-hide='1']{" +
-      "opacity:0!important;visibility:hidden!important;pointer-events:none!important;" +
+    "body.hmr-qs-active #modal-quick-search-global{" +
+      "z-index:2147483640!important;" +
     "}" +
-    "body.hmr-qs-active [data-hmr-qs-root='1']{" +
-      "z-index:2147483000!important;" +
-    "}" +
-    "body.hmr-qs-active [data-hmr-qs-solid='1']{" +
+    "body.hmr-qs-active #modal-quick-search-global > div," +
+    "body.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
+    "body.hmr-qs-active #modal-quick-search-global [id*='result']{" +
       "background-color:#ffffff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;" +
     "}" +
-    "html.dark body.hmr-qs-active [data-hmr-qs-solid='1']," +
-    "body.dark.hmr-qs-active [data-hmr-qs-solid='1']{" +
-      "background-color:#1e293b!important;" +
+    "html.dark body.hmr-qs-active #modal-quick-search-global > div," +
+    "body.dark.hmr-qs-active #modal-quick-search-global > div," +
+    "html.dark body.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
+    "body.dark.hmr-qs-active #modal-quick-search-global [id*='hasil']{" +
+      "background-color:#0f172a!important;" +
+    "}" +
+    "body.hmr-qs-active [data-hmr-qs-suppressed='1']{" +
+      "display:none!important;" +
     "}";
   (document.head || document.documentElement).appendChild(style);
 
-  var qsRoot = null;
-  var qsObserved = false;
-  var qsIsModal = false;
   var blurTimer = null;
+  var modalObs = null;
 
-  function isVisible(el) {
-    if (!el || !el.isConnected) return false;
-    var cs = window.getComputedStyle(el);
-    if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0) return false;
-    var r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
+  function isModalQsTerbuka() {
+    var m = document.getElementById("modal-quick-search-global");
+    if (!m || !m.isConnected) return false;
+    if (m.classList.contains("hidden")) return false;
+    var cs = window.getComputedStyle(m);
+    return cs.display !== "none" && cs.visibility !== "hidden";
   }
 
-  function cariElemenQs() {
+  function sembunyikanPengganggu(modal) {
+    var targets = document.querySelectorAll(
+      "#hmr-notif-center, #fab-menu-android, #hmr-mobile-bottom-bar, #connection-banner, #wadah-notif-produksi, [id*='sinyal'], [id*='online'], [id*='koneksi']"
+    );
+    for (var i = 0; i < targets.length; i++) {
+      var el = targets[i];
+      if (!el || el === modal || modal.contains(el)) continue;
+      if (el.getAttribute("data-hmr-qs-suppressed") !== "1") {
+        el.setAttribute("data-hmr-qs-suppressed", "1");
+      }
+    }
+  }
+
+  function pulihkanPengganggu() {
+    var sup = document.querySelectorAll("[data-hmr-qs-suppressed='1']");
+    for (var i = 0; i < sup.length; i++) {
+      sup[i].removeAttribute("data-hmr-qs-suppressed");
+    }
+  }
+
+  function pasangObserverModal(modal) {
+    if (!modal || modalObs) return;
+    try {
+      modalObs = new MutationObserver(function () {
+        sinkronQs();
+      });
+      modalObs.observe(modal, { attributes: true, attributeFilter: ["class", "style", "hidden"] });
+    } catch (e) {}
+  }
+
+  function sinkronQs() {
+    var modal = document.getElementById("modal-quick-search-global");
     var inp = document.getElementById("input-quick-search-global");
-    if (!inp) return null;
-    if (!qsRoot || !qsRoot.isConnected || !qsRoot.contains(inp)) {
-      var cur = inp.parentElement;
-      var best = null;
-      while (cur && cur !== document.body && cur !== document.documentElement) {
-        var pos = window.getComputedStyle(cur).position;
-        if (pos === "fixed" || pos === "absolute" || /quick-search|qs-|modal/i.test(cur.id || "")) {
-          best = cur;
-        }
-        cur = cur.parentElement;
-      }
-      qsRoot = best || inp.parentElement;
-      if (qsRoot) {
-        qsRoot.setAttribute("data-hmr-qs-root", "1");
-        if (!isVisible(qsRoot)) qsIsModal = true;
-      }
-    }
-    return { inp: inp, root: qsRoot };
-  }
+    if (modal && !modalObs) pasangObserverModal(modal);
 
-  function tandaiPermukaanSolid(inp, root) {
-    if (!inp || !root) return;
-    var p = inp.parentElement;
-    for (var i = 0; i < 3 && p && p !== root && p !== document.body; i++) {
-      var r = p.getBoundingClientRect();
-      if (r.height > 0 && r.height < 130 && r.width > 180) {
-        p.setAttribute("data-hmr-qs-solid", "1");
-      }
-      p = p.parentElement;
-    }
-    var boxes = root.querySelectorAll("[id*='hasil'],[id*='result'],[id*='list'],[id*='dropdown'],[id*='panel'],[class*='bg-white/']");
-    for (var j = 0; j < boxes.length; j++) {
-      var b = boxes[j];
-      if (b === root) continue;
-      var br = b.getBoundingClientRect();
-      if (br.height > 0 && br.height < window.innerHeight * 0.88) {
-        b.setAttribute("data-hmr-qs-solid", "1");
-      }
-    }
-  }
-
-  function tandaiTombolMengambang(inp, root) {
-    var kandidat = [];
-    var kids = document.body ? document.body.children : [];
-    for (var i = 0; i < kids.length; i++) kandidat.push(kids[i]);
-    var ekstra = document.querySelectorAll("#hmr-notif-center,[id*='sinyal'],[id*='online'],[id*='koneksi'],[id*='status'],[id*='hmr-']");
-    for (var j = 0; j < ekstra.length; j++) kandidat.push(ekstra[j]);
-
-    for (var k = 0; k < kandidat.length; k++) {
-      var el = kandidat[k];
-      if (!el || el === root || el.contains(inp) || (root && root.contains(el))) continue;
-      if (el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.tagName === "LINK") continue;
-      var cs = window.getComputedStyle(el);
-      var rect = el.getBoundingClientRect();
-      var mengambangAtas = (cs.position === "fixed" || cs.position === "sticky") && rect.top < 150 && rect.height > 0 && rect.height < 140;
-      var cocokId = /notif|sinyal|online|koneksi/i.test((el.id || "") + " " + (typeof el.className === "string" ? el.className : ""));
-      if (mengambangAtas || (cocokId && rect.top < 150 && rect.height > 0 && rect.height < 140)) {
-        el.setAttribute("data-hmr-qs-hide", "1");
-      }
-    }
-  }
-
-  function sinkronStatusQs() {
-    var qs = cariElemenQs();
-    if (!qs) {
-      document.body.classList.remove("hmr-qs-active");
-      return;
-    }
-    var tampil = isVisible(qs.root);
-    if (!tampil) qsIsModal = true;
-
-    var sedangFokus = document.activeElement === qs.inp;
-    var aktif = qsIsModal ? tampil : (sedangFokus || (tampil && String(qs.inp.value || "").trim().length > 0));
-
+    var aktif = isModalQsTerbuka() || (inp && document.activeElement === inp);
     if (aktif) {
-      tandaiPermukaanSolid(qs.inp, qs.root);
-      tandaiTombolMengambang(qs.inp, qs.root);
+      if (modal) sembunyikanPengganggu(modal);
       document.body.classList.add("hmr-qs-active");
     } else {
       document.body.classList.remove("hmr-qs-active");
-    }
-
-    if (!qsObserved && qs.root) {
-      qsObserved = true;
-      try {
-        new MutationObserver(sinkronStatusQs).observe(qs.root, { attributes: true, attributeFilter: ["class", "style", "hidden"] });
-      } catch (e) {}
+      pulihkanPengganggu();
     }
   }
 
   document.addEventListener("focusin", function (ev) {
     if (ev.target && ev.target.id === "input-quick-search-global") {
       clearTimeout(blurTimer);
-      sinkronStatusQs();
+      sinkronQs();
     }
   }, true);
 
   document.addEventListener("focusout", function (ev) {
     if (ev.target && ev.target.id === "input-quick-search-global") {
       clearTimeout(blurTimer);
-      blurTimer = setTimeout(sinkronStatusQs, 180);
+      blurTimer = setTimeout(sinkronQs, 180);
     }
   }, true);
 
   document.addEventListener("input", function (ev) {
-    if (ev.target && ev.target.id === "input-quick-search-global") sinkronStatusQs();
+    if (ev.target && ev.target.id === "input-quick-search-global") {
+      sinkronQs();
+    }
   }, true);
 
   document.addEventListener("click", function () {
-    setTimeout(sinkronStatusQs, 80);
+    setTimeout(sinkronQs, 50);
   }, true);
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { setTimeout(sinkronStatusQs, 300); });
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(sinkronQs, 250); });
   } else {
-    setTimeout(sinkronStatusQs, 300);
+    setTimeout(sinkronQs, 250);
   }
 })();
