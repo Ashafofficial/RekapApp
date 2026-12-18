@@ -134,6 +134,8 @@
     opsi = opsi || {};
     var mode = opsi.mode || "delta";
     var hari = Number(opsi.hari) || 0;
+    var isNotifDelta = (mode === "delta" && (opsi.sumber === "notif-header" || opsi.sumber === "notif-card" || Number(opsi.maxDays) > 0));
+    var batasHariNotif = isNotifDelta ? (Number(opsi.maxDays) || 7) : 0;
     var modal = buatModal();
     var closeBtn = document.getElementById("hmr-sp-close-btn");
     var skipBtn = document.getElementById("hmr-sp-skip-btn");
@@ -223,7 +225,9 @@
     if (titleEl) {
       titleEl.textContent = mode === "full"
         ? "Menarik Semua Data (Penuh)"
-        : (mode === "range" ? "Menarik Data (" + hari + " Hari Terakhir)" : "Menarik Data Terbaru");
+        : (mode === "range"
+          ? "Menarik Data (" + hari + " Hari Terakhir)"
+          : (batasHariNotif > 0 ? "Menarik Pembaruan (Maks " + batasHariNotif + " Hari)" : "Menarik Data Terbaru"));
     }
 
     sedangBerjalan = true;
@@ -390,10 +394,11 @@
       }
 
       naikPct(28, (finishState.pushTimedOut || finishState.pushSkipped)
-        ? "Lanjut memeriksa data terbaru di server..."
-        : "Memeriksa pembaruan data di server...");
+        ? (batasHariNotif > 0 ? "Lanjut cek pembaruan (maks " + batasHariNotif + " hari)..." : "Lanjut memeriksa data terbaru di server...")
+        : (batasHariNotif > 0 ? "Memeriksa pembaruan (maks " + batasHariNotif + " hari terakhir)..." : "Memeriksa pembaruan data di server..."));
       await yieldPaint();
 
+      window.__hmrForceDeltaMaxDays = batasHariNotif;
       window.__hmrSkipPushInGetAllDataUntil = Date.now() + 15000;
       if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === "function") {
         await new Promise(function (resolve, reject) {
@@ -607,6 +612,7 @@
     } finally {
       stopLiveTimer();
       window.__hmrSkipPushInGetAllDataUntil = 0;
+      window.__hmrForceDeltaMaxDays = 0;
       document.removeEventListener("visibilitychange", onVisChange);
       if (wrappedFetch && window.fetch === wrappedFetch) window.fetch = origFetch;
       if (typeof dbLokal !== "undefined" && dbLokal) {
