@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <script src="offline-engine.js?v=1"></script>
+  <script>
+    window.__hmrPageTables = { orders: true, master: false, pembukuan: false };
+    window.__hmrSkipSachaAutoLoad = true;
+  </script>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sumber Order — Sarimbit Pro</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="manifest" href="manifest.json">
+  <script>
+    if ("serviceWorker" in navigator) {
+      if (location.protocol !== 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+        navigator.serviceWorker.getRegistrations().then(r => r.forEach(x => x.unregister())).catch(() => {});
+      } else {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      }
+    }
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
+  <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
+  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
+  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
+  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
+  <script defer src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
+  <link rel="stylesheet" href="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-flatpi-01e5beab.css">
+  <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js"></script>
+  <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
+  <script src="dexie.js"></script>
+  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
+  <script src="database.js?v=48"></script>
+  <script src="app-routes.js?v=2"></script>
+  <script src="app-shared.js?v=1"></script>
+<style>
+    /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
+    aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
+    aside#main-sidebar > div:first-child { background-color: transparent !important; border-bottom: none !important; }
+    body { 
+        font-family: 'Plus Jakarta Sans', sans-serif; 
+        background-color: #f0f4f8; 
+        background-image:
+            radial-gradient(at 0% 0%, hsla(210, 100%, 95%, 1) 0px, transparent 50%),
+            radial-gradient(at 100% 0%, hsla(220, 100%, 90%, 0.8) 0px, transparent 50%),
+            radial-gradient(at 100% 100%, hsla(240, 100%, 94%, 1) 0px, transparent 50%),
+            radial-gradient(at 0% 100%, hsla(200, 100%, 92%, 0.8) 0px, transparent 50%);
+        background-attachment: fixed;
+        -webkit-tap-highlight-color: transparent; 
+        color: #1e293b;
+        animation: fadeMasukWeb 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    body.fade-keluar { animation: fadeKeluarWeb 1s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+    @keyframes fadeMasukWeb { 0% { opacity: 0; transform: translateY(15px); } 100% { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeKeluarWeb { 0% { opacity: 1; transform: scale(1); filter: blur(0); } 100% { opacity: 0; transform: scale(0.95); filter: blur(8px); } }
+    .animate-fade-in-up { animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes fadeInUp { 0% { opacity: 0; transform: translateY(30px) scale(0.98); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+
+    
+    
+    /* DARK MODE */
+    body.theme-dark { background-color: #0f172a !important; background-image: none !important; color: #f8fafc !important; }
+    body.theme-dark #logo-utama, body.theme-dark #logo-mobile { filter: brightness(0) invert(1) drop-shadow(0 2px 4px rgba(0,0,0,0.5)); opacity: 0.9; }
+    body.theme-dark main .bg-white, body.theme-dark aside .bg-white, body.theme-dark .bg-[\#F2F2F7], body.theme-dark .bg-slate-50, body.theme-dark .bg-slate-100, body.theme-dark .bg-slate-50\/80, body.theme-dark .bg-white\/40, body.theme-dark .bg-white\/60, body.theme-dark .glass-header, body.theme-dark .glass, body.theme-dark [id^="modal"] .bg-white, body.theme-dark [id^="modal"] .bg-slate-50 { background-color: #1e293b !important; border-color: #334155 !important; }
+    body.theme-dark aside .bg-white\/30 { background-color: transparent !important; border-bottom: none !important; }
+    body.theme-dark aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
+    body.theme-dark main .text-slate-800, body.theme-dark aside .text-slate-800, body.theme-dark [id^="modal"] .text-slate-800, body.theme-dark main .text-slate-700, body.theme-dark aside .text-slate-700, body.theme-dark [id^="modal"] .text-slate-700, body.theme-dark .text-[\#1C1C1E] { color: #f1f5f9 !important; }
+    body.theme-dark main .text-slate-600, body.theme-dark main .text-slate-500, body.theme-dark main .text-slate-400, body.theme-dark aside .text-slate-600, body.theme-dark aside .text-slate-500, body.theme-dark aside .text-slate-400, body.theme-dark [id^="modal"] .text-slate-600, body.theme-dark [id^="modal"] .text-slate-500 { color: #94a3b8 !important; }
+    body.theme-dark .text-violet-700 { color: #c4b5fd !important; } 
+    body.theme-dark .text-blue-600, body.theme-dark .text-blue-700 { color: #60a5fa !important; }
+    body.theme-dark .text-orange-500 { color: #fb923c !important; }
+    body.theme-dark .text-orange-600 { color: #fdba74 !important; }
+    body.theme-dark .text-emerald-400, body.theme-dark .text-emerald-500 { color: #34d399 !important; }
+    body.theme-dark main .border-slate-200, body.theme-dark aside .border-slate-200, body.theme-dark [id^="modal"] .border-slate-200, body.theme-dark main .border-slate-100, body.theme-dark aside .border-slate-100, body.theme-dark [id^="modal"] .border-slate-100, body.theme-dark .border-emerald-100, body.theme-dark .border-orange-100 { border-color: #334155 !important; }
+    body.theme-dark input, body.theme-dark select, body.theme-dark textarea, body.theme-dark .glass-input { background-color: #0f172a !important; color: #f8fafc !important; border-color: #334155 !important; }
+    body.theme-dark input.bg-transparent { background-color: transparent !important; border-color: transparent !important; }
+    body.theme-dark .bg-slate-100\/70, body.theme-dark .bg-blue-50\/70, body.theme-dark .bg-orange-50\/70 { background-color: #0f172a !important; border: 1px solid #334155 !important; }
+    body.theme-dark input.text-slate-700 { color: #f8fafc !important; } body.theme-dark input.text-blue-700 { color: #60a5fa !important; } body.theme-dark input.text-orange-600 { color: #fb923c !important; }
+    body.theme-dark th { background-color: #0f172a !important; border-color: #334155 !important; color: #94a3b8 !important; }
+    body.theme-dark tbody tr:hover { background-color: #0f172a !important; }
+    body.theme-dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]), body.theme-dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]), body.theme-dark .divide-slate-200\/80 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+    body.theme-dark .nav-btn:hover:not(.active-link) { background-color: #334155 !important; }
+    body.theme-dark .active-link { background-color: #0f172a !important; color: #38bdf8 !important; border-color: #38bdf8 !important; box-shadow: 0 0 20px 2px rgba(56, 189, 248, 0.15), inset 4px 0 0 #38bdf8 !important; }
+    body.theme-dark .glass-notif { background: #1e293b !important; border-color: #334155 !important; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important; }
+    body.theme-dark .glass-notif .text-slate-800 { color: #f1f5f9 !important; }
+    body.theme-dark .glass-notif .text-slate-500 { color: #94a3b8 !important; }
+    body.theme-dark .bg-violet-50\/50 { background-color: rgba(139, 92, 246, 0.1) !important; border-color: #334155 !important; }
+    
+    .glass { background: rgba(255, 255, 255, 0.7) !important; backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); border: 1px solid rgba(255, 255, 255, 0.9) !important; box-shadow: 0 4px 24px -8px rgba(0, 0, 0, 0.05), inset 0 1px 2px rgba(255,255,255,0.8) !important; }
+    .ios-glass { background: rgba(255, 255, 255, 0.45) !important; backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border: 1px solid rgba(255, 255, 255, 0.8) !important; box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.1), inset 0 1px 2px rgba(255,255,255,0.8) !important; }
+    .glass-header { background: rgba(255, 255, 255, 0.85) !important; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border-bottom: 1px solid rgba(226, 232, 240, 0.8) !important; box-shadow: 0 1px 3px rgba(0,0,0,0.02); }
+
+    /* REAKSI KOLOM INPUT BERSIH DARI OUTLINE BROWSER */
+    input:focus, select:focus, textarea:focus, input:active, select:active, textarea:active, input:focus-visible { outline: none !important; box-shadow: none !important; border-color: transparent !important; }
+    
+    .glass-input { background: rgba(255, 255, 255, 0.8) !important; border: 1px solid rgba(226, 232, 240, 0.8) !important; box-shadow: inset 0 2px 4px rgba(0,0,0,0.01) !important; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important; outline: none !important; }
+    .glass-input:hover { background: #ffffff !important; border-color: #93c5fd !important; box-shadow: 0 6px 16px -4px rgba(59, 130, 246, 0.25), inset 0 1px 2px rgba(0,0,0,0.01) !important; transform: translateY(-2px); }
+    .glass-input:focus { background: #ffffff !important; border-color: #3b82f6 !important; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25), 0 8px 24px -4px rgba(59, 130, 246, 0.2) !important; transform: translateY(-3px); }
+
+    .nav-btn { margin: 0px 16px; border-radius: 999px; width: calc(100% - 32px); transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); position: relative; overflow: visible; background-color: transparent; }
+    
+    /* SOLUSI ANTI GETAR: Menggeser menggunakan bantalan dalam (padding) agar area sentuh mouse tidak pernah bergeser */
+    .nav-btn:hover:not(.active-link) { padding-left: 28px !important; background-color: rgba(241, 245, 249, 0.5); }
+    .nav-btn:hover:not(.active-link) span { color: #3b82f6; transition: color 0.3s ease; }
+    
+    /* GAYA MENU AKTIF (SAMSUNG ONE UI KAPSUL GLOW) */
+    .active-link { 
+        background: #ffffff; 
+        color: #1e293b !important; 
+        box-shadow: 0 8px 25px -5px rgba(99, 102, 241, 0.3), inset 0 2px 4px rgba(255,255,255,0.8) !important; 
+        border: none !important; 
+        font-weight: 800; 
+        transform: translateX(4px);
+    }
+    
+    /* IKON MENU AKTIF (Warna Ungu Menyala) */
+    .active-link .icon-box { 
+        background: linear-gradient(135deg, #6366f1, #a855f7) !important; /* Biru Indigo ke Ungu */
+        color: #ffffff !important; 
+        border-color: rgba(255,255,255,0.3) !important;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4) !important; 
+    }
+
+    .page { display: none; }
+    .page.active { display: block; animation: slideKiriCepat 0.5s ease-out forwards; }
+    @keyframes slideKiriCepat { 0% { opacity: 0; transform: translateX(20px); } 100% { opacity: 1; transform: none; } }
+
+    th { background: rgba(248, 250, 252, 0.8); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10; border-bottom: 2px solid #e2e8f0; }
+    tbody tr { transition: all 0.2s ease; }
+    tbody tr:hover { background-color: rgba(241, 245, 249, 0.6) !important; }
+
+    /* ========================================== */
+    /* PENGATURAN SCROLLBAR TIPIS & OTOMATIS HILANG */
+    /* ========================================== */
+    ::-webkit-scrollbar { width: 4px; height: 4px; } /* Ukuran dipertipis menjadi 4px */
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: transparent; border-radius: 10px; transition: background 0.3s ease; }
+    
+    /* Batang hanya muncul saat kursor mendekat atau sedang di-scroll */
+    *:hover::-webkit-scrollbar-thumb, *:focus-within::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); }
+    ::-webkit-scrollbar-thumb:hover { background-color: rgba(148, 163, 184, 0.7); }
+
+    input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+    button:active { transform: scale(0.96); }
+
+    /* ANIMASI DIAGRAM DONAT BERGRADASI (SVG) */
+    .donat-svg { transform: rotate(-90deg); width: 100%; height: 100%; overflow: visible; }
+    .donat-track { fill: none; stroke-width: 4.5; stroke-linecap: round; }
+    .donat-isi { fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 1.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+   /* ========================================================= */
+    /* GAYA TOOLTIP KACA CERDAS (Versi Lembut & Melayang Ke Bawah) */
+    /* ========================================================= */
+    .tooltip-kaca {
+        position: relative;
+        display: inline-flex;
+    }
+    
+    .tooltip-kaca::before, .tooltip-kaca::after {
+        position: absolute;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        z-index: 9999; /* PERBAIKAN: Paksa tingkat tertinggi agar tidak terpotong header/wadah */
+        top: 130%; 
+        
+        /* PERBAIKAN: Mengatur poros dari kanan agar merapat ke batas kanan tombol, 
+           mengindari teks menabrak sisi kanan layar jika teks terlalu panjang */
+        right: 0;
+        transform: translate(0, -10px); 
+    }
+
+    /* 1. Kotak Teks Tooltip (Versi Lembut & Multi-Baris) */
+    .tooltip-kaca::before {
+        content: attr(data-tooltip);
+        background: rgba(255, 255, 255, 0.85); /* Dibuat sedikit lebih solid agar tulisan jelas terbaca */
+        backdrop-filter: blur(12px) saturate(160%);
+        -webkit-backdrop-filter: blur(12px) saturate(160%);
+        color: #475569; 
+        font-size: 9px;
+        font-weight: 600; 
+        text-transform: none; 
+        letter-spacing: 0.3px;
+        line-height: 1.4; /* Memberi jarak nyaman antar baris kalimat */
+        
+        padding: 6px 12px; 
+        border-radius: 8px; 
+        
+        /* PERBAIKAN ANTI POTONG: Memaksa teks turun baris jika kepanjangan */
+        white-space: normal; 
+        width: max-content; /* Otomatis melebar, tapi... */
+        max-width: 180px; /* ...terbatas max 180px, jika lebih akan otomatis turun baris! */
+        text-align: right; /* Menyesuaikan poros kanan */
+        
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), inset 0 1px 1px rgba(255, 255, 255, 0.8);
+    }
+
+    /* 2. Segitiga Panah Atas Tooltip (Menyesuaikan Poros Baru) */
+    .tooltip-kaca::after {
+        content: '';
+        top: -12px; 
+        right: 20px; /* Geser panah agar tepat berada di atas tombol ujung kanan (Ceklis) */
+        border-width: 6px;
+        border-style: solid;
+        border-color: transparent transparent rgba(255, 255, 255, 0.85) transparent;
+        backdrop-filter: blur(4px);
+    }
+
+    /* 3. Reaksi Saat Kursor Di-hover & Ditahan */
+    .tooltip-kaca:hover::before, .tooltip-kaca:hover::after {
+        opacity: 1;
+        visibility: visible;
+        /* Mengembalikan ke poros kanan bawah dengan aman */
+        transform: translate(0, 0); 
+        transition-delay: 0.5s; 
+    }
+
+    /* 2. Segitiga Panah Atas Tooltip */
+    .tooltip-kaca::after {
+        content: '';
+        /* REVISI PANAH: Mengubah panah agar menunjuk ke ATAS (karena kotaknya ada di bawah) */
+        top: -12px; /* Posisi di atas kotak tooltip */
+        border-width: 6px;
+        border-style: solid;
+        border-color: transparent transparent rgba(255, 255, 255, 0.65) transparent; /* Segitiga mengarah ke atas */
+        backdrop-filter: blur(4px);
+    }
+
+    /* 3. Reaksi Saat Kursor Di-hover & Ditahan */
+    .tooltip-kaca:hover::before, .tooltip-kaca:hover::after {
+        opacity: 1;
+        visibility: visible;
+        /* REVISI ANIMASI: Melayang turun ke posisi normal (0) */
+        transform: translate(-50%, 0); 
+        transition-delay: 0.5s; /* JEDA 0.5 DETIK */
+    }
+    
+    /* Adaptasi Dark Mode */
+    body.theme-dark .tooltip-kaca::before { background: rgba(30, 41, 59, 0.7); color: #cbd5e1; border-color: rgba(51, 65, 85, 0.8); }
+    body.theme-dark .tooltip-kaca::after { border-color: transparent transparent rgba(30, 41, 59, 0.7) transparent; }
+  </style>
+  
+<style id="style-notif-stack-2">
+    /* TUMPUKAN NOTIFIKASI POJOK BAWAH: MAKS 2 LAPIS, TANPA BADGE ANGKA */
+    .glass-notif {
+      background: rgba(255, 255, 255, 0.82) !important;
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.92) !important;
+      box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.16) !important;
+    }
+    body.theme-dark .glass-notif {
+      background: rgba(30, 41, 59, 0.92) !important;
+      border-color: rgba(51, 65, 85, 0.9) !important;
+      box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.48) !important;
+    }
+    #wadah-notif-produksi {
+      pointer-events: auto !important;
+      overflow: visible !important;
+      padding-top: 0 !important;
+      padding-bottom: 8px !important;
+    }
+    #wadah-notif-produksi::-webkit-scrollbar { width: 0px; }
+
+    /* Mode ringkas (default): hanya kartu #1 & #2 terlihat, kartu #3+ persis di belakang kartu #2 */
+    #wadah-notif-produksi:not(:hover):not(.notif-expanded) {
+      display: grid !important;
+      grid-template-columns: 1fr !important;
+      align-items: end !important;
+      gap: 0px !important;
+      max-height: none !important;
+    }
+    #wadah-notif-produksi:not(:hover):not(.notif-expanded) > .notif-item {
+      grid-area: 1 / 1 !important;
+      margin: 0 !important;
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, filter 0.25s ease !important;
+    }
+    #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:first-of-type {
+      z-index: 30 !important;
+      transform: translateY(0) scale(1) !important;
+      opacity: 1 !important;
+      filter: none !important;
+      pointer-events: auto !important;
+    }
+    #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:nth-of-type(2) {
+      z-index: 20 !important;
+      transform: translateY(7px) scale(0.93) !important;
+      opacity: 0.9 !important;
+      filter: brightness(0.93) !important;
+      pointer-events: none !important;
+    }
+    #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:nth-of-type(n+3) {
+      z-index: 10 !important;
+      transform: translateY(7px) scale(0.93) !important;
+      opacity: 0 !important;
+      box-shadow: none !important;
+      pointer-events: none !important;
+    }
+
+    /* Mode terbuka (hover di Windows/Laptop atau tap di Android/HP) */
+    #wadah-notif-produksi:hover,
+    #wadah-notif-produksi.notif-expanded {
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: flex-start !important;
+      gap: 5px !important;
+      max-height: 50vh !important;
+      overflow-y: auto !important;
+      padding-top: 4px !important;
+      padding-bottom: 4px !important;
+    }
+    #wadah-notif-produksi:hover > .notif-item,
+    #wadah-notif-produksi.notif-expanded > .notif-item {
+      transform: none !important;
+      opacity: 1 !important;
+      filter: none !important;
+      pointer-events: auto !important;
+      margin: 0 !important;
+      z-index: auto !important;
+    }
+    .notif-item {
+      pointer-events: auto;
+      animation: slideMasukNotif 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      max-height: 110px;
+      overflow: hidden;
+      flex-shrink: 0;
+      transform-origin: bottom center;
+    }
+    .notif-item .btn-close {
+      opacity: 0;
+      transform: scale(0.8) translateY(-50%);
+      transition: all 0.2s ease;
+      top: 50%;
+    }
+    .notif-item:hover .btn-close,
+    #wadah-notif-produksi.notif-expanded .notif-item .btn-close {
+      opacity: 0.9;
+      transform: scale(1) translateY(-50%);
+    }
+    @keyframes slideMasukNotif {
+      0% { opacity: 0; transform: translate(16px, 8px) scale(0.95); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+
+    /* KHUSUS ANDROID / LAYAR HP: PERKECIL NOTIF LEBIH MUNGIL LAGI */
+    @media (max-width: 767px) {
+      #wadah-notif-produksi {
+        width: 106px !important;
+        right: 10px !important;
+        bottom: 22px !important;
+        padding-bottom: 6px !important;
+      }
+      #wadah-notif-produksi:hover,
+      #wadah-notif-produksi.notif-expanded {
+        gap: 4px !important;
+        max-height: 36vh !important;
+      }
+      #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:nth-of-type(2),
+      #wadah-notif-produksi:not(:hover):not(.notif-expanded) > div.notif-item:nth-of-type(n+3) {
+        transform: translateY(5px) scale(0.92) !important;
+      }
+      #wadah-notif-produksi .notif-item {
+        padding: 4px 7px !important;
+        gap: 5px !important;
+        border-radius: 999px !important;
+      }
+      #wadah-notif-produksi .notif-item > div:first-child {
+        width: 5px !important;
+        height: 5px !important;
+      }
+      #wadah-notif-produksi .notif-item > div:nth-child(2) {
+        padding-right: 12px !important;
+        line-height: 1.15 !important;
+      }
+      #wadah-notif-produksi .notif-item span {
+        font-size: 6px !important;
+        line-height: 1.1 !important;
+      }
+      #wadah-notif-produksi .notif-item p,
+      #wadah-notif-produksi .notif-item h4,
+      #wadah-notif-produksi .notif-item div.truncate {
+        font-size: 7.5px !important;
+        line-height: 1.15 !important;
+      }
+      #wadah-notif-produksi .notif-item p:last-child,
+      #wadah-notif-produksi .notif-item div:last-child:not(:first-child) {
+        font-size: 6.5px !important;
+      }
+      #wadah-notif-produksi .notif-item .btn-close {
+        width: 15px !important;
+        height: 15px !important;
+        right: 5px !important;
+        font-size: 7px !important;
+      }
+    }
+  </style>
+<style id="style-id-karyawan-polos">
+#tbody-pertama-masuk-akses td:nth-child(3) span,
+#tbody-pertama-masuk-akses td:nth-child(3) code,
+#tbody-pertama-masuk-akses td:nth-child(3) div {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+</style>
+  
+  <link rel="stylesheet" href="unified-theme.css?v=1">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=56">
+  <link rel="stylesheet" href="samsung-dark.css?v=1">
+  <script src="samsung-dark.js?v=1"></script>
+  <link rel="stylesheet" href="cool-mode.css?v=1">
+<style id="hmr-fix-filter-apk">
+html body [id^="drop-"] {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  z-index: 99999 !important;
+  box-shadow: 0 22px 50px rgba(15, 23, 42, 0.28) !important;
+}
+html.theme-dark body [id^="drop-"] {
+  background: #1e293b !important;
+  background-color: #1e293b !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+</style>
+
+</head>
+<body class="flex flex-col h-screen overflow-hidden text-slate-800">
+    
+    <!-- WADAH NOTIFIKASI PRODUKSI (SMART ALARM) MENGAMBANG DI POJOK KANAN BAWAH (HP) / KIRI BAWAH (LAPTOP) -->
+    <div id="wadah-notif-produksi" class="fixed bottom-8 right-4 md:right-auto md:left-6 z-[120] flex flex-col justify-end gap-1 w-32 md:w-36 pointer-events-none"></div>
+    
+     <!-- INDIKATOR SINYAL PERMANEN ANTI HANCUR (Pojok Kanan Atas di HP, Sebelah Logo di Laptop) -->
+     <div id="connection-banner" class="fixed top-3.5 right-4 md:top-3 md:right-auto md:left-[170px]" style="z-index: 9999; padding: 5px 10px; border-radius: 20px; font-size: 8px; font-weight: 900; font-family: sans-serif; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 5px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); border: 1px solid #bfdbfe; background-color: rgba(239, 246, 255, 0.9); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #1d4ed8; transition: all 0.3s ease;">
+        <span id="connection-dot" style="width: 6px; height: 6px; border-radius: 50%; background-color: #3b82f6; box-shadow: 0 0 6px rgba(59,130,246,0.8); transition: all 0.3s ease;"></span>
+        <span id="connection-text">MEMERIKSA...</span>
+    </div>
+  
+    <!-- NOTIFIKASI KANAN ATAS (NEMPEL DI LAYAR LAPTOP/MONITOR) -->
+    <div id="toast" class="fixed top-8 left-1/2 -translate-x-1/2 z-[100] flex items-center justify-center gap-3 transform -translate-y-32 opacity-0 scale-90 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] bg-slate-800 text-white px-6 py-3.5 rounded-2xl shadow-2xl border border-slate-700 pointer-events-none w-max max-w-[90vw]">
+        <span id="toast-icon" class="text-2xl drop-shadow-md"></span>
+        <span id="toast-msg" class="text-sm md:text-base font-semibold tracking-wide"></span>
+    </div>
+  
+    <!-- TOMBOL MENU MELAYANG KHUSUS ANDROID (KIRI BAWAH) -->
+    <button id="fab-menu-android" onclick="toggleSidebar()" class="hidden fixed bottom-6 left-6 z-[90] w-14 h-14 bg-blue-600 text-white rounded-full shadow-[0_4px_15px_rgba(37,99,235,0.5)] flex items-center justify-center text-2xl hover:bg-blue-700 active:scale-90 transition-all border-2 border-white">
+        <i class="fa-solid fa-bars"></i>
+    </button>
+
+    <header class="md:hidden glass-header h-16 flex items-center px-4 relative z-[60] shrink-0 shadow-sm">
+        <button id="btn-header-menu" onclick="toggleSidebar()" class="p-2 text-slate-600 hover:text-blue-600 focus:outline-none cursor-pointer rounded-xl hover:bg-slate-100 transition active:scale-95">
+          <i class="fa-solid fa-bars text-xl"></i>
+        </button>
+        <!-- Logo HMR kecil di HP disembunyikan -->
+        <div class="ml-4 items-center gap-2 hidden">
+          <img src="logo-toko.png" alt="Logo Toko" id="logo-mobile" class="h-5 max-w-[100px] w-auto object-contain drop-shadow-sm transition-all duration-300">
+        </div>
+      </header>
+
+  <!-- KUNCI 1: Efek kaca dipindah ke wadah utama agar tidak ada garis potong -->
+  <div class="flex flex-1 overflow-hidden relative bg-white/75 border-none">
+
+ <!-- KUNCI 2: Menu kiri dibuat transparan di laptop agar menyatu tanpa batas (Lebar Adaptif) -->
+ <aside id="main-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 md:w-72 bg-white/95 md:bg-transparent backdrop-blur-2xl md:backdrop-blur-none flex flex-col h-full transform -translate-x-full transition-transform duration-300 ease-in-out md:translate-x-0 md:static shrink-0 rounded-r-[1.5rem] md:rounded-none overflow-hidden border-r border-white/50 md:border-none shadow-[4px_0_24px_rgba(0,0,0,0.05)] md:shadow-none outline-none ring-0">
+      
+    <!-- Header Logo Adaptif -->
+    <div class="px-6 md:px-10 pt-7 md:pt-4 pb-4 md:pb-6 flex justify-between items-center shrink-0">
+        <div class="flex-1">
+            <img src="logo-toko.png" alt="Logo Toko" id="logo-utama" class="-mt-2 md:-mt-3 h-auto max-w-[130px] md:max-w-[160px] w-auto object-contain object-left drop-shadow-sm hover:scale-105 transition-all duration-300">
+            <h1 id="app-title-side" class="hidden">SARIMBIT PRO</h1>
+        </div>
+        <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-rose-500 cursor-pointer bg-slate-100/80 rounded-full w-7 h-7 flex items-center justify-center shadow-sm border border-slate-200">
+          <i class="fa-solid fa-xmark text-[10px] font-black"></i>
+        </button>
+      </div>
+
+    <!-- Area Navigasi Adaptif (Padding menyusut di HP) -->
+ <nav class="flex-1 overflow-y-auto overflow-x-hidden px-1 md:px-2 pt-0 md:pt-1 pb-24 relative w-full h-full custom-scrollbar space-y-1">
+    <div class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest px-5 md:px-6 mb-1 md:mb-2 mt-2">Menu Utama</div>
+    
+    <button onclick="switchTab('order')" class="nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm" id="nav-order">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-blue-200 to-blue-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-blue-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(59,130,246,0.3)]"><i class="fa-solid fa-cart-plus text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Input Order</span>
+    </button>
+    
+    <button onclick="switchTab('master')" class="nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm" id="nav-master">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-indigo-200 to-indigo-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-indigo-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(79,70,229,0.3)]"><i class="fa-solid fa-box-open text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Master Barang</span>
+    </button>
+    
+    <button onclick="switchTab('rekap')" class="nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm" id="nav-rekap">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-emerald-200 to-emerald-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-emerald-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(16,185,129,0.3)]"><i class="fa-solid fa-list-check text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Rekap Barang</span>
+    </button>
+    
+    <button onclick="switchTab('slip')" class="nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm" id="nav-slip">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-rose-200 to-rose-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-rose-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(244,63,94,0.3)]"><i class="fa-solid fa-users text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Rincian Customer</span>
+    </button>
+
+    <div class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest px-5 md:px-6 mt-4 md:mt-6 mb-1 md:mb-2">Lainnya</div>
+
+    <!-- MENU DASHBOARD ANALITIK (AKTIF DI WINDOWS & ANDROID SESUAI IZIN ID) -->
+    <button onclick="pindahHalaman('dashboard.html')" class="hidden nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-dashboard">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-teal-200 to-emerald-300 border-[1.5px] border-white shadow-sm text-emerald-800 flex items-center justify-center transition-all duration-300 drop-shadow-[0_2px_4px_rgba(16,185,129,0.3)] group-hover:scale-110"><i class="fa-solid fa-chart-line text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Dashboard</span>
+    </button>
+
+        <button onclick="pindahHalaman('logistik.html')" id="nav-logistik" class="hidden nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-cyan-200 to-sky-300 border-[1.5px] border-white shadow-sm text-sky-800 flex items-center justify-center transition-all duration-300 drop-shadow-[0_2px_4px_rgba(14,165,233,0.3)] group-hover:scale-110"><i class="fa-solid fa-truck-fast text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Logistik</span>
+    </button>
+    <!-- MENU_RESI_MP_START -->
+    <button onclick="pindahHalaman('resi-marketplace.html')" id="nav-resi-marketplace" class="hidden nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-teal-200 to-emerald-300 border-[1.5px] border-white shadow-sm text-teal-800 flex items-center justify-center transition-all duration-300 drop-shadow-[0_2px_4px_rgba(20,184,166,0.3)] group-hover:scale-110"><i class="fa-solid fa-barcode text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Resi Marketplace</span>
+    </button>
+    <!-- MENU_RESI_MP_END -->
+    <button onclick="pindahHalaman('pembukuan.html')" id="nav-pembukuan" class="nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-orange-200 to-orange-300 border-[1.5px] border-white shadow-sm text-orange-700 flex items-center justify-center transition-all duration-300 drop-shadow-[0_2px_4px_rgba(249,115,22,0.3)] group-hover:scale-110"><i class="fa-solid fa-chart-pie text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Pembukuan</span>
+    </button>
+
+     <button onclick="pindahHalaman('datadouble.html')" class="nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-datadouble">
+      <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-red-200 to-rose-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-rose-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(225,29,72,0.3)] group-hover:scale-110"><i class="fa-solid fa-clone text-[10px] md:text-xs"></i></div>
+      <span class="tracking-wide">Audit Data Ganda</span>
+     </button>
+     <button onclick="pindahHalaman('stok-sacha.html')" class="nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-stoksacha">
+         <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-indigo-200 to-blue-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-indigo-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(79,70,229,0.3)] group-hover:scale-110"><i class="fa-solid fa-boxes-stacked text-[10px] md:text-xs"></i></div>
+         <span class="tracking-wide">Stok Sacha</span>
+     </button>
+
+     <button onclick="switchTab('dashboardsumber')" class="nav-btn w-full flex text-left items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent active-link" id="nav-dashboardsumber">
+         <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-violet-200 to-fuchsia-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-violet-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(139,92,246,0.3)] group-hover:scale-110"><i class="fa-solid fa-chart-pie text-[10px] md:text-xs"></i></div>
+         <span class="tracking-wide">Sumber</span>
+     </button>
+
+    <button onclick="switchTab('notif')" class="nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm" id="nav-notif">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-amber-200 to-amber-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-amber-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(251,191,36,0.3)]"><i class="fa-solid fa-bell-concierge text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Log Aktivitas</span>
+    </button>
+
+        <button onclick="switchTab('pengaturan')" class="nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-pengaturan">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-gray-200 to-slate-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-slate-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(71,85,105,0.3)] group-hover:scale-110"><i class="fa-solid fa-gear text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Pengaturan</span>
+    </button>
+    <button onclick="switchTab('kelolaakses')" class="hidden nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent" id="nav-kelolaakses">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-sky-200 to-indigo-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-indigo-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(79,70,229,0.3)] group-hover:scale-110"><i class="fa-solid fa-user-shield text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Kelola Akses</span>
+    </button>
+        <!-- WIDGET KAPASITAS SERVER -->
+        <div class="px-5 mt-8 mb-2">
+            <div class="bg-blue-50/50 p-4 rounded-2xl border border-blue-100 shadow-sm">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-[10px] font-bold text-blue-800 uppercase tracking-widest"><i class="fa-solid fa-cloud text-blue-500 mr-1"></i> Cloud Storage</span>
+                    <span id="db-usage-percent" class="text-[10px] font-black text-blue-600">0%</span>
+                </div>
+                <div class="w-full bg-white rounded-full h-2.5 mb-2 shadow-inner overflow-hidden border border-blue-100">
+                    <div id="db-usage-bar" class="bg-gradient-to-r from-blue-400 to-indigo-500 h-2.5 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[9px] font-bold text-slate-500">
+                    <span id="db-usage-text">Memuat...</span>
+                    <span>Max: 500 MB</span>
+                </div>
+            </div>
+        </div>
+      </nav>
+    </aside> 
+
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="hidden md:hidden fixed inset-0 bg-slate-900/40 z-40 backdrop-blur-sm transition-opacity cursor-pointer"></div>
+
+    <!-- KUNCI 3: Layar utama dibuat transparan karena wadah utama sudah kaca -->
+    <main class="flex-1 overflow-y-auto p-4 md:p-10 pb-24 relative bg-transparent border-none">
+
+
+<!-- HALAMAN: DASHBOARD SUMBER -->
+    <div id="page-dashboardsumber" class="page active space-y-6 max-w-7xl mx-auto w-full">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 gap-3 border-b border-slate-200 pb-4">
+            <div>
+                <h2 class="text-3xl font-black tracking-tight text-slate-800">Dashboard Sumber Orderan</h2>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="bukaModalStatistikSumber()" class="h-9 px-3.5 rounded-full text-[10px] font-black text-blue-600 bg-gradient-to-br from-blue-50 to-white border border-blue-200/60 hover:bg-blue-50 active:scale-95 transition-all duration-300 hover:-translate-y-0.5 flex items-center gap-1.5 shadow-md hover:shadow-lg hover:shadow-blue-500/40 group">
+                    <i class="fa-solid fa-chart-pie group-hover:scale-110 transition-transform"></i> Statistik
+                </button>
+            </div>
+        </div>
+        
+  <!-- Filter Dashboard Sumber & Tombol Unduh (Desain Compact Pill Samsung) -->
+  <div class="bg-white/80 backdrop-blur-2xl p-4 md:p-5 rounded-[1.5rem] flex flex-col lg:flex-row items-center gap-4 justify-between shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white mb-6 relative z-[90]">
+        
+    <!-- Wadah Filter (Kiri) - Disesuaikan agar Rapi di Layar HP -->
+    <div class="flex flex-col md:flex-row items-center gap-3 w-full lg:w-auto flex-1">
+        <div class="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5 shrink-0 self-start md:self-center ml-1">
+            <div class="w-6 h-6 rounded-full bg-violet-100 text-violet-500 flex items-center justify-center shadow-inner"><i class="fa-solid fa-filter text-[10px]"></i></div> Filter
+        </div>
+        
+        <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+            <div class="relative group flex-1 md:flex-none">
+                <select id="filter-bulan-sumber" onchange="renderDashboardSumber()" class="w-full md:w-[150px] h-11 bg-slate-50 border border-slate-200/60 hover:bg-slate-100 focus:bg-white focus:border-violet-400 focus:ring-4 focus:ring-violet-100 rounded-full pl-4 pr-8 text-[11px] font-bold text-slate-700 outline-none appearance-none cursor-pointer transition-all shadow-sm relative z-10 text-center">
+                    <option value="">Semua Bulan</option>
+                </select>
+                <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 group-focus-within:text-violet-500 transition-colors pointer-events-none z-20"></i>
+            </div>
+            
+            <button onclick="document.getElementById('filter-bulan-sumber').value=''; if(document.getElementById('filter-date-range-sumber')._flatpickr) document.getElementById('filter-date-range-sumber')._flatpickr.clear(); document.getElementById('filter-tgl-mulai-sumber').value=''; document.getElementById('filter-tgl-akhir-sumber').value=''; renderDashboardSumber();" class="shrink-0 h-11 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-700 px-5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all shadow-sm border border-slate-200 flex items-center justify-center gap-1.5 active:scale-95 group">
+                <i class="fa-solid fa-rotate-left text-[11px] group-hover:-rotate-90 transition-transform duration-300"></i> Reset
+            </button>
+        </div>
+
+        <div class="h-11 bg-slate-50 hover:bg-slate-100 border border-slate-200/60 focus-within:bg-white focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-100 rounded-full px-4 transition-all cursor-pointer w-full md:max-w-[240px] flex items-center shadow-sm">
+            <div class="h-full flex items-center gap-2 w-full">
+                <i class="fa-regular fa-calendar-days text-slate-400 text-xs ml-1"></i>
+                <input type="text" id="filter-date-range-sumber" placeholder="Pilih Rentang Tanggal..." class="w-full p-0 m-0 bg-transparent border-none outline-none text-xs font-bold text-slate-700 cursor-pointer focus:ring-0 text-center">
+                <input type="hidden" id="filter-tgl-mulai-sumber">
+                <input type="hidden" id="filter-tgl-akhir-sumber">
+            </div>
+        </div>
+    </div>
+    
+    <!-- Garis Pemisah (Otomatis Vertikal di Laptop, Horizontal di HP) -->
+    <div class="hidden lg:block w-px h-8 bg-slate-200 mx-2 shrink-0"></div>
+    <div class="lg:hidden w-full h-px bg-slate-200 my-1"></div>
+    
+    <!-- Tombol Unduh (Kanan) -->
+    <button onclick="toggleModalUnduh(true)" class="w-full lg:w-auto shrink-0 h-11 bg-gradient-to-r from-rose-500 to-red-500 hover:from-rose-600 hover:to-red-600 text-white px-6 rounded-full text-[11px] font-black uppercase tracking-widest border border-rose-400 transition-all active:scale-95 flex items-center justify-center gap-2 shadow-[0_4px_12px_rgba(244,63,94,0.3)] hover:shadow-[0_6px_20px_rgba(225,29,72,0.4)] group m-0">
+        <i class="fa-solid fa-file-pdf group-hover:scale-110 transition-transform"></i> Laporan PDF
+    </button>
+</div>
+
+   <!-- TABEL REKAPITULASI SUMBER PER BULAN (FONT TIPIS, JELAS & PADAT) -->
+   <h3 class="font-bold text-sm md:text-base text-slate-700 mb-2 mt-4 ml-1 tracking-tight">Rekapitulasi Per Bulan</h3>
+   <div class="bg-white/90 backdrop-blur-md rounded-2xl shadow-[0_6px_24px_rgb(0,0,0,0.04)] border border-white overflow-hidden mb-5">
+       <div class="overflow-x-auto">
+           <table id="tabel-export-bulan" style="font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;" class="w-full text-left border-collapse antialiased">
+               <thead>
+                   <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-[8.5px] md:text-[10px] font-medium uppercase tracking-wider">
+                       <th class="px-2.5 py-2 md:px-4 md:py-2.5 font-medium w-[44%] md:w-[40%]">Bulan</th>
+                       <th class="px-2.5 py-2 md:px-4 md:py-2.5 font-medium w-[36%] md:w-[40%]">Sumber Order</th>
+                       <th class="px-2.5 py-2 md:px-4 md:py-2.5 font-medium text-center w-[20%]">Total Pcs</th>
+                   </tr>
+               </thead>
+               <tbody id="tabel-dashboard-sumber-bulan" class="divide-y divide-slate-100 text-slate-700 text-[10.5px] md:text-xs font-normal">
+                   <!-- Data Bulan render di sini -->
+               </tbody>
+               <tfoot class="bg-slate-50/90 text-slate-700">
+                   <tr>
+                       <td colspan="2" class="px-2.5 py-2 md:px-4 md:py-2.5 border-t border-slate-200 font-semibold uppercase tracking-wider text-[9px] md:text-[10px] text-slate-600">TOTAL KESELURUHAN</td>
+                       <td id="total-item-sumber-bulan" class="px-2.5 py-2 md:px-4 md:py-2.5 border-t border-slate-200 text-center font-semibold text-blue-600 text-xs md:text-sm tabular-nums">0</td>
+                   </tr>
+               </tfoot>
+           </table>
+       </div>
+   </div>
+
+   <!-- TABEL REKAPITULASI SUMBER PER HARI (FONT TIPIS, JELAS & PADAT) -->
+   <h3 class="font-bold text-sm md:text-base text-slate-700 mb-2 ml-1 tracking-tight">Rekapitulasi Per Hari</h3>
+   <div class="bg-white/90 backdrop-blur-md rounded-2xl shadow-[0_6px_24px_rgb(0,0,0,0.04)] border border-white overflow-hidden">
+       <div class="overflow-x-auto">
+           <table id="tabel-export-hari" style="font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;" class="w-full text-left border-collapse antialiased">
+               <thead>
+                   <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-[8.5px] md:text-[10px] font-medium uppercase tracking-wider">
+                       <th class="px-2.5 py-2 md:px-4 md:py-2.5 font-medium w-[44%] md:w-[40%]">Tanggal</th>
+                       <th class="px-2.5 py-2 md:px-4 md:py-2.5 font-medium w-[36%] md:w-[40%]">Sumber Order</th>
+                       <th class="px-2.5 py-2 md:px-4 md:py-2.5 font-medium text-center w-[20%]">Total Pcs</th>
+                   </tr>
+               </thead>
+               <tbody id="tabel-dashboard-sumber-hari" class="divide-y divide-slate-100 text-slate-700 text-[10.5px] md:text-xs font-normal">
+                   <!-- Data Hari render di sini -->
+               </tbody>
+               <tfoot class="bg-slate-50/90 text-slate-700">
+                   <tr>
+                       <td colspan="2" class="px-2.5 py-2 md:px-4 md:py-2.5 border-t border-slate-200 font-semibold uppercase tracking-wider text-[9px] md:text-[10px] text-slate-600">TOTAL KESELURUHAN</td>
+                       <td id="total-item-sumber-hari" class="px-2.5 py-2 md:px-4 md:py-2.5 border-t border-slate-200 text-center font-semibold text-blue-600 text-xs md:text-sm tabular-nums">0</td>
+                   </tr>
+               </tfoot>
+           </table>
+       </div>
+   </div>
+    </div>
+
+   
+</main>
+</div>
+<!-- Struktur Pop-up Modal Unduh -->
+<div id="modal-unduh-pdf" class="hidden fixed inset-0 bg-slate-900/40 flex justify-center items-center z-[100] px-4 transition-opacity">
+    <!-- PENGGUNAAN IOS-GLASS -->
+    <div class="ios-glass rounded-[2.5rem] p-8 w-full max-w-md shadow-2xl border border-white/60 flex flex-col relative">
+        <h3 class="text-xl font-black text-slate-800 mb-2">Pilih Format Unduhan</h3>
+        <p class="text-[11px] text-slate-600 font-bold mb-6">Silakan pilih jenis rekapitulasi laporan yang ingin Anda cetak atau unduh.</p>
+        
+        <div class="flex flex-col gap-3">
+            <button onclick="prosesUnduh('bulan')" class="w-full bg-blue-600/90 hover:bg-blue-600 text-white py-3.5 rounded-full font-black shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 border border-blue-500/50">
+                <i class="fa-solid fa-calendar-days"></i> Rekap Per Bulan
+            </button>
+            <button onclick="prosesUnduh('hari')" class="w-full bg-emerald-600/90 hover:bg-emerald-600 text-white py-3.5 rounded-full font-black shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 border border-emerald-500/50">
+                <i class="fa-solid fa-calendar-day"></i> Rekap Per Hari
+            </button>
+            <button onclick="toggleModalUnduh(false)" class="w-full bg-white/50 hover:bg-white/80 text-slate-600 py-3.5 rounded-full font-black mt-2 active:scale-95 transition-all border border-white/60 shadow-sm">
+                Batal
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL STATISTIK SUMBER ORDERAN (GAYA KACA iOS PERSIS RINCIAN CUSTOMER) -->
+<div id="modalStatistikSumber" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-[120] bg-slate-900/40 flex items-center justify-center px-4 transition-opacity">
+    <div class="ios-glass rounded-[2rem] w-full max-w-3xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] overflow-hidden flex flex-col">
+        
+        <!-- HEADER TRANSPARAN EFEK KACA -->
+        <div class="p-5 md:p-6 bg-transparent border-b border-white/50 flex justify-between items-center relative z-10 shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-indigo-500/30">
+                    <i class="fa-solid fa-chart-simple text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-lg md:text-xl tracking-tight text-slate-800 leading-none">Statistik Sumber Orderan</h3>
+                    <p id="subjudul-statistik-sumber" class="text-[11px] text-slate-600 font-bold mt-1">Berdasarkan filter aktif saat ini</p>
+                </div>
+            </div>
+            <button onclick="document.getElementById('modalStatistikSumber').classList.add('hidden')" class="w-8 h-8 flex items-center justify-center bg-white/40 text-slate-600 rounded-full hover:bg-white/60 transition-colors border border-white/60 active:scale-95 shadow-sm">
+                <i class="fa-solid fa-xmark font-bold"></i>
+            </button>
+        </div>
+        
+        <!-- KONTEN DIAGRAM TREN + 2 KOLOM DONAT SVG & PROGRESS BAR -->
+        <div class="p-6 md:p-8 max-h-[60vh] overflow-y-auto custom-scrollbar relative flex-1 bg-transparent space-y-8">
+
+            <!-- DIAGRAM GARIS TREN ORDERAN PER SUMBER + FILTER SUMBER & TANGGAL -->
+            <div class="bg-white/95 rounded-3xl border border-white/80 shadow-sm p-4 md:p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <!-- Legenda Garis Dinamis (Otomatis menyesuaikan sumber aktif) -->
+                    <div id="legenda-grafik-tren-sumber" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-bold text-slate-700"></div>
+
+                    <!-- Kolom Filter Sumber & Rentang Tanggal (Flatpickr) -->
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <!-- Custom Dropdown Filter Sumber (Gaya Kaca iOS) -->
+                        <div class="relative" id="wadah-custom-stat-chart-sumber">
+                            <select id="filter-sumber-stat-chart" onchange="renderGrafikTrenSumber()" class="hidden">
+                                <option value="">Semua Sumber</option>
+                            </select>
+
+                            <button type="button" id="btn-custom-stat-chart-sumber" onclick="toggleCustomFilterSlip('stat-chart-sumber')" class="shrink-0 h-9 ios-glass pl-3.5 pr-7 rounded-full text-[11px] font-bold text-slate-800 cursor-pointer outline-none transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 min-w-[115px] max-w-[165px] flex items-center justify-center relative z-10">
+                                <span id="label-stat-chart-sumber" class="truncate w-full text-center pointer-events-none">Sumber</span>
+                                <i id="chevron-stat-chart-sumber" class="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-slate-600 transition-transform duration-300 pointer-events-none"></i>
+                            </button>
+
+                            <div id="drop-stat-chart-sumber-slip" class="hidden opacity-0 scale-95 origin-top-left sm:origin-top-right transition-all duration-200 absolute left-0 sm:left-auto sm:right-0 top-[calc(100%+10px)] w-52 bg-white/85 backdrop-blur-2xl rounded-[1.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border border-white/80 z-[9999] p-2 flex flex-col max-h-[38vh]">
+                                <div id="list-custom-stat-chart-sumber" class="overflow-y-auto custom-scrollbar flex flex-col gap-1 pr-0.5"></div>
+                            </div>
+                        </div>
+
+                        <!-- Filter Rentang Tanggal (Flatpickr) -->
+                        <div class="h-9 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 focus-within:bg-white focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-100 rounded-full px-3.5 transition-all cursor-pointer flex items-center shadow-sm">
+                            <i class="fa-regular fa-calendar-days text-slate-400 text-[11px] mr-2 shrink-0"></i>
+                            <input type="text" id="filter-date-range-stat-sumber" placeholder="Pilih Rentang Tanggal..." class="w-[145px] sm:w-[165px] p-0 m-0 bg-transparent border-none outline-none text-[11px] font-bold text-slate-700 cursor-pointer focus:ring-0 text-center">
+                            <input type="hidden" id="stat-sumber-tgl-mulai">
+                            <input type="hidden" id="stat-sumber-tgl-akhir">
+                        </div>
+
+                        <!-- Tombol Reset Filter Diagram -->
+                        <button type="button" onclick="resetTanggalGrafikSumber()" title="Reset Filter Grafik" class="h-9 w-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 flex items-center justify-center transition-all active:scale-95 shrink-0 border border-slate-200/60">
+                            <i class="fa-solid fa-rotate-left text-[11px]"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Area Diagram SVG Interaktif -->
+                <div id="wadah-grafik-tren-sumber" class="relative w-full select-none touch-none"></div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 relative">
+                <div class="hidden md:block absolute left-1/2 top-0 bottom-0 w-px bg-slate-300/50 -translate-x-1/2"></div>
+                
+                <div class="space-y-5 pr-0 md:pr-4">
+                    <h4 class="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-white/60 pb-2.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Kontribusi Sumber (PCS)
+                    </h4>
+                    <div id="wadah-stat-sumber-pcs" class="space-y-4"></div>
+                </div>
+
+                <div class="space-y-5 pl-0 md:pl-4">
+                    <h4 class="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-white/60 pb-2.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Distribusi Customer & Kosong
+                    </h4>
+                    <div id="wadah-stat-sumber-cust" class="space-y-4"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FOOTER: PILIHAN UNDUH EXCEL -->
+        <div class="p-4 md:p-5 bg-transparent border-t border-white/50 flex flex-col gap-4 shrink-0">
+            <div class="flex flex-col md:flex-row gap-4 items-end">
+                <div class="flex-1 w-full">
+                    <label class="text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1.5 block"><i class="fa-solid fa-list-check mr-1 text-indigo-500"></i> Kategori Sumber:</label>
+                    <select id="kategori-unduh-stat-sumber" class="w-full px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-white/50 border border-white/60 outline-none focus:bg-white focus:border-blue-500 cursor-pointer shadow-sm">
+                        <option value="semua">Semua Sumber (Sesuai Filter)</option>
+                        <option value="WhatsApp">Hanya WhatsApp</option>
+                        <option value="Instagram">Hanya Instagram</option>
+                        <option value="TikTok">Hanya TikTok</option>
+                        <option value="Reseller">Hanya Reseller</option>
+                        <option value="Tidak Diketahui">Sumber Kosong (Tidak Diketahui)</option>
+                    </select>
+                </div>
+                
+                <div class="flex-1 w-full">
+                    <label class="text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1.5 block"><i class="fa-solid fa-file-export mr-1 text-emerald-500"></i> Format Laporan:</label>
+                    <select id="format-unduh-stat-sumber" class="w-full px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-white/50 border border-white/60 outline-none focus:bg-white focus:border-emerald-500 cursor-pointer shadow-sm">
+                        <option value="ringkasan">📊 Rekap Ringkasan per Sumber</option>
+                        <option value="lengkap">📋 Rincian Lengkap per Customer</option>
+                    </select>
+                </div>
+                
+                <div class="w-full md:w-auto">
+                    <button onclick="unduhRekapStatistikSumberExcel()" class="btn-unduh-putih-fix w-full bg-gradient-to-r from-slate-700 to-slate-800 text-white px-5 py-2 md:py-2.5 rounded-xl font-black text-[10px] md:text-[11px] uppercase tracking-widest shadow-[0_4px_12px_rgba(15,23,42,0.3)] hover:shadow-[0_8px_20px_rgba(15,23,42,0.5)] border border-slate-600 hover:-translate-y-0.5 active:scale-95 transition-all duration-300 flex items-center justify-center gap-2.5 group">
+                        <i class="fa-solid fa-file-excel text-emerald-400 group-hover:rotate-6 group-hover:scale-110 transition-all duration-300"></i> UNDUH
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- MODAL VERIFIKASI ID AKSES (KETIK MANUAL - 1 ID = 1 PERANGKAT) -->
+<div id="modalNamaPerangkat" class="hidden fixed inset-0 z-[99999] bg-slate-900/65 backdrop-blur-md flex items-center justify-center px-4 transition-opacity">
+    <div class="ios-glass bg-white/90 rounded-[2.2rem] w-full max-w-md shadow-[0_25px_60px_rgba(0,0,0,0.35)] border border-white/80 p-7 text-center animate-fade-in-up relative">
+        <button type="button" id="btn-tutup-modal-akses" onclick="tutupModalVerifikasiAkses()" class="hidden absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-all">
+            <i class="fa-solid fa-xmark text-xs font-bold"></i>
+        </button>
+
+        <div class="w-16 h-16 bg-gradient-to-br from-indigo-500 to-blue-600 text-white rounded-full flex items-center justify-center text-2xl mx-auto mb-4 shadow-lg shadow-indigo-500/30">
+            <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <h3 class="font-black text-xl text-slate-800 tracking-tight mb-1.5">ID Akses Perangkat</h3>
+        <p class="text-[11px] font-semibold text-slate-500 mb-5 leading-relaxed">Ketik manual ID akses Anda. Setiap ID dapat dipakai di 1 perangkat Windows dan 1 perangkat Android. Jika salah atau belum terdaftar, aplikasi masuk ke <b>Mode Baca Saja</b>.</p>
+        
+        <input type="text" id="inputNamaPerangkat" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();simpanNamaPerangkat();}" placeholder="Ketik ID Akses di sini..." class="w-full h-12 bg-white border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 rounded-full px-5 text-sm font-black text-slate-800 outline-none text-center transition-all mb-2.5 uppercase tracking-widest placeholder:font-medium placeholder:tracking-normal placeholder:text-slate-400">
+        
+        <div id="pesan-error-akses" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2 mb-3 text-center"></div>
+
+        <div class="flex flex-col gap-2 mt-2">
+            <button type="button" id="btn-submit-id-akses" onclick="simpanNamaPerangkat()" class="w-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white h-12 rounded-full font-black text-xs uppercase tracking-widest hover:from-indigo-700 hover:to-blue-700 active:scale-95 transition-all shadow-md shadow-indigo-500/30 flex items-center justify-center gap-2">
+                <i class="fa-solid fa-check"></i> Verifikasi & Masuk
+            </button>
+            <button type="button" onclick="masukModeBacaSajaManual()" class="w-full bg-white/80 hover:bg-slate-100 text-slate-500 h-10 rounded-full font-bold text-[11px] border border-slate-200/80 active:scale-95 transition-all">
+                Lanjut Mode Baca Saja
+            </button>
+        </div>
+    </div>
+</div>
+
+
+<script>
+  var orderData = [];
+  var masterData = [];
+  var pembukuanData = [];
+
+  function parseYmdLokalSumber(ymd, akhirHari) {
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(String(ymd).trim())) return null;
+    const [y, m, d] = String(ymd).trim().split('-').map(Number);
+    return akhirHari
+      ? new Date(y, m - 1, d, 23, 59, 59, 999).getTime()
+      : new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+  }
+
+  function normBulanSumber(v) {
+    return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  window.__hmrRenderSumberSeq = 0;
+
+  async function renderDashboardSumber() {
+    const mySeq = ++window.__hmrRenderSumberSeq;
+    try {
+        const elFilterBulan = document.getElementById('filter-bulan-sumber');
+        const filterBulan = elFilterBulan ? String(elFilterBulan.value || '').trim() : '';
+        const filterBulanNorm = normBulanSumber(filterBulan);
+
+        const elTglMulai = document.getElementById('filter-tgl-mulai-sumber');
+        const elTglAkhir = document.getElementById('filter-tgl-akhir-sumber');
+        const filterTglMulai = elTglMulai ? String(elTglMulai.value || '').trim() : '';
+        const filterTglAkhir = elTglAkhir ? String(elTglAkhir.value || '').trim() : '';
+        const msMulai = parseYmdLokalSumber(filterTglMulai, false);
+        const msAkhir = parseYmdLokalSumber(filterTglAkhir, true);
+
+        const orders = await dbLokal.orders.filter(o => o && o.syncstatus !== -1).toArray();
+        if (mySeq !== window.__hmrRenderSumberSeq) return;
+
+        const rekapHari = {};
+        const rekapBulan = {};
+        let totalItemHari = 0;
+        let totalItemBulan = 0;
+
+        const batasTanggal = new Date(2026, 7, 21, 0, 0, 0, 0);
+        const opsiHari = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        const opsiBulan = { year: 'numeric', month: 'long' };
+
+        // 1. Kumpulkan daftar Bulan Unik secara kronologis
+        const mapBulanUnik = new Map();
+        orders.forEach(o => {
+            const d = o.tanggal ? new Date(o.tanggal) : new Date();
+            if (isNaN(d.getTime())) return;
+            if (d.getTime() >= batasTanggal.getTime()) {
+                const labelBln = d.toLocaleDateString('id-ID', opsiBulan);
+                const keySort = d.getFullYear() * 100 + (d.getMonth() + 1);
+                if (!mapBulanUnik.has(labelBln)) mapBulanUnik.set(labelBln, keySort);
+            }
+        });
+        const daftarBulanUrut = Array.from(mapBulanUnik.entries())
+            .sort((a, b) => a[1] - b[1])
+            .map(e => e[0]);
+
+        // 2. Perbarui opsi Dropdown Bulan HANYA jika daftar bulannya berubah (agar pilihan user tidak ter-reset)
+        if (elFilterBulan) {
+            const sigBulan = daftarBulanUrut.join('||');
+            if (elFilterBulan.dataset.bulanSig !== sigBulan || elFilterBulan.options.length <= 1) {
+                const prevVal = filterBulan;
+                elFilterBulan.innerHTML = '';
+                const optAll = document.createElement('option');
+                optAll.value = '';
+                optAll.textContent = 'Semua Bulan';
+                elFilterBulan.appendChild(optAll);
+                daftarBulanUrut.forEach(b => {
+                    const opt = document.createElement('option');
+                    opt.value = b;
+                    opt.textContent = b;
+                    elFilterBulan.appendChild(opt);
+                });
+                elFilterBulan.dataset.bulanSig = sigBulan;
+                if (prevVal && daftarBulanUrut.includes(prevVal)) {
+                    elFilterBulan.value = prevVal;
+                }
+            }
+        }
+
+        orders.forEach(o => {
+            const dateObj = o.tanggal ? new Date(o.tanggal) : new Date();
+            if (isNaN(dateObj.getTime())) return;
+            const objWaktu = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 0, 0, 0, 0);
+            const tMs = objWaktu.getTime();
+
+            const namaHari = dateObj.toLocaleDateString('id-ID', opsiHari);
+            const namaBulan = dateObj.toLocaleDateString('id-ID', opsiBulan);
+
+            // Filter 1: Mulai 21 Agustus 2026
+            if (tMs < batasTanggal.getTime()) return;
+
+            // Filter 2: Bulan spesifik
+            if (filterBulanNorm && normBulanSumber(namaBulan) !== filterBulanNorm) return;
+
+            // Filter 3: Rentang Tanggal (Mulai - Akhir)
+            if (msMulai !== null && tMs < msMulai) return;
+            if (msAkhir !== null && tMs > msAkhir) return;
+
+            const sumber = o.asal_order && String(o.asal_order).trim() !== '' ? String(o.asal_order).trim() : 'Tidak Diketahui';
+            const qty = Number(o.jumlah) || 0;
+
+            const keyHari = `${namaHari}|${sumber}`;
+            if (!rekapHari[keyHari]) {
+                rekapHari[keyHari] = { tanggal: namaHari, sumber: sumber, qty: 0, timestamp: tMs };
+            }
+            rekapHari[keyHari].qty += qty;
+            totalItemHari += qty;
+
+            const keyBulan = `${namaBulan}|${sumber}`;
+            const objWaktuBulan = new Date(dateObj.getFullYear(), dateObj.getMonth(), 1).getTime();
+            if (!rekapBulan[keyBulan]) {
+                rekapBulan[keyBulan] = { bulan: namaBulan, sumber: sumber, qty: 0, timestamp: objWaktuBulan };
+            }
+            rekapBulan[keyBulan].qty += qty;
+            totalItemBulan += qty;
+        });
+
+        const renderKeTabel = (dataRekap, elemenTbodyId, fieldWaktu) => {
+            const tbody = document.getElementById(elemenTbodyId);
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            if (Object.keys(dataRekap).length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="p-8 text-center text-slate-400 font-bold">Data tidak ditemukan pada filter ini.</td></tr>';
+                return;
+            }
+
+            const sortedData = Object.values(dataRekap).sort((a, b) => {
+                if (a.timestamp !== b.timestamp) return a.timestamp - b.timestamp;
+                return a.sumber.localeCompare(b.sumber);
+            });
+
+            const groupData = {};
+            const urutanWaktu = [];
+            sortedData.forEach(d => {
+                if (!groupData[d[fieldWaktu]]) {
+                    groupData[d[fieldWaktu]] = { items: [], subtotal: 0 };
+                    urutanWaktu.push(d[fieldWaktu]);
+                }
+                groupData[d[fieldWaktu]].items.push(d);
+                groupData[d[fieldWaktu]].subtotal += d.qty;
+            });
+
+            let htmlRows = '';
+            urutanWaktu.forEach(waktu => {
+                const dataGroup = groupData[waktu];
+                const rowspanCount = dataGroup.items.length;
+
+                dataGroup.items.forEach((data, index) => {
+                    let tdWaktuHTML = '';
+                    if (index === 0) {
+                        tdWaktuHTML = `<td rowspan="${rowspanCount}" class="px-2.5 py-1.5 md:px-4 md:py-2 font-normal text-slate-700 text-[10px] md:text-[12px] leading-snug tracking-[0.01em] border-r border-slate-100 align-middle bg-white/40">${waktu}</td>`;
+                    }
+                    htmlRows += `
+                        <tr class="hover:bg-slate-50/80 transition-colors border-b border-slate-100">
+                            ${tdWaktuHTML}
+                            <td class="px-2.5 py-1.5 md:px-4 md:py-2 font-normal text-violet-700 text-[10px] md:text-[12px] leading-snug tracking-[0.01em]">${data.sumber}</td>
+                            <td class="px-2.5 py-1.5 md:px-4 md:py-2 text-center font-medium text-blue-600 text-[11px] md:text-[12.5px] tabular-nums">${data.qty}</td>
+                        </tr>`;
+                });
+
+                htmlRows += `
+                    <tr class="bg-violet-50/40 border-b-2 border-slate-200/70">
+                        <td colspan="2" class="px-2.5 py-1 md:px-4 md:py-1.5 text-right font-medium text-slate-500 uppercase text-[8.5px] md:text-[9.5px] tracking-wider">Subtotal ${waktu}</td>
+                        <td class="px-2.5 py-1 md:px-4 md:py-1.5 text-center font-semibold text-violet-700 text-[11px] md:text-[12.5px] tabular-nums">${dataGroup.subtotal}</td>
+                    </tr>`;
+            });
+            tbody.innerHTML = htmlRows;
+        };
+
+        renderKeTabel(rekapBulan, 'tabel-dashboard-sumber-bulan', 'bulan');
+        renderKeTabel(rekapHari, 'tabel-dashboard-sumber-hari', 'tanggal');
+
+        const elTotBln = document.getElementById('total-item-sumber-bulan');
+        const elTotHri = document.getElementById('total-item-sumber-hari');
+        if (elTotBln) elTotBln.innerText = totalItemBulan;
+        if (elTotHri) elTotHri.innerText = totalItemHari;
+
+        const fBulanEl = document.getElementById('filter-bulan-sumber');
+        if (fBulanEl) {
+            const matis = ['bg-slate-50', 'text-slate-700', 'border-slate-200/60', 'hover:bg-slate-100'];
+            const aktif = ['bg-gradient-to-r', 'from-violet-500', 'to-fuchsia-500', 'text-white', 'border-transparent', 'shadow-[0_4px_12px_rgba(139,92,246,0.3)]', 'hover:from-violet-600', 'hover:to-fuchsia-600'];
+            const chevron = fBulanEl.nextElementSibling;
+            if (fBulanEl.value !== '') {
+                fBulanEl.classList.remove(...matis);
+                fBulanEl.classList.add(...aktif);
+                if (chevron) chevron.classList.replace('text-slate-400', 'text-white/80');
+            } else {
+                fBulanEl.classList.remove(...aktif);
+                fBulanEl.classList.add(...matis);
+                if (chevron) chevron.classList.replace('text-white/80', 'text-slate-400');
+            }
+        }
+    } catch (error) {
+        console.error('Gagal memuat data sumber:', error);
+    }
+  }
+  window.renderDashboardSumber = renderDashboardSumber;
+
+window.dataStatistikSumberAktif = [];
+
+function buatKartuStatistikSumber(kategoriId, judul, jumlah, totalSemua, satuan, detailPairs, warnaTipe) {
+    const persen = totalSemua > 0 ? Math.round((jumlah / totalSemua) * 100) : 0;
+    const idGrad = `grad-sbr-${kategoriId}-${Math.random().toString(36).substr(2, 5)}`;
+
+    let warnaUtama = '#10b981', warnaMuda = '#34d399', warnaBg = '#d1fae5';
+    let classTeks = 'text-emerald-600', classGradienBar = 'bg-gradient-to-r from-emerald-500 to-teal-400', classTrack = 'bg-emerald-100';
+
+    if (warnaTipe === 'merah') {
+        warnaUtama = '#f43f5e'; warnaMuda = '#fb7185'; warnaBg = '#ffe4e6';
+        classTeks = 'text-rose-600'; classGradienBar = 'bg-gradient-to-r from-rose-500 to-red-400'; classTrack = 'bg-rose-100';
+    } else if (warnaTipe === 'biru') {
+        warnaUtama = '#3b82f6'; warnaMuda = '#6366f1'; warnaBg = '#dbeafe';
+        classTeks = 'text-blue-600'; classGradienBar = 'bg-gradient-to-r from-blue-500 to-indigo-500'; classTrack = 'bg-blue-100';
+    }
+
+    let htmlDetail = '';
+    if (detailPairs && detailPairs.length > 0) {
+        htmlDetail = `<div id="det-sbr-${kategoriId}" class="hidden mt-3 pt-3 border-t border-slate-100/50 space-y-1.5 overflow-y-auto max-h-32 pr-1 custom-scrollbar">`;
+        detailPairs.forEach(d => {
+            htmlDetail += `<div class="flex justify-between items-center text-[10px]"><span class="font-bold text-slate-600 truncate pr-2">${escapeHTML(d[0])}</span><span class="font-black ${classTeks} shrink-0">${d[1]} ${satuan}</span></div>`;
+        });
+        htmlDetail += `</div>`;
+    } else {
+        htmlDetail = `<div id="det-sbr-${kategoriId}" class="hidden mt-3 pt-3 border-t border-slate-100/50 text-center text-[10px] font-bold text-slate-400">Tidak ada rincian sarimbit</div>`;
+    }
+
+    const radius = 15.91549430918954;
+    return `
+    <div onclick="document.getElementById('det-sbr-${kategoriId}').classList.toggle('hidden')" class="cursor-pointer flex flex-col bg-white/90 p-3 md:p-3.5 rounded-2xl border border-white/60 shadow-sm group transition-all duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_12px_20px_-8px_rgba(79,70,229,0.25)] hover:border-indigo-300 hover:z-10 relative">
+        <div class="flex items-center gap-3 md:gap-4">
+            <div class="w-10 h-10 md:w-12 md:h-12 relative flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 rounded-full shadow-inner bg-slate-50/50">
+                <svg viewBox="0 0 36 36" class="donat-svg absolute inset-0">
+                    <defs>
+                        <linearGradient id="${idGrad}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="${warnaUtama}" />
+                            <stop offset="100%" stop-color="${warnaMuda}" />
+                        </linearGradient>
+                    </defs>
+                    <circle class="donat-track" stroke="${warnaBg}" cx="18" cy="18" r="${radius}"></circle>
+                    <circle class="donat-isi animasi-donat-stroke" stroke="url(#${idGrad})" cx="18" cy="18" r="${radius}" data-persen="${persen}"></circle>
+                </svg>
+                <div class="relative z-10 w-7 h-7 md:w-8 md:h-8 bg-white/95 rounded-full flex items-center justify-center text-[9px] md:text-[10px] font-black text-slate-700 shadow-[0_2px_4px_rgba(0,0,0,0.05)]">${persen}%</div>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex justify-between items-center mb-1.5 gap-1">
+                    <span class="text-[10px] md:text-[11px] font-black text-slate-800 truncate pr-1 group-hover:text-indigo-600 transition-colors tracking-tight">${escapeHTML(judul)}</span>
+                    <span class="text-[9px] md:text-[10px] font-black ${classTeks} shrink-0 whitespace-nowrap">(${persen}%) <span class="text-[8px] md:text-[9px] font-bold text-slate-400 ml-0.5">${jumlah}/${totalSemua} ${satuan}</span></span>
+                </div>
+                <div class="w-full h-2 md:h-2.5 ${classTrack} rounded-full overflow-hidden p-0.5">
+                    <div class="animasi-bar h-full ${classGradienBar} rounded-full transition-all duration-1000 ease-[cubic-bezier(0.34,1.56,0.64,1)] w-0" data-persen="${persen}%"></div>
+                </div>
+            </div>
+        </div>
+        ${htmlDetail}
+    </div>`;
+}
+
+function initKalenderGrafikSumber() {
+    const inputEl = document.getElementById('filter-date-range-stat-sumber');
+    if (!inputEl || inputEl._flatpickr || typeof flatpickr !== 'function') return;
+
+    flatpickr(inputEl, {
+        mode: "range",
+        dateFormat: "Y-m-d",
+        locale: "id",
+        altInput: true,
+        altFormat: "d M Y",
+        onOpen: function(selectedDates, dateStr, instance) {
+            if (instance.calendarContainer) instance.calendarContainer.style.zIndex = "999999";
+        },
+        onChange: function(selectedDates, dateStr, instance) {
+            const hiddenStart = document.getElementById('stat-sumber-tgl-mulai');
+            const hiddenEnd = document.getElementById('stat-sumber-tgl-akhir');
+            if (selectedDates.length === 2) {
+                hiddenStart.value = instance.formatDate(selectedDates[0], "Y-m-d");
+                hiddenEnd.value = instance.formatDate(selectedDates[1], "Y-m-d");
+                renderGrafikTrenSumber();
+            } else if (selectedDates.length === 1) {
+                const satuTgl = instance.formatDate(selectedDates[0], "Y-m-d");
+                hiddenStart.value = satuTgl;
+                hiddenEnd.value = satuTgl;
+                renderGrafikTrenSumber();
+            } else {
+                hiddenStart.value = "";
+                hiddenEnd.value = "";
+                renderGrafikTrenSumber();
+            }
+        }
+    });
+}
+
+function isiDropdownSumberGrafik() {
+    const sel = document.getElementById('filter-sumber-stat-chart');
+    if (!sel) return;
+
+    const prevVal = sel.value;
+    const mapTotal = {};
+    const dataSumber = Array.isArray(window.dataStatistikSumberAktif) ? window.dataStatistikSumberAktif : [];
+
+    dataSumber.forEach(o => {
+        const sbr = (o.asal_order && o.asal_order.trim() !== "") ? o.asal_order.trim() : "Tidak Diketahui";
+        mapTotal[sbr] = (mapTotal[sbr] || 0) + (Number(o.jumlah) || 0);
+    });
+
+    const listSorted = Object.keys(mapTotal).sort((a, b) => {
+        if (a === "Tidak Diketahui") return 1;
+        if (b === "Tidak Diketahui") return -1;
+        return (mapTotal[b] || 0) - (mapTotal[a] || 0);
+    });
+
+    const signatureBaru = listSorted.join('||');
+    if (sel.dataset.lastOptions !== signatureBaru || sel.options.length <= 1) {
+        sel.innerHTML = '';
+        const optSemua = document.createElement('option');
+        optSemua.value = '';
+        optSemua.textContent = 'Semua Sumber';
+        sel.appendChild(optSemua);
+
+        listSorted.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s;
+            opt.textContent = s;
+            sel.appendChild(opt);
+        });
+        sel.dataset.lastOptions = signatureBaru;
+    }
+
+    sel.value = listSorted.includes(prevVal) ? prevVal : '';
+    if (typeof window.sinkronisasiUIFilterSlip === 'function') window.sinkronisasiUIFilterSlip();
+}
+
+function resetTanggalGrafikSumber() {
+    const inputEl = document.getElementById('filter-date-range-stat-sumber');
+    if (inputEl && inputEl._flatpickr) inputEl._flatpickr.clear();
+    const s = document.getElementById('stat-sumber-tgl-mulai');
+    const e = document.getElementById('stat-sumber-tgl-akhir');
+    const selSbr = document.getElementById('filter-sumber-stat-chart');
+    if (s) s.value = "";
+    if (e) e.value = "";
+    if (selSbr) selSbr.value = "";
+    if (typeof window.sinkronisasiUIFilterSlip === 'function') window.sinkronisasiUIFilterSlip();
+    renderGrafikTrenSumber();
+}
+
+function renderGrafikTrenSumber() {
+    const wadah = document.getElementById('wadah-grafik-tren-sumber');
+    const legendaEl = document.getElementById('legenda-grafik-tren-sumber');
+    if (!wadah) return;
+
+    isiDropdownSumberGrafik();
+
+    const dataSumber = Array.isArray(window.dataStatistikSumberAktif) ? window.dataStatistikSumberAktif : [];
+    const filterSumberChart = (document.getElementById('filter-sumber-stat-chart')?.value || "").trim();
+
+    const ambilTglKey = (tglRaw, idCust) => {
+        if (typeof keKunciTanggalLokal === 'function') return keKunciTanggalLokal(tglRaw, idCust);
+        const d = tglRaw ? new Date(tglRaw) : new Date();
+        if (isNaN(d.getTime())) return null;
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const WARNA_SUMBER = {
+        'WhatsApp': '#10b981',
+        'Instagram': '#ec4899',
+        'Reseller': '#3b82f6',
+        'TikTok': '#8b5cf6',
+        'Tidak Diketahui': '#f59e0b'
+    };
+    const PALET_CADANGAN = ['#06b6d4', '#f97316', '#6366f1', '#14b8a6', '#e11d48'];
+
+    const totalPerSumber = {};
+    const mapHarian = {}; // mapHarian[tglKey][sumber] = { pcs, custSet }
+    const mapCustTotalHari = {}; // mapCustTotalHari[tglKey] = Set()
+    let semuaTanggal = [];
+
+    dataSumber.forEach(o => {
+        const sbr = (o.asal_order && o.asal_order.trim() !== "") ? o.asal_order.trim() : "Tidak Diketahui";
+        if (filterSumberChart && sbr !== filterSumberChart) return;
+
+        const idCust = String(o.idcustomer || o.idCustomer || o.customer || o.id);
+        const tglKey = ambilTglKey(o.tanggal, idCust);
+        if (!tglKey) return;
+
+        const qty = Number(o.jumlah) || 0;
+        totalPerSumber[sbr] = (totalPerSumber[sbr] || 0) + qty;
+        semuaTanggal.push(tglKey);
+
+        if (!mapHarian[tglKey]) mapHarian[tglKey] = {};
+        if (!mapHarian[tglKey][sbr]) mapHarian[tglKey][sbr] = { pcs: 0, custSet: new Set() };
+        mapHarian[tglKey][sbr].pcs += qty;
+        mapHarian[tglKey][sbr].custSet.add(idCust);
+
+        if (!mapCustTotalHari[tglKey]) mapCustTotalHari[tglKey] = new Set();
+        mapCustTotalHari[tglKey].add(idCust);
+    });
+
+    // Tentukan rentang tanggal (Filter Kalender Diagram -> Filter Tanggal Halaman Sumber -> 7 Hari Terakhir)
+    const tglMulaiStr = document.getElementById('stat-sumber-tgl-mulai')?.value || document.getElementById('filter-tgl-mulai-sumber')?.value || "";
+    const tglAkhirStr = document.getElementById('stat-sumber-tgl-akhir')?.value || document.getElementById('filter-tgl-akhir-sumber')?.value || "";
+
+    let startDate, endDate;
+    if (tglMulaiStr && tglAkhirStr) {
+        const [sy, sm, sd] = tglMulaiStr.split('-').map(Number);
+        const [ey, em, ed] = tglAkhirStr.split('-').map(Number);
+        startDate = new Date(sy, sm - 1, sd);
+        endDate = new Date(ey, em - 1, ed);
+    } else {
+        let maxDate = new Date();
+        if (semuaTanggal.length > 0) {
+            semuaTanggal.sort();
+            const [ly, lm, ld] = semuaTanggal[semuaTanggal.length - 1].split('-').map(Number);
+            maxDate = new Date(ly, lm - 1, ld);
+        }
+        maxDate.setHours(0, 0, 0, 0);
+        endDate = new Date(maxDate);
+        startDate = new Date(maxDate);
+        startDate.setDate(startDate.getDate() - 6);
+    }
+
+    if (startDate > endDate) {
+        const tmp = startDate; startDate = endDate; endDate = tmp;
+    }
+
+    const daftarSumberUrut = Object.keys(totalPerSumber).sort((a, b) => {
+        if (a === "Tidak Diketahui") return 1;
+        if (b === "Tidak Diketahui") return -1;
+        return (totalPerSumber[b] || 0) - (totalPerSumber[a] || 0);
+    });
+
+    // Susun seri garis:
+    // - Jika "Semua Sumber": 1 garis berwarna per sumber (berdasarkan Qty Pcs)
+    // - Jika pilih 1 Sumber: 2 garis (Customer berwarna biru + Total Qty berwarna oranye-merah)
+    const modeTunggal = Boolean(filterSumberChart);
+    let seriesList = [];
+
+    if (modeTunggal) {
+        seriesList = [
+            { id: 'cust', label: 'Customer', warna: '#1d70b8', satuan: 'Cust' },
+            { id: 'qty', label: `Total Qty (${filterSumberChart})`, warna: '#ee4d2d', satuan: 'Pcs' }
+        ];
+    } else {
+        let idxPalet = 0;
+        seriesList = daftarSumberUrut.map((namaSbr, i) => {
+            const warna = WARNA_SUMBER[namaSbr] || PALET_CADANGAN[(idxPalet++) % PALET_CADANGAN.length];
+            return { id: `sbr_${i}`, keySumber: namaSbr, label: namaSbr, warna: warna, satuan: 'Pcs' };
+        });
+    }
+
+    if (legendaEl) {
+        if (seriesList.length === 0) {
+            legendaEl.innerHTML = `<span class="text-slate-400">Belum ada data sumber</span>`;
+        } else {
+            legendaEl.innerHTML = seriesList.map(s => `
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${s.warna};"></span>
+                    <span>${escapeHTML(s.label)}</span>
+                </div>
+            `).join('');
+        }
+    }
+
+    const hariList = [];
+    let totalPcsRentang = 0;
+    const setCustRentang = new Set();
+    const cursor = new Date(startDate);
+    let guard = 0;
+
+    while (cursor <= endDate && guard < 366) {
+        const y = cursor.getFullYear();
+        const m = String(cursor.getMonth() + 1).padStart(2, '0');
+        const d = String(cursor.getDate()).padStart(2, '0');
+        const key = `${y}-${m}-${d}`;
+        const dataHari = mapHarian[key] || {};
+
+        let pcsHariTotal = 0;
+        const custHariSet = mapCustTotalHari[key] || new Set();
+        custHariSet.forEach(cid => setCustRentang.add(cid));
+
+        const values = {};
+        if (modeTunggal) {
+            const info = dataHari[filterSumberChart] || { pcs: 0, custSet: new Set() };
+            values.cust = info.custSet.size;
+            values.qty = info.pcs;
+            pcsHariTotal = info.pcs;
+        } else {
+            seriesList.forEach(s => {
+                const info = dataHari[s.keySumber] || { pcs: 0, custSet: new Set() };
+                values[s.id] = info.pcs;
+                pcsHariTotal += info.pcs;
+            });
+        }
+        totalPcsRentang += pcsHariTotal;
+
+        hariList.push({
+            key: key,
+            labelPendek: `${d}/${m}`,
+            labelTooltip: `${d}-${m}-${y}`,
+            values: values,
+            totalPcsHari: pcsHariTotal,
+            totalCustHari: custHariSet.size
+        });
+        cursor.setDate(cursor.getDate() + 1);
+        guard++;
+    }
+
+    if (hariList.length === 0 || seriesList.length === 0) {
+        wadah.innerHTML = `<div class="py-10 text-center text-xs font-bold text-slate-400">Tidak ada data order pada filter ini.</div>`;
+        return;
+    }
+
+    const vbW = 680, vbH = 220;
+    const padL = 22, padR = 22, padT = 18, padB = 34;
+    const plotW = vbW - padL - padR;
+    const plotH = vbH - padT - padB;
+
+    let maxVal = 0;
+    hariList.forEach(h => {
+        seriesList.forEach(s => {
+            const v = h.values[s.id] || 0;
+            if (v > maxVal) maxVal = v;
+        });
+    });
+    const yMax = maxVal > 0 ? maxVal : 1;
+
+    const points = hariList.map((h, i) => {
+        const x = hariList.length === 1 ? (padL + plotW / 2) : (padL + (i / (hariList.length - 1)) * plotW);
+        const ys = {};
+        seriesList.forEach(s => {
+            const v = h.values[s.id] || 0;
+            ys[s.id] = padT + plotH - (v / yMax) * plotH;
+        });
+        return { ...h, x, ys };
+    });
+
+    // Garis bantu horizontal putus-putus
+    let gridHTML = '';
+    for (let i = 0; i < 4; i++) {
+        const gy = padT + (i / 4) * plotH;
+        gridHTML += `<line x1="${padL}" y1="${gy}" x2="${vbW - padR}" y2="${gy}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="5 5" />`;
+    }
+    gridHTML += `<line x1="${padL}" y1="${padT + plotH}" x2="${vbW - padR}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1.2" />`;
+
+    // Polyline & titik interaktif tiap seri
+    let linesHTML = '';
+    let hoverDotsHTML = '';
+    seriesList.forEach(s => {
+        if (points.length > 1) {
+            const ptsStr = points.map(p => `${p.x.toFixed(1)},${p.ys[s.id].toFixed(1)}`).join(' ');
+            linesHTML += `<polyline fill="none" stroke="${s.warna}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${ptsStr}" />`;
+        } else {
+            linesHTML += `<circle cx="${points[0].x}" cy="${points[0].ys[s.id]}" r="4" fill="${s.warna}" />`;
+        }
+        hoverDotsHTML += `<circle id="sbr-dot-${s.id}" cx="0" cy="0" r="4.5" fill="${s.warna}" stroke="#ffffff" stroke-width="1.8" style="opacity:0; pointer-events:none;" />`;
+    });
+
+    // Label sumbu X
+    const stepLabel = Math.max(1, Math.ceil(points.length / 7));
+    let xLabelsHTML = '';
+    points.forEach((p, idx) => {
+        if (idx % stepLabel === 0 || idx === points.length - 1) {
+            if (idx === points.length - 1 && points.length > 2 && (idx % stepLabel !== 0) && ((points.length - 1) - Math.floor((points.length - 2) / stepLabel) * stepLabel) < stepLabel * 0.5) {
+                return;
+            }
+            xLabelsHTML += `<text x="${p.x.toFixed(1)}" y="${vbH - 10}" text-anchor="middle" fill="#64748b" font-size="11" font-weight="600">${p.labelPendek}</text>`;
+        }
+    });
+
+    wadah.innerHTML = `
+        <div class="relative w-full">
+            <svg id="svg-tren-sumber" viewBox="0 0 ${vbW} ${vbH}" class="w-full h-48 md:h-56 overflow-visible cursor-crosshair">
+                ${gridHTML}
+                ${linesHTML}
+                <line id="sbr-chart-crosshair" x1="0" y1="${padT - 4}" x2="0" y2="${padT + plotH}" stroke="#d9534f" stroke-width="1.5" style="opacity:0; pointer-events:none;" />
+                ${hoverDotsHTML}
+                ${xLabelsHTML}
+            </svg>
+
+            <!-- Kotak Tooltip Melayang (Transparan Bening) -->
+            <div id="sbr-chart-tooltip" class="hidden pointer-events-none absolute top-2 z-30 bg-white/35 backdrop-blur-[1.5px] rounded-xl border border-slate-300/60 shadow-[0_6px_20px_rgba(15,23,42,0.08)] px-4 py-2.5 min-w-[205px] transition-all duration-75">
+                <div id="sbr-tt-tgl" class="text-center font-black text-slate-900 text-xs mb-2 tracking-wide drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)]"></div>
+                <div id="sbr-tt-rows" class="space-y-1.5 text-[11px] drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)]"></div>
+                <div id="sbr-tt-info" class="mt-2 pt-1.5 border-t border-slate-300/40 text-[9.5px] text-center font-bold text-slate-600 drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)]"></div>
+            </div>
+        </div>
+    `;
+
+    const svgEl = document.getElementById('svg-tren-sumber');
+    const crosshair = document.getElementById('sbr-chart-crosshair');
+    const tooltip = document.getElementById('sbr-chart-tooltip');
+
+    const tampilkanTitik = (idx) => {
+        const pt = points[idx];
+        if (!pt) return;
+
+        crosshair.setAttribute('x1', pt.x);
+        crosshair.setAttribute('x2', pt.x);
+        crosshair.style.opacity = '1';
+
+        let rowsHtml = '';
+        seriesList.forEach(s => {
+            const dotEl = document.getElementById(`sbr-dot-${s.id}`);
+            if (dotEl) {
+                dotEl.setAttribute('cx', pt.x);
+                dotEl.setAttribute('cy', pt.ys[s.id]);
+                dotEl.style.opacity = '1';
+            }
+            const nilai = pt.values[s.id] || 0;
+            rowsHtml += `
+                <div class="flex items-center justify-between gap-4">
+                    <span class="flex items-center gap-2 text-slate-600 font-semibold"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${s.warna};"></span> ${escapeHTML(s.label)}</span>
+                    <span class="font-bold text-slate-800 tabular-nums">${nilai.toLocaleString('id-ID')} ${s.satuan}</span>
+                </div>
+            `;
+        });
+
+        document.getElementById('sbr-tt-tgl').innerText = pt.labelTooltip;
+        document.getElementById('sbr-tt-rows').innerHTML = rowsHtml;
+        document.getElementById('sbr-tt-info').innerText = modeTunggal
+            ? `Periode: ${setCustRentang.size.toLocaleString('id-ID')} Cust • ${totalPcsRentang.toLocaleString('id-ID')} Pcs`
+            : `Hari ini: ${pt.totalCustHari.toLocaleString('id-ID')} Cust • ${pt.totalPcsHari.toLocaleString('id-ID')} Pcs`;
+
+        const pctX = (pt.x / vbW) * 100;
+        tooltip.classList.remove('hidden');
+        if (pctX > 66) {
+            tooltip.style.left = `calc(${pctX}% - 12px)`;
+            tooltip.style.transform = 'translateX(-100%)';
+        } else if (pctX < 34) {
+            tooltip.style.left = `calc(${pctX}% + 12px)`;
+            tooltip.style.transform = 'translateX(0)';
+        } else {
+            tooltip.style.left = `${pctX}%`;
+            tooltip.style.transform = 'translateX(-50%)';
+        }
+    };
+
+    const prosesGerak = (clientX) => {
+        const rect = svgEl.getBoundingClientRect();
+        if (!rect.width) return;
+        const svgX = ((clientX - rect.left) / rect.width) * vbW;
+        let idx = 0;
+        if (points.length > 1) {
+            idx = Math.round(((svgX - padL) / plotW) * (points.length - 1));
+            idx = Math.max(0, Math.min(points.length - 1, idx));
+        }
+        tampilkanTitik(idx);
+    };
+
+    svgEl.addEventListener('mousemove', (e) => prosesGerak(e.clientX));
+    svgEl.addEventListener('click', (e) => prosesGerak(e.clientX));
+    svgEl.addEventListener('mouseleave', () => {
+        crosshair.style.opacity = '0';
+        seriesList.forEach(s => {
+            const dotEl = document.getElementById(`sbr-dot-${s.id}`);
+            if (dotEl) dotEl.style.opacity = '0';
+        });
+        tooltip.classList.add('hidden');
+    });
+    svgEl.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) prosesGerak(e.touches[0].clientX);
+    }, { passive: true });
+    svgEl.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) prosesGerak(e.touches[0].clientX);
+    }, { passive: true });
+}
+
+async function bukaModalStatistikSumber() {
+    try {
+        const orders = await dbLokal.orders.filter(o => o.syncstatus !== -1).toArray();
+        const batasTanggal = new Date(2026, 7, 21);
+        batasTanggal.setHours(0, 0, 0, 0);
+
+        const opsiBulan = { year: 'numeric', month: 'long' };
+        const filterBulan = document.getElementById('filter-bulan-sumber')?.value || "";
+        const filterTglMulai = document.getElementById('filter-tgl-mulai-sumber')?.value || "";
+        const filterTglAkhir = document.getElementById('filter-tgl-akhir-sumber')?.value || "";
+
+        const filteredOrders = orders.filter(o => {
+            const dateObj = o.tanggal ? new Date(o.tanggal) : new Date();
+            const objWaktu = new Date(dateObj);
+            objWaktu.setHours(0, 0, 0, 0);
+            const namaBulan = dateObj.toLocaleDateString('id-ID', opsiBulan);
+
+            if (objWaktu.getTime() < batasTanggal.getTime()) return false;
+            if (filterBulan && namaBulan !== filterBulan) return false;
+            if (filterTglMulai && objWaktu.getTime() < new Date(filterTglMulai).setHours(0, 0, 0, 0)) return false;
+            if (filterTglAkhir && objWaktu.getTime() > new Date(filterTglAkhir).setHours(23, 59, 59, 999)) return false;
+            return true;
+        });
+
+        window.dataStatistikSumberAktif = filteredOrders;
+
+        const mapSumber = {};
+        let totalPcsSemua = 0;
+        const setCustSemua = new Set();
+
+        filteredOrders.forEach(o => {
+            const sumber = o.asal_order && o.asal_order.trim() !== "" ? o.asal_order.trim() : "Tidak Diketahui";
+            const qty = Number(o.jumlah) || 0;
+            const idCust = String(o.idcustomer || o.idCustomer || o.customer || o.id);
+            const srm = o.sarimbit || "Lainnya";
+
+            if (!mapSumber[sumber]) {
+                mapSumber[sumber] = { nama: sumber, pcs: 0, custSet: new Set(), perSarimbitPcs: {}, perSarimbitCust: {} };
+            }
+            mapSumber[sumber].pcs += qty;
+            mapSumber[sumber].custSet.add(idCust);
+            mapSumber[sumber].perSarimbitPcs[srm] = (mapSumber[sumber].perSarimbitPcs[srm] || 0) + qty;
+            if (!mapSumber[sumber].perSarimbitCust[srm]) mapSumber[sumber].perSarimbitCust[srm] = new Set();
+            mapSumber[sumber].perSarimbitCust[srm].add(idCust);
+
+            totalPcsSemua += qty;
+            setCustSemua.add(idCust);
+        });
+
+        const totalCustSemua = setCustSemua.size;
+        const labelBulan = filterBulan || "Semua Bulan";
+        const labelRentang = (filterTglMulai || filterTglAkhir) ? ` • ${filterTglMulai || '...'} s/d ${filterTglAkhir || '...'}` : "";
+        document.getElementById('subjudul-statistik-sumber').innerText = `Filter: ${labelBulan}${labelRentang} (Total: ${totalPcsSemua} Pcs • ${totalCustSemua} Cust)`;
+
+        const sumberAktifList = Object.values(mapSumber)
+            .filter(s => s.nama !== "Tidak Diketahui")
+            .sort((a, b) => b.pcs - a.pcs);
+        const sumberKosong = mapSumber["Tidak Diketahui"] || { nama: "Tidak Diketahui", pcs: 0, custSet: new Set(), perSarimbitPcs: {}, perSarimbitCust: {} };
+
+        // KOLOM KIRI: Kontribusi Sumber Berdasarkan Total PCS (Hijau)
+        let htmlKiri = "";
+        sumberAktifList.forEach((s, idx) => {
+            const detailPcs = Object.entries(s.perSarimbitPcs).sort((a, b) => b[1] - a[1]);
+            htmlKiri += buatKartuStatistikSumber(`pcs_${idx}`, s.nama, s.pcs, totalPcsSemua, "Pcs", detailPcs, "hijau");
+        });
+        if (!htmlKiri) htmlKiri = `<div class="text-center py-6 text-xs font-bold text-slate-400">Belum ada data sumber terisi.</div>`;
+
+        // KOLOM KANAN: Data Sumber Kosong (Merah) + Distribusi Pelanggan per Sumber (Biru)
+        let htmlKanan = "";
+        const detailKosongPcs = Object.entries(sumberKosong.perSarimbitPcs).sort((a, b) => b[1] - a[1]);
+        htmlKanan += buatKartuStatistikSumber("kosong_pcs", "Belum Ada Sumber (PCS)", sumberKosong.pcs, totalPcsSemua, "Pcs", detailKosongPcs, "merah");
+
+        const detailKosongCust = Object.entries(sumberKosong.perSarimbitCust).map(([k, v]) => [k, v.size]).sort((a, b) => b[1] - a[1]);
+        htmlKanan += buatKartuStatistikSumber("kosong_cust", "Belum Ada Sumber (Cust)", sumberKosong.custSet.size, totalCustSemua, "Cust", detailKosongCust, "merah");
+
+        sumberAktifList.forEach((s, idx) => {
+            const detailCust = Object.entries(s.perSarimbitCust).map(([k, v]) => [k, v.size]).sort((a, b) => b[1] - a[1]);
+            htmlKanan += buatKartuStatistikSumber(`cust_${idx}`, `${s.nama} (Pelanggan)`, s.custSet.size, totalCustSemua, "Cust", detailCust, "biru");
+        });
+
+        document.getElementById('wadah-stat-sumber-pcs').innerHTML = htmlKiri;
+        document.getElementById('wadah-stat-sumber-cust').innerHTML = htmlKanan;
+
+        // Perbarui dropdown kategori unduh sesuai sumber yang tersedia
+        const selKat = document.getElementById('kategori-unduh-stat-sumber');
+        if (selKat) {
+            let optHtml = `<option value="semua">Semua Sumber (Sesuai Filter)</option>`;
+            sumberAktifList.forEach(s => { optHtml += `<option value="${escapeHTML(s.nama)}">Hanya ${escapeHTML(s.nama)}</option>`; });
+            optHtml += `<option value="Tidak Diketahui">Sumber Kosong (Tidak Diketahui)</option>`;
+            selKat.innerHTML = optHtml;
+        }
+
+        document.getElementById('modalStatistikSumber').classList.remove('hidden');
+        if (typeof initKalenderGrafikSumber === 'function') initKalenderGrafikSumber();
+        if (typeof renderGrafikTrenSumber === 'function') renderGrafikTrenSumber();
+
+        // Jalankan animasi progress bar & donat SVG persis seperti Rincian Customer
+        setTimeout(() => {
+            document.querySelectorAll('#modalStatistikSumber .animasi-bar').forEach(bar => {
+                bar.style.width = bar.dataset.persen;
+            });
+            document.querySelectorAll('#modalStatistikSumber .animasi-donat-stroke').forEach(donat => {
+                donat.style.strokeDashoffset = 100 - Number(donat.dataset.persen);
+            });
+        }, 50);
+    } catch (err) {
+        console.error("Gagal membuka statistik sumber:", err);
+        if (typeof showToast === 'function') showToast("❌ Gagal memuat statistik sumber!");
+    }
+}
+
+function unduhRekapStatistikSumberExcel() {
+    const data = window.dataStatistikSumberAktif || [];
+    if (data.length === 0) return showToast("⚠️ Tidak ada data sumber untuk diunduh!");
+
+    const kategori = document.getElementById('kategori-unduh-stat-sumber')?.value || "semua";
+    const formatData = document.getElementById('format-unduh-stat-sumber')?.value || "ringkasan";
+
+    const tersaring = data.filter(o => {
+        const sbr = o.asal_order && o.asal_order.trim() !== "" ? o.asal_order.trim() : "Tidak Diketahui";
+        return kategori === "semua" || sbr === kategori;
+    });
+
+    if (tersaring.length === 0) return showToast("⚠️ Tidak ada data untuk kategori ini!");
+
+    const wb = XLSX.utils.book_new();
+    let namaFile = `STATISTIK_SUMBER_${kategori.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase()}`;
+
+    if (formatData === "ringkasan") {
+        const rekap = {};
+        let totalPcs = 0;
+        tersaring.forEach(o => {
+            const sbr = o.asal_order && o.asal_order.trim() !== "" ? o.asal_order.trim() : "Tidak Diketahui";
+            const idCust = String(o.idcustomer || o.idCustomer || o.customer || o.id);
+            const qty = Number(o.jumlah) || 0;
+            if (!rekap[sbr]) rekap[sbr] = { pcs: 0, custSet: new Set() };
+            rekap[sbr].pcs += qty;
+            rekap[sbr].custSet.add(idCust);
+            totalPcs += qty;
+        });
+
+        const rows = [["No", "Sumber Order", "Total Pelanggan", "Total PCS", "Persentase PCS"]];
+        let no = 1;
+        Object.entries(rekap).sort((a, b) => b[1].pcs - a[1].pcs).forEach(([sbr, val]) => {
+            const pct = totalPcs > 0 ? ((val.pcs / totalPcs) * 100).toFixed(1) + "%" : "0%";
+            rows.push([no++, sbr, val.custSet.size, val.pcs, pct]);
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [{ wch: 6 }, { wch: 24 }, { wch: 18 }, { wch: 14 }, { wch: 16 }];
+        if (typeof bikinStylingExcel === 'function') bikinStylingExcel(ws);
+        XLSX.utils.book_append_sheet(wb, ws, "Ringkasan_Sumber");
+        namaFile += "_RINGKASAN";
+    } else {
+        const rows = [["No", "Tanggal Order", "Sumber Order", "Toko", "Nama Pelanggan", "No. WhatsApp", "Sarimbit", "Barang", "Varian/Size", "Qty"]];
+        tersaring.forEach((o, idx) => {
+            const sbr = o.asal_order && o.asal_order.trim() !== "" ? o.asal_order.trim() : "Tidak Diketahui";
+            const tglStr = typeof formatTanggalLengkapIndo === 'function' ? formatTanggalLengkapIndo(o.tanggal, o.idcustomer || o.idCustomer) : (o.tanggal || "-");
+            rows.push([
+                idx + 1, tglStr, sbr, o.toko || "-", (o.customer || "-").toUpperCase(),
+                o.telepon || "-", o.sarimbit || "-", o.barang || "-", `${o.varian || "-"}/${o.size || "-"}`, Number(o.jumlah) || 0
+            ]);
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [{ wch: 5 }, { wch: 24 }, { wch: 16 }, { wch: 18 }, { wch: 24 }, { wch: 16 }, { wch: 22 }, { wch: 24 }, { wch: 16 }, { wch: 8 }];
+        if (typeof bikinStylingExcel === 'function') bikinStylingExcel(ws);
+        XLSX.utils.book_append_sheet(wb, ws, "Rincian_Sumber");
+        namaFile += "_LENGKAP";
+    }
+
+    XLSX.writeFile(wb, `${namaFile}.xlsx`);
+    showToast("✅ Excel Statistik Sumber berhasil diunduh!");
+    if (typeof catatLog === 'function') catatLog('DOWNLOAD', 'SUMBER', `Mengunduh Excel Statistik Sumber (${kategori})`);
+}
+
+function toggleModalUnduh(show) {
+    const modal = document.getElementById('modal-unduh-pdf');
+    if (show) {
+        modal.classList.remove('hidden');
+    } else {
+        modal.classList.add('hidden');
+    }
+}
+
+function prosesUnduh(tipe) {
+    toggleModalUnduh(false);
+    setTimeout(() => {
+        unduhPdfSumber(tipe);
+    }, 300); // Jeda sebentar agar animasi modal menutup sebelum kotak print muncul
+}
+
+// Fungsi Ekspor ke PDF Langsung Terunduh Menggunakan jsPDF
+function unduhPdfSumber(tipe) {
+    const idTabel = tipe === 'bulan' ? 'tabel-export-bulan' : 'tabel-export-hari';
+    const judul = tipe === 'bulan' ? 'REKAPITULASI SUMBER ORDER - PER BULAN' : 'REKAPITULASI SUMBER ORDER - PER HARI';
+    const namaFile = tipe === 'bulan' ? 'Rekap_Sumber_Bulan.pdf' : 'Rekap_Sumber_Hari.pdf';
+    
+    const tabelEl = document.getElementById(idTabel);
+    if (!tabelEl) {
+        alert("Tabel tidak ditemukan!");
+        return;
+    }
+
+    if (typeof showToast === 'function') showToast("⏳ Memproses unduhan PDF...");
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('p', 'mm', 'a4');
+
+    // Menulis Judul di bagian atas PDF
+    doc.setFontSize(14);
+    doc.setTextColor(30, 41, 59);
+    doc.setFont(undefined, 'bold');
+    doc.text(judul, 105, 20, { align: 'center' });
+
+    // Mengambil tabel HTML dan menggambarnya di PDF
+    doc.autoTable({
+        html: '#' + idTabel,
+        startY: 30,
+        theme: 'grid',
+        headStyles: { 
+            fillColor: [30, 41, 59], 
+            textColor: 255, 
+            fontStyle: 'bold', 
+            halign: 'center' 
+        },
+        styles: { 
+            fontSize: 10, 
+            cellPadding: 4, 
+            valign: 'middle' 
+        },
+        columnStyles: {
+            0: { halign: 'center', fontStyle: 'bold', cellWidth: 50 },
+            1: { halign: 'left' },
+            2: { halign: 'center', fontStyle: 'bold', textColor: [37, 99, 235], cellWidth: 40 }
+        },
+        footStyles: { 
+            fillColor: [241, 245, 249], 
+            textColor: [30, 41, 59], 
+            fontStyle: 'bold' 
+        }
+    });
+
+    window.saveAs(doc.output('blob'), namaFile);
+    if (typeof showToast === 'function') showToast("✅ PDF Berhasil Diunduh!");
+}
+ // ==============================================================
+    
+
+  function initKalenderSumberUtama() {
+    const el = document.getElementById('filter-date-range-sumber');
+    if (!el || el._flatpickr) return;
+    if (typeof flatpickr !== 'function') {
+      setTimeout(initKalenderSumberUtama, 250);
+      return;
+    }
+    const punyaIdLocale = Boolean(window.flatpickr && window.flatpickr.l10ns && window.flatpickr.l10ns.id);
+    flatpickr(el, {
+      mode: 'range',
+      dateFormat: 'Y-m-d',
+      locale: punyaIdLocale ? 'id' : 'default',
+      altInput: true,
+      altFormat: 'd M Y',
+      onChange: function (selectedDates, dateStr, instance) {
+        const s = document.getElementById('filter-tgl-mulai-sumber');
+        const e = document.getElementById('filter-tgl-akhir-sumber');
+        if (selectedDates.length === 2) {
+          if (s) s.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+          if (e) e.value = instance.formatDate(selectedDates[1], 'Y-m-d');
+        } else if (selectedDates.length === 1) {
+          const satu = instance.formatDate(selectedDates[0], 'Y-m-d');
+          if (s) s.value = satu;
+          if (e) e.value = satu;
+        } else {
+          if (s) s.value = '';
+          if (e) e.value = '';
+        }
+        renderDashboardSumber();
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const elBln = document.getElementById('filter-bulan-sumber');
+    if (elBln) {
+      elBln.addEventListener('change', function () { renderDashboardSumber(); });
+    }
+    initKalenderSumberUtama();
+    renderDashboardSumber();
+  });
+
+  const _origSegarkanSumber = window.segarkanTampilanSemuaHalaman;
+  window.segarkanTampilanSemuaHalaman = function (res) {
+    if (res && Array.isArray(res.orders)) orderData = res.orders;
+    if (typeof _origSegarkanSumber === 'function') {
+      try { _origSegarkanSumber(res); } catch (e) {}
+    }
+    renderDashboardSumber();
+  };
+
+  window.addEventListener('hmr-local-data-changed', function () {
+    renderDashboardSumber();
+  });
+
+  window.addEventListener('load', function () {
+    initKalenderSumberUtama();
+    renderDashboardSumber();
+    if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
+      window.DatabaseAPI.getAllData(function (res) {
+        if (res && Array.isArray(res.orders)) orderData = res.orders;
+        renderDashboardSumber();
+      });
+    }
+  });
+</script>
+  <script src="universal-download.js?v=4"></script>
+  <script src="akses-dual-slot.js?v=41"></script>
+  <script defer src="cloud-storage-modal.js?v=1"></script>
+  <script src="ota-updater.js?v=42"></script>
+  <script src="ux-upgrade-v2.js?v=47"></script>
+  <script src="silent-sync-bridge.js?v=1"></script>
+  <script src="supabase-monitor.js?v=2"></script>
+  <script src="sync-progress-modal.js?v=1"></script>
+  <script src="quick-search-fix.js?v=1"></script>
+  <script src="windows-dock.js?v=13"></script>
+</body>
+</html>

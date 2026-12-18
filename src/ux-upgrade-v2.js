@@ -188,6 +188,14 @@
       try { return window.self !== window.top && Boolean(window.parent && window.parent.__hmrSpaHost); } catch (e) { return false; }
     })();
 
+    const __splitTarget = (window.HMR_SPLIT_ACTIVE && (window.HMR_SPLIT_ACTIVE[key] || window.HMR_SPLIT_ACTIVE[item.target])) || '';
+    if (__splitTarget) {
+      if (deteksiMenuAktifSekarang() === key) return;
+      if (typeof window.hmrNavigasiMenu === 'function') window.hmrNavigasiMenu(item.target || key);
+      else window.location.href = __splitTarget;
+      return;
+    }
+
     if (item.type === 'page') {
       if (deteksiMenuAktifSekarang() === key) return;
       if (dalamIframeSpa && typeof window.parent.bukaSubpageHmr === 'function') {

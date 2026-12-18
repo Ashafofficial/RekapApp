@@ -34,6 +34,27 @@
       "arg": "none"
     }
   ],
+  "master-barang.html": [
+    { "name": "loadAllData", "arg": "none" },
+    { "name": "renderMaster", "arg": "none" }
+  ],
+  "rekap-barang.html": [
+    { "name": "loadAllData", "arg": "none" },
+    { "name": "renderRekap", "arg": "none" }
+  ],
+  "sumber.html": [
+    { "name": "renderDashboardSumber", "arg": "none" }
+  ],
+  "rincian-customer.html": [
+    { "name": "loadAllData", "arg": "none" },
+    { "name": "renderSlip", "arg": "none" }
+  ],
+  "log-aktivitas.html": [
+    { "name": "renderLogAktivitas", "arg": "none" }
+  ],
+  "kelola-akses.html": [
+    { "name": "renderKelolaAkses", "arg": "none" }
+  ],
   "index.html": [
     {
       "name": "renderLogAktivitas",
