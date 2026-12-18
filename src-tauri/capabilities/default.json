@@ -22,7 +22,8 @@
           "url": "https://*"
         }
       ]
-    }
+    },
+    "notification:default"
   ],
   "remote": {
     "urls": [

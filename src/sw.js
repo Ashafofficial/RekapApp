@@ -71,6 +71,7 @@ const ASSETS = [
   "./vendor/webfonts/fa-solid-900.woff2",
   "./vendor/webfonts/fa-v4compatibility.ttf",
   "./vendor/webfonts/fa-v4compatibility.woff2",
+  "./windows-dock.js",
   "./widget-kpi.html"
 ];
 const isStatic = p => /(^\.?\/vendor\/|\.(png|jpe?g|webp|svg|ico|woff2?|ttf|eot)$)/i.test(p);
