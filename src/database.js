@@ -609,7 +609,7 @@ window.DatabaseAPI = {
             let localPembukuan = [...localPembukuanRaw];
 
             localOrders.forEach(o => { o._wkt = o.tanggal ? new Date(o.tanggal).getTime() : 0; });
-            localOrders.sort((a, b) => (a._wkt === b._wkt ? a.id - b.id : b._wkt - a._wkt));
+            localOrders.sort((a, b) => ((Number.isFinite(b._wkt) ? b._wkt : 0) === (Number.isFinite(a._wkt) ? a._wkt : 0) ? (Number(b.id) || 0) - (Number(a.id) || 0) : (Number.isFinite(b._wkt) ? b._wkt : 0) - (Number.isFinite(a._wkt) ? a._wkt : 0)));
 
             if (onSuccess) onSuccess({ master: localMaster, orders: localOrders, pembukuan: localPembukuan });
         } catch (e) {
@@ -656,7 +656,7 @@ window.DatabaseAPI = {
                 }
                 let fPembukuan = await dbLokal.pembukuan.toArray();
                 fOrders.forEach(o => { o._wkt = o.tanggal ? new Date(o.tanggal).getTime() : 0; });
-                fOrders.sort((a, b) => (a._wkt === b._wkt ? a.id - b.id : b._wkt - a._wkt));
+                fOrders.sort((a, b) => ((Number.isFinite(b._wkt) ? b._wkt : 0) === (Number.isFinite(a._wkt) ? a._wkt : 0) ? (Number(b.id) || 0) - (Number(a.id) || 0) : (Number.isFinite(b._wkt) ? b._wkt : 0) - (Number.isFinite(a._wkt) ? a._wkt : 0)));
                 const paket = { master: fMaster, orders: fOrders, pembukuan: fPembukuan };
                 if (onSuccess) onSuccess(paket);
                 if (panggilGlobal && typeof window.segarkanTampilanSemuaHalaman === 'function') {
@@ -1163,9 +1163,18 @@ window.DatabaseAPI = {
             const cocokCust = (o) => String(o.idcustomer || o.idCustomer || '').trim() === idStr;
 
             /* HMR_FIELD_PATCH_SAFE */
+            if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+                orderData.forEach(o => { if (cocokCust(o)) { o[field] = nilaiBersih; o.updated_at = now; o.syncstatus = 0; } });
+            }
+            if (window.__hmrRecentOrdersMap) {
+                for (const [k, v] of window.__hmrRecentOrdersMap.entries()) {
+                    if (v && cocokCust(v)) window.__hmrRecentOrdersMap.set(k, Object.assign({}, v, { [field]: nilaiBersih, updated_at: now, syncstatus: 0 }));
+                }
+            }
             await dbLokal.orders.filter(cocokCust).modify(o => {
                 o[field] = nilaiBersih;
                 o.updated_at = now;
+                o.syncstatus = 0;
             });
             simpanAntreanFieldPatch(idStr, field, nilaiBersih, now);
 
@@ -1186,6 +1195,7 @@ window.DatabaseAPI = {
                     const updatedRows = await res.json().catch(() => []);
                     if (Array.isArray(updatedRows) && updatedRows.length > 0) {
                         hapusAntreanFieldPatch(idStr, field);
+                        await dbLokal.orders.filter(cocokCust).modify(o => { if (!o.updated_at || o.updated_at === now) o.syncstatus = 1; }).catch(() => {});
                         if (typeof showToast === 'function') showToast('✅ Perubahan berhasil terkirim ke awan!');
                     } else if (typeof this.syncOfflineData === 'function') {
                         await this.syncOfflineData();
@@ -1587,7 +1597,7 @@ async function inisialisasiSupabaseRealtime() {
                     const cleanRec = Object.assign({}, rec, {
                         id: (!isNaN(numId) && numId > 0) ? numId : rec.id,
                         syncstatus: rec.syncstatus === -1 ? -1 : 1,
-                        _wkt: rec.tanggal ? new Date(rec.tanggal).getTime() : Date.now()
+                        _wkt: (() => { const t = rec.tanggal ? new Date(rec.tanggal).getTime() : 0; return (Number.isFinite(t) && t > 0) ? t : Date.now(); })()
                     });
                     if (isOrderDihapusMemori(cleanRec)) {
                         if (typeof dbLokal !== 'undefined' && dbLokal.orders) {
@@ -1607,7 +1617,7 @@ async function inisialisasiSupabaseRealtime() {
                             const idxO = orderData.findIndex(o => String(o.id) === String(cleanRec.id));
                             if (idxO !== -1) orderData[idxO] = Object.assign({}, orderData[idxO], cleanRec);
                             else orderData.unshift(cleanRec);
-                            orderData.sort((a, b) => ((b._wkt || 0) === (a._wkt || 0) ? (Number(b.id) || 0) - (Number(a.id) || 0) : (b._wkt || 0) - (a._wkt || 0)));
+                            orderData.sort((a, b) => ((Number.isFinite(b._wkt) ? b._wkt : 0) === (Number.isFinite(a._wkt) ? a._wkt : 0) ? (Number(b.id) || 0) - (Number(a.id) || 0) : (Number.isFinite(b._wkt) ? b._wkt : 0) - (Number.isFinite(a._wkt) ? a._wkt : 0)));
                         }
                     }
                     if (window.tabStateMemori && window.tabStateMemori.perluUpdate) {
@@ -2125,9 +2135,13 @@ window.__autoRetryPendingSync = setInterval(async () => {
       ? new Date(o.updated_at).toISOString()
       : new Date().toISOString();
 
+    let rawRwy = o.riwayat_pembayaran;
+    if (typeof rawRwy === 'string' && rawRwy.trim()) {
+      try { const p = JSON.parse(rawRwy); rawRwy = Array.isArray(p) ? p : []; } catch (e) { rawRwy = []; }
+    }
     let riwayatBersih = [];
-    if (Array.isArray(o.riwayat_pembayaran)) {
-      riwayatBersih = o.riwayat_pembayaran
+    if (Array.isArray(rawRwy)) {
+      riwayatBersih = rawRwy
         .filter(b => b && typeof b === 'object')
         .map(b => ({ nominal: angkaAman(b.nominal), tgl: String(b.tgl || '') }));
     }
@@ -2353,19 +2367,32 @@ window.__autoRetryPendingSync = setInterval(async () => {
     }
   };
 
-  async function tandaiOrdersLokalTerkirim(origKeys, waktuUpdate) {
+  async function tandaiOrdersLokalTerkirim(origKeys, waktuUpdate, expectedUpdatedAt) {
     if (!Array.isArray(origKeys) || origKeys.length === 0) return;
-    hapusVaultOrderPending(origKeys);
+    const keysAmanHapus = [];
     for (const k of origKeys) {
       try {
-        const updateObj = waktuUpdate ? { syncstatus: 1, updated_at: waktuUpdate } : { syncstatus: 1 };
-        const n = await dbLokal.orders.update(k, updateObj);
-        if (!n) {
+        let keyValid = k;
+        let lo = await dbLokal.orders.get(k).catch(() => null);
+        if (!lo) {
           const numK = Number(k);
-          if (Number.isFinite(numK)) await dbLokal.orders.update(numK, updateObj);
+          if (Number.isFinite(numK)) {
+            lo = await dbLokal.orders.get(numK).catch(() => null);
+            if (lo) keyValid = numK;
+          }
         }
+        if (lo && expectedUpdatedAt) {
+          const exp = expectedUpdatedAt instanceof Map ? expectedUpdatedAt.get(String(k)) : expectedUpdatedAt;
+          if (exp !== undefined && exp !== null && exp !== '' && lo.updated_at && String(lo.updated_at) !== String(exp)) {
+            continue;
+          }
+        }
+        const updateObj = waktuUpdate ? { syncstatus: 1, updated_at: waktuUpdate } : { syncstatus: 1 };
+        await dbLokal.orders.update(keyValid, updateObj);
+        keysAmanHapus.push(k);
       } catch (e) {}
     }
+    if (keysAmanHapus.length > 0) hapusVaultOrderPending(keysAmanHapus);
   }
 
   async function kirimAntreanHapusOrders(deletedRows) {
@@ -2434,7 +2461,11 @@ window.__autoRetryPendingSync = setInterval(async () => {
           cicilan3: angkaAman(it.cicilan3),
           ongkir: angkaAman(it.ongkir),
           diskonNilai: angkaAman(it.diskonNilai),
-          riwayat_pembayaran: Array.isArray(it.riwayat_pembayaran) ? it.riwayat_pembayaran : []
+          riwayat_pembayaran: (() => {
+            let rw = it.riwayat_pembayaran;
+            if (typeof rw === 'string' && rw.trim()) { try { rw = JSON.parse(rw); } catch (e) { rw = []; } }
+            return Array.isArray(rw) ? rw : [];
+          })()
         }));
       }
 
@@ -2474,7 +2505,10 @@ window.__autoRetryPendingSync = setInterval(async () => {
         const janjiKirim = window.kirimBatchOrdersAman(dataWithId)
           .then(async (hasilKirim) => {
             if (hasilKirim && Array.isArray(hasilKirim.suksesOrigKeys) && hasilKirim.suksesOrigKeys.length > 0) {
-              await tandaiOrdersLokalTerkirim(hasilKirim.suksesOrigKeys, null);
+              await tandaiOrdersLokalTerkirim(hasilKirim.suksesOrigKeys, null, now);
+              if (typeof kirimAntreanFieldPatch === 'function') {
+                await kirimAntreanFieldPatch().catch(() => {});
+              }
             }
             if (hasilKirim && !hasilKirim.ok) {
               console.warn('Gagal kirim order ke awan:', hasilKirim.lastError);
@@ -2612,6 +2646,8 @@ window.__autoRetryPendingSync = setInterval(async () => {
           diag.lastPushAt = new Date().toISOString();
           if (pending.length > 0) {
             const verifiedSet = window.__hmrVerifiedCloudOrderIds || (window.__hmrVerifiedCloudOrderIds = new Set());
+            const origUpdMap = new Map();
+            pending.forEach(p => { if (p && p.id !== undefined) origUpdMap.set(String(p.id), p.updated_at || ''); });
             const waktuKirimSekarang = new Date().toISOString();
             const antrean = pending
               .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))
@@ -2622,7 +2658,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
               const chunk = antrean.slice(i, i + 40);
               const hasil = await window.kirimBatchOrdersAman(chunk);
               if (hasil && Array.isArray(hasil.suksesOrigKeys) && hasil.suksesOrigKeys.length > 0) {
-                await tandaiOrdersLokalTerkirim(hasil.suksesOrigKeys, waktuKirimSekarang);
+                await tandaiOrdersLokalTerkirim(hasil.suksesOrigKeys, waktuKirimSekarang, origUpdMap);
                 hasil.suksesOrigKeys.forEach(k => verifiedSet.add(String(k)));
                 totalSukses += hasil.suksesOrigKeys.length;
               }
