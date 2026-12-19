@@ -325,6 +325,15 @@
     const map = getPageMap();
     const target = map[key] || (basename(key).endsWith(".html") ? key : "");
     if (!target) return;
+    /* HMR_SHELL_ACL_GUARD */
+    if (key !== "pengaturan" && typeof window.cekIzinMenu === "function") {
+      const izinKey = key === "resi-marketplace" ? "resimarketplace" : key;
+      const bolehSilviKa = izinKey === "kelolaakses" && typeof window.adalahAdminSilvi === "function" && window.adalahAdminSilvi();
+      if (!bolehSilviKa && !window.cekIzinMenu(izinKey)) {
+        if (typeof window.showToast === "function") window.showToast("⛔ Menu ini tidak tersedia untuk ID akses Anda.");
+        return;
+      }
+    }
 
     if (isInIframe()) {
       try {

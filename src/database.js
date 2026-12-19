@@ -3812,16 +3812,35 @@ window.paksaSinkronSemuaDataLama = async function() {
   }
 };
 
-/* Auto-dorong data pending lokal saat sinyal kembali (HP & Laptop) */
+/* Auto-dorong data pending lokal saat sinyal kembali & saat aplikasi dibuka kembali online (HP & Laptop) */
 if (!window.__hmrMobileOnlinePushWired) {
   window.__hmrMobileOnlinePushWired = true;
-  window.addEventListener("online", function () {
-    setTimeout(function () {
+  let __hmrLastAutoFlushAt = 0;
+  const jalankanFlushAntreanAman = function (paksa) {
+    try {
+      if (!navigator.onLine || window.__sedangSimpanOrder) return;
+      const now = Date.now();
+      if (!paksa && (now - __hmrLastAutoFlushAt) < 25000) return;
+      __hmrLastAutoFlushAt = now;
       if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === "function") {
         window.DatabaseAPI.syncOfflineData().catch(function () {});
       }
-    }, 1500);
+    } catch (e) {}
+  };
+  window.addEventListener("online", function () {
+    setTimeout(function () { jalankanFlushAntreanAman(true); }, 1500);
+    setTimeout(function () { jalankanFlushAntreanAman(true); }, 15000);
   });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) setTimeout(function () { jalankanFlushAntreanAman(false); }, 1500);
+  });
+  if (document.readyState === "complete") {
+    setTimeout(function () { jalankanFlushAntreanAman(true); }, 3000);
+  } else {
+    window.addEventListener("load", function () {
+      setTimeout(function () { jalankanFlushAntreanAman(true); }, 3000);
+    });
+  }
 }
 
 

@@ -1263,6 +1263,7 @@ html.theme-dark body [id^="drop-"] {
 
                             // 4. Simpan ke database lokal agar UI langsung berubah
                             await dbLokal.orders.bulkPut(orderTerdampak);
+            if (typeof window._hmrInvalidateCacheDanSegarkan === 'function') window._hmrInvalidateCacheDanSegarkan('orders');
 
                             // 5. Tembakkan diam-diam ke Supabase jika internet nyala
                             if (navigator.onLine && typeof SUPABASE_URL !== 'undefined') {
