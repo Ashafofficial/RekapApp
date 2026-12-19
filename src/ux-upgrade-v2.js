@@ -19,7 +19,10 @@
     pembukuan:  { label: 'Buku',      icon: 'fa-book',         type: 'page', target: 'pembukuan.html' },
     stoksacha:  { label: 'Stok',      icon: 'fa-cubes',        type: 'page', target: 'stok-sacha.html' },
     datadouble: { label: 'Audit',     icon: 'fa-clone',        type: 'page', target: 'datadouble.html' },
-    pengaturan: { label: 'Atur',      icon: 'fa-gear',         type: 'tab',  target: 'pengaturan' }
+    dashboardsumber: { label: 'Sumber', icon: 'fa-chart-pie',  type: 'tab',  target: 'dashboardsumber' },
+    notif:      { label: 'Aktivitas', icon: 'fa-bell',         type: 'tab',  target: 'notif' },
+    pengaturan: { label: 'Atur',      icon: 'fa-gear',         type: 'tab',  target: 'pengaturan' },
+    kelolaakses:{ label: 'Akses',     icon: 'fa-user-shield',  type: 'tab',  target: 'kelolaakses' }
   };
   window.HMR_BOTTOM_BAR_CATALOG = BB_CATALOG;
   window.HMR_BOTTOM_BAR_DEFAULT = BB_DEFAULT;
@@ -122,6 +125,7 @@
       const isOwner = !profil || String(profil.role || '').toLowerCase() === 'owner';
       const izin = (profil && profil.izin_menu) || {};
       const keys = Object.keys(BB_CATALOG).filter(k => {
+        if (k === 'kelolaakses') return isOwner || izin.kelolaakses === true;
         if (isOwner || k === 'pengaturan') return true;
         if (k === 'stoksacha' && typeof izin.stoksacha === 'undefined') return true;
         if (k === 'datadouble' && typeof izin.datadouble === 'undefined') return true;
@@ -2616,10 +2620,17 @@
 
     function sinkronBarKelolaAksesOwner() {
       if (sedangSinkronKa) return;
+      var page = isOwnerAktif() ? ambilHalamanKelolaAkses() : null;
+      var inIframeKa = false;
+      try { inIframeKa = window.self !== window.top; } catch (e) { inIframeKa = true; }
+      if (inIframeKa && page) {
+        if (!document.getElementById("hmr-owner-ka-desktop-tabs")) {
+          terapkanTabKelolaAkses(modeTabOwnerKa || "atur-id", false);
+        }
+        return;
+      }
       var bar = document.getElementById("hmr-mobile-bottom-bar");
       if (!bar) return;
-
-      var page = isOwnerAktif() ? ambilHalamanKelolaAkses() : null;
       var sedangModeKa = bar.getAttribute("data-owner-ka-mode") === "1";
 
       if (page) {
