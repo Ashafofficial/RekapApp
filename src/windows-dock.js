@@ -290,7 +290,15 @@
     updateZoomVisual(safe);
     if (!force && lastZoomApplied === safe) return;
     lastZoomApplied = safe;
+    var inIframe = false;
+    try { inIframe = window.self !== window.top; } catch (e) { inIframe = true; }
     var mainEl = hasSidebar() ? document.querySelector('main') : null;
+    if (inIframe || (mainEl && mainEl.classList.contains('hmr-hosting-iframe'))) {
+      if (mainEl) mainEl.style.zoom = '';
+      if (document.body) document.body.style.zoom = '';
+      if (dockEl) dockEl.style.zoom = '';
+      return;
+    }
     if (mainEl) {
       mainEl.style.zoom = safe === 100 ? '' : String(safe / 100);
       if (document.body) document.body.style.zoom = '';

@@ -682,6 +682,11 @@ to { opacity: 0; transform: scale(0.95); filter: blur(4px); }
         }
 
         window.__hmrBukuSetProgress = function (pct, stage, detail) {
+          try {
+            if (window.parent && window.parent !== window && typeof window.parent.__hmrShellDataProgress === "function") {
+              window.parent.__hmrShellDataProgress("pembukuan", Math.min(98, Math.max(20, Number(pct) || 0)), stage || "Memuat Pembukuan...");
+            }
+          } catch (e) {}
           var row = document.getElementById("buku-loading-row");
           if (!row) { stopTimer(); return; }
           var num = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
@@ -709,6 +714,11 @@ to { opacity: 0; transform: scale(0.95); filter: blur(4px); }
 
         window.__hmrBukuStopLoading = function () {
           stopTimer();
+          try {
+            if (window.parent && window.parent !== window && typeof window.parent.__hmrShellDataProgress === "function") {
+              window.parent.__hmrShellDataProgress("pembukuan", 100, "Data Pembukuan siap ditampilkan");
+            }
+          } catch (e) {}
         };
 
         window.__hmrBukuShowError = function (pesan) {
@@ -1172,11 +1182,20 @@ let rawSummary = [];
         try {
             if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(25, "Membaca data pesanan lokal...", "Membuka database lokal (IndexedDB)");
             const __tOrders = Date.now();
-            const __ordersRaw = await (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(() => dbLokal.orders.toArray()) : dbLokal.orders.toArray());
+            const _bacaLokalTimeout = (fn, ms) => Promise.race([
+                (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(fn) : fn()).catch(() => []),
+                new Promise(r => setTimeout(() => r([]), ms))
+            ]);
+            let __ordersRaw = null;
+            try {
+                const sc = (window.top || window).__hmrSharedCache;
+                if (sc && Array.isArray(sc.orders) && sc.orders.length > 0) __ordersRaw = sc.orders;
+            } catch (e) {}
+            if (!__ordersRaw) __ordersRaw = await _bacaLokalTimeout(() => dbLokal.orders.toArray(), 12000);
             const orders = (__ordersRaw || []).filter(o => o && o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true);
             const __dtOrders = ((Date.now() - __tOrders) / 1000).toFixed(1);
             if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(48, "Membaca data pembukuan lokal...", orders.length.toLocaleString("id-ID") + " baris pesanan (" + __dtOrders + " dtk)");
-            let localPembukuan = await dbLokal.pembukuan.toArray();
+            let localPembukuan = await _bacaLokalTimeout(() => dbLokal.pembukuan.toArray(), 3000);
             if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(62, "Menghitung ringkasan & omset sarimbit...", localPembukuan.length.toLocaleString("id-ID") + " koleksi pembukuan lokal");
 
             const olahDanGambarTabel = (bukuData) => {
@@ -1337,7 +1356,8 @@ let rawSummary = [];
    // ==============================================================
    // BACA PENGATURAN MODE GELAP DARI LAYAR UTAMA SECARA INSTAN
    // ==============================================================
-   window.addEventListener('DOMContentLoaded', () => {
+   window.addEventListener('hmr-local-data-changed', function () { if (typeof muatDataPembukuan === 'function') muatDataPembukuan(); });
+window.addEventListener('DOMContentLoaded', () => {
         const appSettings = JSON.parse(localStorage.getItem('sarimbitSettings'));
         if (appSettings && appSettings.darkMode === true) {
             document.body.classList.add('theme-dark');
@@ -2032,6 +2052,7 @@ let rawSummary = [];
       
       try {
         await dbLokal.pembukuan.put({ ...dataToSave, syncstatus: 0 });
+        if (typeof window._hmrInvalidateCacheDanSegarkan === 'function') window._hmrInvalidateCacheDanSegarkan('pembukuan');
         if (activeData) {
             Object.assign(activeData, dataToSave, { Lunas: dataToSave.lunas });
         }
@@ -2877,7 +2898,7 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
 })();
 </script>
   <script src="ux-upgrade-v2.js?v=47"></script>
-  <script src="mobile-spa-keepalive.js?v=4"></script>
+  <script src="mobile-spa-keepalive.js?v=7"></script>
 
   <script src="silent-sync-bridge.js?v=1"></script>
 <script id="pbk-pagination-script">

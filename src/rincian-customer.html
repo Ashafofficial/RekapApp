@@ -504,6 +504,7 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
 })();
 </script>
 
+  <script src="mobile-spa-keepalive.js?v=7"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -1494,6 +1495,17 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
       const mainEl = document.querySelector('main');
       if (mainEl) sessionStorage.setItem('hmr_slip_scroll_before_edit', String(mainEl.scrollTop || 0));
       sessionStorage.setItem('hmr_return_after_edit', 'rincian-customer.html');
+      sessionStorage.setItem('hmr_pending_edit_id', idStr);
+      if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+        const itemsCust = orderData.filter(o => o && o.syncstatus !== -1 && o.isarchived !== true && o.isArchived !== true && String(o.idcustomer || o.idCustomer || '').trim() === idStr);
+        if (itemsCust.length > 0) sessionStorage.setItem('hmr_pending_edit_items', JSON.stringify(itemsCust));
+      }
+    } catch (e) {}
+    try {
+      if (window.self !== window.top && window.parent && typeof window.parent.bukaSubpageHmr === 'function') {
+        window.parent.bukaSubpageHmr('order', '?edit=' + encodeURIComponent(idStr));
+        return;
+      }
     } catch (e) {}
     window.location.href = 'index.html?edit=' + encodeURIComponent(idStr);
   };
@@ -4947,7 +4959,10 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                         const c2 = rwyCloud.length > 1 ? rwyCloud[1].nominal : 0;
                                         const c3 = rwyCloud.length > 2 ? rwyCloud[2].nominal : 0;
                                         const updCloud = cloudRows[0].updated_at || new Date().toISOString();
-                                        if (JSON.stringify(rwyCloud) !== JSON.stringify(riwayatAman)) {
+                                        const tCloudM = Date.parse(updCloud) || 0;
+                                        const tLokM = Math.max(0, ...localRows.map(r => Date.parse(r && r.updated_at ? r.updated_at : "") || 0));
+                                        const cloudLebihBaru = tCloudM > tLokM || (riwayatAman.length === 0 && rwyCloud.length > 0) || (tCloudM === tLokM && rwyCloud.length > riwayatAman.length);
+                                        if (cloudLebihBaru && JSON.stringify(rwyCloud) !== JSON.stringify(riwayatAman)) {
                                             if (typeof orderData !== "undefined") {
                                                 orderData.forEach(o => {
                                                     if (cocokCust(o)) {
@@ -4978,15 +4993,38 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     })();
                 };
 
-                window.tutupModalRiwayatSlip = function() {
+                window.tutupModalRiwayatSlip = async function() {
+                    if (window.__hmrSedangSimpanRiwayat) return;
                     const idC = currentRiwayatIdCustomer;
                     const idA = currentRiwayatIdAman;
+                    const modalEl = document.getElementById('modalRiwayatSlip');
+                    const btnSelesai = modalEl ? modalEl.querySelector('button[onclick*="tutupModalRiwayatSlip"].w-full') : null;
+                    const labelAsli = btnSelesai ? btnSelesai.innerHTML : '';
+
+                    if (idC && idA) {
+                        window.__hmrSedangSimpanRiwayat = true;
+                        if (btnSelesai) {
+                            btnSelesai.disabled = true;
+                            btnSelesai.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Menyimpan...';
+                        }
+                        try {
+                            await Promise.race([
+                                window.simpanPembayaranSlip(idC, idA),
+                                new Promise((r) => setTimeout(r, 8000))
+                            ]);
+                        } catch (e) {
+                            console.error('[tutupModalRiwayatSlip]', e);
+                        } finally {
+                            window.__hmrSedangSimpanRiwayat = false;
+                            if (btnSelesai) {
+                                btnSelesai.disabled = false;
+                                btnSelesai.innerHTML = labelAsli;
+                            }
+                        }
+                    }
                     currentRiwayatIdCustomer = null;
                     currentRiwayatIdAman = null;
-                    document.getElementById('modalRiwayatSlip').classList.add('hidden');
-                    if (idC && idA) {
-                        window.simpanPembayaranSlip(idC, idA);
-                    }
+                    if (modalEl) modalEl.classList.add('hidden');
                 };
 
                 // FUNGSI INTI: MENGURANGI TAGIHAN SETIAP KALI ANGKA DIKETIK (LIVE)
@@ -5174,6 +5212,9 @@ async function prosesKirimResi(inputElement, idCustomer) {
                         if (rowsLok.length === 0) {
                             rowsLok = await dbLokal.orders.filter(cocokBayarCust).toArray();
                         }
+                        if (rowsLok.length === 0 && typeof orderData !== "undefined" && Array.isArray(orderData)) {
+                            rowsLok = orderData.filter(o => cocokBayarCust(o) && o.syncstatus !== -1);
+                        }
                         if (rowsLok.length === 0) return;
                         const strDup = [];
                         const toPut = rowsLok.map(r => {
@@ -5186,11 +5227,14 @@ async function prosesKirimResi(inputElement, idCustomer) {
                         await dbLokal.orders.bulkPut(toPut);
                     };
 
-                    try {
-                        await simpanBayarKeDexie({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 0 });
-                    } catch (errLok) {
-                        console.error("[simpanPembayaranSlip] Gagal simpan dbLokal:", errLok);
-                    }
+                    const simpanBayarKeDexieAman = (patchFields) => Promise.race([
+                        simpanBayarKeDexie(patchFields).catch(errLok => {
+                            console.error("[simpanPembayaranSlip] Gagal simpan dbLokal:", errLok);
+                        }),
+                        new Promise(r => setTimeout(r, 2500))
+                    ]);
+                    // Jalankan simpan lokal dengan batas aman 2,5 detik agar TIDAK PERNAH memblokir kirim ke Supabase
+                    const janjiSimpanLokal = simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 0 });
                     if (typeof window.__perbaruiVaultOrderPembayaran === "function") {
                         window.__perbaruiVaultOrderPembayaran(idCustStr, {
                             riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3,
@@ -5198,6 +5242,10 @@ async function prosesKirimResi(inputElement, idCustomer) {
                         }, false);
                     }
 
+                    if (typeof window.hmrSiarkanSyncLokal === "function") {
+                        window.hmrSiarkanSyncLokal("orders", "payment");
+        if (typeof window._hmrInvalidateCacheDanSegarkan === 'function') window._hmrInvalidateCacheDanSegarkan('orders');
+                    }
                     if (typeof window.renderSlip === "function") window.renderSlip();
 
                     const namaCustRiwayat = document.getElementById("nama-customer-riwayat") ? document.getElementById("nama-customer-riwayat").innerText : "Customer";
@@ -5232,7 +5280,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                 throw new Error("HTTP " + resBayar.status);
                             }
                             let rowsBayar = await resBayar.json().catch(() => []);
-                            if ((!Array.isArray(rowsBayar) || rowsBayar.length === 0) && targetRowIds.length > 0) {
+                            if ((!Array.isArray(rowsBayar) || rowsBayar.length < Math.max(1, targetRowIds.length)) && targetRowIds.length > 0) {
                                 resBayar = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?id=in.(${targetRowIds.join(",")})`, {
                                     method: "PATCH", headers: hdr, body: JSON.stringify(body)
                                 }, 12000);
@@ -5240,7 +5288,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                             }
                             if (Array.isArray(rowsBayar) && rowsBayar.length > 0) {
                                 const updServer = (rowsBayar[0] && rowsBayar[0].updated_at) ? rowsBayar[0].updated_at : now;
-                                await simpanBayarKeDexie({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: updServer, syncstatus: 1 }).catch(() => {});
+                                await Promise.allSettled([janjiSimpanLokal, simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: updServer, syncstatus: 1 })]);
                                 if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
                                     orderData.forEach(o => {
                                         if (cocokBayarCust(o)) {
@@ -5253,10 +5301,19 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                 if (typeof window.__perbaruiVaultOrderPembayaran === "function") {
                                     window.__perbaruiVaultOrderPembayaran(idCustStr, null, true);
                                 }
+                                try { localStorage.removeItem("hmr_last_cloud_sync_ts"); } catch (e) {}
                                 if (typeof showToast === "function") showToast("✅ Pembayaran berhasil terkirim ke awan!");
-                            } else if (typeof window.DatabaseAPI !== "undefined" && typeof window.DatabaseAPI.syncOfflineData === "function") {
-                                await window.DatabaseAPI.syncOfflineData();
-                                if (typeof showToast === "function") showToast("✅ Pembayaran disimpan & disinkronkan!");
+                            } else if (typeof window.kirimBatchOrdersAman === "function") {
+                                const rowsUpsert = (typeof orderData !== "undefined" ? orderData : []).filter(o => cocokBayarCust(o) && o.syncstatus !== -1);
+                                const resUp = rowsUpsert.length > 0 ? await window.kirimBatchOrdersAman(rowsUpsert) : null;
+                                if (resUp && resUp.ok) {
+                                    await Promise.allSettled([janjiSimpanLokal, simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 1 })]);
+                                    if (typeof orderData !== "undefined") orderData.forEach(o => { if (cocokBayarCust(o)) o.syncstatus = 1; });
+                                    if (typeof showToast === "function") showToast("✅ Pembayaran berhasil disinkronkan ke awan!");
+                                } else if (typeof window.DatabaseAPI !== "undefined" && typeof window.DatabaseAPI.syncOfflineData === "function") {
+                                    await window.DatabaseAPI.syncOfflineData();
+                                    if (typeof showToast === "function") showToast("💾 Pembayaran tersimpan lokal & dijadwalkan sinkron.");
+                                }
                             } else {
                                 if (typeof showToast === "function") showToast("💾 Pembayaran tersimpan di lokal (menunggu sinkron).");
                             }
@@ -5955,11 +6012,32 @@ async function prosesKirimResi(inputElement, idCustomer) {
     }
     updateGlobalFilters();
     if (typeof window.renderSlip === 'function') window.renderSlip();
+    if (Array.isArray(orderData) && orderData.length > 0) {
+      requestAnimationFrame(() => setTimeout(() => _laporProgressSlip(100, 'Data Rincian Customer siap ditampilkan'), 80));
+    } else {
+      _laporProgressSlip(80, 'Menarik data customer dari server...');
+    }
+  }
+
+  function _laporProgressSlip(pct, teks) {
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.__hmrShellDataProgress === 'function') {
+        window.parent.__hmrShellDataProgress('slip', pct, teks);
+      }
+    } catch (e) {}
   }
 
   async function loadSlipPageData() {
-    if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
-      window.DatabaseAPI.getAllData(terapkanDataSlip);
+    _laporProgressSlip(60, 'Membaca data Rincian Customer...');
+    if (!(window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function')) {
+      setTimeout(loadSlipPageData, 150);
+      return;
+    }
+    const pGet = window.DatabaseAPI.getAllData(terapkanDataSlip);
+    if (pGet && typeof pGet.finally === 'function') {
+      pGet.finally(() => {
+        requestAnimationFrame(() => setTimeout(() => _laporProgressSlip(100, 'Data Rincian Customer siap ditampilkan'), 120));
+      });
     }
   }
   window.loadAllData = loadSlipPageData;
@@ -5974,7 +6052,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
 
   window.addEventListener('hmr-local-data-changed', function () { loadSlipPageData(); });
 
-  window.addEventListener('load', function () {
+  document.addEventListener('DOMContentLoaded', function () {
     const dw = document.getElementById('slip-date-filter-wrapper');
     if (dw && window.appSettings && window.appSettings.showSlipDate) dw.classList.remove('hidden');
     initKalenderSlipUtama();

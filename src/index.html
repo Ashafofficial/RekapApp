@@ -442,6 +442,7 @@ html.theme-dark body [id^="drop-"] {
         color: #1d4ed8 !important;
     }
 </style>
+  <script src="mobile-spa-keepalive.js?v=7"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -1122,16 +1123,48 @@ html.theme-dark body [id^="drop-"] {
     };
 
     // Fungsi tambahan untuk menekan Edit Mode agar tidak pecah
-    function editOrderan(idCustomer) {
-        const seenEditIds = new Set();
-        const itemsToEdit = orderData.filter(o => {
-            if (o.syncstatus === -1 || o.isarchived === true || o.isArchived === true) return false;
-            if (String(o.idcustomer || o.idCustomer) !== String(idCustomer)) return false;
-            const kId = String(o.id || '');
-            if (kId && seenEditIds.has(kId)) return false;
-            if (kId) seenEditIds.add(kId);
-            return true;
-        });
+    async function editOrderan(idCustomer) {
+        const idTarget = String(idCustomer || '').trim();
+        if (!idTarget) return;
+        const ambil = (arr) => {
+            const seen = new Set();
+            return (Array.isArray(arr) ? arr : []).filter(o => {
+                if (!o || o.syncstatus === -1 || o.isarchived === true || o.isArchived === true) return false;
+                if (String(o.idcustomer || o.idCustomer || '').trim() !== idTarget) return false;
+                const k = String(o.id || '');
+                if (k && seen.has(k)) return false;
+                if (k) seen.add(k);
+                return true;
+            });
+        };
+        let itemsToEdit = ambil(typeof orderData !== 'undefined' ? orderData : []);
+        try {
+            const rawTitipan = sessionStorage.getItem('hmr_pending_edit_items');
+            if (rawTitipan) {
+                const parsedTitipan = ambil(JSON.parse(rawTitipan));
+                if (parsedTitipan.length > 0) itemsToEdit = parsedTitipan;
+                sessionStorage.removeItem('hmr_pending_edit_items');
+            }
+            sessionStorage.removeItem('hmr_pending_edit_id');
+        } catch (eTitip) {}
+        if (!itemsToEdit.length && typeof dbLokal !== 'undefined' && dbLokal.orders) {
+            try {
+                const baca = (fn) => typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(fn) : fn();
+                let rows = await baca(() => dbLokal.orders.where('idcustomer').equals(idTarget).toArray());
+                if (!rows || !rows.length) rows = await baca(() => dbLokal.orders.filter(o => o && String(o.idcustomer || o.idCustomer || '').trim() === idTarget).toArray());
+                itemsToEdit = ambil(rows);
+                if (itemsToEdit.length && Array.isArray(orderData)) orderData = itemsToEdit.concat(orderData.filter(o => String(o.idcustomer || o.idCustomer || '').trim() !== idTarget));
+            } catch (e) {}
+        }
+        if (!itemsToEdit.length && navigator.onLine && typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_KEY !== 'undefined') {
+            try {
+                const r = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idTarget)}&syncstatus=neq.-1&select=*`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }, cache: 'no-store' }, 8000);
+                if (r && r.ok) {
+                    itemsToEdit = ambil(await r.json().catch(() => []));
+                    if (itemsToEdit.length && Array.isArray(orderData)) orderData = itemsToEdit.concat(orderData.filter(o => String(o.idcustomer || o.idCustomer || '').trim() !== idTarget));
+                }
+            } catch (e) {}
+        }
         if (itemsToEdit.length === 0) return showToast("Data tidak ditemukan");
 
         // TANGKAP POSISI LAYAR SEBELUM PINDAH KE FORM EDIT
@@ -1180,6 +1213,19 @@ html.theme-dark body [id^="drop-"] {
         // MENARIK DATA DISKON SAAT EDIT
         document.getElementById('o-tipe-diskon').value = head.diskonTipe || "none";
         document.getElementById('o-nilai-diskon').value = head.diskonNilai || "";
+
+        // SINKRONKAN LABEL DROPDOWN KUSTOM AGAR TAMPIL SESUAI DATA ASLI SAAT EDIT
+        const sinkronLabelSelect = (selId, lblId, fallback) => {
+            const sel = document.getElementById(selId);
+            const lbl = document.getElementById(lblId);
+            if (!sel || !lbl) return;
+            const opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+            lbl.textContent = (sel.value && opt && opt.textContent) ? opt.textContent.trim() : (sel.value || fallback);
+        };
+        sinkronLabelSelect('o-ekspedisi', 'label-order-ekspedisi', 'Ekspedisi');
+        sinkronLabelSelect('o-sumber', 'label-order-sumber', 'Sumber');
+        sinkronLabelSelect('o-toko', 'label-order-toko', 'Toko');
+        sinkronLabelSelect('o-tipe-diskon', 'label-order-diskon', 'Tanpa Diskon');
 
         // AMBIL DAN KUNCI TANGGAL ASLI TRANSAKSI KE INPUT HIDDEN
         document.getElementById('o-tanggal-asli').value = head.tanggal || "";
@@ -1230,6 +1276,21 @@ html.theme-dark body [id^="drop-"] {
         if (typeof window.sinkronisasiUIFilterSlip === 'function') window.sinkronisasiUIFilterSlip();
         showToast("✍️ Mode Edit Aktif");
     }
+    window.editOrderan = editOrderan;
+    (function __cekAutoEditSaatMuat() {
+        const jalankan = () => {
+            try {
+                const sp = new URLSearchParams(window.location.search || '');
+                const editId = (sp.get('edit') || sessionStorage.getItem('hmr_pending_edit_id') || '').trim();
+                if (editId) {
+                    if (sp.has('edit')) history.replaceState(null, '', window.location.pathname + window.location.hash);
+                    setTimeout(() => window.editOrderan(editId), 150);
+                }
+            } catch (e) {}
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', jalankan);
+        else jalankan();
+    })();
 
     
     function cariItemDariDatalist(inputElem) {
@@ -1593,11 +1654,11 @@ async function handleOrderSubmit(e) {
         if (isEditMode && typeof dbLokal !== 'undefined') {
             try {
                 let allLocalOrders = [];
-                try {
-                    allLocalOrders = await dbLokal.orders.where('idcustomer').equals(String(isEditMode)).toArray();
-                } catch (eIdx) {
-                    allLocalOrders = await dbLokal.orders.toArray();
-                }
+                const _bacaEditAman = (fn) => Promise.race([
+                    (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(fn) : fn()).catch(() => []),
+                    new Promise(r => setTimeout(() => r([]), 2000))
+                ]);
+                allLocalOrders = await _bacaEditAman(() => dbLokal.orders.where('idcustomer').equals(String(isEditMode)).toArray());
                 const mapGabungOld = new Map();
                 allLocalOrders.forEach(o => {
                     if ((String(o.idcustomer) === String(isEditMode) || String(o.idCustomer) === String(isEditMode)) && o.syncstatus !== -1) {
@@ -1632,7 +1693,13 @@ async function handleOrderSubmit(e) {
                     if (!window.__hmrDeletedOrderIds) window.__hmrDeletedOrderIds = new Set();
                     removedOldIds.forEach(oid => window.__hmrDeletedOrderIds.add(String(oid)));
                     if (typeof window.__hapusVaultOrderPending === 'function') window.__hapusVaultOrderPending(removedOldIds);
-                    await dbLokal.orders.where('id').anyOf(removedOldIds).modify({ syncstatus: -1, updated_at: waktuSekarang });
+                    await Promise.race([
+                        (typeof bacaDbLokalAman === 'function'
+                            ? bacaDbLokalAman(() => dbLokal.orders.where('id').anyOf(removedOldIds).modify({ syncstatus: -1, updated_at: waktuSekarang }))
+                            : dbLokal.orders.where('id').anyOf(removedOldIds).modify({ syncstatus: -1, updated_at: waktuSekarang })
+                        ).catch(() => {}),
+                        new Promise(r => setTimeout(r, 2000))
+                    ]);
                     if (navigator.onLine && typeof supabaseFetch === 'function') {
                         supabaseFetch(`/rest/v1/orders?id=in.(${removedOldIds.join(',')})`, {
                             method: "PATCH",
@@ -2419,6 +2486,20 @@ function pilihProdukModal(metaString) {
 
             if (typeof masterData !== 'undefined' && masterData && masterData.length > 0) {
                 isiOpsiSelectAman(selectSarimbit, masterData.map(m => m.sarimbit), '-- Sarimbit --', sarimbitIngatan);
+            } else if (typeof dbLokal !== 'undefined' && dbLokal.master) {
+                (async () => {
+                    try {
+                        const mstLok = await (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(() => dbLokal.master.toArray()) : dbLokal.master.toArray());
+                        if (Array.isArray(mstLok) && mstLok.length > 0) {
+                            masterData = mstLok;
+                            isiOpsiSelectAman(selectSarimbit, masterData.map(m => m.sarimbit), '-- Sarimbit --', sarimbitIngatan);
+                            if (typeof cariProdukBesar === 'function') cariProdukBesar();
+                            if (typeof window.sinkronisasiUIFilterSlip === 'function') window.sinkronisasiUIFilterSlip();
+                        } else if (typeof loadAllData === 'function') {
+                            loadAllData();
+                        }
+                    } catch (e) {}
+                })();
             }
             
             selectBarang.innerHTML = `<option value="">-- Barang --</option>`;
@@ -3149,12 +3230,24 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
 
   window.addEventListener('hmr-local-data-changed', function () { loadAllData(); });
 
-  window.addEventListener('load', function () {
+  function __bootIndexInstan() {
     if (typeof window.addOrderRow === 'function' && document.querySelectorAll('#order-items-list .order-row').length === 0) {
       window.addOrderRow(false);
     }
-    loadAllData();
-  });
+    if (typeof window.tambahBarisPembayaranForm === 'function' && document.querySelectorAll('#wadah-pembayaran-form .pembayaran-row').length === 0) {
+      window.tambahBarisPembayaranForm();
+    }
+    if (!window.__hmrIndexLoadedOnce) {
+      window.__hmrIndexLoadedOnce = true;
+      loadAllData();
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', __bootIndexInstan);
+  } else {
+    __bootIndexInstan();
+  }
+  window.addEventListener('load', __bootIndexInstan);
 </script>
   <script src="universal-download.js?v=4"></script>
   <script src="akses-dual-slot.js?v=41"></script>

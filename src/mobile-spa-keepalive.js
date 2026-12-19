@@ -1,7 +1,7 @@
-/* HMR_MOBILE_SPA_KEEPALIVE v6.1 - App Shell 1-Frame (Sidebar Tidak Ikut Refresh) */
+/* HMR_MOBILE_SPA_KEEPALIVE v7 - App Shell Instan (Smart LRU Cache + Native Input Order) */
 (function () {
-  if (window.__HMR_MOBILE_SPA_V6__) return;
-  window.__HMR_MOBILE_SPA_V6__ = true;
+  if (window.__HMR_MOBILE_SPA_V7__) return;
+  window.__HMR_MOBILE_SPA_V7__ = true;
 
   const DEFAULT_MAP = {
     order: "index.html",
@@ -18,6 +18,90 @@
     pembukuan: "pembukuan.html",
     datadouble: "datadouble.html",
     stoksacha: "stok-sacha.html"
+  };
+
+  const frameCache = new Map(); // key -> { iframe, url, lastUsed }
+  let activeFrameKey = null;
+
+  function maxCachedFrames() { return window.innerWidth < 768 ? 3 : 6; }
+  const MENU_LABELS = { order:"Input Order", master:"Master Barang", rekap:"Rekap Barang", slip:"Rincian Customer", dashboardsumber:"Sumber Order", notif:"Log Aktivitas", pengaturan:"Pengaturan", kelolaakses:"Kelola Akses", dashboard:"Dashboard", logistik:"Logistik", "resi-marketplace":"Resi Marketplace", pembukuan:"Pembukuan", datadouble:"Audit Data Ganda", stoksacha:"Stok Sacha" };
+  let _ldrT = null, _ldrP = 0, _ldrKey = "", _ldrStartAt = 0, _ldrDataHooked = false, _ldrFallbackT = null, _ldrMaxT = null;
+  function _getLdr() {
+    let el = document.getElementById("hmr-shell-progress-overlay");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "hmr-shell-progress-overlay";
+      el.style.cssText = "position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(248,250,252,0.82);backdrop-filter:blur(6px);pointer-events:none;";
+      el.innerHTML = '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:1.5rem;padding:18px 22px;width:min(330px,88vw);box-shadow:0 18px 40px rgba(15,23,42,0.12);font-family:sans-serif;"><div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span id="hmr-sl-t" style="font-size:12px;font-weight:800;color:#1e293b;">Memuat...</span><span id="hmr-sl-p" style="font-size:13px;font-weight:900;color:#2563eb;font-variant-numeric:tabular-nums;">0%</span></div><div style="height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;"><div id="hmr-sl-b" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#38bdf8);transition:width 180ms ease;"></div></div><div id="hmr-sl-s" style="margin-top:7px;font-size:10px;font-weight:700;color:#64748b;">Menyiapkan tampilan...</div></div>';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function _clearLdrTimers() {
+    if (_ldrT) { clearInterval(_ldrT); _ldrT = null; }
+    if (_ldrFallbackT) { clearTimeout(_ldrFallbackT); _ldrFallbackT = null; }
+    if (_ldrMaxT) { clearTimeout(_ldrMaxT); _ldrMaxT = null; }
+  }
+  function _setLdrUI(pct, subText) {
+    const pNum = Math.max(_ldrP, Math.min(100, Math.round(Number(pct) || 0)));
+    _ldrP = pNum;
+    const pEl = document.getElementById("hmr-sl-p");
+    const bEl = document.getElementById("hmr-sl-b");
+    const sEl = document.getElementById("hmr-sl-s");
+    if (pEl) pEl.textContent = pNum + "%";
+    if (bEl) bEl.style.width = pNum + "%";
+    if (subText && sEl) {
+      const dtk = Math.max(0, Math.floor((Date.now() - _ldrStartAt) / 1000));
+      sEl.textContent = dtk > 1 && pNum < 100 ? (subText + " (" + dtk + " dtk)") : subText;
+    }
+  }
+  function startShellLoader(key) {
+    const el = _getLdr();
+    _clearLdrTimers();
+    _ldrKey = key;
+    _ldrP = 15;
+    _ldrStartAt = Date.now();
+    _ldrDataHooked = false;
+    const tEl = document.getElementById("hmr-sl-t");
+    if (tEl) tEl.textContent = "Memuat " + (MENU_LABELS[key] || "Halaman") + "...";
+    _setLdrUI(15, "Memuat tampilan menu...");
+    el.style.display = "flex";
+    _ldrT = setInterval(() => {
+      const batas = _ldrDataHooked ? 95 : 42;
+      if (_ldrP < batas) {
+        const step = _ldrP < 40 ? 6 : (_ldrP < 75 ? 4 : 1);
+        _setLdrUI(Math.min(batas, _ldrP + step), _ldrDataHooked ? "Mengambil data dari database/server..." : "Memuat tampilan menu...");
+      } else if (_ldrDataHooked) {
+        _setLdrUI(_ldrP, "Mengambil data dari database/server...");
+      }
+    }, 350);
+    _ldrMaxT = setTimeout(() => finishShellLoader(key), 25000);
+  }
+  function onShellIframeHtmlLoaded(key) {
+    if (_ldrKey !== key) return;
+    _setLdrUI(Math.max(_ldrP, 45), "Tampilan siap, memuat data...");
+    // Jika menu ringan tidak memanggil DatabaseAPI.getAllData dalam 1,8 dtk, langsung selesaikan
+    _ldrFallbackT = setTimeout(() => {
+      if (_ldrKey === key && !_ldrDataHooked) finishShellLoader(key);
+    }, 1800);
+  }
+  function finishShellLoader(key) {
+    if (key && _ldrKey && key !== _ldrKey) return;
+    _clearLdrTimers();
+    const el = document.getElementById("hmr-shell-progress-overlay");
+    if (!el) return;
+    _setLdrUI(100, "Data siap ditampilkan");
+    setTimeout(() => { el.style.display = "none"; }, 220);
+  }
+  window.__hmrShellDataProgress = function (key, pct, subText) {
+    if (key && _ldrKey && key !== _ldrKey) return;
+    _ldrDataHooked = true;
+    if (_ldrFallbackT) { clearTimeout(_ldrFallbackT); _ldrFallbackT = null; }
+    if (Number(pct) >= 100) {
+      finishShellLoader(key);
+    } else {
+      _setLdrUI(pct, subText || "Memuat data...");
+    }
   };
 
   function getPageMap() {
@@ -60,57 +144,57 @@
     } catch (e) {}
   }
 
-  function syncFrameHeight(iframe) {
-    if (!iframe) return;
-    try {
-      const doc = iframe.contentDocument;
-      if (!doc) return;
-      const h = Math.max(
-        doc.body ? doc.body.scrollHeight : 0,
-        doc.documentElement ? doc.documentElement.scrollHeight : 0,
-        window.innerHeight - 64
-      );
-      iframe.style.height = h + "px";
-    } catch (e) {}
+  function ensureHostFrameCss() {
+    if (document.getElementById("hmr-host-frame-css")) return;
+    const st = document.createElement("style");
+    st.id = "hmr-host-frame-css";
+    st.textContent = "main.hmr-hosting-iframe { padding: 0 !important; overflow: hidden !important; zoom: 1 !important; }";
+    (document.head || document.documentElement).appendChild(st);
   }
-
-  function ensureSingleFrame(srcUrl) {
-    const host = findContentHost();
-    if (!host) {
-      window.location.href = srcUrl;
-      return null;
+  function setNativeContentVisible(host, visible) {
+    if (!host) return;
+    ensureHostFrameCss();
+    if (visible) {
+      host.classList.remove("hmr-hosting-iframe");
+      if (host.dataset && Object.prototype.hasOwnProperty.call(host.dataset, "hmrPrevZoom")) {
+        host.style.zoom = host.dataset.hmrPrevZoom;
+        delete host.dataset.hmrPrevZoom;
+      }
+    } else {
+      if (!host.dataset || !Object.prototype.hasOwnProperty.call(host.dataset, "hmrPrevZoom")) {
+        host.dataset.hmrPrevZoom = host.style.zoom || "";
+      }
+      host.style.zoom = "";
+      host.classList.add("hmr-hosting-iframe");
     }
-
     Array.from(host.children).forEach((el) => {
-      if (el.id !== "hmr-single-shell-iframe") {
-        el.dataset.hmrPrevDisplay = el.style.display || "";
+      if (el.classList && el.classList.contains("hmr-shell-iframe")) return;
+      if (visible) {
+        if (el.dataset && Object.prototype.hasOwnProperty.call(el.dataset, "hmrPrevDisplay")) {
+          el.style.display = el.dataset.hmrPrevDisplay;
+          delete el.dataset.hmrPrevDisplay;
+        }
+      } else {
+        if (!el.dataset || !Object.prototype.hasOwnProperty.call(el.dataset, "hmrPrevDisplay")) {
+          el.dataset.hmrPrevDisplay = el.style.display || "";
+        }
         el.style.display = "none";
       }
     });
+  }
 
-    const old = document.getElementById("hmr-single-shell-iframe");
-    if (old) {
-      try { old.src = "about:blank"; } catch (e) {}
-      try { old.remove(); } catch (e) {}
+  function pruneOldFrames(keepKey) {
+    const limit = maxCachedFrames();
+    if (frameCache.size <= limit) return;
+    const entries = Array.from(frameCache.entries())
+      .filter(([k]) => k !== keepKey)
+      .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    while (frameCache.size > limit && entries.length > 0) {
+      const [oldKey, rec] = entries.shift();
+      try { rec.iframe.src = "about:blank"; } catch (e) {}
+      try { rec.iframe.remove(); } catch (e) {}
+      frameCache.delete(oldKey);
     }
-
-    const iframe = document.createElement("iframe");
-    iframe.id = "hmr-single-shell-iframe";
-    iframe.setAttribute("frameborder", "0");
-    iframe.style.cssText = "width:100%;min-height:calc(100vh - 64px);border:0;display:block;background:transparent;";
-
-    const sep = srcUrl.indexOf("?") !== -1 ? "&" : "?";
-    iframe.src = srcUrl + sep + "shell=1";
-
-    iframe.addEventListener("load", function () {
-      syncThemeToFrame(iframe);
-      syncFrameHeight(iframe);
-      setTimeout(() => syncFrameHeight(iframe), 250);
-      setTimeout(() => syncFrameHeight(iframe), 900);
-    });
-
-    host.appendChild(iframe);
-    return iframe;
   }
 
   function closeMobileSidebarIfOpen() {
@@ -123,11 +207,108 @@
   }
 
   function markActiveNav(key) {
+    const kAktif = String(key || "order").trim();
+    window.__hmrShellActiveKey = kAktif;
     document.querySelectorAll(".nav-btn, [id^=\"nav-\"]").forEach((el) => {
       el.classList.remove("active-link");
     });
-    const targetNav = document.getElementById("nav-" + key);
-    if (targetNav) targetNav.classList.add("active-link");
+    const targetNav = document.getElementById("nav-" + kAktif);
+    if (targetNav) {
+      targetNav.classList.add("active-link");
+      try { targetNav.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+    }
+    const bar = document.getElementById("hmr-mobile-bottom-bar");
+    if (bar) {
+      const items = Array.from(bar.querySelectorAll(".hmr-bb-item"));
+      const ada = items.some((b) => b.dataset.bbTab === kAktif);
+      items.forEach((b) => {
+        const bt = b.dataset.bbTab;
+        b.classList.toggle("active", ada ? (bt === kAktif) : (bt === "more"));
+      });
+    }
+  }
+  window.__hmrMarkActiveNav = markActiveNav;
+
+  function showNativeOrder(queryStr) {
+    const host = findContentHost();
+    frameCache.forEach((rec) => { rec.iframe.style.display = "none"; });
+    activeFrameKey = null;
+    setNativeContentVisible(host, true);
+    closeMobileSidebarIfOpen();
+    markActiveNav("order");
+    try {
+      sessionStorage.setItem("hmr_shell_active_key", "order");
+      sessionStorage.setItem("hmr_shell_active_url", "index.html");
+      if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    } catch (e) {}
+    if (window.__hmrNativeOrderDirty) {
+      window.__hmrNativeOrderDirty = false;
+      if (typeof window.loadAllData === "function") {
+        setTimeout(() => { try { window.loadAllData(); } catch (e) {} }, 40);
+      }
+    }
+    if (queryStr) {
+      try {
+        const sp = new URLSearchParams(queryStr.startsWith("?") ? queryStr : "?" + queryStr);
+        const editId = sp.get("edit");
+        if (editId && typeof window.editOrderan === "function") {
+          setTimeout(() => window.editOrderan(editId), 60);
+        }
+      } catch (e) {}
+    }
+  }
+
+  function showCachedOrCreateFrame(key, fullUrl) {
+    const host = findContentHost();
+    if (!host) {
+      window.location.href = fullUrl;
+      return;
+    }
+    setNativeContentVisible(host, false);
+    frameCache.forEach((rec, k) => {
+      rec.iframe.style.display = (k === key) ? "block" : "none";
+    });
+
+    let rec = frameCache.get(key);
+    if (rec && rec.url === fullUrl) {
+      rec.lastUsed = Date.now();
+      rec.iframe.style.display = "block";
+      syncThemeToFrame(rec.iframe);
+      activeFrameKey = key;
+      if (rec.iframe.dataset.hmrDirty === "1") {
+        delete rec.iframe.dataset.hmrDirty;
+        const listeningKeys = { slip: 1, rekap: 1, master: 1, pembukuan: 1, sumber: 1 };
+        try {
+          if (listeningKeys[key] && rec.iframe.contentWindow) {
+            rec.iframe.contentWindow.dispatchEvent(new CustomEvent("hmr-local-data-changed", { detail: { tabel: "all" } }));
+          } else if (rec.iframe.contentWindow) {
+            rec.iframe.contentWindow.location.reload();
+          }
+        } catch (e) {}
+      }
+      return;
+    }
+
+    if (rec) {
+      try { rec.iframe.src = "about:blank"; } catch (e) {}
+      try { rec.iframe.remove(); } catch (e) {}
+      frameCache.delete(key);
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.className = "hmr-shell-iframe";
+    iframe.dataset.hmrKey = key;
+    iframe.setAttribute("frameborder", "0");
+    iframe.style.cssText = "width:100%;height:100%;min-height:100%;border:0;display:block;background:transparent;";
+    startShellLoader(key);
+    const sep = fullUrl.indexOf("?") !== -1 ? "&" : "?";
+    iframe.src = fullUrl + sep + "shell=1";
+    iframe.addEventListener("load", function () { syncThemeToFrame(iframe); onShellIframeHtmlLoaded(key); });
+
+    host.appendChild(iframe);
+    frameCache.set(key, { iframe: iframe, url: fullUrl, lastUsed: Date.now() });
+    activeFrameKey = key;
+    pruneOldFrames(key);
   }
 
   function navigateShell(key, queryStr) {
@@ -144,48 +325,125 @@
       } catch (e) {}
     }
 
+    // Jika target adalah Input Order dan shell ini sudah memuat #page-order -> tampilkan instan 0 ms!
+    if (key === "order" && document.getElementById("page-order")) {
+      showNativeOrder(queryStr);
+      return;
+    }
+
     const qs = queryStr ? (queryStr.startsWith("?") ? queryStr : "?" + queryStr) : "";
     const fullUrl = target + qs;
 
     closeMobileSidebarIfOpen();
     markActiveNav(key);
-
-    const frame = ensureSingleFrame(fullUrl);
-    if (!frame) return;
+    showCachedOrCreateFrame(key, fullUrl);
 
     try {
       sessionStorage.setItem("hmr_shell_active_key", key);
       sessionStorage.setItem("hmr_shell_active_url", fullUrl);
+      if (!isInIframe() && document.getElementById("page-order")) {
+        const targetHash = "#" + encodeURIComponent(key);
+        if (location.hash !== targetHash) {
+          history.replaceState(null, "", location.pathname + location.search + targetHash);
+        }
+      }
     } catch (e) {}
   }
 
   window.bukaSubpageHmr = function (keyOrUrl, queryStr) {
     const key = getPageMap()[keyOrUrl] ? keyOrUrl : urlToKey(keyOrUrl);
     if (key) navigateShell(key, queryStr);
-    else if (keyOrUrl) ensureSingleFrame(keyOrUrl);
+    else if (keyOrUrl) showCachedOrCreateFrame(basename(keyOrUrl), keyOrUrl);
   };
 
   window.tutupSubpageHmr = function () {
-    const iframe = document.getElementById("hmr-single-shell-iframe");
-    if (iframe) {
-      try { iframe.src = "about:blank"; } catch (e) {}
-      try { iframe.remove(); } catch (e) {}
-    }
-    const host = findContentHost();
-    if (host) {
-      Array.from(host.children).forEach((el) => {
-        if (el.dataset && Object.prototype.hasOwnProperty.call(el.dataset, "hmrPrevDisplay")) {
-          el.style.display = el.dataset.hmrPrevDisplay;
-          delete el.dataset.hmrPrevDisplay;
-        }
-      });
+    if (document.getElementById("page-order")) {
+      showNativeOrder("");
     }
   };
 
   if (isInIframe()) {
-    const styleHideDup = document.createElement("style");
-    styleHideDup.textContent = "#main-sidebar, #sidebar-overlay, header.md\\:hidden, #fab-menu-android { display: none !important; } main { width: 100% !important; margin-left: 0 !important; }";
-    document.head && document.head.appendChild(styleHideDup);
+    const injectIframeCleanCss = () => {
+      if (document.getElementById("hmr-iframe-clean-css")) return;
+      const st = document.createElement("style");
+      st.id = "hmr-iframe-clean-css";
+      st.textContent = [
+        "#main-sidebar, #sidebar-overlay, header.md\\:hidden, #fab-menu-android, #hmr-mobile-bottom-bar,",
+        "#hmr-win-dock, #hmr-quick-search-btn, #modal-quick-search-global,",
+        "#hmr-notif-center, #hmr-notif-trigger, #hmr-notif-panel, #wadah-notif-produksi,",
+        "#connection-banner, #status-koneksi, #badge-online, #online-status, [id*='sinyal'], [id*='online-badge'] {",
+        "  display: none !important; visibility: hidden !important; pointer-events: none !important;",
+        "}",
+        "html, body { --hmr-dock-h: 0px !important; zoom: 1 !important; width: 100% !important; min-height: 100% !important; margin: 0 !important; box-sizing: border-box !important; }",
+        "body:not(:has(main)) { padding: 58px 18px 28px 18px !important; max-width: 100% !important; }",
+        "main { width: 100% !important; max-width: 100% !important; margin-left: 0 !important; padding: 60px 20px 28px 20px !important; zoom: 1 !important; box-sizing: border-box !important; }",
+        "#page-rekap, #page-slip, #page-master, #page-dashboardsumber, #page-kelolaakses, #page-notif,",
+        "main > .max-w-7xl, main > .max-w-6xl, main > .max-w-5xl, body > .max-w-7xl, body > main.max-w-7xl, body > div > .max-w-7xl {",
+        "  max-width: 100% !important; width: 100% !important;",
+        "}",
+        "button[onclick*=\"pindahHalaman('index.html')\"], button[onclick*='pindahHalaman(\"index.html\")'] {",
+        "  display: none !important;",
+        "}",
+        "@media (max-width: 767px) {",
+        "  main { padding: 14px 12px 88px 12px !important; }",
+        "  body:not(:has(main)) { padding: 14px 12px 88px 12px !important; }",
+        "}"
+      ].join("\n");
+      (document.head || document.documentElement).appendChild(st);
+    };
+    injectIframeCleanCss();
+    document.addEventListener("DOMContentLoaded", injectIframeCleanCss);
+    const laporKeInduk = (pct, teks) => {
+      try {
+        const myKey = urlToKey(location.pathname);
+        if (window.parent && typeof window.parent.__hmrShellDataProgress === "function") {
+          window.parent.__hmrShellDataProgress(myKey, pct, teks);
+        }
+      } catch (e) {}
+    };
+    const pasangHookDataProgress = () => {
+      if (!window.DatabaseAPI || typeof window.DatabaseAPI.getAllData !== "function" || window.DatabaseAPI.getAllData.__hmrProgWrapped) return;
+      const origGet = window.DatabaseAPI.getAllData;
+      const wrappedGet = function (onSuccess, onFailure) {
+        laporKeInduk(60, "Membaca data lokal...");
+        let sudahSelesai = false;
+        const tandaiSiap = () => {
+          if (sudahSelesai) return;
+          sudahSelesai = true;
+          requestAnimationFrame(() => setTimeout(() => laporKeInduk(100, "Data siap ditampilkan"), 80));
+        };
+        const wrappedOk = function (res) {
+          try { if (typeof onSuccess === "function") onSuccess.apply(this, arguments); } finally {
+            const adaIsi = res && (
+              (Array.isArray(res.orders) && res.orders.length > 0) ||
+              (Array.isArray(res.master) && res.master.length > 0) ||
+              (Array.isArray(res.pembukuan) && res.pembukuan.length > 0)
+            );
+            if (adaIsi) tandaiSiap();
+            else laporKeInduk(78, "Menarik data dari server...");
+          }
+        };
+        const wrappedFail = function () {
+          try { if (typeof onFailure === "function") onFailure.apply(this, arguments); } finally { tandaiSiap(); }
+        };
+        const ret = origGet.call(this, wrappedOk, wrappedFail);
+        if (ret && typeof ret.finally === "function") {
+          ret.finally(() => tandaiSiap());
+        }
+        return ret;
+      };
+      wrappedGet.__hmrProgWrapped = true;
+      window.DatabaseAPI.getAllData = wrappedGet;
+    };
+    pasangHookDataProgress();
+    document.addEventListener("DOMContentLoaded", pasangHookDataProgress);
+    let _cekApiT = setInterval(() => {
+      if (window.DatabaseAPI && window.DatabaseAPI.getAllData) {
+        pasangHookDataProgress();
+        clearInterval(_cekApiT);
+      }
+    }, 50);
+    setTimeout(() => clearInterval(_cekApiT), 4000);
   }
 
   const rxTab = new RegExp("switchTab\\s*\\(\\s*['\"]" + "([^'\"]+)" + "['\"]");
@@ -218,9 +476,67 @@
     }
   }, true);
 
+  if (!isInIframe()) {
+    window.__hmrSpaHost = true;
+    const pulihkanHalamanShellSetelahRefresh = () => {
+      if (!document.getElementById("page-order")) return;
+      try {
+        const sp = new URLSearchParams(location.search);
+        if (sp.get("edit") || sp.get("tab")) return;
+        const hashKey = decodeURIComponent((location.hash || "").replace(/^#/, "").trim());
+        const savedKey = (sessionStorage.getItem("hmr_shell_active_key") || "").trim();
+        const keyPulih = (hashKey && getPageMap()[hashKey]) ? hashKey : ((savedKey && getPageMap()[savedKey]) ? savedKey : "");
+        if (keyPulih && keyPulih !== "order") {
+          navigateShell(keyPulih);
+        } else {
+          markActiveNav("order");
+        }
+      } catch (e) {}
+    };
+
+    const bungkusNavigasiShell = () => {
+      if (!document.getElementById("page-order")) return;
+      if (typeof window.hmrNavigasiMenu === "function" && !window.hmrNavigasiMenu.__hmrShellWrapped) {
+        const origNav = window.hmrNavigasiMenu;
+        const wrappedNav = function (menuKey, queryStr) {
+          const k = String(menuKey || "").trim();
+          if (k && getPageMap()[k]) {
+            if (typeof window.cekIzinMenu === "function" && !window.cekIzinMenu(k)) {
+              if (typeof window.showToast === "function") window.showToast("⛔ Menu ini tidak tersedia untuk ID akses Anda.");
+              return;
+            }
+            navigateShell(k, queryStr);
+            return;
+          }
+          return origNav.apply(this, arguments);
+        };
+        wrappedNav.__hmrShellWrapped = true;
+        window.hmrNavigasiMenu = wrappedNav;
+      }
+    };
+
+    window.addEventListener("hashchange", function () {
+      if (!document.getElementById("page-order")) return;
+      const hk = decodeURIComponent((location.hash || "").replace(/^#/, "").trim());
+      if (hk && getPageMap()[hk] && hk !== window.__hmrShellActiveKey) navigateShell(hk);
+      else if (!hk && window.__hmrShellActiveKey && window.__hmrShellActiveKey !== "order") showNativeOrder("");
+    });
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", function () {
+        bungkusNavigasiShell();
+        pulihkanHalamanShellSetelahRefresh();
+      });
+    } else {
+      bungkusNavigasiShell();
+      pulihkanHalamanShellSetelahRefresh();
+    }
+    window.addEventListener("load", bungkusNavigasiShell);
+  }
+
   try {
     new MutationObserver(function () {
-      syncThemeToFrame(document.getElementById("hmr-single-shell-iframe"));
+      frameCache.forEach((rec) => syncThemeToFrame(rec.iframe));
     }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   } catch (e) {}
 })();

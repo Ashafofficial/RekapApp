@@ -59,8 +59,17 @@
   }
 
   function deteksiMenuAktifSekarang() {
+    if (window.__hmrShellActiveKey) return window.__hmrShellActiveKey;
     const path = location.pathname.toLowerCase();
     if (!isIndexPage) {
+      if (path.includes('rincian-customer')) return 'slip';
+      if (path.includes('rekap-barang')) return 'rekap';
+      if (path.includes('master-barang')) return 'master';
+      if (path.includes('sumber')) return 'dashboardsumber';
+      if (path.includes('log-aktivitas')) return 'notif';
+      if (path.includes('pengaturan')) return 'pengaturan';
+      if (path.includes('kelola-akses')) return 'kelolaakses';
+      if (path.includes('resi-marketplace')) return 'resi-marketplace';
       if (path.includes('dashboard')) return 'dashboard';
       if (path.includes('pembukuan')) return 'pembukuan';
       if (path.includes('logistik')) return 'logistik';
@@ -167,6 +176,9 @@
         bukaLaciMenuSubpage();
         return;
       }
+      if (typeof window.__hmrMarkActiveNav === 'function') {
+        window.__hmrMarkActiveNav(deteksiMenuAktifSekarang());
+      }
       if (typeof window.toggleSidebar === 'function') {
         window.toggleSidebar();
       } else {
@@ -187,6 +199,13 @@
     const dalamIframeSpa = (function () {
       try { return window.self !== window.top && Boolean(window.parent && window.parent.__hmrSpaHost); } catch (e) { return false; }
     })();
+
+    if (window.__hmrSpaHost && typeof window.bukaSubpageHmr === 'function') {
+      const targetKey = (item.type === 'tab' && item.target) ? item.target : key;
+      if (deteksiMenuAktifSekarang() === targetKey) return;
+      window.bukaSubpageHmr(targetKey);
+      return;
+    }
 
     const __splitTarget = (window.HMR_SPLIT_ACTIVE && (window.HMR_SPLIT_ACTIVE[key] || window.HMR_SPLIT_ACTIVE[item.target])) || '';
     if (__splitTarget) {

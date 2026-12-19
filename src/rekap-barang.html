@@ -431,6 +431,7 @@ html.theme-dark body [id^="drop-"] {
 }
 </style>
 
+  <script src="mobile-spa-keepalive.js?v=7"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -1721,12 +1722,10 @@ const tglCetak = new Date().toLocaleString('id-ID');
             return true;
         };
 
+        const memoriCeklis = JSON.parse(localStorage.getItem('DataCeklisPabrik')) || {};
         const buildRekapHtml = (idAman, key, data, prod, varian, size, laciId) => {
             idYangDibutuhkanRekap.add(`rekap-rowA-${idAman}`);
             idYangDibutuhkanRekap.add(laciId);
-            
-            // LOGIKA TARIK DATA CEKLIS DARI LOKAL MEMORI UNTUK WARNA BARIS
-            const memoriCeklis = JSON.parse(localStorage.getItem('DataCeklisPabrik')) || {};
             const isChecked = memoriCeklis[key] ? true : false;
             
             // GAYA CSS DINAMIS SESUAI STATUS CEKLIS (Background Kotak Dihilangkan)
@@ -2061,7 +2060,6 @@ const tglCetak = new Date().toLocaleString('id-ID');
         if (typeof catatLog === 'function') catatLog('DOWNLOAD', 'REKAP', `Mengunduh Laporan PDF Rekap Kuantitas (${fSarimbit || "Semua Koleksi"})`);
     }
 
-    async 
 
   window.simpanSetoranLokal = function(key, val, total, laciId) {
     let nilai = parseInt(val) || 0;
@@ -2539,14 +2537,35 @@ window.setorSemuaFilter = function() {
     });
   }
 
+  function _laporProgressRekap(pct, teks) {
+    try {
+      if (window.parent && window.parent !== window && typeof window.parent.__hmrShellDataProgress === 'function') {
+        window.parent.__hmrShellDataProgress('rekap', pct, teks);
+      }
+    } catch (e) {}
+  }
+
   async function loadRekapPageData() {
-    if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
-      window.DatabaseAPI.getAllData(function (res) {
-        if (!res) return;
-        const semua = Array.isArray(res.orders) ? res.orders : [];
-        orderData = semua.filter(o => o && o.isarchived !== true && o.isArchived !== true);
-        updateGlobalFilters();
-        renderRekap();
+    _laporProgressRekap(60, 'Membaca data Rekap Barang...');
+    if (!(window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function')) {
+      setTimeout(loadRekapPageData, 150);
+      return;
+    }
+    const pGet = window.DatabaseAPI.getAllData(function (res) {
+      if (!res) return;
+      const semua = Array.isArray(res.orders) ? res.orders : [];
+      orderData = semua.filter(o => o && o.isarchived !== true && o.isArchived !== true);
+      updateGlobalFilters();
+      renderRekap();
+      if (orderData.length > 0) {
+        requestAnimationFrame(() => setTimeout(() => _laporProgressRekap(100, 'Data Rekap siap ditampilkan'), 80));
+      } else {
+        _laporProgressRekap(80, 'Menarik data order dari server...');
+      }
+    });
+    if (pGet && typeof pGet.finally === 'function') {
+      pGet.finally(() => {
+        requestAnimationFrame(() => setTimeout(() => _laporProgressRekap(100, 'Data Rekap siap ditampilkan'), 120));
       });
     }
   }
@@ -2565,7 +2584,7 @@ window.setorSemuaFilter = function() {
   };
 
   window.addEventListener('hmr-local-data-changed', function () { loadRekapPageData(); });
-  window.addEventListener('load', function () { initKalenderRekapUtama(); loadRekapPageData(); });
+  (function __bootRekapInstan(){ const run = () => { try { initKalenderRekapUtama(); } catch(e){} loadRekapPageData(); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run(); })();
 </script>
   <script src="universal-download.js?v=4"></script>
   <script src="akses-dual-slot.js?v=41"></script>

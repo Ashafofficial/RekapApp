@@ -453,7 +453,7 @@
 
         
 
-        function kembaliKeIndex() { window.location.href = 'index.html'; }
+        function kembaliKeIndex() { try { if (window.self !== window.top && window.parent && typeof window.parent.bukaSubpageHmr === 'function') { window.parent.bukaSubpageHmr('order'); return; } } catch (e) {} window.location.href = 'index.html'; }
         function bukaModalSacha(id) { document.getElementById(id)?.classList.remove('hidden'); }
         function tutupModalSacha(id) { document.getElementById(id)?.classList.add('hidden'); }
 
@@ -2265,7 +2265,7 @@
   <script src="onboarding-tour.js?v=7"></script>
   <script src="ota-updater.js?v=42"></script>
   <script src="ux-upgrade-v2.js?v=47"></script>
-  <script src="mobile-spa-keepalive.js?v=4"></script>
+  <script src="mobile-spa-keepalive.js?v=7"></script>
 
 <!-- LIFT_FAB_STOK_KELUAR_START -->
 <style>

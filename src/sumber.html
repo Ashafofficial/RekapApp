@@ -431,6 +431,7 @@ html.theme-dark body [id^="drop-"] {
 }
 </style>
 
+  <script src="mobile-spa-keepalive.js?v=7"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -1832,7 +1833,7 @@ function unduhPdfSumber(tipe) {
     renderDashboardSumber();
   });
 
-  window.addEventListener('load', function () {
+  document.addEventListener('DOMContentLoaded', function () {
     initKalenderSumberUtama();
     renderDashboardSumber();
     if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
