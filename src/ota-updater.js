@@ -1,4 +1,16 @@
 (function () {
+  try {
+    if (window.self !== window.top) {
+      window.cekUpdateAplikasi = function (paksa) {
+        try {
+          if (window.top && typeof window.top.cekUpdateAplikasi === 'function') {
+            return window.top.cekUpdateAplikasi(paksa);
+          }
+        } catch (e) {}
+      };
+      return;
+    }
+  } catch (e) { return; }
   var KV = 'sarimbit_ota_version', KC = 'sarimbit_ota_channel', KA = 'sarimbit_ota_beta_allowed', KT = 'sarimbit_ota_dismissed', KAK = 'sarimbit_ota_beta_kode';
   function releaseKey(v, obj) {
     if (obj && obj.appVersion && obj.commit) return String(obj.appVersion) + '-' + String(obj.commit);
@@ -9,8 +21,10 @@
     try {
       var ua = navigator.userAgent || '';
       var plat = navigator.platform || '';
-      if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua) || window.innerWidth < 768) return 'hp';
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return 'hp';
       if (/Mac|Macintosh/i.test(plat + ' ' + ua)) return 'mac';
+      if (/Win|Windows/i.test(plat + ' ' + ua)) return 'windows';
+      if (window.innerWidth < 768) return 'hp';
       return 'windows';
     } catch (e) { return 'windows'; }
   }
@@ -403,16 +417,26 @@
       var lokalDevVer = Number(localStorage.getItem(KTV) || '0');
       var lokalKey = releaseKey(lokal);
       var remoteKey = releaseKey(remote.version, remote);
-      if (!lokal && ((ch === 'beta') === isBetaPage())) {
+      var jalurSamaCommit = Boolean(
+        izin.allowed && isBetaPage() && ch === 'stable' &&
+        bInfo && sInfo && bInfo.commit && sInfo.commit && bInfo.commit === sInfo.commit
+      );
+      var jalurCocok = ((ch === 'beta') === isBetaPage()) || jalurSamaCommit;
+      if (!lokal && jalurCocok) {
         localStorage.setItem(KV, remoteKey);
         if (remoteDevVer !== null) localStorage.setItem(KTV, String(remoteDevVer));
         if (!paksa) return;
       }
       var perluUpdate = false;
-      if (remoteDevVer !== null && lokalDevVer > 0) {
-        perluUpdate = (remoteDevVer > lokalDevVer) || ((ch === 'beta') !== isBetaPage());
+      if (lokalKey && lokalKey === remoteKey && jalurCocok) {
+        if (remoteDevVer !== null && lokalDevVer !== remoteDevVer) {
+          localStorage.setItem(KTV, String(remoteDevVer));
+        }
+        perluUpdate = false;
+      } else if (remoteDevVer !== null && lokalDevVer > 0) {
+        perluUpdate = (remoteDevVer > lokalDevVer) || !jalurCocok;
       } else {
-        perluUpdate = (remoteKey !== lokalKey) || ((ch === 'beta') !== isBetaPage());
+        perluUpdate = (remoteKey !== lokalKey) || !jalurCocok;
         if (!perluUpdate && remoteDevVer !== null && lokalDevVer === 0) {
           localStorage.setItem(KTV, String(remoteDevVer));
         }
