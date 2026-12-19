@@ -778,27 +778,38 @@ window.DatabaseAPI = {
             console.error("Gagal membaca database lokal:", e);
         }
 
-        // 2. SINKRONISASI CLOUD DI BELAKANG LAYAR (DENGAN KUNCI ANTI-TUMPUK & COOLDOWN LINTAS-MENU)
-        if (window.__hmrCloudSyncPromise && (Date.now() - (window.__hmrCloudSyncStartedAt || 0) < 60000)) {
-            await window.__hmrCloudSyncPromise;
-            if (__localReadFailed && __localDataKosong && onSuccess) {
+        // 2. SINKRONISASI CLOUD 1 PINTU (TERPUSAT DI SHELL INDUK + ANTI-TUMPUK IFRAME PRELOAD)
+        const __syncTopWin = (function () { try { return window.top || window; } catch (e) { return window; } })();
+        const __isInsideShellFrame = (function () { try { return window.self !== window.top; } catch (e) { return false; } })();
+        const __isPreloadFrame = __isInsideShellFrame && (typeof location !== 'undefined') && String(location.search || '').indexOf('preload=1') !== -1;
+        const __isManualForceSync = Boolean(window.__hmrForceCloudSyncNow);
+        window.__hmrForceCloudSyncNow = false;
+
+        if (__isPreloadFrame && !__isManualForceSync && !__localReadFailed && !__localDataKosong) {
+            return;
+        }
+        if (__syncTopWin.__hmrCloudSyncPromise && (Date.now() - (__syncTopWin.__hmrCloudSyncStartedAt || 0) < 60000)) {
+            await __syncTopWin.__hmrCloudSyncPromise;
+            if ((__localReadFailed || __localDataKosong) && onSuccess) {
                 try {
-                    const scNow = (window.top || window).__hmrSharedCache || {};
-                    onSuccess({
-                        master: Array.isArray(scNow.master) ? scNow.master : [],
-                        orders: Array.isArray(scNow.orders) ? scNow.orders : [],
-                        pembukuan: Array.isArray(scNow.pembukuan) ? scNow.pembukuan : []
-                    });
+                    const scNow = __syncTopWin.__hmrSharedCache || {};
+                    const hasAny = (Array.isArray(scNow.orders) && scNow.orders.length > 0) ||
+                                   (Array.isArray(scNow.master) && scNow.master.length > 0) ||
+                                   (Array.isArray(scNow.pembukuan) && scNow.pembukuan.length > 0);
+                    if (hasAny) {
+                        onSuccess({
+                            master: Array.isArray(scNow.master) ? scNow.master : [],
+                            orders: Array.isArray(scNow.orders) ? scNow.orders.filter(o => !isOrderDihapusMemori(o)) : [],
+                            pembukuan: Array.isArray(scNow.pembukuan) ? scNow.pembukuan : []
+                        });
+                    }
                 } catch (e) {}
             }
             return;
         }
         try {
-            const isInsideShellFrame = (function () { try { return window.self !== window.top; } catch (e) { return false; } })();
             const lastGlobalSync = Number(localStorage.getItem('hmr_last_cloud_sync_ts') || 0);
-            const isManualForce = Boolean(window.__hmrForceCloudSyncNow);
-            window.__hmrForceCloudSyncNow = false;
-            if (isInsideShellFrame && !__localReadFailed && !__localDataKosong && !isManualForce && lastGlobalSync > 0 && (Date.now() - lastGlobalSync) < 45000) {
+            if (__isInsideShellFrame && !__localReadFailed && !__localDataKosong && !__isManualForceSync && lastGlobalSync > 0 && (Date.now() - lastGlobalSync) < 45000) {
                 if (navigator.onLine && typeof this.syncOfflineData === 'function') {
                     this.syncOfflineData().catch(() => {});
                 }
@@ -807,8 +818,8 @@ window.DatabaseAPI = {
         } catch (e) {}
         const __myCloudToken = {};
         let __myCloudFinished = false;
-        window.__hmrCloudSyncToken = __myCloudToken;
-        window.__hmrCloudSyncStartedAt = Date.now();
+        __syncTopWin.__hmrCloudSyncToken = __myCloudToken;
+        __syncTopWin.__hmrCloudSyncStartedAt = Date.now();
         const __myCloudPromise = (async () => {
         try {
             if (!navigator.onLine) return;
@@ -1241,16 +1252,32 @@ window.DatabaseAPI = {
             }
 
             try { localStorage.setItem('hmr_last_cloud_sync_ts', String(Date.now())); } catch (e) {}
-            // 3. RENDER ULANG FINAL SETELAH SEMUA TABEL SELESAI
-            await segarkanLayarDariLokal(cloudOrders.length > 0 || cloudSetoranAll.length > 0 || (Array.isArray(cloudPembukuan) && cloudPembukuan.length > 0) || cloudMaster.length > 0 || masterDariGithub);
+            // 3. RENDER ULANG FINAL SETELAH SEMUA TABEL SELESAI + KABARI IFRAME PRIORITAS
+            const adaDataBaruCloud = cloudOrders.length > 0 || cloudSetoranAll.length > 0 || (Array.isArray(cloudPembukuan) && cloudPembukuan.length > 0) || cloudMaster.length > 0 || masterDariGithub;
+            await segarkanLayarDariLokal(adaDataBaruCloud);
+            if (adaDataBaruCloud && !__isInsideShellFrame) {
+                try {
+                    document.querySelectorAll('iframe.hmr-shell-iframe').forEach(fr => {
+                        try {
+                            if (fr && fr.contentWindow) {
+                                fr.contentWindow.dispatchEvent(new CustomEvent('hmr-local-data-changed', { detail: { tabel: 'all', source: 'cloud-sync' } }));
+                            }
+                        } catch (eFr) {}
+                    });
+                } catch (eAllFr) {}
+            }
         } catch (e) {
             console.error("Sinkronisasi gagal, menggunakan data lokal:", e);
             if (typeof showToast === 'function') showToast("⚠️ Kendala sinkronisasi: " + (e.message || "coba lagi"));
         } finally {
-            __myCloudFinished = true; if (window.__hmrCloudSyncToken === __myCloudToken) { window.__hmrCloudSyncPromise = null; window.__hmrCloudSyncToken = null; }
+            __myCloudFinished = true;
+            if (__syncTopWin.__hmrCloudSyncToken === __myCloudToken) {
+                __syncTopWin.__hmrCloudSyncPromise = null;
+                __syncTopWin.__hmrCloudSyncToken = null;
+            }
         }
         })();
-        if (!__myCloudFinished) window.__hmrCloudSyncPromise = __myCloudPromise;
+        if (!__myCloudFinished) __syncTopWin.__hmrCloudSyncPromise = __myCloudPromise;
         return await __myCloudPromise;
     },
     saveOrders: async function(items, onSuccess, onFailure) {
@@ -3855,4 +3882,30 @@ window.DatabaseAPI && (window.DatabaseAPI.bacaLokalSelektif = async function(ops
   if (cfg.pembukuan) out.pembukuan = await bacaDbLokalAman(() => dbLokal.pembukuan.toArray());
   if (cfg.logs) out.logs = await bacaDbLokalAman(() => dbLokal.logs.toArray());
   return out;
+});
+
+/* Pemanasan 1 pintu cache lokal di shell induk sebelum preload iframe prioritas */
+window.DatabaseAPI && (window.DatabaseAPI.panaskanCacheLokal = async function () {
+  const topWin = (function () { try { return window.top || window; } catch (e) { return window; } })();
+  if (!topWin.__hmrSharedCache) topWin.__hmrSharedCache = { master: null, orders: null, pembukuan: null, ts: {} };
+  const sc = topWin.__hmrSharedCache;
+  const fresh = (k) => Array.isArray(sc[k]) && sc[k].length > 0 && (Date.now() - ((sc.ts && sc.ts[k]) || 0) < 300000);
+  const bacaCepat = (fn) => Promise.race([
+    bacaDbLokalAman(fn).catch(() => null),
+    new Promise(r => setTimeout(() => r(null), 6000))
+  ]);
+  const [m, o, p] = await Promise.all([
+    fresh('master') ? Promise.resolve(sc.master) : bacaCepat(() => dbLokal.master.toArray()),
+    fresh('orders') ? Promise.resolve(sc.orders) : bacaCepat(() => dbLokal.orders.toArray()),
+    fresh('pembukuan') ? Promise.resolve(sc.pembukuan) : bacaCepat(() => dbLokal.pembukuan.toArray())
+  ]);
+  const nowTs = Date.now();
+  if (Array.isArray(m) && m.length > 0) { sc.master = m; sc.ts.master = nowTs; }
+  if (Array.isArray(o) && o.length > 0) { sc.orders = o; sc.ts.orders = nowTs; }
+  if (Array.isArray(p) && p.length > 0) { sc.pembukuan = p; sc.ts.pembukuan = nowTs; }
+  return {
+    master: Array.isArray(sc.master) ? sc.master.length : 0,
+    orders: Array.isArray(sc.orders) ? sc.orders.length : 0,
+    pembukuan: Array.isArray(sc.pembukuan) ? sc.pembukuan.length : 0
+  };
 });

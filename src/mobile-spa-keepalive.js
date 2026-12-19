@@ -23,9 +23,10 @@
   const frameCache = new Map(); // key -> { iframe, url, lastUsed }
   let activeFrameKey = null;
 
-  const PRIORITY_PRELOAD_KEYS = ["slip", "rekap", "master", "pembukuan"];
+  const PRIORITY_PRELOAD_KEYS = ["master", "rekap", "slip", "pembukuan"];
   const PRIORITY_KEEP_SET = new Set(PRIORITY_PRELOAD_KEYS);
-  function maxCachedFrames() { return window.innerWidth < 768 ? 5 : 8; }
+  const _preloadReadyHooks = new Map();
+  function maxCachedFrames() { return window.innerWidth < 768 ? 6 : 9; }
   const MENU_LABELS = { order:"Input Order", master:"Master Barang", rekap:"Rekap Barang", slip:"Rincian Customer", dashboardsumber:"Sumber Order", notif:"Log Aktivitas", pengaturan:"Pengaturan", kelolaakses:"Kelola Akses", dashboard:"Dashboard", logistik:"Logistik", "resi-marketplace":"Resi Marketplace", pembukuan:"Pembukuan", datadouble:"Audit Data Ganda", stoksacha:"Stok Sacha" };
   let _ldrT = null, _ldrP = 0, _ldrKey = "", _ldrStartAt = 0, _ldrDataHooked = false, _ldrFallbackT = null, _ldrMaxT = null;
   function _getLdr() {
@@ -96,6 +97,11 @@
     setTimeout(() => { el.style.display = "none"; }, 220);
   }
   window.__hmrShellDataProgress = function (key, pct, subText) {
+    if (key && Number(pct) >= 100 && _preloadReadyHooks.has(key)) {
+      const cb = _preloadReadyHooks.get(key);
+      _preloadReadyHooks.delete(key);
+      try { cb(); } catch (e) {}
+    }
     if (key && _ldrKey && key !== _ldrKey) return;
     _ldrDataHooked = true;
     if (_ldrFallbackT) { clearTimeout(_ldrFallbackT); _ldrFallbackT = null; }
@@ -288,11 +294,26 @@
     let rec = frameCache.get(key);
     if (rec && rec.url === fullUrl) {
       rec.lastUsed = Date.now();
-      rec.iframe.style.display = "block";
+      rec.iframe.style.cssText = "width:100%;height:100%;min-height:100%;border:0;display:block;background:transparent;";
       syncThemeToFrame(rec.iframe);
       activeFrameKey = key;
       if (rec.loaded === false) {
         startShellLoader(key);
+      } else {
+        finishShellLoader();
+        // Jaring pengaman anti-kosong: jika RAM induk punya data tapi iframe belum merender, segarkan instan
+        try {
+          const scTop = window.__hmrSharedCache || {};
+          const cw = rec.iframe.contentWindow;
+          const cd = rec.iframe.contentDocument;
+          if (cw && cd && (key === "slip" || key === "rekap")) {
+            const indukAdaOrder = Array.isArray(scTop.orders) && scTop.orders.length > 0;
+            const teksKosong = cd.body && /TOTAL:s*0s*(INVOICE|BARIS)|Data(?: filter)? tidak ditemukan/i.test(cd.body.innerText || "");
+            if (indukAdaOrder && teksKosong) {
+              rec.iframe.dataset.hmrDirty = "1";
+            }
+          }
+        } catch (eGuard) {}
       }
       if (rec.iframe.dataset.hmrDirty === "1") {
         delete rec.iframe.dataset.hmrDirty;
@@ -546,7 +567,42 @@
       }
       return true;
     }
-    function preloadSatuFrameTersembunyi(key) {
+    function buatOverlayBootPreload() {
+      let el = document.getElementById("hmr-boot-preload-overlay");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "hmr-boot-preload-overlay";
+        el.style.cssText = "position:fixed;inset:0;z-index:185;display:none;align-items:center;justify-content:center;background:rgba(248,250,252,0.88);backdrop-filter:blur(8px);padding:16px;";
+        el.innerHTML =
+          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:1.75rem;padding:22px 24px;width:min(350px,90vw);box-shadow:0 22px 48px rgba(15,23,42,0.14);font-family:sans-serif;text-align:left;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
+              '<span style="font-size:13px;font-weight:900;color:#0f172a;">Menyiapkan 5 Menu Utama</span>' +
+              '<span id="hmr-bp-pct" style="font-size:14px;font-weight:900;color:#2563eb;font-variant-numeric:tabular-nums;">10%</span>' +
+            '</div>' +
+            '<div style="height:9px;background:#e2e8f0;border-radius:999px;overflow:hidden;">' +
+              '<div id="hmr-bp-bar" style="height:100%;width:10%;background:linear-gradient(90deg,#2563eb,#38bdf8);transition:width 220ms ease;"></div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">' +
+              '<span id="hmr-bp-sub" style="font-size:10.5px;font-weight:700;color:#64748b;">Menyiapkan data lokal...</span>' +
+              '<button type="button" id="hmr-bp-skip" style="font-size:10px;font-weight:800;color:#475569;background:#f1f5f9;border:0;border-radius:999px;padding:4px 10px;cursor:pointer;">Lewati</button>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(el);
+        const btnSkip = document.getElementById("hmr-bp-skip");
+        if (btnSkip) btnSkip.onclick = () => { el.style.display = "none"; };
+      }
+      return el;
+    }
+    function setBootPreloadUI(pct, sub) {
+      const pEl = document.getElementById("hmr-bp-pct");
+      const bEl = document.getElementById("hmr-bp-bar");
+      const sEl = document.getElementById("hmr-bp-sub");
+      const p = Math.max(0, Math.min(100, Math.round(pct)));
+      if (pEl) pEl.textContent = p + "%";
+      if (bEl) bEl.style.width = p + "%";
+      if (sEl && sub) sEl.textContent = sub;
+    }
+    function preloadSatuFrameSiap(key) {
       return new Promise((resolve) => {
         if (frameCache.has(key) || !bolehPreloadMenu(key)) { resolve(); return; }
         const host = findContentHost();
@@ -558,49 +614,90 @@
         iframe.dataset.hmrKey = key;
         iframe.dataset.hmrPreload = "1";
         iframe.setAttribute("frameborder", "0");
-        iframe.style.cssText = "width:100%;height:100%;min-height:100%;border:0;display:none;background:transparent;";
+        // Tetap punya ukuran nyata selama boot agar tabel/filter terinisialisasi sempurna, lalu sembunyikan setelah siap
+        iframe.style.cssText = "position:fixed;left:-200vw;top:0;width:100vw;height:100vh;border:0;visibility:hidden;pointer-events:none;background:transparent;";
 
         const rec = { iframe: iframe, url: target, lastUsed: Date.now(), loaded: false };
         let selesai = false;
+        let tAfterLoad = null;
         const akhiri = () => {
           if (selesai) return;
           selesai = true;
           clearTimeout(tMax);
+          if (tAfterLoad) clearTimeout(tAfterLoad);
+          _preloadReadyHooks.delete(key);
+          if (activeFrameKey !== key) {
+            iframe.style.cssText = "width:100%;height:100%;min-height:100%;border:0;display:none;background:transparent;";
+          } else {
+            iframe.style.cssText = "width:100%;height:100%;min-height:100%;border:0;display:block;background:transparent;";
+          }
           resolve();
         };
-        const tMax = setTimeout(akhiri, 6500);
+        const tMax = setTimeout(akhiri, 4500);
+        _preloadReadyHooks.set(key, () => setTimeout(akhiri, 120));
+
         iframe.addEventListener("load", function () {
           rec.loaded = true;
           syncThemeToFrame(iframe);
           if (activeFrameKey === key) onShellIframeHtmlLoaded(key);
-          setTimeout(akhiri, 700);
+          // Fallback jika menu tidak memanggil DatabaseAPI.getAllData (mis. Pembukuan dari RAM)
+          tAfterLoad = setTimeout(akhiri, key === "pembukuan" ? 1100 : 2200);
         });
         iframe.addEventListener("error", akhiri);
 
         const sep = target.indexOf("?") !== -1 ? "&" : "?";
-        iframe.src = target + sep + "shell=1";
+        iframe.src = target + sep + "shell=1&preload=1";
         host.appendChild(iframe);
         frameCache.set(key, rec);
       });
     }
-    function mulaiPreloadMenuPrioritas() {
+    function mulaiBootPreload5Menu() {
       if (window.__hmrPriorityPreloadStarted || !document.getElementById("page-order")) return;
+      if (!localStorage.getItem("sarimbit_akses_kode")) return;
       window.__hmrPriorityPreloadStarted = true;
+
       (async () => {
-        for (const key of PRIORITY_PRELOAD_KEYS) {
-          while (document.hidden || window.__sedangSimpanOrder) {
-            await new Promise((r) => setTimeout(r, 1200));
+        // Jika modal unduh awal data (instalasi baru) sedang terbuka, tunggu selesai dulu
+        for (let w = 0; w < 40; w++) {
+          const mInit = document.getElementById("modal-unduh-awal-data");
+          const sedangUnduhAwal = mInit && !mInit.classList.contains("hidden");
+          if (!sedangUnduhAwal) break;
+          await new Promise(r => setTimeout(r, 500));
+        }
+
+        const targetKeys = PRIORITY_PRELOAD_KEYS.filter(k => !frameCache.has(k) && bolehPreloadMenu(k));
+        if (targetKeys.length === 0) return;
+
+        const overlay = buatOverlayBootPreload();
+        overlay.style.display = "flex";
+        setBootPreloadUI(15, "Memuat data lokal ke memori...");
+        const tFailSafe = setTimeout(() => { overlay.style.display = "none"; }, 9500);
+
+        try {
+          if (window.DatabaseAPI && typeof window.DatabaseAPI.panaskanCacheLokal === "function") {
+            await window.DatabaseAPI.panaskanCacheLokal();
           }
-          await preloadSatuFrameTersembunyi(key);
-          await new Promise((r) => setTimeout(r, 600));
+          setBootPreloadUI(35, "Menyiapkan Master & Rekap Barang...");
+          const batch1 = targetKeys.slice(0, 2);
+          await Promise.all(batch1.map(k => preloadSatuFrameSiap(k)));
+
+          const batch2 = targetKeys.slice(2);
+          if (batch2.length > 0) {
+            setBootPreloadUI(70, "Menyiapkan Rincian Customer & Pembukuan...");
+            await Promise.all(batch2.map(k => preloadSatuFrameSiap(k)));
+          }
+          setBootPreloadUI(100, "Semua 5 menu utama siap dibuka instan!");
+        } catch (e) {} finally {
+          clearTimeout(tFailSafe);
+          setTimeout(() => { overlay.style.display = "none"; }, 260);
         }
       })();
     }
     if (document.readyState === "complete") {
-      setTimeout(mulaiPreloadMenuPrioritas, 2200);
+      setTimeout(mulaiBootPreload5Menu, 700);
     } else {
       window.addEventListener("load", function () {
-        setTimeout(mulaiPreloadMenuPrioritas, 2200);
+        setTimeout(mulaiBootPreload5Menu, 700);
       });
     }
     ensureHostFrameCss();

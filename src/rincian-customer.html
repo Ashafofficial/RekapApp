@@ -6065,10 +6065,12 @@ async function prosesKirimResi(inputElement, idCustomer) {
         sessionStorage.removeItem('hmr_focus_customer_after_edit');
         return;
       }
-      const inp = document.querySelector('input[placeholder*="Cari nama"], input[id*="search-slip"], input[id*="cari-slip"]');
+      const inp = document.getElementById('search-customer') || document.querySelector('input[placeholder*="Cari nama"], input[id*="search-slip"], input[id*="cari-slip"]');
       if (inp) {
         inp.value = kataCari;
         inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('keyup', { bubbles: true }));
+        if (typeof renderSlip === 'function') renderSlip();
       }
       const mEl = document.querySelector('main');
       if (mEl) mEl.scrollTop = 0;

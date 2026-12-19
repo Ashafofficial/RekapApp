@@ -677,51 +677,102 @@
 
   window.lompatDariQuickSearch = function (tipe, nilai) {
     window.tutupQuickSearch();
+    try {
+      if (window.self !== window.top && window.parent && typeof window.parent.lompatDariQuickSearch === 'function') {
+        window.parent.lompatDariQuickSearch(tipe, nilai);
+        return;
+      }
+    } catch (e) {}
+
     if (!isIndexPage) {
-      try { sessionStorage.setItem('hmr_qs_jump', JSON.stringify({ tipe, nilai })); } catch (e) {}
+      try { sessionStorage.setItem('hmr_qs_jump', JSON.stringify({ tipe, nilai, ts: Date.now() })); } catch (e) {}
       window.location.href = 'index.html';
       return;
     }
 
-    if (tipe === 'customer') {
-      if (typeof window.switchTab === 'function') window.switchTab('slip');
-      setTimeout(() => {
-        const inp = document.getElementById('search-customer');
-        if (inp) {
-          inp.value = nilai;
-          inp.dispatchEvent(new Event('input', { bubbles: true }));
-          if (typeof window.renderSlip === 'function') window.renderSlip();
-          setTimeout(() => {
-            const firstRow = document.querySelector('#slip-table-body tr[id^="slip-row-"]');
-            if (firstRow) {
-              expandedSlipRows.add(firstRow.id);
-              firstRow.classList.add('hmr-slip-expanded');
-              firstRow.classList.remove('hmr-slip-collapsed');
-            }
-          }, 120);
-        }
-      }, 100);
-    } else if (tipe === 'master') {
-      if (typeof window.switchTab === 'function') window.switchTab('master');
-      setTimeout(() => {
-        const inp = document.getElementById('search-master');
-        if (inp) {
-          inp.value = nilai;
-          inp.dispatchEvent(new Event('input', { bubbles: true }));
-          if (typeof window.renderMaster === 'function') window.renderMaster();
-        }
-      }, 100);
-    } else if (tipe === 'rekap') {
-      if (typeof window.switchTab === 'function') window.switchTab('rekap');
-      setTimeout(() => {
-        const sel = document.getElementById('filter-sarimbit-rekap');
-        if (sel) {
-          sel.value = nilai;
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
-          if (typeof window.renderRekap === 'function') window.renderRekap();
-        }
-      }, 100);
+    const targetKey = tipe === 'customer' ? 'slip' : (tipe === 'master' ? 'master' : (tipe === 'rekap' ? 'rekap' : ''));
+    if (!targetKey) return;
+
+    if (window.__hmrSpaHost && typeof window.bukaSubpageHmr === 'function') {
+      window.bukaSubpageHmr(targetKey);
+    } else if (typeof window.switchTab === 'function') {
+      window.switchTab(targetKey);
     }
+
+    const token = Date.now() + Math.random();
+    window.__hmrQsJumpToken = token;
+
+    const terapkan = (percobaan) => {
+      if (window.__hmrQsJumpToken !== token) return;
+      const iframe = document.querySelector('iframe.hmr-shell-iframe[data-hmr-key="' + targetKey + '"]');
+      let targetWin = window;
+      let targetDoc = document;
+      if (iframe) {
+        try {
+          if (!iframe.contentDocument || !iframe.contentWindow || iframe.contentDocument.readyState === 'loading') {
+            if (percobaan < 40) setTimeout(() => terapkan(percobaan + 1), 150);
+            return;
+          }
+          targetWin = iframe.contentWindow;
+          targetDoc = iframe.contentDocument;
+        } catch (e) {
+          return;
+        }
+      }
+
+      if (tipe === 'customer') {
+        const inp = targetDoc.getElementById('search-customer');
+        if (!inp) {
+          if (percobaan < 40) setTimeout(() => terapkan(percobaan + 1), 150);
+          return;
+        }
+        inp.value = String(nilai || '');
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('keyup', { bubbles: true }));
+        if (typeof targetWin.renderSlip === 'function') targetWin.renderSlip();
+        const mainEl = targetDoc.querySelector('main');
+        if (mainEl) mainEl.scrollTop = 0;
+        setTimeout(() => {
+          const firstRow = targetDoc.querySelector('#slip-table-body tr[id^="slip-row-"], #tbody-slip tr[id^="slip-row-"]');
+          if (firstRow) {
+            expandedSlipRows.add(firstRow.id);
+            firstRow.classList.add('hmr-slip-expanded');
+            firstRow.classList.remove('hmr-slip-collapsed');
+          }
+        }, 120);
+      } else if (tipe === 'master') {
+        const inp = targetDoc.getElementById('search-master');
+        if (!inp) {
+          if (percobaan < 40) setTimeout(() => terapkan(percobaan + 1), 150);
+          return;
+        }
+        inp.value = String(nilai || '');
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.dispatchEvent(new Event('keyup', { bubbles: true }));
+        if (typeof targetWin.renderMaster === 'function') targetWin.renderMaster();
+        const mainEl = targetDoc.querySelector('main');
+        if (mainEl) mainEl.scrollTop = 0;
+      } else if (tipe === 'rekap') {
+        const sel = targetDoc.getElementById('filter-sarimbit-rekap');
+        if (!sel) {
+          if (percobaan < 40) setTimeout(() => terapkan(percobaan + 1), 150);
+          return;
+        }
+        const targetVal = String(nilai || '').trim();
+        const opt = Array.from(sel.options || []).find(o => o.value === targetVal || o.value.toLowerCase() === targetVal.toLowerCase());
+        if (!opt && percobaan < 35) {
+          setTimeout(() => terapkan(percobaan + 1), 150);
+          return;
+        }
+        sel.value = opt ? opt.value : targetVal;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        if (typeof targetWin.renderRekap === 'function') targetWin.renderRekap();
+        const mainEl = targetDoc.querySelector('main');
+        if (mainEl) mainEl.scrollTop = 0;
+      }
+    };
+
+    setTimeout(() => terapkan(0), 60);
   };
 
   window.jalankanQuickSearchGlobal = function () {
