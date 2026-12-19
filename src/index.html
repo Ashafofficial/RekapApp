@@ -1842,10 +1842,24 @@ async function handleOrderSubmit(e) {
                     catatLog(isEditMode ? 'UPDATE' : 'CREATE', 'ORDER', pesanLog + sufiksSync);
                 }
                 if (isEditMode) {
+                    try {
+                        const namaTargetEdit = String((itemsFinal[0] && itemsFinal[0].nama) || (typeof customer !== 'undefined' && customer) || '').trim();
+                        const idTargetEdit = String((itemsFinal[0] && itemsFinal[0].idcustomer) || '').trim();
+                        if (namaTargetEdit || idTargetEdit) {
+                            sessionStorage.setItem('hmr_focus_customer_after_edit', JSON.stringify({
+                                nama: namaTargetEdit,
+                                idcustomer: idTargetEdit,
+                                ts: Date.now()
+                            }));
+                        }
+                    } catch (e) {}
+                    if (typeof window._hmrInvalidateCacheDanSegarkan === 'function') {
+                        window._hmrInvalidateCacheDanSegarkan('orders');
+                    }
                     setTimeout(() => {
                         if (typeof switchTab === 'function') switchTab('slip');
                         else window.location.href = 'rincian-customer.html';
-                    }, 180);
+                    }, 80);
                 }
             }).catch(() => {
                 if (typeof catatLog === 'function') {

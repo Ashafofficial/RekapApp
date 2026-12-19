@@ -361,9 +361,14 @@ function _hmrInvalidateCacheDanSegarkan(tabel) {
         const topWin = window.top || window;
         const senderWin = window;
         const sc = topWin.__hmrSharedCache;
+        const sr = topWin.__hmrSharedReads;
         if (sc) {
             if (!tabel || tabel === 'all') { sc.master = null; sc.orders = null; sc.pembukuan = null; }
             else if (sc[tabel] !== undefined) { sc[tabel] = null; }
+        }
+        if (sr) {
+            if (!tabel || tabel === 'all') { delete sr.master; delete sr.orders; delete sr.pembukuan; }
+            else { delete sr[tabel]; }
         }
         const kirimEvent = (w) => {
             try { if (w && typeof w.dispatchEvent === 'function') w.dispatchEvent(new CustomEvent('hmr-local-data-changed', { detail: { tabel: tabel || 'all' } })); } catch (e) {}
@@ -720,16 +725,25 @@ window.DatabaseAPI = {
                 bacaDbLokalAman(fn).catch(() => null),
                 new Promise(r => setTimeout(() => r(null), ms))
             ]);
+            const _bacaBersama = (k, fn, ms) => {
+                if (_isFresh(k)) return Promise.resolve(_sc[k]);
+                try {
+                    const topWin = window.top || window;
+                    if (!topWin.__hmrSharedReads) topWin.__hmrSharedReads = {};
+                    if (topWin.__hmrSharedReads[k]) return topWin.__hmrSharedReads[k];
+                    const pr = _bacaLokalCepat(fn, ms).finally(() => {
+                        try { if (topWin.__hmrSharedReads && topWin.__hmrSharedReads[k] === pr) delete topWin.__hmrSharedReads[k]; } catch (e) {}
+                    });
+                    topWin.__hmrSharedReads[k] = pr;
+                    return pr;
+                } catch (e) {
+                    return _bacaLokalCepat(fn, ms);
+                }
+            };
             const [mRes, oRes, pRes] = await Promise.all([
-                (!__pt || __pt.master !== false)
-                    ? (_isFresh('master') ? Promise.resolve(_sc.master) : _bacaLokalCepat(() => dbLokal.master.toArray(), 12000))
-                    : Promise.resolve([]),
-                (!__pt || __pt.orders !== false)
-                    ? (_isFresh('orders') ? Promise.resolve(_sc.orders) : _bacaLokalCepat(() => dbLokal.orders.toArray(), 12000))
-                    : Promise.resolve([]),
-                (!__pt || __pt.pembukuan !== false)
-                    ? (_isFresh('pembukuan') ? Promise.resolve(_sc.pembukuan) : _bacaLokalCepat(() => dbLokal.pembukuan.toArray(), 12000))
-                    : Promise.resolve([])
+                (!__pt || __pt.master !== false) ? _bacaBersama('master', () => dbLokal.master.toArray(), 12000) : Promise.resolve([]),
+                (!__pt || __pt.orders !== false) ? _bacaBersama('orders', () => dbLokal.orders.toArray(), 12000) : Promise.resolve([]),
+                (!__pt || __pt.pembukuan !== false) ? _bacaBersama('pembukuan', () => dbLokal.pembukuan.toArray(), 12000) : Promise.resolve([])
             ]);
             if (mRes === null || oRes === null || pRes === null) __localReadFailed = true;
             let localMasterRaw = Array.isArray(mRes) ? mRes : [];
@@ -756,7 +770,9 @@ window.DatabaseAPI = {
             localOrders.forEach(o => { o._wkt = o.tanggal ? new Date(o.tanggal).getTime() : 0; });
             localOrders.sort((a, b) => ((Number.isFinite(b._wkt) ? b._wkt : 0) === (Number.isFinite(a._wkt) ? a._wkt : 0) ? (Number(b.id) || 0) - (Number(a.id) || 0) : (Number.isFinite(b._wkt) ? b._wkt : 0) - (Number.isFinite(a._wkt) ? a._wkt : 0)));
 
-            if (onSuccess) onSuccess({ master: localMaster, orders: localOrders, pembukuan: localPembukuan });
+            if (onSuccess && !(__localReadFailed && __localDataKosong && navigator.onLine)) {
+                onSuccess({ master: localMaster, orders: localOrders, pembukuan: localPembukuan });
+            }
         } catch (e) {
             __localReadFailed = true;
             console.error("Gagal membaca database lokal:", e);
@@ -764,7 +780,18 @@ window.DatabaseAPI = {
 
         // 2. SINKRONISASI CLOUD DI BELAKANG LAYAR (DENGAN KUNCI ANTI-TUMPUK & COOLDOWN LINTAS-MENU)
         if (window.__hmrCloudSyncPromise && (Date.now() - (window.__hmrCloudSyncStartedAt || 0) < 60000)) {
-            return await window.__hmrCloudSyncPromise;
+            await window.__hmrCloudSyncPromise;
+            if (__localReadFailed && __localDataKosong && onSuccess) {
+                try {
+                    const scNow = (window.top || window).__hmrSharedCache || {};
+                    onSuccess({
+                        master: Array.isArray(scNow.master) ? scNow.master : [],
+                        orders: Array.isArray(scNow.orders) ? scNow.orders : [],
+                        pembukuan: Array.isArray(scNow.pembukuan) ? scNow.pembukuan : []
+                    });
+                } catch (e) {}
+            }
+            return;
         }
         try {
             const isInsideShellFrame = (function () { try { return window.self !== window.top; } catch (e) { return false; } })();
@@ -786,7 +813,12 @@ window.DatabaseAPI = {
         try {
             if (!navigator.onLine) return;
             const isOnline = await cekInternetAktif();
-            if (!isOnline) return;
+            if (!isOnline) {
+                if (__localReadFailed && __localDataKosong && onSuccess) {
+                    onSuccess({ master: [], orders: [], pembukuan: [] });
+                }
+                return;
+            }
 
             await pulihkanVaultOrderKeLokal();
             if (window.__hmrSkipPushInGetAllDataUntil && Date.now() < window.__hmrSkipPushInGetAllDataUntil) {
@@ -817,6 +849,15 @@ window.DatabaseAPI = {
                 fOrders.forEach(o => { o._wkt = o.tanggal ? new Date(o.tanggal).getTime() : 0; });
                 fOrders.sort((a, b) => ((Number.isFinite(b._wkt) ? b._wkt : 0) === (Number.isFinite(a._wkt) ? a._wkt : 0) ? (Number(b.id) || 0) - (Number(a.id) || 0) : (Number.isFinite(b._wkt) ? b._wkt : 0) - (Number.isFinite(a._wkt) ? a._wkt : 0)));
                 const paket = { master: fMaster, orders: fOrders, pembukuan: fPembukuan };
+                try {
+                    const scUp = (window.top || window).__hmrSharedCache;
+                    if (scUp) {
+                        const nowUp = Date.now();
+                        if ((!__ptL || __ptL.master !== false) && fMaster.length > 0) { scUp.master = fMaster; scUp.ts.master = nowUp; }
+                        if ((!__ptL || __ptL.orders !== false) && fOrders.length > 0) { scUp.orders = fOrders; scUp.ts.orders = nowUp; }
+                        if ((!__ptL || __ptL.pembukuan !== false) && fPembukuan.length > 0) { scUp.pembukuan = fPembukuan; scUp.ts.pembukuan = nowUp; }
+                    }
+                } catch (e) {}
                 if (onSuccess) onSuccess(paket);
                 if (panggilGlobal && typeof window.segarkanTampilanSemuaHalaman === 'function') {
                     window.segarkanTampilanSemuaHalaman(paket);
@@ -1231,6 +1272,7 @@ window.DatabaseAPI = {
         ]);
         const janjiLokal = simpanLokalAman();
 
+        /* HMR_INSTANT_LOCAL_INVALIDATE */ _hmrInvalidateCacheDanSegarkan('orders');
         let suksesCloud = false;
         if (navigator.onLine) {
             try {

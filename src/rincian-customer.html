@@ -6050,6 +6050,40 @@ async function prosesKirimResi(inputElement, idCustomer) {
     }
   };
 
+  
+  function _hmrTerapkanFokusCustomerEdit() {
+    try {
+      const raw = sessionStorage.getItem('hmr_focus_customer_after_edit');
+      if (!raw) return;
+      const info = JSON.parse(raw);
+      if (!info || (Date.now() - Number(info.ts || 0) > 20000)) {
+        sessionStorage.removeItem('hmr_focus_customer_after_edit');
+        return;
+      }
+      const kataCari = String(info.nama || '').trim();
+      if (!kataCari) {
+        sessionStorage.removeItem('hmr_focus_customer_after_edit');
+        return;
+      }
+      const inp = document.querySelector('input[placeholder*="Cari nama"], input[id*="search-slip"], input[id*="cari-slip"]');
+      if (inp) {
+        inp.value = kataCari;
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      const mEl = document.querySelector('main');
+      if (mEl) mEl.scrollTop = 0;
+      sessionStorage.removeItem('hmr_focus_customer_after_edit');
+    } catch (e) {}
+  }
+  const _hmrOrigTerapkanDataSlip = typeof terapkanDataSlip === 'function' ? terapkanDataSlip : null;
+  if (_hmrOrigTerapkanDataSlip && !window.__hmrFocusEditWrapped) {
+    window.__hmrFocusEditWrapped = true;
+    terapkanDataSlip = function (res) {
+      const out = _hmrOrigTerapkanDataSlip.apply(this, arguments);
+      setTimeout(_hmrTerapkanFokusCustomerEdit, 60);
+      return out;
+    };
+  }
   window.addEventListener('hmr-local-data-changed', function () { loadSlipPageData(); });
 
   document.addEventListener('DOMContentLoaded', function () {

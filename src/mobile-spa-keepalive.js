@@ -515,6 +515,8 @@
 
   if (!isInIframe()) {
     window.__hmrSpaHost = true;
+    ensureHostFrameCss();
+    document.addEventListener("DOMContentLoaded", ensureHostFrameCss);
     const pulihkanHalamanShellSetelahRefresh = () => {
       if (!document.getElementById("page-order")) return;
       try {

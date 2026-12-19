@@ -176,6 +176,9 @@
 
   window.klikBottomBarHmr = function (key) {
     if (key === 'more') {
+      const nowMore = Date.now();
+      if (nowMore - (window.__hmrLastMoreClickTs || 0) < 220) return;
+      window.__hmrLastMoreClickTs = nowMore;
       if (!isIndexPage) {
         bukaLaciMenuSubpage();
         return;
@@ -183,16 +186,22 @@
       if (typeof window.__hmrMarkActiveNav === 'function') {
         window.__hmrMarkActiveNav(deteksiMenuAktifSekarang());
       }
-      if (typeof window.toggleSidebar === 'function') {
-        window.toggleSidebar();
-      } else {
-        const aside = document.getElementById('main-sidebar');
-        const overlay = document.getElementById('sidebar-overlay');
-        if (aside) {
-          const tertutup = aside.classList.contains('-translate-x-full');
-          aside.classList.toggle('-translate-x-full', !tertutup);
-          if (overlay) overlay.classList.toggle('hidden', !tertutup);
+      const aside = document.getElementById('main-sidebar');
+      const overlay = document.getElementById('sidebar-overlay');
+      if (aside) {
+        const sedangTertutup = aside.classList.contains('-translate-x-full') || getComputedStyle(aside).display === 'none';
+        aside.classList.remove('hidden');
+        aside.style.zIndex = '220';
+        if (overlay) overlay.style.zIndex = '210';
+        if (sedangTertutup) {
+          aside.classList.remove('-translate-x-full');
+          if (overlay) overlay.classList.remove('hidden');
+        } else {
+          aside.classList.add('-translate-x-full');
+          if (overlay) overlay.classList.add('hidden');
         }
+      } else {
+        bukaLaciMenuSubpage();
       }
       return;
     }
