@@ -234,7 +234,7 @@
     document.querySelectorAll(".nav-btn, [id^=\"nav-\"]").forEach((el) => {
       el.classList.remove("active-link");
     });
-    const targetNav = document.getElementById("nav-" + kAktif);
+    const targetNav = document.getElementById("nav-" + kAktif) || (kAktif === "resi-marketplace" ? document.getElementById("nav-resimarketplace") : null);
     if (targetNav) {
       targetNav.classList.add("active-link");
       try { targetNav.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
@@ -405,8 +405,15 @@
     } catch (e) {}
   }
 
+  function normalizeShellKey(k) {
+    const raw = String(k || "").trim();
+    if (raw === "resimarketplace" || raw === "resimarketplace.html") return "resi-marketplace";
+    return raw;
+  }
+
   window.bukaSubpageHmr = function (keyOrUrl, queryStr) {
-    const key = getPageMap()[keyOrUrl] ? keyOrUrl : urlToKey(keyOrUrl);
+    const norm = normalizeShellKey(keyOrUrl);
+    const key = getPageMap()[norm] ? norm : urlToKey(norm);
     if (key) navigateShell(key, queryStr);
     else if (keyOrUrl) showCachedOrCreateFrame(basename(keyOrUrl), keyOrUrl);
   };
@@ -707,8 +714,8 @@
       try {
         const sp = new URLSearchParams(location.search);
         if (sp.get("edit") || sp.get("tab")) return;
-        const hashKey = decodeURIComponent((location.hash || "").replace(/^#/, "").trim());
-        const savedKey = (sessionStorage.getItem("hmr_shell_active_key") || "").trim();
+        const hashKey = normalizeShellKey(decodeURIComponent((location.hash || "").replace(/^#/, "").trim()));
+        const savedKey = normalizeShellKey((sessionStorage.getItem("hmr_shell_active_key") || "").trim());
         const keyPulih = (hashKey && getPageMap()[hashKey]) ? hashKey : ((savedKey && getPageMap()[savedKey]) ? savedKey : "");
         if (keyPulih && keyPulih !== "order") {
           navigateShell(keyPulih);
@@ -723,9 +730,11 @@
       if (typeof window.hmrNavigasiMenu === "function" && !window.hmrNavigasiMenu.__hmrShellWrapped) {
         const origNav = window.hmrNavigasiMenu;
         const wrappedNav = function (menuKey, queryStr) {
-          const k = String(menuKey || "").trim();
+          const k = normalizeShellKey(menuKey);
           if (k && getPageMap()[k]) {
-            if (typeof window.cekIzinMenu === "function" && !window.cekIzinMenu(k)) {
+            const izinKey = k === "resi-marketplace" ? "resimarketplace" : k;
+            const bolehSilviKa = izinKey === "kelolaakses" && typeof window.adalahAdminSilvi === "function" && window.adalahAdminSilvi();
+            if (k !== "pengaturan" && typeof window.cekIzinMenu === "function" && !bolehSilviKa && !window.cekIzinMenu(izinKey)) {
               if (typeof window.showToast === "function") window.showToast("⛔ Menu ini tidak tersedia untuk ID akses Anda.");
               return;
             }
