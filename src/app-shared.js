@@ -75,6 +75,7 @@ if (typeof window.pindahHalaman !== 'function') {
 }
 if (typeof window.periksaSinyal !== 'function') {
   let __hmrCekSinyalBusy = false;
+  let __hmrPendingPaksa = false;
   let __hmrLastSinyalAt = 0;
 
   function __hmrTerapkanVisualSinyal(isOnline) {
@@ -87,18 +88,18 @@ if (typeof window.periksaSinyal !== 'function') {
     const txt = document.getElementById('connection-text');
     if (banner && dot && txt) {
       if (isOnline) {
-        banner.style.backgroundColor = 'rgba(239, 246, 255, 0.9)';
-        banner.style.borderColor = '#bfdbfe';
-        banner.style.color = '#1d4ed8';
-        dot.style.backgroundColor = '#3b82f6';
-        dot.style.boxShadow = '0 0 6px rgba(59,130,246,0.8)';
+        banner.style.setProperty('background-color', 'rgba(239, 246, 255, 0.92)', 'important');
+        banner.style.setProperty('border-color', '#bfdbfe', 'important');
+        banner.style.setProperty('color', '#1d4ed8', 'important');
+        dot.style.setProperty('background-color', '#3b82f6', 'important');
+        dot.style.setProperty('box-shadow', '0 0 6px rgba(59,130,246,0.8)', 'important');
         txt.innerText = 'ONLINE';
       } else {
-        banner.style.backgroundColor = 'rgba(255, 241, 242, 0.92)';
-        banner.style.borderColor = '#fecdd3';
-        banner.style.color = '#be123c';
-        dot.style.backgroundColor = '#e11d48';
-        dot.style.boxShadow = '0 0 6px rgba(225,29,72,0.8)';
+        banner.style.setProperty('background-color', 'rgba(255, 241, 242, 0.95)', 'important');
+        banner.style.setProperty('border-color', '#fecdd3', 'important');
+        banner.style.setProperty('color', '#be123c', 'important');
+        dot.style.setProperty('background-color', '#e11d48', 'important');
+        dot.style.setProperty('box-shadow', '0 0 6px rgba(225,29,72,0.8)', 'important');
         txt.innerText = 'OFFLINE';
       }
     }
@@ -128,8 +129,19 @@ if (typeof window.periksaSinyal !== 'function') {
       __hmrTerapkanVisualSinyal(false);
       return false;
     }
+    try {
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (conn && conn.type === 'none') {
+        __hmrTerapkanVisualSinyal(false);
+        return false;
+      }
+    } catch (e) {}
     const now = Date.now();
-    if (__hmrCekSinyalBusy || (!paksa && (now - __hmrLastSinyalAt) < 2500)) {
+    if (__hmrCekSinyalBusy) {
+      if (paksa) __hmrPendingPaksa = true;
+      return window.__hmrRealOnline !== false;
+    }
+    if (!paksa && (now - __hmrLastSinyalAt) < 1200) {
       return window.__hmrRealOnline !== false;
     }
     __hmrCekSinyalBusy = true;
@@ -146,6 +158,10 @@ if (typeof window.periksaSinyal !== 'function') {
       return false;
     } finally {
       __hmrCekSinyalBusy = false;
+      if (__hmrPendingPaksa) {
+        __hmrPendingPaksa = false;
+        setTimeout(function () { if (typeof window.periksaSinyal === 'function') window.periksaSinyal(true); }, 150);
+      }
     }
   };
 }
@@ -163,15 +179,23 @@ window.addEventListener('online', function () { if (typeof window.periksaSinyal 
 window.addEventListener('offline', function () { if (typeof window.periksaSinyal === 'function') window.periksaSinyal(true); });
 if (window.self === window.top && !window.__hmrSignalHeartbeatInstalled) {
   window.__hmrSignalHeartbeatInstalled = true;
+  try {
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn && typeof conn.addEventListener === 'function') {
+      conn.addEventListener('change', function () {
+        if (typeof window.periksaSinyal === 'function') window.periksaSinyal(true);
+      });
+    }
+  } catch (e) {}
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && typeof window.periksaSinyal === 'function') window.periksaSinyal(true);
   });
   window.addEventListener('focus', function () {
-    if (typeof window.periksaSinyal === 'function') window.periksaSinyal(false);
+    if (typeof window.periksaSinyal === 'function') window.periksaSinyal(true);
   });
   setInterval(function () {
     if (!document.hidden && typeof window.periksaSinyal === 'function') window.periksaSinyal(false);
-  }, 8000);
+  }, 4000);
 }
 
 // === DOWNLOAD UNIVERSAL (TAURI & ANDROID) ===

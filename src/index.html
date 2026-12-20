@@ -22,9 +22,9 @@
   <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=50"></script>
+  <script src="database.js?v=51"></script>
   <script src="app-routes.js?v=6"></script>
-  <script src="app-shared.js?v=3"></script>
+  <script src="app-shared.js?v=4"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -1267,9 +1267,11 @@ html.theme-dark body [id^="drop-"] {
         
         // Ubah warna tombol simpan jadi Orange (Tanda Sedang Edit)
         const btnSave = document.getElementById('btn-save-order');
-        btnSave.innerHTML = `<i class="fa-solid fa-pen"></i> UPDATE PESANAN`;
-        btnSave.classList.replace('bg-[#007AFF]', 'bg-orange-500');
-        btnSave.classList.replace('hover:bg-[#0056b3]', 'hover:bg-orange-600');
+        if (btnSave) {
+            btnSave.innerHTML = `<i class="fa-solid fa-pen"></i> UPDATE PESANAN`;
+            btnSave.classList.remove('bg-[#007AFF]', 'hover:bg-[#0056b3]');
+            btnSave.classList.add('bg-orange-500', 'hover:bg-orange-600', 'hmr-edit-mode');
+        }
         
         const formTargetEdit = document.getElementById('form-order') || document.querySelector('form');
         if (formTargetEdit) formTargetEdit.dataset.editMode = idCustomer;
@@ -1497,8 +1499,8 @@ function cekNotifikasiProduksi() {
     if (isEditMode && form) {
         delete form.dataset.editMode;
         if (btnSave) {
-            btnSave.classList.replace('bg-orange-500', 'bg-[#007AFF]');
-            btnSave.classList.replace('hover:bg-orange-600', 'hover:bg-[#0056b3]');
+            btnSave.classList.remove('bg-orange-500', 'hover:bg-orange-600', 'hmr-edit-mode');
+            btnSave.classList.add('bg-[#007AFF]', 'hover:bg-[#0056b3]');
         }
     }
 
@@ -2225,10 +2227,38 @@ function pilihProdukModal(metaString) {
 }
 
 </script>
+<style id="hmr-btn-save-order-fix">
+#wadah-simpan-pesanan #btn-save-order {
+  background: #007AFF !important;
+  color: #ffffff !important;
+  border: 2px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: 0 10px 30px rgba(0, 122, 255, 0.4) !important;
+}
+#wadah-simpan-pesanan #btn-save-order:hover {
+  background: #0056b3 !important;
+}
+#wadah-simpan-pesanan #btn-save-order.hmr-edit-mode,
+#wadah-simpan-pesanan #btn-save-order.bg-orange-500 {
+  background: linear-gradient(90deg, #f97316, #ea580c) !important;
+  color: #ffffff !important;
+  border: 2px solid rgba(255, 255, 255, 0.25) !important;
+  box-shadow: 0 10px 30px rgba(249, 115, 22, 0.45) !important;
+}
+#wadah-simpan-pesanan #btn-save-order.hmr-edit-mode:hover,
+#wadah-simpan-pesanan #btn-save-order.bg-orange-500:hover {
+  background: linear-gradient(90deg, #ea580c, #c2410c) !important;
+}
+#wadah-simpan-pesanan #btn-save-order:disabled {
+  opacity: 0.72 !important;
+}
+#wadah-simpan-pesanan #btn-save-order * {
+  color: #ffffff !important;
+}
+</style>
 <!-- WADAH SIMPAN PESANAN DIPINDAHKAN KESINI AGAR MUTLAK MELAYANG BEBAS -->
 <div id="wadah-simpan-pesanan" style="display: flex;" class="fixed bottom-6 md:bottom-10 left-1/2 transform -translate-x-1/2 z-[90] transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] opacity-0 translate-y-24 pointer-events-none w-[90%] md:w-[400px]">
     <!-- Ditambahkan form="form-order" agar tetap bisa menyimpan meskipun ditaruh di luar -->
-    <button type="submit" form="form-order" id="btn-save-order" class="w-full bg-[#007AFF] hover:bg-[#0056b3] text-white py-4 md:py-4.5 rounded-full font-black active:scale-[0.95] transition-all shadow-[0_10px_30px_rgba(0,122,255,0.4)] border-2 border-white/10 backdrop-blur-md text-sm md:text-base flex items-center justify-center gap-2">
+    <button type="submit" form="form-order" id="btn-save-order" class="w-full bg-[#007AFF] hover:bg-[#0056b3] text-white py-4 md:py-4.5 rounded-full font-black active:scale-[0.95] transition-all shadow-[0_10px_30px_rgba(0,122,255,0.4)] border-2 border-white/15 text-sm md:text-base flex items-center justify-center gap-2">
         <i class="fa-solid fa-floppy-disk"></i> SIMPAN PESANAN
     </button>
 </div>
@@ -3269,7 +3299,7 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
   <script defer src="onboarding-tour.js?v=7"></script>
   <script defer src="cloud-storage-modal.js?v=1"></script>
   <script src="ota-updater.js?v=42"></script>
-  <script src="ux-upgrade-v2.js?v=47"></script>
+  <script src="ux-upgrade-v2.js?v=48"></script>
   <script src="silent-sync-bridge.js?v=1"></script>
   <script src="supabase-monitor.js?v=2"></script>
   <script src="sync-progress-modal.js?v=1"></script>

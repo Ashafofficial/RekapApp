@@ -1491,7 +1491,7 @@
 
   /* UNIVERSAL_CONTRAST_GUARD_START */
   (function () {
-    const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-quick-search-btn, #hmr-mobile-stat-btn, #modal-quick-search-global, .hmr-sumber-logo, #wadah-notif-produksi';
+    const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-quick-search-btn, #hmr-mobile-stat-btn, #modal-quick-search-global, .hmr-sumber-logo, #wadah-notif-produksi, #btn-save-order';
     const ACCENT_BG_RX = /\b(bg-slate-[789]00|bg-gray-[789]00|bg-zinc-[789]00|bg-black|bg-blue-[56789]00|bg-indigo-[56789]00|bg-violet-[56789]00|bg-purple-[56789]00|bg-emerald-[56789]00|bg-green-[56789]00|bg-teal-[56789]00|bg-red-[56789]00|bg-rose-[56789]00|bg-amber-[56789]00|bg-orange-[56789]00|bg-cyan-[56789]00|bg-sky-[56789]00)\b/;
 
     let rafContrast = null;

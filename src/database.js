@@ -45,28 +45,43 @@ async function cekInternetAktif() {
         try { (window.top || window).__hmrRealOnline = false; } catch (e) {}
         return false;
     }
+    try {
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (conn && conn.type === 'none') {
+            try { (window.top || window).__hmrRealOnline = false; } catch (e) {}
+            return false;
+        }
+    } catch (e) {}
     const fetchNyata = (typeof window !== 'undefined' && typeof window.__hmrRawFetch === 'function')
         ? window.__hmrRawFetch
         : fetch.bind(window);
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const t = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+    const pingUrl = `${SUPABASE_URL}/auth/v1/health?_t=${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    let timerId = null;
+    const timeoutPr = new Promise((resolve) => {
+        timerId = setTimeout(() => {
+            try { if (ctrl) ctrl.abort(); } catch (e) {}
+            resolve(null);
+        }, 3000);
+    });
     try {
-        const res = await fetchNyata(`${SUPABASE_URL}/rest/v1/master?select=id&limit=1`, {
-            method: 'HEAD',
-            headers: {
-                "apikey": SUPABASE_KEY,
-                "Authorization": `Bearer ${SUPABASE_KEY}`
-            },
-            cache: 'no-store',
-            signal: ctrl ? ctrl.signal : undefined
-        });
-        if (t) clearTimeout(t);
-        const dariCacheOffline = res && res.headers && res.headers.get('X-Offline-Cache') === '1';
-        const ok = Boolean(res && res.ok && !dariCacheOffline);
+        const res = await Promise.race([
+            fetchNyata(pingUrl, {
+                method: 'GET',
+                mode: 'no-cors',
+                cache: 'no-store',
+                credentials: 'omit',
+                signal: ctrl ? ctrl.signal : undefined
+            }).catch(() => null),
+            timeoutPr
+        ]);
+        if (timerId) clearTimeout(timerId);
+        const dariCacheOffline = Boolean(res && res.headers && res.headers.get('X-Offline-Cache') === '1');
+        const ok = Boolean(res && (res.ok || res.type === 'opaque') && !dariCacheOffline);
         try { (window.top || window).__hmrRealOnline = ok; } catch (e) {}
         return ok;
     } catch (e) {
-        if (t) clearTimeout(t);
+        if (timerId) clearTimeout(timerId);
         try { (window.top || window).__hmrRealOnline = false; } catch (e2) {}
         return false;
     }
