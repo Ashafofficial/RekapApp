@@ -308,16 +308,25 @@
         startShellLoader(key);
       } else {
         finishShellLoader();
-        // Jaring pengaman anti-kosong: jika RAM induk punya data tapi iframe belum merender, segarkan instan
+        // Jaring pengaman anti-kosong: cek langsung orderData iframe & dorong dari RAM induk bila kosong
         try {
           const scTop = window.__hmrSharedCache || {};
           const cw = rec.iframe.contentWindow;
           const cd = rec.iframe.contentDocument;
           if (cw && cd && (key === "slip" || key === "rekap")) {
             const indukAdaOrder = Array.isArray(scTop.orders) && scTop.orders.length > 0;
-            const teksKosong = cd.body && /TOTAL:s*0s*(INVOICE|BARIS)|Data(?: filter)? tidak ditemukan/i.test(cd.body.innerText || "");
-            if (indukAdaOrder && teksKosong) {
-              rec.iframe.dataset.hmrDirty = "1";
+            const orderIframeKosong = !Array.isArray(cw.orderData) || cw.orderData.length === 0;
+            const teksKosong = cd.body && /TOTAL:\s*0\s*(INVOICE|BARIS)|Data(?: filter)? tidak ditemukan/i.test(cd.body.innerText || "");
+            if (indukAdaOrder && (orderIframeKosong || teksKosong)) {
+              if (typeof cw.segarkanTampilanSemuaHalaman === "function") {
+                cw.segarkanTampilanSemuaHalaman({
+                  master: Array.isArray(scTop.master) ? scTop.master : [],
+                  orders: scTop.orders,
+                  pembukuan: Array.isArray(scTop.pembukuan) ? scTop.pembukuan : []
+                });
+              } else {
+                rec.iframe.dataset.hmrDirty = "1";
+              }
             }
           }
         } catch (eGuard) {}
@@ -645,7 +654,11 @@
       if (sEl && sub) sEl.textContent = sub;
     }
     function sinkronAksesDanDataKeSemuaFrame() {
-      frameCache.forEach((rec) => {
+      const scTop = window.__hmrSharedCache || {};
+      const hasOrders = Array.isArray(scTop.orders) && scTop.orders.length > 0;
+      const hasMaster = Array.isArray(scTop.master) && scTop.master.length > 0;
+      const hasBuku = Array.isArray(scTop.pembukuan) && scTop.pembukuan.length > 0;
+      frameCache.forEach((rec, key) => {
         try {
           const cw = rec && rec.iframe && rec.iframe.contentWindow;
           if (!cw) return;
@@ -653,7 +666,17 @@
             cw.aksesAktif = window.aksesAktif;
             if (typeof cw.terapkanHakAksesKeUI === "function") cw.terapkanHakAksesKeUI();
           }
-          cw.dispatchEvent(new CustomEvent("hmr-local-data-changed", { detail: { tabel: "all", source: "boot-preload" } }));
+          const butuhOrderKosong = (key === "slip" || key === "rekap") && hasOrders && (!Array.isArray(cw.orderData) || cw.orderData.length === 0);
+          const butuhMasterKosong = (key === "master") && hasMaster && (!Array.isArray(cw.masterData) || cw.masterData.length === 0);
+          if ((butuhOrderKosong || butuhMasterKosong) && typeof cw.segarkanTampilanSemuaHalaman === "function") {
+            cw.segarkanTampilanSemuaHalaman({
+              master: hasMaster ? scTop.master : [],
+              orders: hasOrders ? scTop.orders : [],
+              pembukuan: hasBuku ? scTop.pembukuan : []
+            });
+          } else {
+            cw.dispatchEvent(new CustomEvent("hmr-local-data-changed", { detail: { tabel: "all", source: "boot-preload" } }));
+          }
         } catch (e) {}
       });
     }

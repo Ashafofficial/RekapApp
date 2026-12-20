@@ -792,15 +792,29 @@ window.DatabaseAPI = {
             await __syncTopWin.__hmrCloudSyncPromise;
             if ((__localReadFailed || __localDataKosong) && onSuccess) {
                 try {
-                    const scNow = __syncTopWin.__hmrSharedCache || {};
-                    const hasAny = (Array.isArray(scNow.orders) && scNow.orders.length > 0) ||
-                                   (Array.isArray(scNow.master) && scNow.master.length > 0) ||
-                                   (Array.isArray(scNow.pembukuan) && scNow.pembukuan.length > 0);
-                    if (hasAny) {
+                    const __ptAfter = (typeof window !== 'undefined' && window.__hmrPageTables) ? window.__hmrPageTables : null;
+                    if (!__syncTopWin.__hmrSharedCache) __syncTopWin.__hmrSharedCache = { master: null, orders: null, pembukuan: null, ts: {} };
+                    const scNow = __syncTopWin.__hmrSharedCache;
+                    let mNow = Array.isArray(scNow.master) && scNow.master.length > 0 ? scNow.master : [];
+                    let oNow = Array.isArray(scNow.orders) && scNow.orders.length > 0 ? scNow.orders : [];
+                    let pNow = Array.isArray(scNow.pembukuan) && scNow.pembukuan.length > 0 ? scNow.pembukuan : [];
+                    if (oNow.length === 0 && (!__ptAfter || __ptAfter.orders !== false)) {
+                        oNow = await bacaDbLokalAman(() => dbLokal.orders.toArray()).catch(() => []);
+                        if (oNow.length > 0) { scNow.orders = oNow; if (!scNow.ts) scNow.ts = {}; scNow.ts.orders = Date.now(); }
+                    }
+                    if (mNow.length === 0 && (!__ptAfter || __ptAfter.master !== false)) {
+                        mNow = await bacaDbLokalAman(() => dbLokal.master.toArray()).catch(() => []);
+                        if (mNow.length > 0) { scNow.master = mNow; if (!scNow.ts) scNow.ts = {}; scNow.ts.master = Date.now(); }
+                    }
+                    if (pNow.length === 0 && (!__ptAfter || __ptAfter.pembukuan !== false)) {
+                        pNow = await bacaDbLokalAman(() => dbLokal.pembukuan.toArray()).catch(() => []);
+                        if (pNow.length > 0) { scNow.pembukuan = pNow; if (!scNow.ts) scNow.ts = {}; scNow.ts.pembukuan = Date.now(); }
+                    }
+                    if (oNow.length > 0 || mNow.length > 0 || pNow.length > 0) {
                         onSuccess({
-                            master: Array.isArray(scNow.master) ? scNow.master : [],
-                            orders: Array.isArray(scNow.orders) ? scNow.orders.filter(o => !isOrderDihapusMemori(o)) : [],
-                            pembukuan: Array.isArray(scNow.pembukuan) ? scNow.pembukuan : []
+                            master: mNow,
+                            orders: oNow.filter(o => !isOrderDihapusMemori(o)),
+                            pembukuan: pNow
                         });
                     }
                 } catch (e) {}
@@ -861,17 +875,31 @@ window.DatabaseAPI = {
                 fOrders.sort((a, b) => ((Number.isFinite(b._wkt) ? b._wkt : 0) === (Number.isFinite(a._wkt) ? a._wkt : 0) ? (Number(b.id) || 0) - (Number(a.id) || 0) : (Number.isFinite(b._wkt) ? b._wkt : 0) - (Number.isFinite(a._wkt) ? a._wkt : 0)));
                 const paket = { master: fMaster, orders: fOrders, pembukuan: fPembukuan };
                 try {
-                    const scUp = (window.top || window).__hmrSharedCache;
-                    if (scUp) {
-                        const nowUp = Date.now();
-                        if ((!__ptL || __ptL.master !== false) && fMaster.length > 0) { scUp.master = fMaster; scUp.ts.master = nowUp; }
-                        if ((!__ptL || __ptL.orders !== false) && fOrders.length > 0) { scUp.orders = fOrders; scUp.ts.orders = nowUp; }
-                        if ((!__ptL || __ptL.pembukuan !== false) && fPembukuan.length > 0) { scUp.pembukuan = fPembukuan; scUp.ts.pembukuan = nowUp; }
-                    }
+                    const topUp = window.top || window;
+                    if (!topUp.__hmrSharedCache) topUp.__hmrSharedCache = { master: null, orders: null, pembukuan: null, ts: {} };
+                    const scUp = topUp.__hmrSharedCache;
+                    const nowUp = Date.now();
+                    if ((!__ptL || __ptL.master !== false) && fMaster.length > 0) { scUp.master = fMaster; scUp.ts.master = nowUp; }
+                    if ((!__ptL || __ptL.orders !== false) && fOrders.length > 0) { scUp.orders = fOrders; scUp.ts.orders = nowUp; }
+                    if ((!__ptL || __ptL.pembukuan !== false) && fPembukuan.length > 0) { scUp.pembukuan = fPembukuan; scUp.ts.pembukuan = nowUp; }
                 } catch (e) {}
                 if (onSuccess) onSuccess(paket);
                 if (panggilGlobal && typeof window.segarkanTampilanSemuaHalaman === 'function') {
                     window.segarkanTampilanSemuaHalaman(paket);
+                }
+                if (panggilGlobal && !__isInsideShellFrame && fOrders.length > 0) {
+                    try {
+                        document.querySelectorAll('iframe.hmr-shell-iframe').forEach(fr => {
+                            try {
+                                const cw = fr && fr.contentWindow;
+                                const kFr = fr.dataset ? fr.dataset.hmrKey : '';
+                                if (!cw || (kFr !== 'slip' && kFr !== 'rekap')) return;
+                                if ((!Array.isArray(cw.orderData) || cw.orderData.length === 0) && typeof cw.segarkanTampilanSemuaHalaman === 'function') {
+                                    cw.segarkanTampilanSemuaHalaman(paket);
+                                }
+                            } catch (eFrPush) {}
+                        });
+                    } catch (eAllPush) {}
                 }
             };
 
@@ -3888,16 +3916,25 @@ window.DatabaseAPI && (window.DatabaseAPI.bacaLokalSelektif = async function(ops
 window.DatabaseAPI && (window.DatabaseAPI.panaskanCacheLokal = async function () {
   const topWin = (function () { try { return window.top || window; } catch (e) { return window; } })();
   if (!topWin.__hmrSharedCache) topWin.__hmrSharedCache = { master: null, orders: null, pembukuan: null, ts: {} };
+  if (!topWin.__hmrSharedReads) topWin.__hmrSharedReads = {};
   const sc = topWin.__hmrSharedCache;
   const fresh = (k) => Array.isArray(sc[k]) && sc[k].length > 0 && (Date.now() - ((sc.ts && sc.ts[k]) || 0) < 300000);
-  const bacaCepat = (fn) => Promise.race([
-    bacaDbLokalAman(fn).catch(() => null),
-    new Promise(r => setTimeout(() => r(null), 6000))
-  ]);
+  const bacaBersamaPanas = (k, fn) => {
+    if (fresh(k)) return Promise.resolve(sc[k]);
+    if (topWin.__hmrSharedReads[k]) return topWin.__hmrSharedReads[k];
+    const pr = Promise.race([
+      bacaDbLokalAman(fn).catch(() => null),
+      new Promise(r => setTimeout(() => r(null), 12000))
+    ]).finally(() => {
+      try { if (topWin.__hmrSharedReads && topWin.__hmrSharedReads[k] === pr) delete topWin.__hmrSharedReads[k]; } catch (e) {}
+    });
+    topWin.__hmrSharedReads[k] = pr;
+    return pr;
+  };
   const [m, o, p] = await Promise.all([
-    fresh('master') ? Promise.resolve(sc.master) : bacaCepat(() => dbLokal.master.toArray()),
-    fresh('orders') ? Promise.resolve(sc.orders) : bacaCepat(() => dbLokal.orders.toArray()),
-    fresh('pembukuan') ? Promise.resolve(sc.pembukuan) : bacaCepat(() => dbLokal.pembukuan.toArray())
+    bacaBersamaPanas('master', () => dbLokal.master.toArray()),
+    bacaBersamaPanas('orders', () => dbLokal.orders.toArray()),
+    bacaBersamaPanas('pembukuan', () => dbLokal.pembukuan.toArray())
   ]);
   const nowTs = Date.now();
   if (Array.isArray(m) && m.length > 0) { sc.master = m; sc.ts.master = nowTs; }
