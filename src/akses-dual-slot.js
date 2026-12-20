@@ -126,7 +126,7 @@
         const domBadge = elB ? String(elB.textContent || "").trim() : "";
 
         // 1. Cek prioritas dari status aktif yang tampil di UI (kebal dari cache/cold-start)
-        const domOwner = /\bowner\b/i.test(domBadge) || /hmr01rahman/i.test(domNama + " " + domDet);
+        const domOwner = /\bowner\b/i.test(domBadge);
         if (domOwner) return false;
         const domBacaSaja = /baca\s*saja/i.test(domBadge) || (/mode\s*baca\s*saja|tamu/i.test(domNama) && !/hmrsilvi/i.test(domNama));
         if (!domBacaSaja && (/\bhmrsilvi\b/i.test(domNama + " " + domDet) || /(?:^|[^a-z])silvi(?:$|[^a-z])/i.test(domNama))) {
@@ -152,7 +152,7 @@
             }
         } catch (e) {}
 
-        if (role === "owner" || /^hmr01rahman$/i.test(kode)) return false;
+        if (role === "owner") return false;
         return /^hmrsilvi$/i.test(kode) || /hmr[0-9_-]*silvi/i.test(kode) || /(?:^|[^a-z])silvi(?:$|[^a-z])/i.test(nama);
     }
 
@@ -438,8 +438,9 @@
 
                 const namaEncEdit = encodeURIComponent(String(u.nama || "")).replace(/'/g, "%27");
                 const jabEncEdit = encodeURIComponent(String(u.jabatan || "")).replace(/'/g, "%27");
-                const btnEditId = (!isOwn && !modeTerbatasSilvi && isOwnerAktifAkses())
-                    ? '<button type="button" onclick="bukaModalEditIDAkses(\'' + kodeEnc + '\', \'' + namaEncEdit + '\', \'' + jabEncEdit + '\')" title="Edit ID, Nama, atau Jabatan (Khusus Owner)" class="h-8 px-3 rounded-full bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-transparent text-[10px] font-black transition-all active:scale-95 flex items-center gap-1"><i class="fa-solid fa-pen-to-square"></i> Edit ID</button>'
+                const ownFlagEdit = isOwn ? "1" : "0";
+                const btnEditId = (!modeTerbatasSilvi && isOwnerAktifAkses())
+                    ? '<button type="button" onclick="bukaModalEditIDAkses(\'' + kodeEnc + '\', \'' + namaEncEdit + '\', \'' + jabEncEdit + '\', \'' + ownFlagEdit + '\')" title="' + (isOwn ? "Edit ID, Nama, atau Jabatan Owner" : "Edit ID, Nama, atau Jabatan Karyawan") + '" class="h-8 px-3 rounded-full bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-transparent text-[10px] font-black transition-all active:scale-95 flex items-center gap-1"><i class="fa-solid fa-pen-to-square"></i> Edit ID</button>'
                     : "";
 
                 const rowsHTML = MENU_ROWS.map(function (m) {
@@ -506,27 +507,19 @@
     function isOwnerAktifAkses() {
         try {
             if (isAdminSilvi()) return false;
-            const elN = document.getElementById("pengaturan-nama-akses");
-            const elD = document.getElementById("pengaturan-detail-akses");
             const elB = document.getElementById("pengaturan-badge-status");
-            const domNama = elN ? String(elN.textContent || "").trim() : "";
-            const domDet = elD ? String(elD.textContent || "").trim() : "";
             const domBadge = elB ? String(elB.textContent || "").trim() : "";
-            if (/\bowner\b/i.test(domBadge) || /hmr01rahman/i.test(domNama + " " + domDet)) return true;
+            if (/\bowner\b/i.test(domBadge)) return true;
 
-            let kode = "";
             let role = "";
             if (window.aksesAktif && typeof window.aksesAktif === "object") {
-                kode = String(window.aksesAktif.kode_akses || "").trim();
                 role = String(window.aksesAktif.role || "").trim().toLowerCase();
             }
-            if (!kode) kode = String(localStorage.getItem("sarimbit_akses_kode") || "").trim();
             const c = JSON.parse(localStorage.getItem("sarimbit_akses_cache") || "null");
-            if (c && typeof c === "object") {
-                if (!kode) kode = String(c.kode_akses || "").trim();
-                if (!role || role === "readonly") role = String(c.role || "").trim().toLowerCase();
+            if (c && typeof c === "object" && (!role || role === "readonly")) {
+                role = String(c.role || "").trim().toLowerCase();
             }
-            return role === "owner" || /^hmr01rahman$/i.test(kode);
+            return role === "owner";
         } catch (e) {
             return false;
         }
@@ -563,7 +556,7 @@
                 '<div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200/70">' +
                     '<h3 class="hmr-eid-title font-black text-base text-slate-800 flex items-center gap-2">' +
                         '<span class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs"><i class="fa-solid fa-pen-to-square"></i></span>' +
-                        'Edit ID Karyawan' +
+                        '<span id="edit-id-akses-title">Edit ID Akses</span>' +
                     '</h3>' +
                     '<button type="button" id="btn-tutup-edit-id-x" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-all">' +
                         '<i class="fa-solid fa-xmark font-bold"></i>' +
@@ -573,22 +566,21 @@
                     '<input type="hidden" id="edit-kode-lama-akses">' +
                     '<input type="hidden" id="edit-nama-lama-akses">' +
                     '<input type="hidden" id="edit-jabatan-lama-akses">' +
+                    '<input type="hidden" id="edit-is-owner-akses">' +
                     '<div class="text-[11px] font-bold text-slate-500">ID Lama: <span id="lbl-edit-kode-lama" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 tracking-wider font-black"></span></div>' +
                     '<div>' +
                         '<label class="hmr-eid-label text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 mb-1 block">ID Akses Baru (Tanpa Spasi)</label>' +
-                        '<input type="text" id="edit-kode-baru-akses" required autocomplete="off" placeholder="Contoh: HMRBUDI02" class="hmr-eid-input w-full h-11 px-4 rounded-full text-xs font-black tracking-wider uppercase">' +
+                        '<input type="text" id="edit-kode-baru-akses" required autocomplete="off" placeholder="Contoh: HMRBOSS01" class="hmr-eid-input w-full h-11 px-4 rounded-full text-xs font-black tracking-wider uppercase">' +
                     '</div>' +
                     '<div>' +
                         '<label class="hmr-eid-label text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 mb-1 block">Nama (Tampil di Log Aktivitas)</label>' +
-                        '<input type="text" id="edit-nama-baru-akses" required autocomplete="off" placeholder="Nama karyawan" class="hmr-eid-input w-full h-11 px-4 rounded-full text-xs font-bold">' +
+                        '<input type="text" id="edit-nama-baru-akses" required autocomplete="off" placeholder="Nama akun" class="hmr-eid-input w-full h-11 px-4 rounded-full text-xs font-bold">' +
                     '</div>' +
                     '<div>' +
                         '<label class="hmr-eid-label text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 mb-1 block">Jabatan</label>' +
-                        '<input type="text" id="edit-jabatan-baru-akses" autocomplete="off" placeholder="Contoh: Staff" class="hmr-eid-input w-full h-11 px-4 rounded-full text-xs font-bold">' +
+                        '<input type="text" id="edit-jabatan-baru-akses" autocomplete="off" placeholder="Contoh: Owner / Staff" class="hmr-eid-input w-full h-11 px-4 rounded-full text-xs font-bold">' +
                     '</div>' +
-                    '<div class="hmr-eid-note text-[10.5px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 leading-relaxed">' +
-                        '<i class="fa-solid fa-circle-info mr-1"></i> Izin menu, izin tombol, dan slot perangkat tetap utuh. Jika ID diganti, karyawan cukup login ulang memakai <b>ID baru</b> di perangkatnya.' +
-                    '</div>' +
+                    '<div id="edit-id-akses-note" class="hmr-eid-note text-[10.5px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 leading-relaxed"></div>' +
                     '<div id="edit-id-akses-error" class="hidden text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2 text-center"></div>' +
                     '<div class="flex gap-2 pt-1">' +
                         '<button type="button" id="btn-batal-edit-id-akses" class="flex-1 h-11 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-xs uppercase tracking-wider transition-all">Batal</button>' +
@@ -623,19 +615,29 @@
         }
     }
 
-    window.bukaModalEditIDAkses = function (kodeEnc, namaEnc, jabEnc) {
+    window.bukaModalEditIDAkses = function (kodeEnc, namaEnc, jabEnc, ownFlag) {
         if (!isOwnerAktifAkses()) {
-            if (typeof showToast === "function") showToast("Khusus Owner yang dapat mengedit ID karyawan.");
+            if (typeof showToast === "function") showToast("Khusus Owner yang dapat mengedit ID akses.");
             return;
         }
         const kodeLama = decodeURIComponent(kodeEnc || "");
         const namaLama = decodeURIComponent(namaEnc || "");
         const jabLama = decodeURIComponent(jabEnc || "");
-        if (!kodeLama || /^hmr01rahman$/i.test(kodeLama)) {
-            if (typeof showToast === "function") showToast("ID akun Owner tidak dapat diubah dari sini.");
-            return;
-        }
+        const isOwnRow = String(ownFlag || "") === "1";
+        if (!kodeLama) return;
+
         const modal = ensureModalEditIDAkses();
+        const hidOwn = document.getElementById("edit-is-owner-akses");
+        if (hidOwn) hidOwn.value = isOwnRow ? "1" : "0";
+        const titleEl = document.getElementById("edit-id-akses-title");
+        if (titleEl) titleEl.textContent = isOwnRow ? "Edit ID Owner" : "Edit ID Karyawan";
+        const noteEl = document.getElementById("edit-id-akses-note");
+        if (noteEl) {
+            noteEl.innerHTML = isOwnRow
+                ? '<i class="fa-solid fa-crown mr-1"></i> Ini adalah <b>Akun Owner</b>. Sesi perangkat ini akan otomatis diperbarui ke ID baru. Perangkat Owner lain yang masih memakai ID lama perlu login ulang memakai <b>ID baru</b>.'
+                : '<i class="fa-solid fa-circle-info mr-1"></i> Izin menu, izin tombol, dan slot perangkat tetap utuh. Jika ID diganti, karyawan cukup login ulang memakai <b>ID baru</b> di perangkatnya.';
+        }
+
         document.getElementById("edit-kode-lama-akses").value = kodeLama;
         document.getElementById("edit-nama-lama-akses").value = namaLama;
         document.getElementById("edit-jabatan-lama-akses").value = jabLama;
@@ -657,34 +659,33 @@
     window.simpanEditIDAkses = async function (ev) {
         if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
         if (!isOwnerAktifAkses()) {
-            setErrEditIDAkses("Akses ditolak: hanya Owner yang boleh mengedit ID karyawan.");
+            setErrEditIDAkses("Akses ditolak: hanya Owner yang boleh mengedit ID akses.");
             return;
         }
         const kodeLama = String(document.getElementById("edit-kode-lama-akses").value || "").trim();
         const namaLama = String(document.getElementById("edit-nama-lama-akses").value || "").trim();
         const jabLama = String(document.getElementById("edit-jabatan-lama-akses").value || "").trim();
+        const hidOwn = document.getElementById("edit-is-owner-akses");
+        const isOwnRow = hidOwn ? hidOwn.value === "1" : false;
 
         const kodeBaru = String(document.getElementById("edit-kode-baru-akses").value || "").trim().toUpperCase().replace(/\s+/g, "");
         const namaBaru = String(document.getElementById("edit-nama-baru-akses").value || "").trim();
-        const jabBaru = String(document.getElementById("edit-jabatan-baru-akses").value || "").trim() || "Staff";
+        const jabBaru = String(document.getElementById("edit-jabatan-baru-akses").value || "").trim() || (isOwnRow ? "Owner" : "Staff");
 
         setErrEditIDAkses("");
-        if (!kodeLama || /^hmr01rahman$/i.test(kodeLama)) {
-            setErrEditIDAkses("ID akun Owner tidak dapat diubah.");
+        if (!kodeLama) {
+            setErrEditIDAkses("ID lama tidak terbaca. Tutup pop-up lalu coba lagi.");
             return;
         }
         if (!kodeBaru || !/^[A-Z0-9_-]{2,40}$/.test(kodeBaru)) {
             setErrEditIDAkses("ID baru minimal 2 karakter (huruf besar, angka, - atau _), tanpa spasi.");
             return;
         }
-        if (/^hmr01rahman$/i.test(kodeBaru)) {
-            setErrEditIDAkses("ID HMR01RAHMAN dicadangkan khusus untuk akun Owner.");
-            return;
-        }
         if (!namaBaru) {
-            setErrEditIDAkses("Nama karyawan wajib diisi.");
+            setErrEditIDAkses("Nama wajib diisi.");
             return;
         }
+
         const gantiKode = kodeBaru !== kodeLama;
         const gantiNama = namaBaru !== namaLama;
         const gantiJab = jabBaru !== jabLama;
@@ -694,23 +695,25 @@
             return;
         }
         if (!navigator.onLine || typeof SUPABASE_URL === "undefined") {
-            setErrEditIDAkses("Harus online untuk mengubah ID karyawan.");
+            setErrEditIDAkses("Harus online untuk mengubah ID akses.");
             return;
         }
 
         if (gantiKode) {
-            const okKonf = confirm(
-                'Ganti ID "' + kodeLama + '" menjadi "' + kodeBaru + '" (' + namaBaru + ')?\n\n' +
-                '• Izin menu, izin tombol, dan slot perangkat tetap utuh.\n' +
-                '• Perangkat karyawan yang masih memakai ID lama akan turun ke Mode Baca Saja saat verifikasi berikutnya sampai login ulang memakai ID "' + kodeBaru + '".'
-            );
-            if (!okKonf) return;
+            const pesanKonf = isOwnRow
+                ? 'Ganti ID OWNER "' + kodeLama + '" menjadi "' + kodeBaru + '" (' + namaBaru + ')?\n\n' +
+                  '• Catat baik-baik ID baru Anda: ' + kodeBaru + '\n' +
+                  '• Sesi di perangkat ini otomatis diperbarui ke ID baru.\n' +
+                  '• Perangkat Owner lain yang masih memakai ID lama perlu login ulang memakai ID "' + kodeBaru + '".'
+                : 'Ganti ID "' + kodeLama + '" menjadi "' + kodeBaru + '" (' + namaBaru + ')?\n\n' +
+                  '• Izin menu, izin tombol, dan slot perangkat tetap utuh.\n' +
+                  '• Perangkat karyawan yang masih memakai ID lama akan turun ke Mode Baca Saja saat verifikasi berikutnya sampai login ulang memakai ID "' + kodeBaru + '".';
+            if (!confirm(pesanKonf)) return;
         }
 
         const btn = document.getElementById("btn-simpan-edit-id-akses");
         if (btn) { btn.disabled = true; btn.textContent = "Menyimpan..."; }
         try {
-            // Cek bentrok ID baru bila kode diganti
             if (gantiKode) {
                 const cekRes = await fetch(
                     SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kodeBaru) + "&select=kode_akses,nama",
@@ -758,11 +761,47 @@
                 return;
             }
 
+            // Perbarui sesi aktif lokal bila ID yang diubah sedang dipakai di perangkat ini (penting agar Owner tidak ter-logout!)
+            try {
+                const curKode = String(
+                    (window.aksesAktif && window.aksesAktif.kode_akses) ||
+                    localStorage.getItem("sarimbit_akses_kode") ||
+                    ""
+                ).trim().toUpperCase();
+                if (curKode && curKode === kodeLama.toUpperCase()) {
+                    const rowBaru = updatedRows[0] || {};
+                    const profilBaru = Object.assign({}, (window.aksesAktif || {}), {
+                        kode_akses: rowBaru.kode_akses || kodeBaru,
+                        nama: rowBaru.nama || namaBaru,
+                        jabatan: rowBaru.jabatan || jabBaru,
+                        role: rowBaru.role || (isOwnRow ? "owner" : "staff"),
+                        aktif: rowBaru.aktif !== false
+                    });
+                    if (typeof simpanSesi === "function") {
+                        simpanSesi(profilBaru);
+                    } else {
+                        window.aksesAktif = profilBaru;
+                        localStorage.setItem("sarimbit_akses_cache", JSON.stringify(profilBaru));
+                        localStorage.setItem("sarimbit_akses_kode", profilBaru.kode_akses);
+                    }
+                    try {
+                        if (typeof window.terapkanHakAksesKeUI === "function") window.terapkanHakAksesKeUI();
+                    } catch (eUi) {}
+                    try {
+                        if (window.parent && window.parent !== window) {
+                            window.parent.aksesAktif = profilBaru;
+                            if (typeof window.parent.terapkanHakAksesKeUI === "function") window.parent.terapkanHakAksesKeUI();
+                        }
+                    } catch (ePar) {}
+                }
+            } catch (eSes) {}
+
             try {
                 if (typeof window.catatLog === "function") {
+                    const labelRole = isOwnRow ? "Owner" : "Karyawan";
                     const ringkas = gantiKode
-                        ? ("Ganti ID Karyawan: " + kodeLama + " -> " + kodeBaru + " (" + namaBaru + ")")
-                        : ("Edit data ID " + kodeLama + ": " + namaBaru + " / " + jabBaru);
+                        ? ("Ganti ID " + labelRole + ": " + kodeLama + " -> " + kodeBaru + " (" + namaBaru + ")")
+                        : ("Edit data ID " + labelRole + " " + kodeLama + ": " + namaBaru + " / " + jabBaru);
                     window.catatLog("UPDATE", "AKSES", ringkas);
                 }
             } catch (eLog) {}
@@ -1339,7 +1378,7 @@
                 return;
             }
 
-            const isOwner = roleAktif === "owner" || /^hmr01rahman$/i.test(kodeAktif);
+            const isOwner = roleAktif === "owner";
             const labelNama = namaAktif ? (namaAktif + " (" + kodeAktif + ")") : kodeAktif;
             const pesanKonfirmasi = isOwner
                 ? "Keluar dari sesi " + labelNama + " pada perangkat ini untuk mengganti ID akses?"

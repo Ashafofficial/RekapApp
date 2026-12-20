@@ -28,7 +28,7 @@
   }
 
   function isRowOwner(r) {
-    return String(r.role || '').trim().toLowerCase() === 'owner' || /^hmr01rahman$/i.test(String(r.kode_akses || '').trim());
+    return String(r.role || '').trim().toLowerCase() === 'owner';
   }
 
   function getRowBeta(r) {

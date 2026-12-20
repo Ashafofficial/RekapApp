@@ -1153,7 +1153,7 @@ html.theme-dark body [id^="drop-"] {
         var domDet = elDet ? String(elDet.textContent || '').trim() : '';
         var domBadge = elBadge ? String(elBadge.textContent || '').trim() : '';
 
-        var domOwner = /\bowner\b/i.test(domBadge) || /hmr01rahman/i.test(domNama + ' ' + domDet);
+        var domOwner = /\bowner\b/i.test(domBadge);
         if (domOwner) return { isSilvi: false, isOwner: true };
 
         var domBacaSaja = /baca\s*saja/i.test(domBadge) || (/mode\s*baca\s*saja|tamu/i.test(domNama) && !/hmrsilvi/i.test(domNama));
@@ -1179,7 +1179,7 @@ html.theme-dark body [id^="drop-"] {
             }
         } catch (e) {}
 
-        var isOwner = role === 'owner' || /^hmr01rahman$/i.test(kode);
+        var isOwner = role === 'owner';
         var isSilvi = !isOwner && (
             /^hmrsilvi$/i.test(kode) ||
             /hmr[0-9_-]*silvi/i.test(kode) ||
@@ -1213,7 +1213,7 @@ html.theme-dark body [id^="drop-"] {
                 }
 
                 var headerTxt = card.firstElementChild ? String(card.firstElementChild.textContent || '') : String(card.textContent || '').slice(0, 220);
-                var isCardOwner = /\bowner\b/i.test(headerTxt) || /hmr01rahman/i.test(headerTxt);
+                var isCardOwner = /\bowner\b/i.test(headerTxt);
                 var cocok = !isCardOwner && REGEX_ALLOWED_SILVI.test(headerTxt + ' ' + (card.id || ''));
 
                 if (cocok) {
@@ -1446,10 +1446,10 @@ html.theme-dark body [id^="drop-"] {
     }, 150);
   });
 </script>
-  <script src="akses-dual-slot.js?v=42"></script>
+  <script src="akses-dual-slot.js?v=43"></script>
   <script defer src="cloud-storage-modal.js?v=1"></script>
   <script src="ota-updater.js?v=42"></script>
-  <script defer src="ota-rollout.js"></script>
+  <script defer src="ota-rollout.js?v=2"></script>
   <script src="ux-upgrade-v2.js?v=48"></script>
   <script src="silent-sync-bridge.js?v=1"></script>
   <script src="supabase-monitor.js?v=2"></script>
