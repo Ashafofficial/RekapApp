@@ -208,6 +208,10 @@
           window.parent.bukaSubpageHmr(menuKey, queryStr);
           return;
         }
+        if (window.self === window.top && window.__hmrSpaHost && typeof window.bukaSubpageHmr === "function") {
+          window.bukaSubpageHmr(menuKey, queryStr);
+          return;
+        }
       } catch (e) {}
       if (typeof __origNav === "function") return __origNav.apply(this, arguments);
     };

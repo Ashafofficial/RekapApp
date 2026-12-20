@@ -566,6 +566,18 @@
   }, true);
 
   if (!isInIframe()) {
+    const _curTopKey = normalizeShellKey(urlToKey(location.pathname));
+    if (_curTopKey && _curTopKey !== "order") {
+      try {
+        const lastBounce = Number(sessionStorage.getItem("hmr_shell_entry_redirect_ts") || 0);
+        if (Date.now() - lastBounce > 4000) {
+          sessionStorage.setItem("hmr_shell_entry_redirect_ts", String(Date.now()));
+          location.replace("index.html" + (location.search || "") + "#" + encodeURIComponent(_curTopKey));
+          return;
+        }
+      } catch (e) {}
+    }
+    const isIndexShell = () => _curTopKey === "order" || !!document.getElementById("page-order");
     window.__hmrSpaHost = true;
     function bolehPreloadMenu(key) {
       if (typeof window.cekIzinMenu === "function") {
@@ -640,7 +652,7 @@
           }
           resolve();
         };
-        const tMax = setTimeout(akhiri, 4500);
+        const tMax = setTimeout(akhiri, 5500);
         _preloadReadyHooks.set(key, () => setTimeout(akhiri, 120));
 
         iframe.addEventListener("load", function () {
@@ -659,8 +671,8 @@
       });
     }
     function mulaiBootPreload5Menu() {
-      if (window.__hmrPriorityPreloadStarted || !document.getElementById("page-order")) return;
-      if (!localStorage.getItem("sarimbit_akses_kode")) return;
+      if (window.__hmrPriorityPreloadStarted || !isIndexShell()) return;
+      if (!localStorage.getItem("sarimbit_akses_kode") && !localStorage.getItem("sarimbit_akses_cache")) return;
       window.__hmrPriorityPreloadStarted = true;
 
       (async () => {
@@ -678,7 +690,7 @@
         const overlay = buatOverlayBootPreload();
         overlay.style.display = "flex";
         setBootPreloadUI(15, "Memuat data lokal ke memori...");
-        const tFailSafe = setTimeout(() => { overlay.style.display = "none"; }, 9500);
+        const tFailSafe = setTimeout(() => { overlay.style.display = "none"; }, 12000);
 
         try {
           if (window.DatabaseAPI && typeof window.DatabaseAPI.panaskanCacheLokal === "function") {
@@ -701,10 +713,13 @@
       })();
     }
     if (document.readyState === "complete") {
-      setTimeout(mulaiBootPreload5Menu, 700);
+      setTimeout(mulaiBootPreload5Menu, 350);
     } else {
+      document.addEventListener("DOMContentLoaded", function () {
+        setTimeout(mulaiBootPreload5Menu, 1100);
+      });
       window.addEventListener("load", function () {
-        setTimeout(mulaiBootPreload5Menu, 700);
+        setTimeout(mulaiBootPreload5Menu, 350);
       });
     }
     ensureHostFrameCss();
@@ -726,7 +741,7 @@
     };
 
     const bungkusNavigasiShell = () => {
-      if (!document.getElementById("page-order")) return;
+      if (!isIndexShell()) return;
       if (typeof window.hmrNavigasiMenu === "function" && !window.hmrNavigasiMenu.__hmrShellWrapped) {
         const origNav = window.hmrNavigasiMenu;
         const wrappedNav = function (menuKey, queryStr) {
@@ -755,6 +770,7 @@
       else if (!hk && window.__hmrShellActiveKey && window.__hmrShellActiveKey !== "order") showNativeOrder("");
     });
 
+    bungkusNavigasiShell();
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", function () {
         bungkusNavigasiShell();
