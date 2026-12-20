@@ -398,8 +398,10 @@
         : (batasHariNotif > 0 ? "Memeriksa pembaruan (maks " + batasHariNotif + " hari terakhir)..." : "Memeriksa pembaruan data di server..."));
       await yieldPaint();
 
+      /* HMR_SYNC_MODAL_V2_FIX */
+      window.__hmrForceCloudSyncNow = true;
       window.__hmrForceDeltaMaxDays = batasHariNotif;
-      window.__hmrSkipPushInGetAllDataUntil = Date.now() + 15000;
+      window.__hmrSkipPushInGetAllDataUntil = Date.now() + 90000;
       if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === "function") {
         await new Promise(function (resolve, reject) {
           var done = false;
@@ -425,7 +427,7 @@
               finishState.pullTimedOut = true;
               resolve();
             }
-          }, mode === "full" ? 120000 : 45000);
+          }, mode === "full" ? 180000 : 75000);
 
           function selesaikan(fn) {
             if (done) return;
@@ -546,7 +548,9 @@
         if (titleEl) titleEl.textContent = finishState.pullBackgrounded ? "Dilanjutkan di Latar" : "Sinkronisasi Belum Selesai";
         if (resEl) {
           resEl.className = "rounded-2xl px-3.5 py-3 text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200";
-          resEl.textContent = "⚠️ Koneksi atau antrean lokal sedang lambat. Penarikan masih berjalan di latar — silakan tunggu sebentar atau klik Coba Lagi." + notePush;
+          var tahapAkhir = window.__hmrSyncStage || (window.top && window.top.__hmrSyncStage) || "";
+          var noteTahap = tahapAkhir ? (" [Tahap: " + tahapAkhir + "]") : "";
+          resEl.textContent = "⚠️ Koneksi atau antrean lokal sedang lambat. Penarikan masih berjalan di latar — silakan tunggu sebentar atau klik Coba Lagi." + notePush + noteTahap;
           resEl.classList.remove("hidden");
         }
       } else if (failedTables > 0 || noServerResponse) {
@@ -611,6 +615,7 @@
       aktifkanTutup(true);
     } finally {
       stopLiveTimer();
+      window.__hmrForceCloudSyncNow = false;
       window.__hmrSkipPushInGetAllDataUntil = 0;
       window.__hmrForceDeltaMaxDays = 0;
       document.removeEventListener("visibilitychange", onVisChange);
