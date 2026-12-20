@@ -296,6 +296,13 @@
       rec.lastUsed = Date.now();
       rec.iframe.style.cssText = "width:100%;height:100%;min-height:100%;border:0;display:block;background:transparent;";
       syncThemeToFrame(rec.iframe);
+      try {
+        const cwA = rec.iframe.contentWindow;
+        if (cwA && window.aksesAktif) {
+          cwA.aksesAktif = window.aksesAktif;
+          if (typeof cwA.terapkanHakAksesKeUI === "function") cwA.terapkanHakAksesKeUI();
+        }
+      } catch (eAk) {}
       activeFrameKey = key;
       if (rec.loaded === false) {
         startShellLoader(key);
@@ -430,7 +437,7 @@
       const st = document.createElement("style");
       st.id = "hmr-iframe-clean-css";
       st.textContent = [
-        "#main-sidebar, #sidebar-overlay, header.md\\:hidden, #fab-menu-android, #hmr-mobile-bottom-bar,",
+        "#main-sidebar, #sidebar-overlay, header.md\\:hidden, #fab-menu-android, #hmr-mobile-bottom-bar, #modalNamaPerangkat,",
         "#hmr-win-dock, #hmr-quick-search-btn, #modal-quick-search-global,",
         "#hmr-notif-center, #hmr-notif-trigger, #hmr-notif-panel, #wadah-notif-produksi,",
         "#connection-banner, #status-koneksi, #badge-online, #online-status, [id*='sinyal'], [id*='online-badge'] {",
@@ -579,6 +586,9 @@
     }
     const isIndexShell = () => _curTopKey === "order" || !!document.getElementById("page-order");
     window.__hmrSpaHost = true;
+    if (_curTopKey === "order") {
+      window.__hmrBootPreloadPending = true;
+    }
     function bolehPreloadMenu(key, praLogin) {
       if (praLogin) return true;
       if (typeof window.cekIzinMenu === "function") {
@@ -588,14 +598,25 @@
       }
       return true;
     }
+    function selesaikanGerbangBootPreload() {
+      if (window.__hmrBootPreloadDoneEmitted) return;
+      window.__hmrBootPreloadDoneEmitted = true;
+      window.__hmrBootPreloadPending = false;
+      const el = document.getElementById("hmr-boot-preload-overlay");
+      if (el) el.style.display = "none";
+      try { window.dispatchEvent(new Event("hmr-boot-preload-done")); } catch (e) {}
+      if (localStorage.getItem("sarimbit_akses_kode") && typeof window.terapkanHakAksesKeUI === "function") {
+        setTimeout(() => { try { window.terapkanHakAksesKeUI(); } catch (e) {} }, 60);
+      }
+    }
     function buatOverlayBootPreload() {
       let el = document.getElementById("hmr-boot-preload-overlay");
       if (!el) {
         el = document.createElement("div");
         el.id = "hmr-boot-preload-overlay";
-        el.style.cssText = "position:fixed;inset:0;z-index:100050;display:none;align-items:center;justify-content:center;background:rgba(248,250,252,0.92);backdrop-filter:blur(8px);padding:16px;";
+        el.style.cssText = "position:fixed;inset:0;z-index:100050;display:none;align-items:center;justify-content:center;background:rgba(248,250,252,0.95);backdrop-filter:blur(8px);padding:16px;";
         el.innerHTML =
-          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:1.75rem;padding:22px 24px;width:min(350px,90vw);box-shadow:0 22px 48px rgba(15,23,42,0.16);font-family:sans-serif;text-align:left;">' +
+          '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:1.75rem;padding:22px 24px;width:min(360px,90vw);box-shadow:0 22px 48px rgba(15,23,42,0.16);font-family:sans-serif;text-align:left;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">' +
               '<span style="font-size:13px;font-weight:900;color:#0f172a;">Menyiapkan 5 Menu Utama</span>' +
               '<span id="hmr-bp-pct" style="font-size:14px;font-weight:900;color:#2563eb;font-variant-numeric:tabular-nums;">10%</span>' +
@@ -604,19 +625,13 @@
               '<div id="hmr-bp-bar" style="height:100%;width:10%;background:linear-gradient(90deg,#2563eb,#38bdf8);transition:width 220ms ease;"></div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">' +
-              '<span id="hmr-bp-sub" style="font-size:10.5px;font-weight:700;color:#64748b;">Menyiapkan data lokal...</span>' +
+              '<span id="hmr-bp-sub" style="font-size:10.5px;font-weight:700;color:#64748b;">Menyiapkan data aplikasi...</span>' +
               '<button type="button" id="hmr-bp-skip" style="font-size:10px;font-weight:800;color:#475569;background:#f1f5f9;border:0;border-radius:999px;padding:4px 10px;cursor:pointer;">Lewati</button>' +
             '</div>' +
           '</div>';
         document.body.appendChild(el);
         const btnSkip = document.getElementById("hmr-bp-skip");
-        if (btnSkip) btnSkip.onclick = () => {
-          el.style.display = "none";
-          const mLogin = document.getElementById("modalNamaPerangkat");
-          if (mLogin && !mLogin.classList.contains("hidden")) {
-            setTimeout(() => { try { document.getElementById("inputNamaPerangkat")?.focus(); } catch (e) {} }, 60);
-          }
-        };
+        if (btnSkip) btnSkip.onclick = () => selesaikanGerbangBootPreload();
       }
       return el;
     }
@@ -629,12 +644,16 @@
       if (bEl) bEl.style.width = p + "%";
       if (sEl && sub) sEl.textContent = sub;
     }
-    function segarkanSemuaFramePrioritas() {
+    function sinkronAksesDanDataKeSemuaFrame() {
       frameCache.forEach((rec) => {
         try {
-          if (rec && rec.iframe && rec.iframe.contentWindow) {
-            rec.iframe.contentWindow.dispatchEvent(new CustomEvent("hmr-local-data-changed", { detail: { tabel: "all", source: "boot-preload" } }));
+          const cw = rec && rec.iframe && rec.iframe.contentWindow;
+          if (!cw) return;
+          if (window.aksesAktif) {
+            cw.aksesAktif = window.aksesAktif;
+            if (typeof cw.terapkanHakAksesKeUI === "function") cw.terapkanHakAksesKeUI();
           }
+          cw.dispatchEvent(new CustomEvent("hmr-local-data-changed", { detail: { tabel: "all", source: "boot-preload" } }));
         } catch (e) {}
       });
     }
@@ -686,39 +705,48 @@
       });
     }
     function mulaiBootPreload5Menu() {
-      if (window.__hmrPriorityPreloadStarted || !isIndexShell()) return;
+      if (window.__hmrPriorityPreloadStarted || !isIndexShell()) {
+        if (!isIndexShell()) selesaikanGerbangBootPreload();
+        return;
+      }
       window.__hmrPriorityPreloadStarted = true;
 
       (async () => {
-        // Jika modal unduh awal data (instalasi baru) sedang terbuka, tunggu selesai dulu
-        for (let w = 0; w < 40; w++) {
-          const mInit = document.getElementById("modal-unduh-awal-data");
-          const sedangUnduhAwal = mInit && !mInit.classList.contains("hidden");
-          if (!sedangUnduhAwal) break;
-          await new Promise(r => setTimeout(r, 500));
+        // Pastikan modal login tetap tersembunyi selama 5 menu disiapkan
+        const mLoginAwal = document.getElementById("modalNamaPerangkat");
+        if (mLoginAwal && !localStorage.getItem("sarimbit_akses_kode")) {
+          mLoginAwal.classList.add("hidden");
         }
-
-        const praLogin = !String(localStorage.getItem("sarimbit_akses_kode") || "").trim();
-        const targetKeys = PRIORITY_PRELOAD_KEYS.filter(k => !frameCache.has(k) && bolehPreloadMenu(k, praLogin));
-        if (targetKeys.length === 0 && frameCache.size === 0) return;
 
         const overlay = buatOverlayBootPreload();
         overlay.style.display = "flex";
-        setBootPreloadUI(15, "Memuat data lokal ke memori...");
-        const tFailSafe = setTimeout(() => { overlay.style.display = "none"; }, 13500);
+        setBootPreloadUI(12, "Memuat data lokal ke memori...");
+        const tFailSafe = setTimeout(() => selesaikanGerbangBootPreload(), 14000);
 
         try {
+          // Jika modal unduh awal data (instalasi baru) terbuka, tunggu selesai dulu
+          for (let w = 0; w < 40; w++) {
+            const mInit = document.getElementById("modal-unduh-awal-data");
+            const sedangUnduhAwal = mInit && !mInit.classList.contains("hidden");
+            if (!sedangUnduhAwal) break;
+            overlay.style.display = "none";
+            await new Promise(r => setTimeout(r, 500));
+          }
+          if (!window.__hmrBootPreloadDoneEmitted) overlay.style.display = "flex";
+
+          const praLogin = !String(localStorage.getItem("sarimbit_akses_kode") || "").trim();
+          const targetKeys = PRIORITY_PRELOAD_KEYS.filter(k => !frameCache.has(k) && bolehPreloadMenu(k, praLogin));
+
           let statCache = { orders: 0, master: 0, pembukuan: 0 };
           if (window.DatabaseAPI && typeof window.DatabaseAPI.panaskanCacheLokal === "function") {
             statCache = await window.DatabaseAPI.panaskanCacheLokal();
           }
-          // Jika lokal masih kosong saat baru buka & sinkronisasi cloud sedang jalan, tunggu sebentar agar tabel tidak kosong
           if ((!statCache || statCache.orders === 0) && navigator.onLine) {
             if (!window.__hmrCloudSyncPromise && window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === "function") {
               try { window.DatabaseAPI.getAllData(() => {}); } catch (e) {}
             }
             if (window.__hmrCloudSyncPromise) {
-              setBootPreloadUI(24, "Menunggu sinkronisasi data awal...");
+              setBootPreloadUI(24, "Menarik data awal dari server...");
               await Promise.race([window.__hmrCloudSyncPromise.catch(() => {}), new Promise(r => setTimeout(r, 4500))]);
               if (window.DatabaseAPI && typeof window.DatabaseAPI.panaskanCacheLokal === "function") {
                 await window.DatabaseAPI.panaskanCacheLokal();
@@ -728,7 +756,7 @@
 
           const batch1 = targetKeys.slice(0, 2);
           if (batch1.length > 0) {
-            setBootPreloadUI(40, "Menyiapkan Master & Rekap Barang...");
+            setBootPreloadUI(42, "Menyiapkan Input Order, Master & Rekap...");
             await Promise.all(batch1.map(k => preloadSatuFrameSiap(k, praLogin)));
           }
 
@@ -738,24 +766,18 @@
             await Promise.all(batch2.map(k => preloadSatuFrameSiap(k, praLogin)));
           }
 
-          setBootPreloadUI(95, "Menyelaraskan tampilan data...");
-          segarkanSemuaFramePrioritas();
+          setBootPreloadUI(94, "Menyelaraskan tampilan data 5 menu...");
+          sinkronAksesDanDataKeSemuaFrame();
           finishShellLoader();
-          setBootPreloadUI(100, "Semua 5 menu utama siap dibuka instan!");
+          setBootPreloadUI(100, "Semua 5 menu utama siap digunakan!");
         } catch (e) {} finally {
           clearTimeout(tFailSafe);
-          setTimeout(() => {
-            overlay.style.display = "none";
-            const mLogin = document.getElementById("modalNamaPerangkat");
-            if (mLogin && !mLogin.classList.contains("hidden")) {
-              setTimeout(() => { try { document.getElementById("inputNamaPerangkat")?.focus(); } catch (e) {} }, 80);
-            }
-          }, 260);
+          setTimeout(() => selesaikanGerbangBootPreload(), 260);
         }
       })();
     }
 
-    // Hook pasca-login ID: buang iframe yang tidak diizinkan ID & segarkan data agar Rincian Customer tidak kosong
+    // Hook pasca-login ID: sinkronkan hak akses ke semua iframe & buang menu yang tidak diizinkan ID
     let __hmrLastLoginKode = String(localStorage.getItem("sarimbit_akses_kode") || "").trim().toUpperCase();
     function pasangHookPascaLoginAkses() {
       if (typeof window.terapkanHakAksesKeUI !== "function" || window.terapkanHakAksesKeUI.__hmrSpaAksesHooked) return;
@@ -765,7 +787,6 @@
         try {
           const kodeNow = String(localStorage.getItem("sarimbit_akses_kode") || "").trim().toUpperCase();
           if (kodeNow) {
-            // Hapus iframe preload yang tidak diizinkan oleh ID yang baru masuk
             Array.from(frameCache.entries()).forEach(([k, rec]) => {
               if (!bolehPreloadMenu(k, false)) {
                 try { rec.iframe.src = "about:blank"; } catch (e) {}
@@ -773,15 +794,15 @@
                 frameCache.delete(k);
               }
             });
+            sinkronAksesDanDataKeSemuaFrame();
             if (kodeNow !== __hmrLastLoginKode) {
               __hmrLastLoginKode = kodeNow;
               (async () => {
                 if (window.DatabaseAPI && typeof window.DatabaseAPI.panaskanCacheLokal === "function") {
                   await window.DatabaseAPI.panaskanCacheLokal();
                 }
-                setTimeout(segarkanSemuaFramePrioritas, 150);
-                setTimeout(segarkanSemuaFramePrioritas, 1000);
-                // Lengkapi jika ada menu prioritas yang belum masuk cache
+                setTimeout(sinkronAksesDanDataKeSemuaFrame, 150);
+                setTimeout(sinkronAksesDanDataKeSemuaFrame, 900);
                 for (const k of PRIORITY_PRELOAD_KEYS) {
                   if (!frameCache.has(k) && bolehPreloadMenu(k, false)) {
                     await preloadSatuFrameSiap(k, false);
@@ -801,14 +822,14 @@
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", function () {
         pasangHookPascaLoginAkses();
-        setTimeout(mulaiBootPreload5Menu, 120);
+        mulaiBootPreload5Menu();
       });
     } else {
-      setTimeout(mulaiBootPreload5Menu, 120);
+      mulaiBootPreload5Menu();
     }
     window.addEventListener("load", function () {
       pasangHookPascaLoginAkses();
-      setTimeout(mulaiBootPreload5Menu, 250);
+      mulaiBootPreload5Menu();
     });
     ensureHostFrameCss();
     document.addEventListener("DOMContentLoaded", ensureHostFrameCss);

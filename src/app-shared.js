@@ -827,8 +827,9 @@ function bikinStylingExcel(ws) {
         }
 
         // 4. Jika halaman yang sedang dibuka tidak diizinkan, pindahkan otomatis ke tab pertama yang diizinkan
+        const _dalamIframeAkses = (function () { try { return window.self !== window.top; } catch (e) { return false; } })();
         const pageAktif = document.querySelector('.page.active');
-        if (pageAktif) {
+        if (pageAktif && !_dalamIframeAkses && !window.__hmrBootPreloadPending) {
             const tabAktif = pageAktif.id.replace('page-', '');
             if (!window.cekIzinMenu(tabAktif)) {
                 const prioritas = ['slip', 'rekap', 'master', 'dashboardsumber', 'pengaturan'];
@@ -1369,15 +1370,25 @@ function bikinStylingExcel(ws) {
         window.terapkanHakAksesKeUI();
 
         const kodeTersimpan = localStorage.getItem('sarimbit_akses_kode');
+        const _dalamIframeBoot = (function () { try { return window.self !== window.top; } catch (e) { return false; } })();
         if (!kodeTersimpan) {
-            // Baru pertama kali buka dengan sistem ID Akses -> tampilkan kotak ketik manual
+            // Baru pertama kali buka dengan sistem ID Akses -> tahan kotak ketik manual sampai preload 5 menu selesai
             simpanSesiAkses(PROFIL_BACA_SAJA);
-            const btnTutup = document.getElementById('btn-tutup-modal-akses');
-            if (btnTutup) btnTutup.classList.add('hidden');
-            setTimeout(() => {
-                document.getElementById('modalNamaPerangkat')?.classList.remove('hidden');
-                document.getElementById('inputNamaPerangkat')?.focus();
-            }, 400);
+            if (!_dalamIframeBoot) {
+                const btnTutup = document.getElementById('btn-tutup-modal-akses');
+                if (btnTutup) btnTutup.classList.add('hidden');
+                const tampilkanModalLoginAwal = () => {
+                    if (localStorage.getItem('sarimbit_akses_kode')) return;
+                    if (typeof window.terapkanHakAksesKeUI === 'function') window.terapkanHakAksesKeUI();
+                    document.getElementById('modalNamaPerangkat')?.classList.remove('hidden');
+                    setTimeout(() => document.getElementById('inputNamaPerangkat')?.focus(), 80);
+                };
+                if (window.__hmrBootPreloadPending) {
+                    window.addEventListener('hmr-boot-preload-done', () => setTimeout(tampilkanModalLoginAwal, 120), { once: true });
+                } else {
+                    setTimeout(tampilkanModalLoginAwal, 400);
+                }
+            }
         } else {
             // Verifikasi diam-diam ke Supabase untuk mengambil perubahan izin terbaru dari Owner
             const res = await window.verifikasiIDAkses(kodeTersimpan, false);
