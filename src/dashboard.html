@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=1"></script>
+  <script src="offline-engine.js?v=2"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Sarimbit Pro - Dashboard Analitik & Grafik Omset</title>
@@ -48,7 +48,7 @@
     <!-- Pondasi Database Lokal & Cloud -->
     <script src="dexie.js"></script>
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-    <script src="database.js?v=49"></script>
+    <script src="database.js?v=50"></script>
 
     <style>
         body { 
@@ -834,9 +834,15 @@
             updateDashboard();
         }
 
-        function updateConnectionStatus() {
+        async function updateConnectionStatus() {
             const banner = document.getElementById('connection-banner');
-            if (navigator.onLine) {
+            if (!banner) return;
+            let isOn = !!navigator.onLine;
+            try { if (window.top && window.top.__hmrRealOnline === false) isOn = false; } catch (e) {}
+            if (isOn && typeof cekInternetAktif === 'function') {
+                try { isOn = await cekInternetAktif(); } catch (e) {}
+            }
+            if (isOn) {
                 banner.className = "fixed top-0 left-0 w-full z-[100] text-center py-1 text-[8.5px] font-bold uppercase tracking-widest bg-emerald-50 text-emerald-700 block shadow-sm";
                 banner.innerText = "SINKRONISASI AKTIF";
                 setTimeout(() => banner.classList.add('hidden'), 2000);
@@ -847,6 +853,7 @@
         }
         window.addEventListener('online', updateConnectionStatus);
         window.addEventListener('offline', updateConnectionStatus);
+        window.addEventListener('hmr-connection-changed', updateConnectionStatus);
 
         window.onload = () => {
             updateConnectionStatus();
@@ -2477,6 +2484,6 @@
   <script src="mobile-spa-keepalive.js?v=9"></script>
 
   <script src="silent-sync-bridge.js?v=1"></script>
-<script src="windows-dock.js?v=13"></script>
+<script src="windows-dock.js?v=14"></script>
 </body>
 </html>

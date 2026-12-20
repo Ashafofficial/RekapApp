@@ -132,6 +132,7 @@
     }
 
     const rawFetch = window.fetch.bind(window);
+    window.__hmrRawFetch = rawFetch;
 
     let syncingQueue = false;
     window.syncAntreanOfflineUniversal = async function (manual) {
@@ -187,6 +188,8 @@
 
         // 1. GET Supabase REST -> Cache-First saat offline, Network-with-Fallback saat online
         if (method === "GET") {
+            const isHealthPing = urlStr.indexOf("select=id&limit=1") !== -1;
+            if (isHealthPing) return rawFetch(input, init);
             const isDeltaQuery = urlStr.indexOf("updated_at=gt.") !== -1 || urlStr.indexOf("updated_at=gte.") !== -1 || urlStr.indexOf("syncstatus=neq.-1") !== -1 || urlStr.indexOf("id=in.") !== -1;
             if (isDeltaQuery) return rawFetch(input, init);
 
@@ -213,6 +216,10 @@
                 return res;
             } catch (err) {
                 if (timer) clearTimeout(timer);
+                try {
+                    const topW = window.top || window;
+                    if (typeof topW.periksaSinyal === "function") setTimeout(function () { topW.periksaSinyal(true); }, 50);
+                } catch (eSig) {}
                 const hit = await cacheGet(cacheKey);
                 if (hit) return buildOfflineJsonResponse(hit.body, hit.contentType);
                 throw err;

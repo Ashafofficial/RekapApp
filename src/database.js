@@ -41,22 +41,33 @@ function generateNumericID() {
 
 // Sensor Pintar Pengecek Internet Nyata
 async function cekInternetAktif() {
-    if (!navigator.onLine) return false;
+    if (!navigator.onLine) {
+        try { (window.top || window).__hmrRealOnline = false; } catch (e) {}
+        return false;
+    }
+    const fetchNyata = (typeof window !== 'undefined' && typeof window.__hmrRawFetch === 'function')
+        ? window.__hmrRawFetch
+        : fetch.bind(window);
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
     try {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 10000);
-        const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/master?select=id&limit=1`, {
-            method: 'GET',
+        const res = await fetchNyata(`${SUPABASE_URL}/rest/v1/master?select=id&limit=1`, {
+            method: 'HEAD',
             headers: {
                 "apikey": SUPABASE_KEY,
                 "Authorization": `Bearer ${SUPABASE_KEY}`
             },
             cache: 'no-store',
-            signal: ctrl.signal
+            signal: ctrl ? ctrl.signal : undefined
         });
-        clearTimeout(t);
-        return res.ok;
+        if (t) clearTimeout(t);
+        const dariCacheOffline = res && res.headers && res.headers.get('X-Offline-Cache') === '1';
+        const ok = Boolean(res && res.ok && !dariCacheOffline);
+        try { (window.top || window).__hmrRealOnline = ok; } catch (e) {}
+        return ok;
     } catch (e) {
+        if (t) clearTimeout(t);
+        try { (window.top || window).__hmrRealOnline = false; } catch (e2) {}
         return false;
     }
 }

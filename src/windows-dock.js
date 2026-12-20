@@ -435,7 +435,8 @@
     var sub = document.getElementById('hmr-sync-sub');
     if (dot) {
       dot.classList.remove('is-pending', 'is-offline');
-      if (!navigator.onLine) {
+      var __realOn = navigator.onLine && window.__hmrRealOnline !== false && (!window.top || window.top.__hmrRealOnline !== false);
+      if (!__realOn) {
         dot.classList.add('is-offline'); dot.title = 'Offline';
         if (sub) sub.textContent = 'Offline';
       } else if (pending > 0) {
@@ -884,6 +885,7 @@
     });
     window.addEventListener('online', syncDockUI);
     window.addEventListener('offline', syncDockUI);
+    window.addEventListener('hmr-connection-changed', syncDockUI);
     window.addEventListener('storage', function (ev) {
       if (!ev.key) return;
       if (ev.key === DARK_KEY) setDarkMode(ev.newValue === '1');

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=1"></script>
+  <script src="offline-engine.js?v=2"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Panel Logistik - Sarimbit Pro</title>
@@ -38,7 +38,7 @@
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
     <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-    <script src="database.js?v=49"></script>
+    <script src="database.js?v=50"></script>
     
     <!-- 4. PANGGIL SCANNER -->
     <script src="vendor/unpkg-com-zxing-library-latest-c2b935b4.js"></script>
@@ -462,7 +462,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
             } else {
                 if(!isSenyap) {
                     document.getElementById('cardsContainer').innerHTML = `<div class="text-center py-10 text-rose-500 bg-white rounded-[1.5rem] border border-rose-200 shadow-sm"><i class="fa-solid fa-triangle-exclamation text-5xl mb-3"></i><p class="text-sm font-bold">Sistem Database Tidak Terdeteksi.</p></div>`;
-                    showToast("❌ File database.js?v=49 tidak terbaca!", "error");
+                    showToast("❌ File database.js?v=50 tidak terbaca!", "error");
                 }
             }
         }
@@ -1280,6 +1280,6 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
 <!-- HIDE_LOGISTIK_BATCH_BTN_END -->
 
   <script src="silent-sync-bridge.js?v=1"></script>
-<script src="windows-dock.js?v=13"></script>
+<script src="windows-dock.js?v=14"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@ name: Deploy Web ke GitHub Pages
 
 on:
   push:
-    branches: ["main", "stable"]
+    branches: ["main"]
   workflow_dispatch:
     inputs:
       promote_to_stable:

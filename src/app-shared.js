@@ -74,14 +74,17 @@ if (typeof window.pindahHalaman !== 'function') {
   };
 }
 if (typeof window.periksaSinyal !== 'function') {
-  window.periksaSinyal = async function () {
+  let __hmrCekSinyalBusy = false;
+  let __hmrLastSinyalAt = 0;
+
+  function __hmrTerapkanVisualSinyal(isOnline) {
+    const prev = window.__hmrRealOnline;
+    window.__hmrRealOnline = isOnline;
+    try { if (window.top && window.top !== window) window.top.__hmrRealOnline = isOnline; } catch (e) {}
+
     const banner = document.getElementById('connection-banner');
     const dot = document.getElementById('connection-dot');
     const txt = document.getElementById('connection-text');
-    let isOnline = !!navigator.onLine;
-    if (isOnline && typeof cekInternetAktif === 'function') {
-      try { isOnline = await cekInternetAktif(); } catch (e) {}
-    }
     if (banner && dot && txt) {
       if (isOnline) {
         banner.style.backgroundColor = 'rgba(239, 246, 255, 0.9)';
@@ -99,6 +102,51 @@ if (typeof window.periksaSinyal !== 'function') {
         txt.innerText = 'OFFLINE';
       }
     }
+
+    if (prev !== isOnline) {
+      try { window.dispatchEvent(new CustomEvent('hmr-connection-changed', { detail: { online: isOnline } })); } catch (e) {}
+      try {
+        if (window.self === window.top) {
+          document.querySelectorAll('iframe.hmr-shell-iframe').forEach(function (fr) {
+            try {
+              if (fr && fr.contentWindow) {
+                fr.contentWindow.__hmrRealOnline = isOnline;
+                fr.contentWindow.dispatchEvent(new CustomEvent('hmr-connection-changed', { detail: { online: isOnline } }));
+              }
+            } catch (eFr) {}
+          });
+        }
+      } catch (eAll) {}
+      if (prev === false && isOnline === true && typeof window.syncAntreanOfflineUniversal === 'function') {
+        setTimeout(function () { window.syncAntreanOfflineUniversal(false); }, 600);
+      }
+    }
+  }
+
+  window.periksaSinyal = async function (paksa) {
+    if (!navigator.onLine) {
+      __hmrTerapkanVisualSinyal(false);
+      return false;
+    }
+    const now = Date.now();
+    if (__hmrCekSinyalBusy || (!paksa && (now - __hmrLastSinyalAt) < 2500)) {
+      return window.__hmrRealOnline !== false;
+    }
+    __hmrCekSinyalBusy = true;
+    __hmrLastSinyalAt = now;
+    try {
+      let isOnline = !!navigator.onLine;
+      if (isOnline && typeof cekInternetAktif === 'function') {
+        isOnline = await cekInternetAktif();
+      }
+      __hmrTerapkanVisualSinyal(isOnline);
+      return isOnline;
+    } catch (e) {
+      __hmrTerapkanVisualSinyal(false);
+      return false;
+    } finally {
+      __hmrCekSinyalBusy = false;
+    }
   };
 }
 
@@ -109,10 +157,22 @@ document.addEventListener('DOMContentLoaded', function () {
     const titleEl = document.getElementById('app-title-side');
     if (titleEl && st && st.nama) titleEl.innerText = st.nama;
   } catch (e) {}
-  if (typeof window.periksaSinyal === 'function') window.periksaSinyal();
+  if (typeof window.periksaSinyal === 'function') window.periksaSinyal(true);
 });
-window.addEventListener('online', function () { if (typeof window.periksaSinyal === 'function') window.periksaSinyal(); });
-window.addEventListener('offline', function () { if (typeof window.periksaSinyal === 'function') window.periksaSinyal(); });
+window.addEventListener('online', function () { if (typeof window.periksaSinyal === 'function') window.periksaSinyal(true); });
+window.addEventListener('offline', function () { if (typeof window.periksaSinyal === 'function') window.periksaSinyal(true); });
+if (window.self === window.top && !window.__hmrSignalHeartbeatInstalled) {
+  window.__hmrSignalHeartbeatInstalled = true;
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && typeof window.periksaSinyal === 'function') window.periksaSinyal(true);
+  });
+  window.addEventListener('focus', function () {
+    if (typeof window.periksaSinyal === 'function') window.periksaSinyal(false);
+  });
+  setInterval(function () {
+    if (!document.hidden && typeof window.periksaSinyal === 'function') window.periksaSinyal(false);
+  }, 8000);
+}
 
 // === DOWNLOAD UNIVERSAL (TAURI & ANDROID) ===
 
@@ -134,7 +194,7 @@ window.addEventListener('offline', function () { if (typeof window.periksaSinyal
         if (!("Notification" in window) || !window.__TAURI__) return;
 
         if (Notification.permission === "granted") {
-            const notif = new Notification(judul, { body: pesan, icon: 'logo.png' });
+            const notif = new Notification(judul, { body: pesan, icon: 'logo-toko.png' });
             
             // REAKSI SAAT NOTIFIKASI DI LAPTOP DIKLIK -> BUKA FILE!
             notif.onclick = function() {
