@@ -855,35 +855,117 @@
         window.addEventListener('offline', updateConnectionStatus);
         window.addEventListener('hmr-connection-changed', updateConnectionStatus);
 
-        window.onload = () => {
-            updateConnectionStatus();
-            flatpickr("#dateRangeGrafik", {
-                mode: "range",
-                locale: "id",
-                dateFormat: "Y-m-d",
-                onChange: function(selectedDates, dateStr) {
-                    document.getElementById('btnClearDate').classList.toggle('hidden', !dateStr);
-                    updateDashboard();
+        let __hmrDashCallId = 0;
+        let __hmrDashBooted = false;
+
+        function setOverlayDashboard(tampil) {
+            const overlay = document.getElementById('loadingOverlay');
+            if (!overlay) return;
+            if (tampil) {
+                overlay.classList.remove('hidden');
+                overlay.style.display = 'flex';
+                overlay.style.pointerEvents = 'auto';
+                overlay.style.opacity = '1';
+            } else {
+                overlay.style.opacity = '0';
+                overlay.style.pointerEvents = 'none';
+                const snapId = __hmrDashCallId;
+                setTimeout(() => {
+                    if (snapId === __hmrDashCallId) {
+                        overlay.classList.add('hidden');
+                        overlay.style.display = 'none';
+                    }
+                }, 350);
+            }
+        }
+
+        function ambilParentCacheDash(nama) {
+            try {
+                const topW = (window.parent && window.parent !== window) ? window.parent : window;
+                const sc = topW && topW.__hmrSharedCache;
+                if (!sc) return null;
+                if (Array.isArray(sc[nama])) return sc[nama];
+                if (sc.data && Array.isArray(sc.data[nama])) return sc.data[nama];
+            } catch (e) {}
+            return null;
+        }
+
+        async function bacaTabelDashboardAman(dbInstance, nama, batasMs) {
+            const cadangan = ambilParentCacheDash(nama);
+            if (!dbInstance || !dbInstance[nama] || typeof dbInstance[nama].toArray !== 'function') {
+                return cadangan || [];
+            }
+            let tid = null;
+            const penandaGagal = Symbol('gagal');
+            try {
+                const hasil = await Promise.race([
+                    dbInstance[nama].toArray().catch((err) => {
+                        console.warn('Dashboard gagal baca Dexie ' + nama + ':', err);
+                        return penandaGagal;
+                    }),
+                    new Promise((resolve) => {
+                        tid = setTimeout(() => resolve(penandaGagal), batasMs || 3500);
+                    })
+                ]);
+                if (tid) clearTimeout(tid);
+                if (hasil === penandaGagal) {
+                    console.warn('Dashboard timeout/gagal Dexie ' + nama + ', pakai cache bersama.');
+                    return cadangan || [];
                 }
-            });
+                if (Array.isArray(hasil) && hasil.length > 0) return hasil;
+                return (cadangan && cadangan.length > 0) ? cadangan : (Array.isArray(hasil) ? hasil : []);
+            } catch (e) {
+                if (tid) clearTimeout(tid);
+                return cadangan || [];
+            }
+        }
+
+        function bootDashboardAman() {
+            if (__hmrDashBooted) return;
+            __hmrDashBooted = true;
+            try { updateConnectionStatus(); } catch (e) { console.warn('updateConnectionStatus error:', e); }
+            try {
+                if (typeof flatpickr === 'function' && document.getElementById('dateRangeGrafik')) {
+                    flatpickr("#dateRangeGrafik", {
+                        mode: "range",
+                        locale: "id",
+                        dateFormat: "Y-m-d",
+                        onChange: function(selectedDates, dateStr) {
+                            const btnClr = document.getElementById('btnClearDate');
+                            if (btnClr) btnClr.classList.toggle('hidden', !dateStr);
+                            updateDashboard();
+                        }
+                    });
+                }
+            } catch (e) {
+                console.warn('flatpickr gagal diinisialisasi:', e);
+            }
             fetchDataFromBackend();
-        };
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootDashboardAman);
+        } else {
+            bootDashboardAman();
+        }
+        window.addEventListener('load', bootDashboardAman);
 
         async function fetchDataFromBackend() {
+            const myCallId = ++__hmrDashCallId;
             const dbInstance = typeof dbLokal !== 'undefined' ? dbLokal : (typeof db !== 'undefined' ? db : null);
-            const overlay = document.getElementById('loadingOverlay');
-            overlay.classList.remove('hidden');
-            overlay.style.opacity = '1';
-
-            if (!dbInstance) {
-                overlay.style.opacity = '0';
-                setTimeout(() => overlay.classList.add('hidden'), 350);
-                return;
-            }
+            setOverlayDashboard(true);
+            const watchdog = setTimeout(() => {
+                if (myCallId === __hmrDashCallId) {
+                    console.warn('Dashboard watchdog: menutup overlay otomatis.');
+                    setOverlayDashboard(false);
+                }
+            }, 6000);
 
             try {
-                const orders = dbInstance.orders ? await dbInstance.orders.toArray() : [];
-                const pembukuan = dbInstance.pembukuan ? await dbInstance.pembukuan.toArray() : [];
+                const [orders, pembukuan] = await Promise.all([
+                    bacaTabelDashboardAman(dbInstance, 'orders', 3500),
+                    bacaTabelDashboardAman(dbInstance, 'pembukuan', 3500)
+                ]);
 
                 let daftarSarimbitArsip = [];
                 if (pembukuan && pembukuan.length > 0) {
@@ -1069,13 +1151,18 @@
             } catch (err) {
                 console.error("Gagal mapping data lokal:", err);
             } finally {
-                overlay.style.opacity = '0';
-                setTimeout(() => overlay.classList.add('hidden'), 350);
-                
-                populateBulanFilter();
-                populateSarimbitGrafikFilter();
-                generateStoreFilterButtons();
-                updateDashboard();
+                clearTimeout(watchdog);
+                if (myCallId === __hmrDashCallId) {
+                    setOverlayDashboard(false);
+                }
+                for (const [label, fn] of [
+                    ['populateBulanFilter', populateBulanFilter],
+                    ['populateSarimbitGrafikFilter', populateSarimbitGrafikFilter],
+                    ['generateStoreFilterButtons', generateStoreFilterButtons],
+                    ['updateDashboard', updateDashboard]
+                ]) {
+                    try { fn(); } catch (e) { console.error('Dashboard render ' + label + ' error:', e); }
+                }
             }
         }
 
@@ -2481,7 +2568,7 @@
 })();
 </script>
   <script src="ux-upgrade-v2.js?v=48"></script>
-  <script src="mobile-spa-keepalive.js?v=9"></script>
+  <script src="mobile-spa-keepalive.js?v=10"></script>
 
   <script src="silent-sync-bridge.js?v=1"></script>
 <script src="windows-dock.js?v=14"></script>

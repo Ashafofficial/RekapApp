@@ -453,6 +453,8 @@
         "  display: none !important; visibility: hidden !important; pointer-events: none !important;",
         "}",
         "html, body { --hmr-dock-h: 0px !important; zoom: 1 !important; width: 100% !important; min-height: 100% !important; margin: 0 !important; box-sizing: border-box !important; }",
+        "html:not(.theme-dark):not(.dark), html:not(.theme-dark):not(.dark) body:not(.theme-dark), html:not(.theme-dark):not(.dark):not(.is-logistik-android) body:not(.theme-dark) { background: transparent !important; background-color: transparent !important; background-image: none !important; }",
+        "html:not(.theme-dark):not(.dark) body:not(.theme-dark) > div.flex.flex-1 { background: transparent !important; background-color: transparent !important; background-image: none !important; }",
         "body:not(:has(main)) { padding: 58px 18px 28px 18px !important; max-width: 100% !important; }",
         "main { width: 100% !important; max-width: 100% !important; margin-left: 0 !important; padding: 60px 20px 28px 20px !important; zoom: 1 !important; box-sizing: border-box !important; }",
         "#page-rekap, #page-slip, #page-master, #page-dashboardsumber, #page-kelolaakses, #page-notif,",
