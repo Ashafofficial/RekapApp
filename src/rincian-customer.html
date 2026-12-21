@@ -2986,8 +2986,50 @@ function tutupModalTagihan() {
         );
     }
 
+    /* HMR_CONFIRM_MODAL_HAPUS_V1 */
+    function hmrKonfirmasiHapusAman(judul, pesan, labelOk, onOk) {
+        let m = document.getElementById('hmr-modal-konfirmasi-hapus');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'hmr-modal-konfirmasi-hapus';
+            m.className = 'hidden fixed inset-0 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4';
+            m.style.zIndex = '10080';
+            m.innerHTML =
+                '<div class="bg-white rounded-[1.8rem] w-full max-w-sm shadow-2xl border border-slate-200/90 p-5 space-y-4">' +
+                    '<div class="flex items-start gap-3">' +
+                        '<div class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0"><i class="fa-solid fa-trash-can text-sm"></i></div>' +
+                        '<div class="min-w-0">' +
+                            '<h3 id="hmr-kh-judul" class="text-sm font-black text-slate-800 leading-snug">Konfirmasi Hapus</h3>' +
+                            '<p id="hmr-kh-pesan" class="text-xs font-semibold text-slate-500 mt-1 leading-relaxed break-words"></p>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="flex items-center gap-2 pt-1">' +
+                        '<button type="button" id="hmr-kh-batal" class="flex-1 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-xs cursor-pointer active:scale-95">Batal</button>' +
+                        '<button type="button" id="hmr-kh-ok" class="flex-1 h-10 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-sm cursor-pointer active:scale-95">Hapus</button>' +
+                    '</div>' +
+                '</div>';
+            document.body.appendChild(m);
+        }
+        const elJ = document.getElementById('hmr-kh-judul');
+        const elP = document.getElementById('hmr-kh-pesan');
+        const btnB = document.getElementById('hmr-kh-batal');
+        const btnO = document.getElementById('hmr-kh-ok');
+        if (elJ) elJ.textContent = judul || 'Konfirmasi Hapus';
+        if (elP) elP.textContent = pesan || '';
+        if (btnO) btnO.textContent = labelOk || 'Ya, Hapus';
+        const tutup = () => m.classList.add('hidden');
+        m.onclick = (ev) => { if (ev.target === m) tutup(); };
+        if (btnB) btnB.onclick = tutup;
+        if (btnO) btnO.onclick = () => { tutup(); if (typeof onOk === 'function') onOk(); };
+        m.classList.remove('hidden');
+    }
+
     function hapusSatuCustomer(idCustomer) {
-        if (confirm(`Apakah Anda yakin ingin menghapus SELURUH pesanan customer ini?`)) {
+        hmrKonfirmasiHapusAman(
+            'Hapus Seluruh Pesanan?',
+            'Apakah Anda yakin ingin menghapus SELURUH pesanan customer ini?',
+            'Ya, Hapus',
+            () => {
             const itemsHapus = orderData.filter(o => (o.idcustomer || o.idCustomer) === idCustomer);
             const namaHapus = itemsHapus[0] ? (itemsHapus[0].customer || "Tanpa Nama").toUpperCase() : idCustomer;
             const sarimbitHapus = [...new Set(itemsHapus.map(o => o.sarimbit).filter(Boolean))].join(', ') || '-';
@@ -3005,11 +3047,15 @@ function tutupModalTagihan() {
                     catatLog('DELETE', 'ORDER', `Menghapus pesanan ${namaHapus} (Sarimbit: ${sarimbitHapus})`);
                 }
             );
-        }
+        });
     }
 
     function hapusSatuItem(idCustomer, sarimbit, barang, varian, size) {
-        if(!confirm(`Hapus item ${sarimbit} - ${barang} (${varian}/${size}) dari orderan ini?`)) return;
+        hmrKonfirmasiHapusAman(
+            'Hapus 1 Barang?',
+            `Hapus item ${sarimbit} - ${barang} (${varian}/${size}) dari orderan ini?`,
+            'Ya, Hapus',
+            () => {
         showToast("Menghapus...");
         const targetRow = orderData.find(o =>
             String(o.idcustomer || o.idCustomer) === String(idCustomer) &&
@@ -3036,6 +3082,7 @@ function tutupModalTagihan() {
                 }
             });
         }
+        });
     }
 
     
@@ -6107,7 +6154,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
   <script src="akses-dual-slot.js?v=43"></script>
   <script src="perf-fix.js?v=4"></script>
   <script defer src="cloud-storage-modal.js?v=1"></script>
-  <script src="ota-updater.js?v=42"></script>
+  <script src="ota-updater.js?v=43"></script>
   <script defer src="wa-nota-png.js?v=2"></script>
   <script src="ux-upgrade-v2.js?v=48"></script>
   <script src="silent-sync-bridge.js?v=1"></script>

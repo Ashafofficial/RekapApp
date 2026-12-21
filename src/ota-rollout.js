@@ -50,7 +50,7 @@
         '<div class="px-5 py-4 border-b border-slate-200/70 flex items-center justify-between">' +
           '<div class="flex items-center gap-2.5">' +
             '<span class="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center text-sm shadow"><i class="fa-solid fa-cloud-arrow-up"></i></span>' +
-            '<div><h3 class="font-black text-base text-slate-800 leading-tight">Kelola Pembaruan Tim</h3><p class="text-[10px] font-bold text-slate-500">Pilih ID yang boleh menerima versi pengujian terbaru</p></div>' +
+            '<div><h3 class="font-black text-base text-slate-800 leading-tight">Aturan Update Uji Coba (Beta)</h3><p class="text-[10px] font-bold text-slate-500">Centang ID yang boleh menerima versi uji coba sebelum rilis resmi</p></div>' +
           '</div>' +
           '<button type="button" onclick="document.getElementById(\'modalKelolaPembaruanOTA\').classList.add(\'hidden\')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center text-xs"><i class="fa-solid fa-xmark font-bold"></i></button>' +
         '</div>' +
@@ -66,7 +66,7 @@
           '<div id="ota-list-id-rollout" class="space-y-2"></div>' +
         '</div>' +
         '<div class="p-4 border-t border-slate-200/70 flex flex-col sm:flex-row gap-2">' +
-          '<button type="button" id="btn-ota-cek-owner" class="h-10 px-4 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black text-[11px] flex items-center justify-center gap-1.5"><i class="fa-solid fa-flask"></i> Cek Update Sekarang</button>' +
+          
           '<button type="button" id="btn-ota-simpan-rollout" class="flex-1 h-10 px-5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-1.5"><i class="fa-solid fa-check"></i> Simpan Pilihan ID</button>' +
         '</div>' +
       '</div>';
@@ -79,10 +79,7 @@
       m.querySelectorAll('input.chk-ota-id:not(:disabled)').forEach(function (c) { c.checked = false; });
       updateCounter();
     };
-    document.getElementById('btn-ota-cek-owner').onclick = function () {
-      m.classList.add('hidden');
-      if (typeof window.cekUpdateAplikasi === 'function') window.cekUpdateAplikasi(true);
-    };
+
     document.getElementById('btn-ota-simpan-rollout').onclick = simpanRollout;
     return m;
   }

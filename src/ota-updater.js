@@ -434,7 +434,7 @@
         }
         perluUpdate = false;
       } else if (remoteDevVer !== null && lokalDevVer > 0) {
-        perluUpdate = (remoteDevVer > lokalDevVer) || !jalurCocok;
+        perluUpdate = (remoteDevVer > lokalDevVer) || (Boolean(lokalKey) && remoteKey !== lokalKey) || !jalurCocok;
       } else {
         perluUpdate = (remoteKey !== lokalKey) || !jalurCocok;
         if (!perluUpdate && remoteDevVer !== null && lokalDevVer === 0) {
@@ -476,6 +476,43 @@
   window.addEventListener('load', function () { setTimeout(function () { window.cekUpdateAplikasi(false); }, 2500); });
   window.addEventListener('online', function () { setTimeout(function () { window.cekUpdateAplikasi(false); }, 1800); });
   setInterval(function () { if (!document.hidden && navigator.onLine) window.cekUpdateAplikasi(false); }, 300000);
+  /* HMR_SIDEBAR_CEK_UPDATE_V1 */
+  function pasangMenuCekUpdateSidebar() {
+    try {
+      if (document.getElementById('nav-cek-update-ota')) return;
+      var navPeng = document.getElementById('nav-pengaturan');
+      if (!navPeng || !navPeng.parentElement) return;
+      var navKelola = document.getElementById('nav-kelolaakses');
+      var anchorEl = (navKelola && navKelola.parentElement === navPeng.parentElement) ? navKelola : navPeng;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'nav-cek-update-ota';
+      btn.className = 'nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent';
+      btn.style.setProperty('display', 'flex', 'important');
+      btn.innerHTML =
+        '<div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-emerald-100 to-teal-200 border-[1.5px] border-white shadow-sm flex items-center justify-center text-emerald-700 transition-all duration-300 group-hover:scale-110"><i class="fa-solid fa-cloud-arrow-down text-[10px] md:text-xs"></i></div>' +
+        '<span class="tracking-wide">Cek Update</span>';
+      btn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        try {
+          if (typeof window.closeSidebarMobile === 'function') window.closeSidebarMobile();
+          var ov = document.getElementById('sidebar-overlay');
+          var sb = document.getElementById('main-sidebar');
+          if (ov && !ov.classList.contains('hidden')) ov.click();
+          else if (sb && sb.classList.contains('translate-x-0') && typeof window.toggleSidebar === 'function') window.toggleSidebar();
+        } catch (e) {}
+        if (typeof window.cekUpdateAplikasi === 'function') window.cekUpdateAplikasi(true);
+      });
+      anchorEl.insertAdjacentElement('afterend', btn);
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', pasangMenuCekUpdateSidebar);
+  } else {
+    pasangMenuCekUpdateSidebar();
+  }
+  setTimeout(pasangMenuCekUpdateSidebar, 600);
+
   var __lastOtaVisCek = 0;
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && navigator.onLine && (Date.now() - __lastOtaVisCek > 15000)) {
