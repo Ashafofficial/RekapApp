@@ -150,7 +150,7 @@ class MainActivity : TauriActivity() {
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       val prevChrome = wv.webChromeClient
-      if (prevChrome != null && prevChrome !is CameraAwareWebChromeClient) {
+      if (prevChrome !is CameraAwareWebChromeClient) {
         wv.webChromeClient = CameraAwareWebChromeClient(
           this,
           prevChrome,

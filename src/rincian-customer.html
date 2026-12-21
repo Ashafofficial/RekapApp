@@ -34,7 +34,7 @@
   <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=52"></script>
+  <script src="database.js?v=53"></script>
   <script src="app-routes.js?v=6"></script>
   <script src="app-shared.js?v=4"></script>
 <style>
@@ -2936,57 +2936,99 @@ function tutupModalTagihan() {
 // ==============================================================
 
 
+  /* HMR_ONGKIR_SAFE_V1 */
+  window.hmrParseRupiahMurni = function(val) {
+      if (typeof val === 'number') return (isFinite(val) && val > 0) ? Math.round(val) : 0;
+      const digits = String(val == null ? '' : val).replace(/[^0-9]/g, '');
+      if (!digits) return 0;
+      const num = parseInt(digits, 10);
+      return (isFinite(num) && num > 0) ? num : 0;
+  };
+  window.hmrFormatRibuanInput = function(el) {
+      if (!el) return 0;
+      const raw = String(el.value || '');
+      const caret = (typeof el.selectionStart === 'number') ? el.selectionStart : raw.length;
+      const digitsBefore = raw.slice(0, caret).replace(/[^0-9]/g, '').length;
+      const clean = raw.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+      const num = clean ? parseInt(clean, 10) : 0;
+      const formatted = clean ? num.toLocaleString('id-ID') : '';
+      el.value = formatted;
+      try {
+          if (typeof el.setSelectionRange === 'function') {
+              let pos = 0, seen = 0;
+              while (pos < formatted.length && seen < digitsBefore) {
+                  if (/[0-9]/.test(formatted[pos])) seen++;
+                  pos++;
+              }
+              el.setSelectionRange(pos, pos);
+          }
+      } catch (e) {}
+      return num;
+  };
+
   function updateDataDirect(idCustomer, field, nilai) {
-        // HAPUS PENGECEKAN GOOGLE! Biarkan fungsi berjalan walau bukan di server Google
-        if(!idCustomer) return; 
-        
+        const idStr = String(idCustomer || '').trim();
+        if (!idStr) return;
+
         let fieldLabel = field;
         let nilaiBersih = nilai;
 
-        // Paksa ubah menjadi format Angka murni untuk urusan uang agar Supabase tidak menolak
-        if(field === 'cicilan1') { fieldLabel = "DP / Cicilan 1"; nilaiBersih = Number(nilai) || 0; }
-        if(field === 'cicilan2') { fieldLabel = "Cicilan 2"; nilaiBersih = Number(nilai) || 0; }
-        if(field === 'cicilan3') { fieldLabel = "Pelunasan"; nilaiBersih = Number(nilai) || 0; }
-        if(field === 'ongkir') { fieldLabel = "Biaya Ongkir"; nilaiBersih = Number(nilai) || 0; }
-        if(field === 'ekspedisi') { fieldLabel = "Kurir Ekspedisi"; }
-        if(field === 'alamat') { fieldLabel = "Alamat Pengiriman"; }
-        if(field === 'resi') { fieldLabel = "Nomor Resi"; }
+        if (field === 'cicilan1') { fieldLabel = 'DP / Cicilan 1'; nilaiBersih = window.hmrParseRupiahMurni(nilai); }
+        if (field === 'cicilan2') { fieldLabel = 'Cicilan 2'; nilaiBersih = window.hmrParseRupiahMurni(nilai); }
+        if (field === 'cicilan3') { fieldLabel = 'Pelunasan'; nilaiBersih = window.hmrParseRupiahMurni(nilai); }
+        if (field === 'ongkir') {
+            fieldLabel = 'Biaya Ongkir';
+            nilaiBersih = window.hmrParseRupiahMurni(nilai);
+            try {
+                const idAmanEl = btoa(encodeURIComponent(idStr)).replace(/[^a-zA-Z0-9]/g, '');
+                const inpEl = document.getElementById('slip-ongkir-' + idAmanEl);
+                if (inpEl) inpEl.value = nilaiBersih > 0 ? nilaiBersih.toLocaleString('id-ID') : '0';
+            } catch (e) {}
+        }
+        if (field === 'ekspedisi') { fieldLabel = 'Kurir Ekspedisi'; }
+        if (field === 'alamat') { fieldLabel = 'Alamat Pengiriman'; }
+        if (field === 'resi') { fieldLabel = 'Nomor Resi'; }
 
-        // =========================================================================
-        // LOGIKA AUDIT TRAIL: Tarik data lama sebelum diubah untuk dicatat di log
-        // =========================================================================
-        const targetRow = orderData.find(o => (o.idcustomer || o.idCustomer) === idCustomer);
-        const namaCustomer = targetRow ? targetRow.customer.toUpperCase() : "Tanpa Nama";
-        const nilaiLama = targetRow ? targetRow[field] : "";
+        const cocokCust = (o) => o && String(o.idcustomer || o.idCustomer || '').trim() === idStr;
+        const targetRow = Array.isArray(orderData) ? orderData.find(cocokCust) : null;
+        const namaCustomer = (targetRow && targetRow.customer) ? String(targetRow.customer).toUpperCase() : 'Tanpa Nama';
+        const nilaiLama = targetRow ? targetRow[field] : '';
 
-        // Fungsi kecil untuk memformat tampilan uang di log agar rapi (Rp ...)
         const formatNilai = (val) => {
-            if (['ekspedisi', 'alamat', 'resi', 'telepon', 'customer', 'toko', 'asal_order'].includes(field)) return val || "Kosong";
-            return `Rp ${Number(val || 0).toLocaleString('id-ID')}`;
+            if (['ekspedisi', 'alamat', 'resi', 'telepon', 'customer', 'toko', 'asal_order'].includes(field)) return val || 'Kosong';
+            return 'Rp ' + Number(val || 0).toLocaleString('id-ID');
         };
 
         const teksLama = formatNilai(nilaiLama);
         const teksBaru = formatNilai(nilaiBersih);
-        // =========================================================================
 
-      // Update ke memori lokal browser (agar tampilan langsung berubah)
-      orderData.forEach(o => { if ((o.idcustomer || o.idCustomer) === idCustomer) o[field] = nilaiBersih; });
-        
-      const daftarSarimbitDirect = [...new Set(
-            orderData.filter(o => (o.idcustomer || o.idCustomer) === idCustomer).map(o => o.sarimbit).filter(Boolean)
+        if (Array.isArray(orderData)) {
+            orderData.forEach(o => { if (cocokCust(o)) o[field] = nilaiBersih; });
+        }
+
+        const daftarSarimbitDirect = [...new Set(
+            (Array.isArray(orderData) ? orderData : []).filter(cocokCust).map(o => o.sarimbit).filter(Boolean)
         )].join(', ') || '-';
 
         window.DatabaseAPI.updateFieldKeSheet(
-            idCustomer, field, nilaiBersih,
-            () => { // onSuccess
-                showToast(`✅ ${fieldLabel} Berhasil Diperbarui!`);
-                if (teksLama !== teksBaru) catatLog('UPDATE', 'ORDER', `Revisi Keuangan ${namaCustomer} (${daftarSarimbitDirect}): ${fieldLabel} (${teksLama} ➔ ${teksBaru}) [ID: ${idCustomer}]`);
+            idStr, field, nilaiBersih,
+            () => {
+                if (typeof showToast === 'function') showToast('✅ ' + fieldLabel + ' tersimpan ke Supabase!');
+                if (teksLama !== teksBaru && typeof catatLog === 'function') {
+                    catatLog('UPDATE', 'ORDER', 'Revisi Keuangan ' + namaCustomer + ' (' + daftarSarimbitDirect + '): ' + fieldLabel + ' (' + teksLama + ' ➔ ' + teksBaru + ') [ID: ' + idStr + ']');
+                }
             },
-            (e) => showToast("❌ Gagal memperbarui status!") // onFailure
+            (e) => {
+                const msg = (e && e.message) ? e.message : 'Gagal mengirim perubahan ke Supabase.';
+                if (typeof showToast === 'function') showToast((e && e.localSaved ? '⚠️ ' : '❌ ') + msg);
+                if (e && e.localSaved && teksLama !== teksBaru && typeof catatLog === 'function') {
+                    catatLog('UPDATE', 'ORDER', '[LOKAL - BELUM SINKRON] Revisi Keuangan ' + namaCustomer + ' (' + daftarSarimbitDirect + '): ' + fieldLabel + ' (' + teksLama + ' ➔ ' + teksBaru + ') [ID: ' + idStr + ']');
+                }
+            }
         );
     }
 
-    /* HMR_CONFIRM_MODAL_HAPUS_V1 */
+        /* HMR_CONFIRM_MODAL_HAPUS_V1 */
     function hmrKonfirmasiHapusAman(judul, pesan, labelOk, onOk) {
         let m = document.getElementById('hmr-modal-konfirmasi-hapus');
         if (!m) {
@@ -3303,7 +3345,7 @@ function tutupModalTagihan() {
             updateVal(`slip-c1-${idAman}`, c.cicilan1 || 0);
             updateVal(`slip-c2-${idAman}`, c.cicilan2 || 0);
             updateVal(`slip-c3-${idAman}`, c.cicilan3 || 0);
-            updateVal(`slip-ongkir-${idAman}`, c.ongkir || 0);
+            updateVal('slip-ongkir-' + idAman, Number(c.ongkir || 0) > 0 ? Number(c.ongkir).toLocaleString('id-ID') : '0');
             updateVal(`slip-eks-${idAman}`, c.ekspedisi || "");
 
             return true;
@@ -3354,7 +3396,7 @@ function tutupModalTagihan() {
                             <label class="text-[9px] font-black text-orange-600 uppercase tracking-widest block mb-1 relative z-10"><i class="fa-solid fa-truck-fast mr-1"></i> Biaya Ongkir</label>
                             <div class="flex items-center w-full relative z-10">
                                 <span class="text-[10px] font-black text-orange-400 mr-1.5 select-none">Rp</span>
-                                <input type="number" id="slip-ongkir-${idAman}" value="${c.ongkir || 0}" onchange="updateDataDirect('${c.idCustomer}', 'ongkir', this.value)" class="w-full bg-transparent border-none outline-none focus:ring-0 focus:border-none focus:outline-none text-[13px] font-black text-orange-700 p-0 m-0 appearance-none drop-shadow-sm">
+                                <input type="text" inputmode="numeric" id="slip-ongkir-${idAman}" value="${Number(c.ongkir||0)>0?Number(c.ongkir).toLocaleString('id-ID'):'0'}" onfocus="if(this.value==='0')this.value='';" onblur="if(!String(this.value||'').trim())this.value='0';" oninput="if(window.hmrFormatRibuanInput)window.hmrFormatRibuanInput(this);" onchange="updateDataDirect('${c.idCustomer}', 'ongkir', this.value)" class="w-full bg-transparent border-none outline-none focus:ring-0 focus:border-none focus:outline-none text-[13px] font-black text-orange-700 p-0 m-0 appearance-none drop-shadow-sm">
                             </div>
                         </div>
 
@@ -6149,7 +6191,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
     } catch (e) {}
   });
 </script>
-  <script src="android-slip.js?v=6"></script>
+  <script src="android-slip.js?v=7"></script>
   <script src="universal-download.js?v=4"></script>
   <script src="akses-dual-slot.js?v=43"></script>
   <script src="perf-fix.js?v=4"></script>
@@ -6161,6 +6203,6 @@ async function prosesKirimResi(inputElement, idCustomer) {
   <script src="supabase-monitor.js?v=2"></script>
   <script src="sync-progress-modal.js?v=2"></script>
   <script src="quick-search-fix.js?v=1"></script>
-  <script src="windows-dock.js?v=14"></script>
+  <script src="windows-dock.js?v=15"></script>
 </body>
 </html>

@@ -376,42 +376,65 @@
     }
   }
 
+  /* HMR_WIN_NOTIF_DIAG_V1 */
   async function kirimNotifNative(judul, isi, paksaTes) {
-    if (!isDesktopNow()) return false;
-    if (!paksaTes && !readBool(NATIVE_NOTIF_KEY, true)) return false;
+    window.__hmrLastNotifErr = '';
+    if (!isDesktopNow()) { window.__hmrLastNotifErr = 'layar<768px'; return false; }
+    if (!paksaTes && !readBool(NATIVE_NOTIF_KEY, true)) { window.__hmrLastNotifErr = 'notif-dimatikan'; return false; }
     if (!paksaTes && !document.hidden && document.hasFocus()) return false;
+    var errs = [];
+    var tauriObj = window.__TAURI__ || (function () { try { return window.top && window.top.__TAURI__; } catch (e) { return null; } })();
     try {
-      if (window.__TAURI__ && window.__TAURI__.notification) {
-        var nApi = window.__TAURI__.notification;
+      if (tauriObj && tauriObj.notification) {
+        var nApi = tauriObj.notification;
         var ok = typeof nApi.isPermissionGranted === 'function' ? await nApi.isPermissionGranted() : true;
         if (!ok && typeof nApi.requestPermission === 'function') ok = (await nApi.requestPermission()) === 'granted';
         if (ok && typeof nApi.sendNotification === 'function') {
           nApi.sendNotification({ title: String(judul), body: String(isi) });
           return true;
         }
+        errs.push('tauri-notif:' + (ok ? 'no-send-fn' : 'denied'));
       }
-    } catch (e) {}
+    } catch (e) {
+      errs.push('tauri-notif:' + (e && e.message ? e.message : String(e)));
+    }
     try {
-      if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
-        await window.__TAURI__.core.invoke('plugin:notification|notify', {
+      if (tauriObj && tauriObj.core && typeof tauriObj.core.invoke === 'function') {
+        try {
+          var granted = await tauriObj.core.invoke('plugin:notification|is_permission_granted');
+          if (granted === false) {
+            await tauriObj.core.invoke('plugin:notification|request_permission');
+          }
+        } catch (ePerm) {}
+        await tauriObj.core.invoke('plugin:notification|notify', {
           options: { title: String(judul), body: String(isi) }
         });
         return true;
       }
-    } catch (e2) {}
+    } catch (e2) {
+      errs.push('invoke:' + (e2 && e2.message ? e2.message : String(e2)));
+    }
     try {
       if (typeof Notification !== 'undefined') {
         if (Notification.permission === 'granted') { new Notification(String(judul), { body: String(isi) }); return true; }
         if (Notification.permission === 'default') {
           var perm = await Notification.requestPermission();
           if (perm === 'granted') { new Notification(String(judul), { body: String(isi) }); return true; }
+          errs.push('web:' + perm);
+        } else {
+          errs.push('web:' + Notification.permission);
         }
+      } else {
+        errs.push('web:unavailable');
       }
-    } catch (e3) {}
+    } catch (e3) {
+      errs.push('web:' + (e3 && e3.message ? e3.message : String(e3)));
+    }
+    window.__hmrLastNotifErr = errs.join(' | ') || (tauriObj ? 'tauri-tanpa-plugin' : 'no-tauri');
     return false;
   }
 
-  window.kirimNotifWindowsHmr = kirimNotifNative;
+    window.kirimNotifWindowsHmr = kirimNotifNative;
 
   function syncDockUI() {
     if (!dockEl) return;
@@ -569,7 +592,7 @@
     document.getElementById('hmr-btn-test-notif').addEventListener('click', async function (ev) {
       ev.stopPropagation();
       var ok = await kirimNotifNative('HMR Group', 'Tes notifikasi desktop Windows berhasil.', true);
-      notifyMsg(ok ? 'Notifikasi tes dikirim.' : 'Izin notif belum aktif atau perlu rebuild .exe Windows.');
+      notifyMsg(ok ? 'Notifikasi tes dikirim.' : ('Notif gagal: ' + (window.__hmrLastNotifErr || 'izin belum aktif / rebuild .exe')));
     });
     document.getElementById('hmr-zoom-minus').addEventListener('click', function () { applyZoom(readZoom() - 5, true); });
     document.getElementById('hmr-zoom-plus').addEventListener('click', function () { applyZoom(readZoom() + 5, true); });

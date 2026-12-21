@@ -1602,73 +1602,125 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
         } catch(e) { if(onFailure) onFailure(e); }
     },
 
+    /* HMR_ONGKIR_SAFE_V1 */
     updateFieldKeSheet: async function(idCustomer, field, nilaiBersih, onSuccess, onFailure) {
+        let savedLocal = false;
         try {
             const now = new Date().toISOString();
             const idStr = String(idCustomer || '').trim();
-            const cocokCust = (o) => String(o.idcustomer || o.idCustomer || '').trim() === idStr;
+            if (!idStr) throw new Error('ID customer kosong.');
+            const isUang = ['ongkir', 'cicilan1', 'cicilan2', 'cicilan3'].includes(field);
+            let nilaiKirim = nilaiBersih;
+            if (isUang) {
+                if (typeof window.hmrParseRupiahMurni === 'function') {
+                    nilaiKirim = window.hmrParseRupiahMurni(nilaiBersih);
+                } else if (typeof nilaiBersih === 'number') {
+                    nilaiKirim = isFinite(nilaiBersih) && nilaiBersih > 0 ? Math.round(nilaiBersih) : 0;
+                } else {
+                    const digits = String(nilaiBersih == null ? '' : nilaiBersih).replace(/[^0-9]/g, '');
+                    nilaiKirim = digits ? parseInt(digits, 10) : 0;
+                }
+            }
+            const cocokCust = (o) => o && String(o.idcustomer || o.idCustomer || '').trim() === idStr;
 
             /* HMR_FIELD_PATCH_SAFE */
             if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
-                orderData.forEach(o => { if (cocokCust(o)) { o[field] = nilaiBersih; o.updated_at = now; o.syncstatus = 0; } });
+                orderData.forEach(o => {
+                    if (cocokCust(o)) { o[field] = nilaiKirim; o.updated_at = now; o.syncstatus = 0; }
+                });
             }
             if (window.__hmrRecentOrdersMap) {
                 for (const [k, v] of window.__hmrRecentOrdersMap.entries()) {
-                    if (v && cocokCust(v)) window.__hmrRecentOrdersMap.set(k, Object.assign({}, v, { [field]: nilaiBersih, updated_at: now, syncstatus: 0 }));
+                    if (v && cocokCust(v)) {
+                        window.__hmrRecentOrdersMap.set(k, Object.assign({}, v, { [field]: nilaiKirim, updated_at: now, syncstatus: 0 }));
+                    }
                 }
             }
+            const _modCustLokal = (modFn) => {
+                const idxMap = dbLokal && dbLokal.orders && dbLokal.orders.schema && dbLokal.orders.schema.idxByName;
+                return (idxMap && idxMap.idcustomer)
+                    ? dbLokal.orders.where('idcustomer').equals(idStr).modify(modFn)
+                    : dbLokal.orders.filter(cocokCust).modify(modFn);
+            };
             const _modLokalAman = (fn) => Promise.race([
                 (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(fn) : fn()).catch(() => {}),
                 new Promise(r => setTimeout(r, 2000))
             ]);
-            await _modLokalAman(() => dbLokal.orders.filter(cocokCust).modify(o => {
-                o[field] = nilaiBersih;
+            await _modLokalAman(() => _modCustLokal(o => {
+                o[field] = nilaiKirim;
                 o.updated_at = now;
                 o.syncstatus = 0;
             }));
-            simpanAntreanFieldPatch(idStr, field, nilaiBersih, now);
+            simpanAntreanFieldPatch(idStr, field, nilaiKirim, now);
+            savedLocal = true;
 
+            let synced = false;
+            let failErr = null;
             if (navigator.onLine) {
-                let body = { updated_at: now };
-                body[field] = nilaiBersih;
-                const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idStr)}`, {
-                    method: "PATCH",
+                const body = { updated_at: now };
+                body[field] = nilaiKirim;
+                const url = SUPABASE_URL + '/rest/v1/orders?idcustomer=eq.' + encodeURIComponent(idStr);
+                const res = await fetchDenganTimeout(url, {
+                    method: 'PATCH',
                     headers: {
-                        "apikey": SUPABASE_KEY,
-                        "Authorization": `Bearer ${SUPABASE_KEY}`,
-                        "Content-Type": "application/json",
-                        "Prefer": "return=representation"
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': 'Bearer ' + SUPABASE_KEY,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=representation'
                     },
                     body: JSON.stringify(body)
                 });
-                if (res.ok) {
+                if (res && res.ok) {
                     const updatedRows = await res.json().catch(() => []);
                     if (Array.isArray(updatedRows) && updatedRows.length > 0) {
                         hapusAntreanFieldPatch(idStr, field);
-                        await _modLokalAman(() => dbLokal.orders.filter(cocokCust).modify(o => { if (!o.updated_at || o.updated_at === now) o.syncstatus = 1; }));
-                        if (typeof showToast === 'function') showToast('✅ Perubahan berhasil terkirim ke awan!');
-                    } else if (typeof this.syncOfflineData === 'function') {
-                        await this.syncOfflineData();
+                        await _modLokalAman(() => _modCustLokal(o => {
+                            if (!o.updated_at || o.updated_at === now) o.syncstatus = 1;
+                        }));
+                        synced = true;
+                    } else {
+                        if (typeof this.syncOfflineData === 'function') {
+                            try { await this.syncOfflineData(); } catch (eSync) {}
+                        }
+                        failErr = Object.assign(
+                            new Error('Baris customer belum terkonfirmasi di Supabase — tersimpan lokal & antre sinkron.'),
+                            { localSaved: true, pendingCloud: true }
+                        );
                     }
                 } else {
-                    if (typeof showToast === 'function') showToast('❌ Gagal kirim perubahan ke awan (HTTP ' + res.status + ').');
+                    const kodeHttp = res ? res.status : 'ERR';
+                    failErr = Object.assign(
+                        new Error('Gagal kirim ke Supabase (HTTP ' + kodeHttp + ') — tersimpan lokal & antre sinkron.'),
+                        { localSaved: true, status: kodeHttp }
+                    );
                 }
+            } else {
+                failErr = Object.assign(
+                    new Error('Offline — tersimpan di lokal & masuk antrean sinkron.'),
+                    { offline: true, localSaved: true }
+                );
             }
-            if (!navigator.onLine) {
-                if (typeof showToast === 'function') showToast('⚠️ Offline: gagal kirim ke awan (tersimpan di lokal).');
-            }
+
             _hmrInvalidateCacheDanSegarkan('orders');
             if (typeof window.hmrSiarkanSyncLokal === 'function') {
                 window.hmrSiarkanSyncLokal('orders', 'patch');
             }
-            if (onSuccess) onSuccess();
+            if (synced) {
+                if (onSuccess) onSuccess();
+                else if (typeof showToast === 'function') showToast('✅ Perubahan berhasil terkirim ke Supabase!');
+            } else {
+                if (onFailure) onFailure(failErr);
+                else if (typeof showToast === 'function') showToast('⚠️ ' + failErr.message);
+            }
         } catch(e) {
-            if (typeof showToast === 'function') showToast('❌ Gagal kirim perubahan ke awan.');
-            if(onFailure) onFailure(e);
+            const errMsg = (e && e.message) ? e.message : 'Gagal mengirim perubahan ke Supabase.';
+            const errObj = Object.assign(e instanceof Error ? e : new Error(errMsg), { localSaved: savedLocal });
+            if (onFailure) onFailure(errObj);
+            else if (typeof showToast === 'function') showToast((savedLocal ? '⚠️ ' : '❌ ') + errMsg);
         }
     },
 
-    hapusSatuBaris: async function(idBaris, onSuccess) {
+        hapusSatuBaris: async function(idBaris, onSuccess) {
         const now = new Date().toISOString();
         const idStr = String(idBaris);
         if (!window.__hmrDeletedOrderIds) window.__hmrDeletedOrderIds = new Set();

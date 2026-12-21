@@ -132,10 +132,14 @@
         }
     }
 
+    /* HMR_ONGKIR_SAFE_V1 */
     window.ubahOngkirDariAndroid = function (idCustomer, idAman, nilaiBaru) {
+        const ongkirBersih = typeof window.hmrParseRupiahMurni === 'function'
+            ? window.hmrParseRupiahMurni(nilaiBaru)
+            : (parseInt(String(nilaiBaru == null ? '' : nilaiBaru).replace(/[^0-9]/g, ''), 10) || 0);
         const inpDesktop = document.getElementById('slip-ongkir-' + idAman);
-        if (inpDesktop) inpDesktop.value = nilaiBaru;
-        if (typeof updateDataDirect === 'function') updateDataDirect(idCustomer, 'ongkir', nilaiBaru);
+        if (inpDesktop) inpDesktop.value = ongkirBersih > 0 ? ongkirBersih.toLocaleString('id-ID') : '0';
+        if (typeof updateDataDirect === 'function') updateDataDirect(idCustomer, 'ongkir', ongkirBersih);
     };
 
     window.ubahKurirDariAndroid = function (idCustomer, idAman, kurirBaru) {
@@ -262,7 +266,7 @@
                         </label>
                         <div class="flex items-center bg-white rounded-full border border-orange-200 px-2.5 h-8 shadow-inner">
                             <span class="text-[10px] font-black text-orange-400 mr-1 select-none">Rp</span>
-                            <input type="number" value="${ongkir}" onchange="ubahOngkirDariAndroid('${idCustJs}', '${idAman}', this.value)" class="input-and-ongkir w-full bg-transparent text-xs font-black text-orange-700 outline-none border-none p-0 tabular-nums" placeholder="0">
+                            <input type="text" inputmode="numeric" value="${ongkir>0?Number(ongkir).toLocaleString('id-ID'):'0'}" onfocus="if(this.value==='0')this.value='';" onblur="if(!String(this.value||'').trim())this.value='0';" oninput="if(window.hmrFormatRibuanInput)window.hmrFormatRibuanInput(this);" onchange="ubahOngkirDariAndroid('${idCustJs}', '${idAman}', this.value)" class="input-and-ongkir w-full bg-transparent text-xs font-black text-orange-700 outline-none border-none p-0 tabular-nums" placeholder="0">
                         </div>
                     </div>
 
