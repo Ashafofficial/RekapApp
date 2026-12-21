@@ -1327,7 +1327,10 @@
             `;
         };
 
+        /* HMR_SACHA_AUTO_ADD_V1 */
+        let __sachaAutoAddTimer = null;
         function bukaTransaksi(type) {
+            clearTimeout(__sachaAutoAddTimer);
             document.getElementById('jenisTransaksi').value = type;
             document.getElementById('tanggalTransaksi').value = new Date().toISOString().split('T')[0];
             document.getElementById('titleTransaksi').innerHTML = type === 'barangMasuk'
@@ -1343,12 +1346,25 @@
         }
 
         function cariBarangManual() {
-            const k = document.getElementById('kodeBarang').value.toUpperCase().trim();
-            const b = masterBarang.find(x => x.kode.toUpperCase() === k);
+            clearTimeout(__sachaAutoAddTimer);
+            const normKode = (v) => String(v || '').toUpperCase().trim();
+            const k = normKode(document.getElementById('kodeBarang').value);
+            const b = k ? masterBarang.find(x => normKode(x.kode) === k) : null;
             const status = document.getElementById('statusCari');
             if (b) {
                 document.getElementById('namaBarang').value = b.nama;
                 status.innerHTML = `<span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Sisa stok: ${formatTitik(b.stok)} Pcs</span>`;
+                const adaPrefixLebihPanjang = masterBarang.some(x => {
+                    const kx = normKode(x.kode);
+                    return kx.length > k.length && kx.startsWith(k);
+                });
+                const jedaMs = adaPrefixLebihPanjang ? 700 : 140;
+                __sachaAutoAddTimer = setTimeout(() => {
+                    const inp = document.getElementById('kodeBarang');
+                    if (inp && normKode(inp.value) === k) {
+                        tambahKeKeranjang();
+                    }
+                }, jedaMs);
             } else {
                 document.getElementById('namaBarang').value = '';
                 status.innerHTML = k.length > 0 ? '<span class="text-rose-600 font-bold"><i class="fa-solid fa-circle-xmark mr-1"></i>Kode SKU tidak ditemukan</span>' : '';
@@ -1356,15 +1372,18 @@
         }
 
         function tambahKeKeranjang() {
-            const kode = document.getElementById('kodeBarang').value.toUpperCase().trim();
+            clearTimeout(__sachaAutoAddTimer);
+            const normKode = (v) => String(v || '').toUpperCase().trim();
+            const kodeInput = document.getElementById('kodeBarang');
+            const kode = normKode(kodeInput.value);
             const qty = parseInt(document.getElementById('jumlah_input').value) || 0;
             if (!kode || qty <= 0) return showToast("Kode atau Qty tidak valid!", "danger");
 
-            const barang = masterBarang.find(b => b.kode.toUpperCase() === kode);
+            const barang = masterBarang.find(b => normKode(b.kode) === kode);
             if (!barang) return showToast("Barang tidak ditemukan di Master Stok!", "danger");
 
             const jenis = document.getElementById('jenisTransaksi').value;
-            const idx = keranjangTransaksi.findIndex(item => item.kode.toUpperCase() === kode);
+            const idx = keranjangTransaksi.findIndex(item => normKode(item.kode) === kode);
             const totalQty = qty + (idx > -1 ? keranjangTransaksi[idx].jumlah : 0);
 
             if (jenis === 'barangKeluar' && totalQty > barang.stok) {
@@ -1374,12 +1393,13 @@
             if (idx > -1) keranjangTransaksi[idx].jumlah = totalQty;
             else keranjangTransaksi.push({ kode: barang.kode, nama: barang.nama, jumlah: qty });
 
-            document.getElementById('kodeBarang').value = '';
+            kodeInput.value = '';
             document.getElementById('namaBarang').value = '';
             document.getElementById('jumlah_input').value = '1';
             document.getElementById('statusCari').innerHTML = '';
             renderKeranjangTransaksi();
-            showToast(`${barang.nama} masuk keranjang`, "success");
+            showToast(idx > -1 ? `${barang.nama} ditambah (total ${formatTitik(totalQty)} Pcs)` : `${barang.nama} masuk keranjang`, "success");
+            setTimeout(() => { try { kodeInput.focus(); } catch (e) {} }, 20);
         }
 
         function renderKeranjangTransaksi() {
@@ -1911,11 +1931,13 @@
             }
         }
 
-        function buatInstanceHtml5Qrcode() {
+        /* HMR_SACHA_CAM_FIX_V1 */
+        function buatInstanceHtml5Qrcode(useNativeDetector) {
+            const pakaiNative = useNativeDetector !== false;
             try {
                 const initCfg = {
                     verbose: false,
-                    experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: pakaiNative }
                 };
                 if (window.Html5QrcodeSupportedFormats) {
                     const F = window.Html5QrcodeSupportedFormats;
@@ -1928,26 +1950,63 @@
             }
         }
 
+        function hitungQrboxAman() {
+            try {
+                const el = document.getElementById("qr-reader");
+                const w = (el && el.clientWidth) ? el.clientWidth : 280;
+                const boxW = Math.max(160, Math.min(250, Math.floor(w * 0.78)));
+                const boxH = Math.max(110, Math.min(145, Math.floor(boxW * 0.56)));
+                return { width: boxW, height: boxH };
+            } catch (e) {
+                return { width: 220, height: 130 };
+            }
+        }
+
         async function mulaiScannerDenganTarget(targetCam) {
             const statusEl = document.getElementById("scannerStatusText");
-            await stopScanner();
-            html5QrcodeInstance = buatInstanceHtml5Qrcode();
-
-            const vCons = typeof targetCam === "string"
-                ? { deviceId: { exact: targetCam }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 24, max: 30 } }
-                : { facingMode: { ideal: "environment" }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 24, max: 30 } };
-
-            const cfgCepat = { fps: 15, qrbox: { width: 250, height: 140 }, aspectRatio: 1.33, videoConstraints: vCons };
+            const qrbox = hitungQrboxAman();
             const onOk = (txt) => handleScannedCode(txt);
+            const clearReaderDom = () => {
+                const rEl = document.getElementById("qr-reader");
+                if (rEl) rEl.innerHTML = "";
+            };
 
-            try {
-                await html5QrcodeInstance.start(targetCam, cfgCepat, onOk, () => {});
-            } catch (e1) {
-                try { localStorage.removeItem("sacha_preferred_cam_id"); } catch (e) {}
-                await stopScanner();
-                html5QrcodeInstance = buatInstanceHtml5Qrcode();
-                await html5QrcodeInstance.start({ facingMode: "environment" }, { fps: 15, qrbox: { width: 250, height: 140 } }, onOk, () => {});
+            const percobaan = [
+                {
+                    cam: targetCam,
+                    cfg: { fps: 15, qrbox: qrbox },
+                    native: true
+                },
+                {
+                    cam: { facingMode: "environment" },
+                    cfg: { fps: 12, qrbox: qrbox },
+                    native: true,
+                    resetPref: true
+                },
+                {
+                    cam: { facingMode: "environment" },
+                    cfg: { fps: 10, qrbox: qrbox },
+                    native: false,
+                    resetPref: true
+                }
+            ];
+
+            let lastErr = null;
+            let sukses = false;
+            for (const p of percobaan) {
+                try {
+                    if (p.resetPref) { try { localStorage.removeItem("sacha_preferred_cam_id"); } catch (e) {} }
+                    await stopScanner();
+                    clearReaderDom();
+                    html5QrcodeInstance = buatInstanceHtml5Qrcode(p.native);
+                    await html5QrcodeInstance.start(p.cam, p.cfg, onOk, () => {});
+                    sukses = true;
+                    break;
+                } catch (errTry) {
+                    lastErr = errTry;
+                }
             }
+            if (!sukses) throw (lastErr || new Error("Kamera gagal dibuka"));
 
             setTimeout(() => {
                 try {
@@ -1961,7 +2020,7 @@
                         if (adv.length) track.applyConstraints({ advanced: adv }).catch(() => {});
                     }
                 } catch (e) {}
-            }, 60);
+            }, 80);
 
             if (statusEl) {
                 const info = daftarLensaBelakang[idxLensaAktif] && daftarLensaBelakang[idxLensaAktif].label
@@ -1970,7 +2029,7 @@
                 statusEl.innerText = "Kamera aktif (" + info + "). Arahkan ke barcode:";
             }
 
-            // Segarkan cache daftar lensa di latar belakang tanpa memperlambat bukaan saat ini
+            // Segarkan cache daftar lensa di latar belakang setelah stream aktif
             prewarmDaftarKamera();
         }
 
@@ -2002,8 +2061,8 @@
             muatCacheKamera();
             perbaruiTombolLensa();
 
-            // Tunggu 1 frame saja agar DOM modal tampil (tanpa delay 180ms & tanpa buka kamera 2x)
-            await new Promise(r => requestAnimationFrame(r));
+            // Tunggu 2 frame agar ukuran kontainer #qr-reader sudah terhitung penuh
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
             try {
                 if (!window.Html5Qrcode) throw new Error("Library scanner belum siap");
@@ -2011,27 +2070,21 @@
                     throw new Error("WebView tidak mendukung kamera langsung");
                 }
 
+                // Buka kamera 1x langsung (tanpa double-open getCameras yang memicu NotReadableError)
                 let targetCam = localStorage.getItem("sacha_preferred_cam_id") || "";
-                if (!targetCam && daftarLensaBelakang.length > 0) {
-                    targetCam = daftarLensaBelakang[idxLensaAktif]?.id || daftarLensaBelakang[0].id;
+                if (!targetCam && daftarLensaBelakang.length > 0 && daftarLensaBelakang[idxLensaAktif]) {
+                    targetCam = daftarLensaBelakang[idxLensaAktif].id;
                 }
-                if (!targetCam) {
-                    await prewarmDaftarKamera();
-                    if (daftarLensaBelakang.length > 0 && daftarLensaBelakang[0].label) {
-                        targetCam = daftarLensaBelakang[0].id;
-                    }
-                }
-
                 await mulaiScannerDenganTarget(targetCam || { facingMode: "environment" });
             } catch (e) {
                 const msg = (e && (e.name || e.message)) ? String(e.name || e.message) : "Akses kamera ditolak";
                 if (statusEl) {
-                    statusEl.innerHTML = 'Kamera belum aktif (' + escHtml(msg) + '). Pastikan izin Kamera aktif di Pengaturan HP, lalu <button type="button" onclick="openScanner(targetScanInputId)" class="text-indigo-600 underline font-black">Coba Lagi</button> atau pakai tombol Foto di bawah.';
+                    statusEl.innerHTML = 'Kamera belum aktif (' + escHtml(msg) + '). Pastikan izin Kamera aktif di Pengaturan HP (dan APK terbaru sudah terinstal), lalu <button type="button" onclick="openScanner(targetScanInputId)" class="text-indigo-600 underline font-black">Coba Lagi</button> atau pakai tombol Foto di bawah.';
                 }
             }
         }
 
-        async function scanDariFileGambar(inputEl) {
+                async function scanDariFileGambar(inputEl) {
             const file = inputEl.files && inputEl.files[0];
             if (!file || !window.Html5Qrcode) return;
             showLoader("Membaca Barcode...");
@@ -2074,6 +2127,84 @@
                 parentModalId = "";
             }
         }
+
+        /* HMR_SACHA_SINGLE_SCAN_V1 */
+        window.__sachaSingleScanBusy = false;
+        const __hmrOrigOpenScanner = typeof openScanner === 'function' ? openScanner : null;
+        const __hmrOrigHandleScannedCode = typeof handleScannedCode === 'function' ? handleScannedCode : null;
+        const __hmrOrigPerbaruiPanelMulti = typeof perbaruiPanelMultiScan === 'function' ? perbaruiPanelMultiScan : null;
+
+        if (__hmrOrigOpenScanner) {
+            openScanner = async function () {
+                window.__sachaSingleScanBusy = false;
+                return await __hmrOrigOpenScanner.apply(this, arguments);
+            };
+        }
+
+        perbaruiPanelMultiScan = function (pesanTerakhir) {
+            if (targetScanInputId === 'kodeBarang') {
+                const info = document.getElementById('scannerMultiInfo');
+                if (info) {
+                    info.innerText = pesanTerakhir || 'Scan 1 barcode — otomatis masuk keranjang & kembali ke daftar.';
+                }
+                return;
+            }
+            if (__hmrOrigPerbaruiPanelMulti) return __hmrOrigPerbaruiPanelMulti(pesanTerakhir);
+        };
+
+        handleScannedCode = async function (decodedText) {
+            if (targetScanInputId !== 'kodeBarang') {
+                if (__hmrOrigHandleScannedCode) return __hmrOrigHandleScannedCode(decodedText);
+                return;
+            }
+            if (window.__sachaSingleScanBusy) return;
+
+            const normKode = (v) => String(v || '').toUpperCase().trim();
+            const k = normKode(decodedText);
+            if (!k) return;
+
+            window.__sachaSingleScanBusy = true;
+            lastScanCode = k;
+            lastScanAt = Date.now();
+            if (typeof __sachaAutoAddTimer !== 'undefined') clearTimeout(__sachaAutoAddTimer);
+            if (typeof bunyiBeepScan === 'function') {
+                try { bunyiBeepScan(); } catch (e) {}
+            }
+
+            try {
+                // Tutup kamera scanner (batas tunggu 900 ms agar UI tidak macet pada WebView lambat)
+                parentModalId = 'formModal';
+                await Promise.race([
+                    tutupScannerModal(),
+                    new Promise(resolve => setTimeout(resolve, 900))
+                ]);
+                tutupModalSacha('scannerModal');
+                bukaModalSacha('formModal');
+
+                const kodeEl = document.getElementById('kodeBarang');
+                const namaEl = document.getElementById('namaBarang');
+                const qtyEl = document.getElementById('jumlah_input');
+                const statusEl = document.getElementById('statusCari');
+
+                if (kodeEl) kodeEl.value = k;
+                if (qtyEl && (!parseInt(qtyEl.value, 10) || parseInt(qtyEl.value, 10) < 1)) qtyEl.value = '1';
+
+                const barang = (Array.isArray(masterBarang) ? masterBarang : []).find(b => normKode(b.kode) === k);
+                if (barang) {
+                    if (namaEl) namaEl.value = barang.nama;
+                    tambahKeKeranjang();
+                } else {
+                    if (namaEl) namaEl.value = '';
+                    const kAman = typeof escHtml === 'function' ? escHtml(k) : k.replace(/[&<>"']/g, '');
+                    if (statusEl) {
+                        statusEl.innerHTML = '<span class="text-rose-600 font-bold"><i class="fa-solid fa-circle-xmark mr-1"></i>Kode SKU tidak ditemukan (' + kAman + ')</span>';
+                    }
+                    if (typeof showToast === 'function') showToast('Barang tidak ditemukan di Master Stok: ' + k, 'danger');
+                }
+            } finally {
+                setTimeout(() => { window.__sachaSingleScanBusy = false; }, 250);
+            }
+        };
 
         function ubahUkuranPreview() {
             const lebarMm = Math.max(15, parseInt(document.getElementById("labelWidthMm").value) || 40);
@@ -2265,7 +2396,7 @@
   <script src="onboarding-tour.js?v=7"></script>
   <script src="ota-updater.js?v=43"></script>
   <script src="ux-upgrade-v2.js?v=48"></script>
-  <script src="mobile-spa-keepalive.js?v=10"></script>
+  <script src="mobile-spa-keepalive.js?v=12"></script>
 
 <!-- LIFT_FAB_STOK_KELUAR_START -->
 <style>

@@ -504,7 +504,7 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
 })();
 </script>
 
-  <script src="mobile-spa-keepalive.js?v=10"></script>
+  <script src="mobile-spa-keepalive.js?v=12"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -3581,7 +3581,7 @@ function tutupModalTagihan() {
         // FUNGSI MEMBANGUN 1 INVOICE LENGKAP
         function buildInvoiceContent(items) {
             const head = items.find(it => it.ekspedisi && it.ekspedisi !== "") || items[0];
-            const totalBeratGram = items.reduce((sum, it) => { const b = Number(it.berat || 0); return sum + (b * Number(it.jumlah || 0)); }, 0);
+            const totalBeratGram = items.reduce((sum, it) => { let b = Number(it.berat || it.Berat || 0); if (b === 0 && typeof dapatkanBeratLive === 'function') { b = dapatkanBeratLive(it.sarimbit, it.barang, it.varian, it.size) || 0; } return sum + (b * (Number(it.jumlah) || 0)); }, 0);
             const beratFormatted = totalBeratGram >= 1000 ? (totalBeratGram / 1000).toFixed(2) + " kg" : totalBeratGram + " gr"; 
 
             const invoiceContent = [];

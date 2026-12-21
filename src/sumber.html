@@ -431,7 +431,7 @@ html.theme-dark body [id^="drop-"] {
 }
 </style>
 
-  <script src="mobile-spa-keepalive.js?v=10"></script>
+  <script src="mobile-spa-keepalive.js?v=12"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -878,7 +878,8 @@ html.theme-dark body [id^="drop-"] {
 
   window.__hmrRenderSumberSeq = 0;
 
-  async function renderDashboardSumber() {
+  /* HMR_SUMBER_RELOAD_V1 */
+  async function renderDashboardSumber(paksaDb = false) {
     const mySeq = ++window.__hmrRenderSumberSeq;
     try {
         const elFilterBulan = document.getElementById('filter-bulan-sumber');
@@ -892,7 +893,16 @@ html.theme-dark body [id^="drop-"] {
         const msMulai = parseYmdLokalSumber(filterTglMulai, false);
         const msAkhir = parseYmdLokalSumber(filterTglAkhir, true);
 
-        const orders = await dbLokal.orders.filter(o => o && o.syncstatus !== -1).toArray();
+        let orders = [];
+        const _scTopSumber = (function () { try { return (window.top || window).__hmrSharedCache; } catch (e) { return null; } })();
+        if (!paksaDb && _scTopSumber && Array.isArray(_scTopSumber.orders) && _scTopSumber.orders.length > 0) {
+            orders = _scTopSumber.orders.filter(o => o && o.syncstatus !== -1 && String(o.syncstatus) !== '-1');
+        } else if (!paksaDb && typeof orderData !== 'undefined' && Array.isArray(orderData) && orderData.length > 0) {
+            orders = orderData.filter(o => o && o.syncstatus !== -1 && String(o.syncstatus) !== '-1');
+        } else {
+            orders = await dbLokal.orders.filter(o => o && o.syncstatus !== -1 && String(o.syncstatus) !== '-1').toArray();
+            if (typeof orderData !== 'undefined') orderData = orders;
+        }
         if (mySeq !== window.__hmrRenderSumberSeq) return;
 
         const rekapHari = {};
@@ -1811,35 +1821,40 @@ function unduhPdfSumber(tipe) {
     });
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    const elBln = document.getElementById('filter-bulan-sumber');
-    if (elBln) {
-      elBln.addEventListener('change', function () { renderDashboardSumber(); });
-    }
-    initKalenderSumberUtama();
-    renderDashboardSumber();
-  });
+  let __hmrSumberDebounceTmr = null;
+  function _jadwalkanRenderSumber(paksaDb) {
+    clearTimeout(__hmrSumberDebounceTmr);
+    __hmrSumberDebounceTmr = setTimeout(function () {
+      renderDashboardSumber(Boolean(paksaDb));
+    }, 120);
+  }
 
   const _origSegarkanSumber = window.segarkanTampilanSemuaHalaman;
   window.segarkanTampilanSemuaHalaman = function (res) {
-    if (res && Array.isArray(res.orders)) orderData = res.orders;
+    const punyaOrders = Boolean(res && Array.isArray(res.orders));
+    if (punyaOrders) orderData = res.orders;
     if (typeof _origSegarkanSumber === 'function') {
       try { _origSegarkanSumber(res); } catch (e) {}
     }
-    renderDashboardSumber();
+    _jadwalkanRenderSumber(!punyaOrders);
   };
 
   window.addEventListener('hmr-local-data-changed', function () {
-    renderDashboardSumber();
+    _jadwalkanRenderSumber(true);
   });
 
   document.addEventListener('DOMContentLoaded', function () {
+    const elBln = document.getElementById('filter-bulan-sumber');
+    if (elBln && !elBln.__hmrBound) {
+      elBln.__hmrBound = true;
+      elBln.addEventListener('change', function () { renderDashboardSumber(false); });
+    }
     initKalenderSumberUtama();
-    renderDashboardSumber();
+    renderDashboardSumber(false);
     if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
       window.DatabaseAPI.getAllData(function (res) {
         if (res && Array.isArray(res.orders)) orderData = res.orders;
-        renderDashboardSumber();
+        _jadwalkanRenderSumber(false);
       });
     }
   });

@@ -427,7 +427,7 @@ html.theme-dark body [id^="drop-"] {
 }
 </style>
 
-  <script src="mobile-spa-keepalive.js?v=10"></script>
+  <script src="mobile-spa-keepalive.js?v=12"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -897,7 +897,10 @@ window.pilihFilterTanggalLog = function(mode) {
         // 4. Lengkapi dari jejak aktivitas log lokal jika belum masuk daftar
         try {
             if (typeof dbLokal !== 'undefined' && dbLokal.logs) {
-                const logsLokal = await dbLokal.logs.toArray();
+                const logsLokal = await Promise.race([
+                    dbLokal.logs.orderBy('time').reverse().limit(300).toArray().catch(() => []),
+                    new Promise(r => setTimeout(() => r([]), 1200))
+                ]);
                 logsLokal.forEach(l => simpanNama(l.device));
             }
         } catch (e) {}
@@ -1021,34 +1024,136 @@ window.pilihFilterTanggalLog = function(mode) {
      const batasMulai = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
      const batasAkhir = new Date(ey, em - 1, ed, 23, 59, 59, 999);
 
-     if (!senyap && !wadah.dataset.lastLogSig) {
-         wadah.className = "space-y-3.5 custom-scrollbar";
-         wadah.innerHTML = `<div class="py-20 text-center text-slate-400 font-bold animate-pulse"><i class="fa-solid fa-circle-notch fa-spin text-4xl mb-4 block text-amber-500"></i>Mencari jejak aktivitas dari awan...</div>`;
-     }
-     
-     let dataLokal = [];
-     try { dataLokal = await dbLokal.logs.toArray(); } catch(e){}
-     
-     if (navigator.onLine && paksaCloud && typeof SUPABASE_URL !== 'undefined') {
+     /* HMR_LOG_INSTAN_V2 */
+     const memMap = window.__hmrLogsMemMap || (window.__hmrLogsMemMap = (() => {
+         const mp = new Map();
          try {
-             // Tarik dari Supabase khusus rentang tanggal yang dipilih agar tanggal lama tetap tersedia penuh
-             const urlQuery = `${SUPABASE_URL}/rest/v1/logs?select=*&time=gte.${encodeURIComponent(batasMulai.toISOString())}&time=lte.${encodeURIComponent(batasAkhir.toISOString())}&order=time.desc&limit=500`;
-             const res = await fetch(urlQuery, {
-                 headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
-             });
-             if (res.ok) {
-                 const dataCloud = await res.json();
-                 if (Array.isArray(dataCloud) && dataCloud.length > 0) {
-                     const mapLogs = new Map();
-                     dataLokal.forEach(l => mapLogs.set(String(l.id), l));
-                     dataCloud.forEach(l => mapLogs.set(String(l.id), l));
-                     dataLokal = Array.from(mapLogs.values());
-                     await dbLokal.logs.bulkPut(dataCloud);
-                 }
-                 if(!senyap && typeof showToast === 'function') showToast("🔄 Data Log tersinkronisasi.");
+             const saved = JSON.parse(localStorage.getItem('hmr_logs_today_cache_v1') || 'null');
+             if (saved && Array.isArray(saved.rows)) {
+                 saved.rows.forEach(r => { if (r && r.id !== undefined && r.id !== null) mp.set(String(r.id), r); });
              }
-         } catch(e) {}
+         } catch (e) {}
+         return mp;
+     })());
+     const simpanSnapshotLogsMem = () => {
+         try {
+             const arr = Array.from(memMap.values())
+                 .sort((a, b) => new Date(b.time) - new Date(a.time))
+                 .slice(0, 150);
+             localStorage.setItem('hmr_logs_today_cache_v1', JSON.stringify({ savedAt: Date.now(), rows: arr }));
+         } catch (e) {}
+     };
+     const adaDalamRentang = (arr) => arr.some(l => {
+         const ts = l && new Date(l.time).getTime();
+         return !isNaN(ts) && ts >= batasMulai.getTime() && ts <= batasAkhir.getTime();
+     });
+     const laporLogSiapKeShell = () => {
+         try {
+             if (window.parent && window.parent !== window && typeof window.parent.__hmrShellDataProgress === 'function') {
+                 window.parent.__hmrShellDataProgress('notif', 100, 'Log Aktivitas siap');
+             }
+         } catch (e) {}
+     };
+     const bacaLogsLokalIndeks = () => Promise.race([
+         (async () => {
+             if (typeof dbLokal === 'undefined' || !dbLokal.logs) return [];
+             const low = new Date(batasMulai.getTime() - 60000).toISOString();
+             const high = new Date(batasAkhir.getTime() + 60000).toISOString() + '\uffff';
+             return await dbLokal.logs.where('time').between(low, high, true, true).toArray();
+         })().catch(() => []),
+         new Promise(r => setTimeout(() => r(null), 1200))
+     ]);
+
+     let dataLokal = Array.from(memMap.values());
+     const adaMemRentang = adaDalamRentang(dataLokal);
+
+     if (navigator.onLine && paksaCloud && typeof SUPABASE_URL !== 'undefined') {
+         const mulaiIso = batasMulai.toISOString();
+         const akhirIso = batasAkhir.toISOString();
+         const kunciSyncLog = mulaiIso + '|' + akhirIso;
+         window.__hmrLogCloudSeq = (window.__hmrLogCloudSeq || 0) + 1;
+         const myLogSeq = window.__hmrLogCloudSeq;
+         window.__hmrLastLogSyncAt = Date.now();
+
+         const pCloud = (async () => {
+             const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+             const tmr = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+             try {
+                 const urlQuery = `${SUPABASE_URL}/rest/v1/logs?select=*&time=gte.${encodeURIComponent(mulaiIso)}&time=lte.${encodeURIComponent(akhirIso)}&order=time.desc&limit=500`;
+                 const res = await fetch(urlQuery, {
+                     headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` },
+                     signal: ctrl ? ctrl.signal : undefined
+                 });
+                 if (tmr) clearTimeout(tmr);
+                 if (res && res.ok) {
+                     const dataCloud = await res.json();
+                     if (Array.isArray(dataCloud) && dataCloud.length > 0) {
+                         dataCloud.forEach(r => { if (r && r.id !== undefined && r.id !== null) memMap.set(String(r.id), r); });
+                         simpanSnapshotLogsMem();
+                         // Simpan ke IndexedDB di latar agar tidak menahan layar saat reload
+                         setTimeout(() => {
+                             try { if (typeof dbLokal !== 'undefined' && dbLokal.logs) dbLokal.logs.bulkPut(dataCloud).catch(() => {}); } catch (e) {}
+                         }, 60);
+                     }
+                     if (!senyap && typeof showToast === 'function') showToast("🔄 Data Log tersinkronisasi.");
+                     return { ok: true, rows: Array.isArray(dataCloud) ? dataCloud : [] };
+                 }
+                 if (!senyap && typeof showToast === 'function') {
+                     showToast("⚠️ Gagal menyinkronkan log (HTTP " + (res ? res.status : "ERR") + ").");
+                 }
+                 return { ok: false, rows: [] };
+             } catch (errLog) {
+                 if (tmr) clearTimeout(tmr);
+                 if (!senyap && typeof showToast === 'function') {
+                     showToast(errLog && errLog.name === 'AbortError' ? "⚠️ Koneksi log timeout (>8 dtk), menampilkan data lokal." : "⚠️ Gagal memuat log dari server, menampilkan data lokal.");
+                 }
+                 return { ok: false, rows: [] };
+             }
+         })();
+
+         const jadwalkanSegarCloud = () => {
+             pCloud.then((info) => {
+                 if (info && info.ok && info.rows.length > 0 && myLogSeq === window.__hmrLogCloudSeq) {
+                     const [cy1, cm1, cd1] = window.logFilterState.mulai.split('-').map(Number);
+                     const [cy2, cm2, cd2] = window.logFilterState.akhir.split('-').map(Number);
+                     const curKey = new Date(cy1, cm1 - 1, cd1, 0, 0, 0, 0).toISOString() + '|' + new Date(cy2, cm2 - 1, cd2, 23, 59, 59, 999).toISOString();
+                     if (curKey === kunciSyncLog) window.renderLogAktivitas(false, true);
+                 }
+             });
+         };
+
+         if (!adaMemRentang && !senyap) {
+             if (!wadah.dataset.lastLogSig) {
+                 wadah.className = "space-y-3.5 custom-scrollbar";
+                 wadah.innerHTML = `<div class="py-16 text-center text-slate-400 font-bold animate-pulse"><i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3 block text-amber-500"></i>Memuat aktivitas terbaru...</div>`;
+             }
+             // Balap Supabase langsung vs indeks Dexie — yang tercepat langsung merender
+             const pLokal = bacaLogsLokalIndeks();
+             const first = await Promise.race([
+                 pCloud.then(res => ({ src: 'cloud', res })),
+                 pLokal.then(rows => ({ src: 'lokal', rows }))
+             ]);
+             if (first.src === 'cloud') {
+                 dataLokal = Array.from(memMap.values());
+             } else if (Array.isArray(first.rows) && first.rows.length > 0) {
+                 first.rows.forEach(r => { if (r && r.id !== undefined && r.id !== null) memMap.set(String(r.id), r); });
+                 dataLokal = Array.from(memMap.values());
+                 jadwalkanSegarCloud();
+             } else {
+                 await pCloud;
+                 dataLokal = Array.from(memMap.values());
+             }
+         } else {
+             jadwalkanSegarCloud();
+         }
+     } else if (!adaMemRentang) {
+         const hasilLokal = await bacaLogsLokalIndeks();
+         if (Array.isArray(hasilLokal) && hasilLokal.length > 0) {
+             hasilLokal.forEach(r => { if (r && r.id !== undefined && r.id !== null) memMap.set(String(r.id), r); });
+             dataLokal = Array.from(memMap.values());
+         }
      }
+     laporLogSiapKeShell();
 
      // Saring log sesuai tanggal terpilih (bawaan: Hari Ini)
      const dataTersaring = dataLokal.filter(l => {
@@ -1731,7 +1836,10 @@ window.pilihFilterTanggalLog = function(mode) {
         var dataSemua = [];
         try {
             if (typeof dbLokal !== 'undefined' && dbLokal.logs) {
-                dataSemua = await dbLokal.logs.toArray();
+                dataSemua = await Promise.race([
+                    dbLokal.logs.orderBy('time').reverse().limit(400).toArray().catch(() => []),
+                    new Promise(r => setTimeout(() => r([]), 1500))
+                ]);
             }
         } catch (e) {}
 
@@ -1739,12 +1847,16 @@ window.pilihFilterTanggalLog = function(mode) {
         if (navigator.onLine && perluCloud && typeof SUPABASE_URL !== 'undefined' && typeof SUPABASE_KEY !== 'undefined') {
             try {
                 var tok = localStorage.getItem('sarimbit_vip_token') || 'TIDAK-ADA-SERTIFIKAT';
+                var ctrlSesi = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                var tmrSesi = ctrlSesi ? setTimeout(function() { ctrlSesi.abort(); }, 8000) : null;
                 var res = await fetch(SUPABASE_URL + '/rest/v1/logs?select=*&order=time.desc&limit=400', {
                     headers: {
                         'apikey': SUPABASE_KEY,
                         'Authorization': 'Bearer ' + SUPABASE_KEY
-                    }
+                    },
+                    signal: ctrlSesi ? ctrlSesi.signal : undefined
                 });
+                if (tmrSesi) clearTimeout(tmrSesi);
                 if (res.ok) {
                     var cloudLogs = await res.json();
                     var mapGabung = new Map();
@@ -1752,7 +1864,9 @@ window.pilihFilterTanggalLog = function(mode) {
                     (cloudLogs || []).forEach(function(l) { mapGabung.set(String(l.id), l); });
                     dataSemua = Array.from(mapGabung.values());
                     if (typeof dbLokal !== 'undefined' && dbLokal.logs && cloudLogs && cloudLogs.length) {
-                        try { await dbLokal.logs.bulkPut(cloudLogs); } catch (errPut) {}
+                        setTimeout(function() {
+                            try { dbLokal.logs.bulkPut(cloudLogs).catch(function() {}); } catch (errPut) {}
+                        }, 60);
                     }
                     lastSyncSesiCloud = Date.now();
                 }
@@ -1878,10 +1992,24 @@ window.pilihFilterTanggalLog = function(mode) {
 
 </script>
 <script>
-  window.addEventListener('load', function () {
-    if (typeof window.initKalenderLogAktivitas === 'function') window.initKalenderLogAktivitas();
-    if (typeof window.renderLogAktivitas === 'function') window.renderLogAktivitas(true, false);
-  });
+  (function () {
+    function mulaiLogAktivitas() {
+      if (typeof window.initKalenderLogAktivitas === 'function') window.initKalenderLogAktivitas();
+      if (typeof window.renderLogAktivitas === 'function') window.renderLogAktivitas(true, false);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mulaiLogAktivitas);
+    else mulaiLogAktivitas();
+    if (!window.__hmrLogDataChangeBound) {
+      window.__hmrLogDataChangeBound = true;
+      window.addEventListener('hmr-local-data-changed', function () {
+        clearTimeout(window.__hmrLogRefreshTmr);
+        window.__hmrLogRefreshTmr = setTimeout(function () {
+          const bolehCloud = !window.__hmrLastLogSyncAt || (Date.now() - window.__hmrLastLogSyncAt > 4000);
+          if (typeof window.renderLogAktivitas === 'function') window.renderLogAktivitas(bolehCloud, true);
+        }, 180);
+      });
+    }
+  })();
 </script>
   <script src="akses-dual-slot.js?v=43"></script>
   <script defer src="cloud-storage-modal.js?v=1"></script>

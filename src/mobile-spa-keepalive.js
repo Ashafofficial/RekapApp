@@ -333,7 +333,7 @@
       }
       if (rec.iframe.dataset.hmrDirty === "1") {
         delete rec.iframe.dataset.hmrDirty;
-        const listeningKeys = { slip: 1, rekap: 1, master: 1, pembukuan: 1, sumber: 1, dashboardsumber: 1 };
+        const listeningKeys = { slip: 1, rekap: 1, master: 1, pembukuan: 1, sumber: 1, dashboardsumber: 1, notif: 1 };
         try {
           if (listeningKeys[key] && rec.iframe.contentWindow) {
             rec.iframe.contentWindow.dispatchEvent(new CustomEvent("hmr-local-data-changed", { detail: { tabel: "all" } }));
@@ -355,6 +355,7 @@
     iframe.className = "hmr-shell-iframe";
     iframe.dataset.hmrKey = key;
     iframe.setAttribute("frameborder", "0");
+    iframe.setAttribute("allow", "camera; microphone; autoplay");
     iframe.style.cssText = "width:100%;height:100%;min-height:100%;border:0;display:block;background:transparent;";
     startShellLoader(key);
     const sep = fullUrl.indexOf("?") !== -1 ? "&" : "?";

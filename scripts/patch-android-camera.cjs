@@ -73,7 +73,16 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.graphics.Bitmap
+import android.os.Message
+import android.webkit.ConsoleMessage
+import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -82,6 +91,8 @@ import java.io.FileOutputStream
 class MainActivity : TauriActivity() {
   private val attachedViews = HashSet<Int>()
   private var reloadedOnce = false
+  private var pendingVideoRequest: PermissionRequest? = null
+  private var pendingVideoResources: Array<String>? = null
   private val dlBridge by lazy { AndroidDownloadBridge(this) }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -126,6 +137,7 @@ class MainActivity : TauriActivity() {
     if (attachedViews.add(id)) {
       wv.settings.javaScriptEnabled = true
       wv.settings.domStorageEnabled = true
+      wv.settings.mediaPlaybackRequiresUserGesture = false
       wv.addJavascriptInterface(dlBridge, "AndroidNativeDownload")
       wv.postDelayed({
         wv.evaluateJavascript("typeof window.AndroidNativeDownload === 'object'") { res ->
@@ -135,6 +147,44 @@ class MainActivity : TauriActivity() {
           }
         }
       }, 450)
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val prevChrome = wv.webChromeClient
+      if (prevChrome != null && prevChrome !is CameraAwareWebChromeClient) {
+        wv.webChromeClient = CameraAwareWebChromeClient(
+          this,
+          prevChrome,
+          onNeedCameraPermission = { req, res ->
+            pendingVideoRequest = req
+            pendingVideoResources = res
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 1002)
+          },
+          onPermissionCanceled = { req ->
+            if (pendingVideoRequest === req) {
+              pendingVideoRequest = null
+              pendingVideoResources = null
+            }
+          }
+        )
+      }
+    }
+  }
+
+  override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    if (requestCode == 1002) {
+      val req = pendingVideoRequest
+      val res = pendingVideoResources ?: arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+      pendingVideoRequest = null
+      pendingVideoResources = null
+      if (req != null) {
+        val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        runOnUiThread {
+          try {
+            if (ok) req.grant(res) else req.deny()
+          } catch (_: Exception) {}
+        }
+      }
     }
   }
 
@@ -148,6 +198,65 @@ class MainActivity : TauriActivity() {
       for (i in 0 until v.childCount) attachToWebViews(v.getChildAt(i))
     }
   }
+}
+
+class CameraAwareWebChromeClient(
+  private val activity: Activity,
+  private val prev: WebChromeClient?,
+  private val onNeedCameraPermission: (PermissionRequest, Array<String>) -> Unit,
+  private val onPermissionCanceled: (PermissionRequest) -> Unit
+) : WebChromeClient() {
+  override fun onPermissionRequest(request: PermissionRequest?) {
+    if (request == null) return
+    val host = (request.origin?.host ?: "").lowercase()
+    val trusted = host.isEmpty() || host == "ashafofficial.github.io" || host == "localhost" || host == "127.0.0.1" || host.endsWith(".tauri.localhost")
+    val allowed = request.resources.filter { it == PermissionRequest.RESOURCE_VIDEO_CAPTURE }.toTypedArray()
+    if (trusted && allowed.isNotEmpty()) {
+      val hasCam = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+        activity.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+      if (hasCam) {
+        activity.runOnUiThread {
+          try { request.grant(allowed) } catch (_: Exception) { try { request.deny() } catch (_: Exception) {} }
+        }
+      } else {
+        onNeedCameraPermission(request, allowed)
+      }
+    } else if (prev != null) {
+      prev.onPermissionRequest(request)
+    } else {
+      super.onPermissionRequest(request)
+    }
+  }
+  override fun onPermissionRequestCanceled(request: PermissionRequest?) {
+    if (request != null) onPermissionCanceled(request)
+    prev?.onPermissionRequestCanceled(request)
+  }
+  override fun onShowFileChooser(webView: WebView?, filePathCallback: ValueCallback<Array<Uri>>?, fileChooserParams: FileChooserParams?): Boolean =
+    prev?.onShowFileChooser(webView, filePathCallback, fileChooserParams) ?: super.onShowFileChooser(webView, filePathCallback, fileChooserParams)
+  override fun onJsAlert(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean =
+    prev?.onJsAlert(view, url, message, result) ?: super.onJsAlert(view, url, message, result)
+  override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean =
+    prev?.onJsConfirm(view, url, message, result) ?: super.onJsConfirm(view, url, message, result)
+  override fun onJsPrompt(view: WebView?, url: String?, message: String?, defaultValue: String?, result: JsPromptResult?): Boolean =
+    prev?.onJsPrompt(view, url, message, defaultValue, result) ?: super.onJsPrompt(view, url, message, defaultValue, result)
+  override fun onJsBeforeUnload(view: WebView?, url: String?, message: String?, result: JsResult?): Boolean =
+    prev?.onJsBeforeUnload(view, url, message, result) ?: super.onJsBeforeUnload(view, url, message, result)
+  override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean =
+    prev?.onConsoleMessage(consoleMessage) ?: super.onConsoleMessage(consoleMessage)
+  override fun onProgressChanged(view: WebView?, newProgress: Int) { prev?.onProgressChanged(view, newProgress) }
+  override fun onReceivedTitle(view: WebView?, title: String?) { prev?.onReceivedTitle(view, title) }
+  override fun onReceivedIcon(view: WebView?, icon: Bitmap?) { prev?.onReceivedIcon(view, icon) }
+  override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: GeolocationPermissions.Callback?) { prev?.onGeolocationPermissionsShowPrompt(origin, callback) }
+  override fun onGeolocationPermissionsHidePrompt() { prev?.onGeolocationPermissionsHidePrompt() }
+  override fun onShowCustomView(view: View?, callback: CustomViewCallback?) { prev?.onShowCustomView(view, callback) }
+  override fun onHideCustomView() { prev?.onHideCustomView() }
+  override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean =
+    prev?.onCreateWindow(view, isDialog, isUserGesture, resultMsg) ?: super.onCreateWindow(view, isDialog, isUserGesture, resultMsg)
+  override fun onCloseWindow(window: WebView?) { prev?.onCloseWindow(window) }
+  override fun onRequestFocus(view: WebView?) { prev?.onRequestFocus(view) }
+  override fun getDefaultVideoPoster(): Bitmap? = prev?.defaultVideoPoster ?: super.getDefaultVideoPoster()
+  override fun getVideoLoadingProgressView(): View? = prev?.videoLoadingProgressView ?: super.getVideoLoadingProgressView()
+  override fun getVisitedHistory(callback: ValueCallback<Array<String>>?) { prev?.getVisitedHistory(callback) }
 }
 
 class AndroidDownloadBridge(private val activity: Activity) {

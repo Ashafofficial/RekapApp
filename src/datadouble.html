@@ -172,7 +172,7 @@
                     grupInvoice[idCust].items.push(o);
                     grupInvoice[idCust].totalPcs += Number(o.jumlah || 0);
                     const b = Number(o.berat || 0);
-                    grupInvoice[idCust].totalBerat += (b > 0 ? b + 300 : 0) * Number(o.jumlah || 0);
+                    grupInvoice[idCust].totalBerat += (b > 0 ? b : 0) * Number(o.jumlah || 0);
                 });
 
                 semuaInvoice = Object.values(grupInvoice);
@@ -398,7 +398,7 @@
   <script src="onboarding-tour.js?v=7"></script>
   <script src="ota-updater.js?v=43"></script>
   <script src="ux-upgrade-v2.js?v=48"></script>
-  <script src="mobile-spa-keepalive.js?v=10"></script>
+  <script src="mobile-spa-keepalive.js?v=12"></script>
 
   <script src="silent-sync-bridge.js?v=1"></script>
 <script src="windows-dock.js?v=14"></script>
