@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=2"></script>
+  <script src="offline-engine.js?v=3"></script>
   <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -33,7 +33,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=53"></script>
+ <script src="database.js?v=54"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -2228,7 +2228,7 @@ function switchTab(t) {
         // Tarik data pembukuan dari memori lokal untuk sinkronisasi alert penagihan
         try { pembukuanData = await dbLokal.pembukuan.toArray(); } catch(e) { console.error(e); }
 
-       // Memanggil API Sentral di database.js?v=53
+       // Memanggil API Sentral di database.js?v=54
        window.DatabaseAPI.getAllData(
             (res) => { // Jika Sukses
                 masterData = res.master || [];

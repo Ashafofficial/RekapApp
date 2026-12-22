@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=2"></script>
+  <script src="offline-engine.js?v=3"></script>
   <script>
     window.__hmrPageTables = { orders: true, master: true, pembukuan: true };
     window.__hmrSkipSachaAutoLoad = true;
@@ -34,7 +34,7 @@
   <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=53"></script>
+  <script src="database.js?v=54"></script>
   <script src="app-routes.js?v=6"></script>
   <script src="app-shared.js?v=4"></script>
 <style>
@@ -3100,13 +3100,19 @@ function tutupModalTagihan() {
             () => {
         showToast("Menghapus...");
         const targetRow = orderData.find(o =>
-            String(o.idcustomer || o.idCustomer) === String(idCustomer) &&
+            o && o.syncstatus !== -1 &&
+            String(o.idcustomer || o.idCustomer || '').trim() === String(idCustomer || '').trim() &&
             String(o.sarimbit || '') === String(sarimbit || '') &&
             String(o.barang || '') === String(barang || '') &&
             String(o.varian || '') === String(varian || '') &&
             String(o.size || '') === String(size || '')
         );
         if(targetRow && targetRow.id) {
+            if (!window.__hmrDeletingItemIds) window.__hmrDeletingItemIds = new Set();
+            const _delKey = String(targetRow.id);
+            if (window.__hmrDeletingItemIds.has(_delKey)) return showToast('⏳ Item sedang dihapus...');
+            window.__hmrDeletingItemIds.add(_delKey);
+            setTimeout(() => { try { window.__hmrDeletingItemIds.delete(_delKey); } catch (e) {} }, 8000);
             const namaCustHapus = (targetRow.customer || "Tanpa Nama").toUpperCase();
             const qtyHapus = Number(targetRow.jumlah) || 1;
             window.DatabaseAPI.hapusSatuBaris(targetRow.id, () => {
@@ -4889,7 +4895,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                         <div class="flex items-center gap-2 pembayaran-row bg-white p-1 rounded-full border border-slate-200 hover:border-slate-300 shadow-sm focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-100 transition-all">
                             <div class="flex-1 flex items-center px-4 h-10">
                                 <span class="text-[10px] font-bold text-blue-500 mr-2">Rp</span>
-                                <input type="number" class="w-full bg-transparent outline-none border-none focus:ring-0 focus:border-none focus:outline-none text-sm font-black text-slate-700 p-0 m-0 input-nominal-bayar appearance-none" value="${nominal}" placeholder="0" oninput="if(typeof updateLiveStruk==='function') updateLiveStruk(); else if(typeof window.updateLiveStruk==='function') window.updateLiveStruk();">
+                                <input type="text" inputmode="numeric" class="w-full bg-transparent outline-none border-none focus:ring-0 focus:border-none focus:outline-none text-sm font-black text-slate-700 p-0 m-0 input-nominal-bayar appearance-none" value="${nominal}" placeholder="0" oninput="if(window.hmrFormatRibuanInput)window.hmrFormatRibuanInput(this);if(typeof updateLiveStruk==='function') updateLiveStruk(); else if(typeof window.updateLiveStruk==='function') window.updateLiveStruk();">
                             </div>
                             <div class="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
                             <div class="w-28 flex items-center px-3 h-10">
@@ -4909,7 +4915,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     const rows = document.querySelectorAll('#wadah-pembayaran-form .pembayaran-row');
                     const hasil = [];
                     rows.forEach(r => {
-                        const nominal = Number(r.querySelector('.input-nominal-bayar').value) || 0;
+                        const _rawNB = String(r.querySelector('.input-nominal-bayar')?.value ?? '').trim(); const nominal = typeof window.hmrParseRupiahMurni === 'function' ? window.hmrParseRupiahMurni(_rawNB) : (parseInt(_rawNB.replace(/[^\d]/g, ''), 10) || 0);
                         const tgl = r.querySelector('.input-tgl-bayar').value;
                         if (nominal > 0) hasil.push({ nominal: nominal, tgl: tgl });
                     });
@@ -5157,7 +5163,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                             <div class="nomor-urut-bayar bg-gradient-to-br from-blue-100 to-blue-200 text-blue-700 font-black text-xs w-9 h-9 rounded-full flex items-center justify-center shrink-0 border border-white shadow-sm ml-0.5">${i+1}</div>
                             <div class="flex-1 flex flex-col justify-center px-2">
                                 <span class="tag-label-bayar text-[8px] font-black text-slate-400 uppercase tracking-widest block mb-0.5">${labelTeks}</span>
-                                <input type="number" oninput="window.hitungSisaTagihanModal()" class="w-full text-[14px] font-black text-slate-700 outline-none border-none bg-transparent p-0 m-0 input-nom appearance-none" value="${b.nominal}">
+                                <input type="text" inputmode="numeric" onfocus="if(this.value==='0')this.value='';" onblur="if(!String(this.value||'').trim())this.value='0';" oninput="if(window.hmrFormatRibuanInput)window.hmrFormatRibuanInput(this);window.hitungSisaTagihanModal();" class="w-full text-[14px] font-black text-slate-700 outline-none border-none bg-transparent p-0 m-0 input-nom appearance-none" value="${b.nominal}">
                             </div>
                             <div class="w-px h-8 bg-slate-200 mx-1 shrink-0"></div>
                             <div class="w-28 flex flex-col justify-center px-1">
@@ -5184,7 +5190,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                             <div class="nomor-urut-bayar bg-gradient-to-br from-blue-500 to-blue-600 text-white font-black text-xs w-9 h-9 rounded-full flex items-center justify-center shrink-0 shadow-sm border border-white/50 ml-0.5">${rowsCount}</div>
                             <div class="flex-1 flex flex-col justify-center px-2">
                                 <span class="tag-label-bayar text-[8px] font-black text-blue-500 uppercase tracking-widest block mb-0.5">${labelTeks}</span>
-                                <input type="number" oninput="window.hitungSisaTagihanModal()" class="w-full text-[14px] font-black text-blue-700 outline-none border-none bg-transparent p-0 m-0 input-nom appearance-none" value="" placeholder="0" autofocus>
+                                <input type="text" inputmode="numeric" onfocus="if(this.value==='0')this.value='';" onblur="if(!String(this.value||'').trim())this.value='0';" oninput="if(window.hmrFormatRibuanInput)window.hmrFormatRibuanInput(this);window.hitungSisaTagihanModal();" class="w-full text-[14px] font-black text-blue-700 outline-none border-none bg-transparent p-0 m-0 input-nom appearance-none" value="" placeholder="0" autofocus>
                             </div>
                             <div class="w-px h-8 bg-blue-200/60 mx-1 shrink-0"></div>
                             <div class="w-28 flex flex-col justify-center px-1">
@@ -5242,9 +5248,11 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     const rows = wadah.querySelectorAll(".pembayaran-row");
                     const riwayat = [];
                     rows.forEach(r => {
+                        /* HMR_BAYAR_SAFE_V2 */
                         const rawNom = String(r.querySelector(".input-nom")?.value ?? "").trim();
-                        let nom = Number(rawNom);
-                        if (!Number.isFinite(nom)) nom = Number(rawNom.replace(/[^\d]/g, "")) || 0;
+                        const nom = typeof window.hmrParseRupiahMurni === "function"
+                            ? window.hmrParseRupiahMurni(rawNom)
+                            : (parseInt(rawNom.replace(/[^\d]/g, ""), 10) || 0);
                         const tgl = (r.querySelector(".input-tgl")?.value || "").trim() || tglFallback;
                         if (nom > 0) riwayat.push({ nominal: Math.round(nom), tgl: tgl });
                     });
@@ -5254,14 +5262,17 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     let targetRowIds = [];
                     if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
                         const listCust = orderData.filter(o => cocokBayarCust(o) && o.syncstatus !== -1);
-                        targetRowIds = listCust.map(o => Number(o.id)).filter(n => Number.isFinite(n) && n > 0);
+                        targetRowIds = listCust.map(o => String(o.id || "").trim()).filter(Boolean);
                         riwayatLama = typeof window.pilihRiwayatTerlengkap === "function" ? window.pilihRiwayatTerlengkap(listCust) : [];
                         totalLama = riwayatLama.reduce((sum, b) => sum + (Number(b.nominal) || 0), 0);
                     }
 
                     const teksRiwayatLama = JSON.stringify(riwayatLama.map(b => ({ nominal: Math.round(Number(b.nominal) || 0), tgl: String(b.tgl || "").trim() })));
                     const teksRiwayatBaru = JSON.stringify(riwayat.map(b => ({ nominal: Math.round(Number(b.nominal) || 0), tgl: String(b.tgl || "").trim() })));
-                    if (teksRiwayatLama === teksRiwayatBaru) return;
+                    const adaPendingBayar = (typeof orderData !== "undefined" && Array.isArray(orderData))
+                        ? orderData.some(o => cocokBayarCust(o) && o.syncstatus !== -1 && Number(o.syncstatus) !== 1)
+                        : false;
+                    if (teksRiwayatLama === teksRiwayatBaru && !adaPendingBayar) return;
 
                     const c1 = riwayat.length > 0 ? riwayat[0].nominal : 0;
                     const c2 = riwayat.length > 1 ? riwayat[1].nominal : 0;
@@ -5360,7 +5371,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                             "Prefer": "return=representation"
                         };
                         try {
-                            let resBayar = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idCustStr)}`, {
+                            let resBayar = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idCustStr)}&syncstatus=neq.-1`, {
                                 method: "PATCH", headers: hdr, body: JSON.stringify(body)
                             }, 12000);
                             if (!resBayar.ok) {
@@ -5370,17 +5381,19 @@ async function prosesKirimResi(inputElement, idCustomer) {
                             }
                             let rowsBayar = await resBayar.json().catch(() => []);
                             if ((!Array.isArray(rowsBayar) || rowsBayar.length < Math.max(1, targetRowIds.length)) && targetRowIds.length > 0) {
-                                resBayar = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?id=in.(${targetRowIds.join(",")})`, {
+                                resBayar = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?id=in.(${targetRowIds.map(id => /^\d+$/.test(String(id)) ? String(id) : encodeURIComponent('"' + String(id).replace(/"/g, '') + '"')).join(",")})`, {
                                     method: "PATCH", headers: hdr, body: JSON.stringify(body)
                                 }, 12000);
-                                if (resBayar && resBayar.ok) rowsBayar = await resBayar.json().catch(() => []);
+                                if (!resBayar || !resBayar.ok) throw new Error("Fallback HTTP " + (resBayar ? resBayar.status : "ERR"));
+                                rowsBayar = await resBayar.json().catch(() => []);
                             }
-                            if (Array.isArray(rowsBayar) && rowsBayar.length > 0) {
+                            if (Array.isArray(rowsBayar) && rowsBayar.length >= Math.max(1, targetRowIds.length)) {
                                 const updServer = (rowsBayar[0] && rowsBayar[0].updated_at) ? rowsBayar[0].updated_at : now;
-                                await Promise.allSettled([janjiSimpanLokal, simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: updServer, syncstatus: 1 })]);
+                                await janjiSimpanLokal;
+                                await simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: updServer, syncstatus: 1 });
                                 if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
                                     orderData.forEach(o => {
-                                        if (cocokBayarCust(o)) {
+                                        if (cocokBayarCust(o) && (!o.updated_at || o.updated_at === now)) {
                                             o.riwayat_pembayaran = riwayat;
                                             o.cicilan1 = c1; o.cicilan2 = c2; o.cicilan3 = c3;
                                             o.updated_at = updServer; o.syncstatus = 1;
@@ -5396,8 +5409,9 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                 const rowsUpsert = (typeof orderData !== "undefined" ? orderData : []).filter(o => cocokBayarCust(o) && o.syncstatus !== -1);
                                 const resUp = rowsUpsert.length > 0 ? await window.kirimBatchOrdersAman(rowsUpsert) : null;
                                 if (resUp && resUp.ok) {
-                                    await Promise.allSettled([janjiSimpanLokal, simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 1 })]);
-                                    if (typeof orderData !== "undefined") orderData.forEach(o => { if (cocokBayarCust(o)) o.syncstatus = 1; });
+                                    await janjiSimpanLokal;
+                                await simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 1 });
+                                    if (typeof orderData !== "undefined") orderData.forEach(o => { if (cocokBayarCust(o) && (!o.updated_at || o.updated_at === now)) o.syncstatus = 1; });
                                     if (typeof showToast === "function") showToast("✅ Pembayaran berhasil disinkronkan ke awan!");
                                 } else if (typeof window.DatabaseAPI !== "undefined" && typeof window.DatabaseAPI.syncOfflineData === "function") {
                                     await window.DatabaseAPI.syncOfflineData();

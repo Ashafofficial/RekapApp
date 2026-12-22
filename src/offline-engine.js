@@ -134,36 +134,201 @@
     const rawFetch = window.fetch.bind(window);
     window.__hmrRawFetch = rawFetch;
 
+    /* HMR_OFFLINE_QUEUE_SAFE_V2 */
+    const FAILED_QUEUE_KEY = "hmr_offline_queue_failed_v1";
+    function bacaAntreanGagal() {
+        try {
+            const arr = JSON.parse(localStorage.getItem(FAILED_QUEUE_KEY) || "[]");
+            return Array.isArray(arr) ? arr : [];
+        } catch (e) { return []; }
+    }
+    function simpanAntreanGagal(item, status, errText) {
+        try {
+            const list = bacaAntreanGagal();
+            list.push({
+                url: item.url,
+                method: item.method,
+                headers: item.headers,
+                body: item.body,
+                ts: item.ts || Date.now(),
+                failedAt: Date.now(),
+                status: status,
+                errorText: String(errText || "").slice(0, 400)
+            });
+            if (list.length > 200) list.splice(0, list.length - 200);
+            localStorage.setItem(FAILED_QUEUE_KEY, JSON.stringify(list));
+            renderFailedQueueBadge();
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+    function queueAddStrict(item) {
+        return openDB().then(function (db) {
+            return new Promise(function (resolve) {
+                try {
+                    const tx = db.transaction(STORE_QUEUE, "readwrite");
+                    tx.objectStore(STORE_QUEUE).add(item);
+                    tx.oncomplete = function () { resolve(true); };
+                    tx.onerror = function () { resolve(false); };
+                    tx.onabort = function () { resolve(false); };
+                } catch (e) { resolve(false); }
+            });
+        }).catch(function () { return false; });
+    }
+    function bukaPanelAntreanGagal() {
+        let m = document.getElementById("hmr-offline-failed-modal");
+        if (m) m.remove();
+        const list = bacaAntreanGagal();
+        if (!list.length) { renderFailedQueueBadge(); return; }
+        m = document.createElement("div");
+        m.id = "hmr-offline-failed-modal";
+        m.style.cssText = "position:fixed;inset:0;z-index:10090;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;";
+        const card = document.createElement("div");
+        card.style.cssText = "background:#fff;border-radius:20px;max-width:440px;width:100%;max-height:78vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.3);font-family:system-ui,sans-serif;";
+        const head = document.createElement("div");
+        head.style.cssText = "padding:14px 18px;background:#e11d48;color:#fff;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:13px;";
+        head.textContent = list.length + " Antrean Ditolak Server";
+        const btnX = document.createElement("button");
+        btnX.type = "button"; btnX.textContent = "✕";
+        btnX.style.cssText = "background:rgba(255,255,255,.2);color:#fff;border:none;border-radius:99px;width:28px;height:28px;cursor:pointer;font-weight:800;";
+        btnX.onclick = function () { m.remove(); };
+        head.appendChild(btnX);
+        const body = document.createElement("div");
+        body.style.cssText = "padding:12px 16px;overflow-y:auto;font-size:11px;color:#334155;display:flex;flex-direction:column;gap:8px;";
+        list.slice().reverse().slice(0, 30).forEach(function (it) {
+            const row = document.createElement("div");
+            row.style.cssText = "border:1px solid #fecdd3;background:#fff1f2;border-radius:12px;padding:8px 10px;word-break:break-word;";
+            const tbl = (String(it.url || "").match(/\/rest\/v1\/([^?]+)/) || [])[1] || "rest";
+            const t1 = document.createElement("div");
+            t1.style.cssText = "font-weight:800;color:#9f1239;";
+            t1.textContent = "HTTP " + it.status + " · " + (it.method || "") + " " + tbl;
+            const t2 = document.createElement("div");
+            t2.style.cssText = "color:#475569;margin-top:2px;";
+            t2.textContent = it.errorText || "(tanpa detail server)";
+            row.appendChild(t1); row.appendChild(t2); body.appendChild(row);
+        });
+        const foot = document.createElement("div");
+        foot.style.cssText = "padding:12px 16px;border-top:1px solid #e2e8f0;display:flex;gap:8px;justify-content:flex-end;";
+        const btnRetry = document.createElement("button");
+        btnRetry.type = "button"; btnRetry.textContent = "Coba Kirim Lagi";
+        btnRetry.style.cssText = "background:#2563eb;color:#fff;border:none;border-radius:99px;padding:8px 14px;font-weight:800;font-size:11px;cursor:pointer;";
+        btnRetry.onclick = async function () { m.remove(); await window.hmrRetryFailedOfflineQueue(); };
+        let armedClr = false;
+        const btnClr = document.createElement("button");
+        btnClr.type = "button"; btnClr.textContent = "Hapus Arsip";
+        btnClr.style.cssText = "background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:99px;padding:8px 14px;font-weight:800;font-size:11px;cursor:pointer;";
+        btnClr.onclick = function () {
+            if (!armedClr) { armedClr = true; btnClr.textContent = "Yakin Hapus?"; btnClr.style.background = "#fee2e2"; btnClr.style.color = "#be123c"; return; }
+            window.hmrClearFailedOfflineQueue(); m.remove();
+        };
+        foot.appendChild(btnClr); foot.appendChild(btnRetry);
+        card.appendChild(head); card.appendChild(body); card.appendChild(foot);
+        m.appendChild(card); document.body.appendChild(m);
+    }
+    function renderFailedQueueBadge() {
+        try {
+            if (!document.body) return;
+            const n = bacaAntreanGagal().length;
+            let el = document.getElementById("hmr-offline-failed-badge");
+            if (!n) { if (el) el.remove(); return; }
+            if (!el) {
+                el = document.createElement("button");
+                el.id = "hmr-offline-failed-badge";
+                el.type = "button";
+                el.style.cssText = "position:fixed;bottom:62px;right:16px;z-index:99998;background:#e11d48;color:#fff;border:none;border-radius:99px;padding:8px 14px;font-size:11px;font-weight:800;box-shadow:0 8px 20px rgba(225,29,72,.35);cursor:pointer;";
+                el.onclick = bukaPanelAntreanGagal;
+                document.body.appendChild(el);
+            }
+            el.textContent = n + " Antrean Gagal (Cek)";
+        } catch (e) {}
+    }
+    window.hmrGetFailedOfflineQueue = function () { return bacaAntreanGagal(); };
+    window.hmrClearFailedOfflineQueue = function () {
+        try { localStorage.removeItem(FAILED_QUEUE_KEY); } catch (e) {}
+        renderFailedQueueBadge();
+    };
+    window.hmrRetryFailedOfflineQueue = async function () {
+        const failed = bacaAntreanGagal();
+        if (!failed.length) return 0;
+        const sisa = [];
+        let dipindah = 0;
+        for (let i = 0; i < failed.length; i++) {
+            const f = failed[i];
+            const okAdd = await queueAddStrict({ url: f.url, method: f.method, headers: f.headers, body: f.body, ts: f.ts || Date.now() });
+            if (okAdd) dipindah++; else sisa.push(f);
+        }
+        try { localStorage.setItem(FAILED_QUEUE_KEY, JSON.stringify(sisa)); } catch (e) {}
+        updateQueueBadge();
+        renderFailedQueueBadge();
+        if (dipindah > 0 && navigator.onLine) await window.syncAntreanOfflineUniversal(true);
+        return dipindah;
+    };
+    if (typeof document !== "undefined") {
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", renderFailedQueueBadge);
+        else setTimeout(renderFailedQueueBadge, 300);
+    }
+
     let syncingQueue = false;
     window.syncAntreanOfflineUniversal = async function (manual) {
-        if (syncingQueue || !navigator.onLine) return;
+        if (syncingQueue) return;
+        if (!navigator.onLine) {
+            if (manual && typeof showToast === "function") {
+                showToast("Masih offline, antrean tetap aman tersimpan.", "danger");
+            }
+            return;
+        }
         const list = await queueAll();
-        if (!list.length) { updateQueueBadge(); return; }
+        if (!list.length) { updateQueueBadge(); renderFailedQueueBadge(); return; }
         syncingQueue = true;
-        let sukses = 0;
+        let sukses = 0, gagalPermanen = 0, tertunda = 0, putusJaringan = false, alasan = "";
         try {
             for (let i = 0; i < list.length; i++) {
                 const item = list[i];
                 try {
-                    const r = await rawFetch(item.url, { method: item.method, headers: item.headers, body: item.body });
-                    if (r.ok || (r.status >= 400 && r.status < 500)) {
+                    const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+                    const tm = ac ? setTimeout(function () { ac.abort(); }, 15000) : null;
+                    let r;
+                    try {
+                        r = await rawFetch(item.url, {
+                            method: item.method, headers: item.headers, body: item.body,
+                            signal: ac ? ac.signal : undefined
+                        });
+                    } finally { if (tm) clearTimeout(tm); }
+                    if (r.ok) {
                         await queueDelete(item.id);
-                        if (r.ok) sukses++;
+                        sukses++;
+                    } else if (r.status === 401 || r.status === 403 || r.status === 408 || r.status === 429) {
+                        tertunda++; alasan = "HTTP " + r.status; break;
+                    } else if (r.status >= 400 && r.status < 500) {
+                        const errTxt = await r.text().catch(function () { return ""; });
+                        if (simpanAntreanGagal(item, r.status, errTxt)) {
+                            await queueDelete(item.id);
+                            gagalPermanen++; alasan = "HTTP " + r.status;
+                        } else {
+                            tertunda++; alasan = "Arsip penuh HTTP " + r.status; break;
+                        }
                     } else {
-                        break;
+                        tertunda++; alasan = "HTTP " + r.status; break;
                     }
                 } catch (e) {
-                    break;
+                    putusJaringan = true; break;
                 }
             }
         } finally {
             syncingQueue = false;
             updateQueueBadge();
-            if (sukses > 0) {
-                if (typeof showToast === "function") showToast("Sinkronisasi " + sukses + " data offline selesai!", "success");
-                if (typeof window.refreshData === "function") setTimeout(function () { window.refreshData(); }, 350);
-            } else if (manual && typeof showToast === "function") {
-                showToast("Masih offline, antrean tetap aman tersimpan.", "danger");
+            renderFailedQueueBadge();
+            if (sukses > 0 && typeof window.refreshData === "function") {
+                setTimeout(function () { window.refreshData(); }, 350);
+            }
+            if (typeof showToast === "function") {
+                const parts = [];
+                if (sukses > 0) parts.push(sukses + " terkirim");
+                if (gagalPermanen > 0) parts.push(gagalPermanen + " ditolak (" + alasan + ", cek tombol merah)");
+                if (tertunda > 0) parts.push(tertunda + " tertahan (" + alasan + ")");
+                if (parts.length > 0) showToast("Antrean: " + parts.join(", "), (gagalPermanen || tertunda) ? "danger" : "success");
+                else if (manual && putusJaringan) showToast("Koneksi macet/offline, antrean tetap aman tersimpan.", "danger");
             }
         }
     };
@@ -190,7 +355,7 @@
         if (method === "GET") {
             const isHealthPing = urlStr.indexOf("select=id&limit=1") !== -1;
             if (isHealthPing) return rawFetch(input, init);
-            const isDeltaQuery = urlStr.indexOf("updated_at=gt.") !== -1 || urlStr.indexOf("updated_at=gte.") !== -1 || urlStr.indexOf("syncstatus=neq.-1") !== -1 || urlStr.indexOf("id=in.") !== -1;
+            const isDeltaQuery = urlStr.indexOf("updated_at=gt.") !== -1 || urlStr.indexOf("updated_at=gte.") !== -1 || urlStr.indexOf("syncstatus=neq.-1") !== -1 || urlStr.indexOf("id=in.") !== -1 || urlStr.indexOf("select=id,updated_at") !== -1 || urlStr.indexOf("idcustomer=eq.") !== -1 || urlStr.indexOf("id=eq.") !== -1;
             if (isDeltaQuery) return rawFetch(input, init);
 
             const cacheKey = "GET:" + urlStr;
