@@ -34,7 +34,7 @@
   <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=54"></script>
+  <script src="database.js?v=55"></script>
   <script src="app-routes.js?v=6"></script>
   <script src="app-shared.js?v=4"></script>
 <style>
@@ -2936,36 +2936,7 @@ function tutupModalTagihan() {
 // ==============================================================
 
 
-  /* HMR_ONGKIR_SAFE_V1 */
-  window.hmrParseRupiahMurni = function(val) {
-      if (typeof val === 'number') return (isFinite(val) && val > 0) ? Math.round(val) : 0;
-      const digits = String(val == null ? '' : val).replace(/[^0-9]/g, '');
-      if (!digits) return 0;
-      const num = parseInt(digits, 10);
-      return (isFinite(num) && num > 0) ? num : 0;
-  };
-  window.hmrFormatRibuanInput = function(el) {
-      if (!el) return 0;
-      const raw = String(el.value || '');
-      const caret = (typeof el.selectionStart === 'number') ? el.selectionStart : raw.length;
-      const digitsBefore = raw.slice(0, caret).replace(/[^0-9]/g, '').length;
-      const clean = raw.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
-      const num = clean ? parseInt(clean, 10) : 0;
-      const formatted = clean ? num.toLocaleString('id-ID') : '';
-      el.value = formatted;
-      try {
-          if (typeof el.setSelectionRange === 'function') {
-              let pos = 0, seen = 0;
-              while (pos < formatted.length && seen < digitsBefore) {
-                  if (/[0-9]/.test(formatted[pos])) seen++;
-                  pos++;
-              }
-              el.setSelectionRange(pos, pos);
-          }
-      } catch (e) {}
-      return num;
-  };
-
+  /* HMR_ONGKIR_SAFE_V3 — helper hmrParseRupiahMurni & hmrFormatRibuanInput kini global di database.js */
   const __hmrDesktopOngkirTimers = new Map();
   window.hmrOnInputOngkirDesktop = function(el, idCustomer) {
       if (window.hmrFormatRibuanInput) window.hmrFormatRibuanInput(el);
@@ -2984,28 +2955,37 @@ function tutupModalTagihan() {
           __hmrDesktopOngkirTimers.delete(k);
       }
       if (!String(el.value || '').trim()) el.value = '0';
-      const num = window.hmrParseRupiahMurni(el.value);
-      if (el.dataset && el.dataset.lastSaved === String(num)) return;
-      if (el.dataset) el.dataset.lastSaved = String(num);
-      updateDataDirect(idCustomer, 'ongkir', num);
+      const num = typeof window.hmrParseRupiahMurni === 'function'
+          ? window.hmrParseRupiahMurni(el.value)
+          : (parseInt(String(el.value || '').replace(/[^0-9]/g, ''), 10) || 0);
+      if (el.dataset && (el.dataset.lastSaved === String(num) || el.dataset.savingVal === String(num))) return;
+      if (el.dataset) el.dataset.savingVal = String(num);
+      const dijalankan = updateDataDirect(idCustomer, 'ongkir', num);
+      if (!dijalankan && el.dataset) {
+          delete el.dataset.savingVal;
+      }
   };
 
   function updateDataDirect(idCustomer, field, nilai) {
         const idStr = String(idCustomer || '').trim();
-        if (!idStr) return;
+        if (!idStr) return false;
 
         let fieldLabel = field;
         let nilaiBersih = nilai;
+        const parseRp = (v) => typeof window.hmrParseRupiahMurni === 'function'
+            ? window.hmrParseRupiahMurni(v)
+            : (parseInt(String(v == null ? '' : v).replace(/[^0-9]/g, ''), 10) || 0);
 
-        if (field === 'cicilan1') { fieldLabel = 'DP / Cicilan 1'; nilaiBersih = window.hmrParseRupiahMurni(nilai); }
-        if (field === 'cicilan2') { fieldLabel = 'Cicilan 2'; nilaiBersih = window.hmrParseRupiahMurni(nilai); }
-        if (field === 'cicilan3') { fieldLabel = 'Pelunasan'; nilaiBersih = window.hmrParseRupiahMurni(nilai); }
+        if (field === 'cicilan1') { fieldLabel = 'DP / Cicilan 1'; nilaiBersih = parseRp(nilai); }
+        if (field === 'cicilan2') { fieldLabel = 'Cicilan 2'; nilaiBersih = parseRp(nilai); }
+        if (field === 'cicilan3') { fieldLabel = 'Pelunasan'; nilaiBersih = parseRp(nilai); }
+        let idAmanOngkir = '';
         if (field === 'ongkir') {
             fieldLabel = 'Biaya Ongkir';
-            nilaiBersih = window.hmrParseRupiahMurni(nilai);
+            nilaiBersih = parseRp(nilai);
             try {
-                const idAmanEl = btoa(encodeURIComponent(idStr)).replace(/[^a-zA-Z0-9]/g, '');
-                const inpEl = document.getElementById('slip-ongkir-' + idAmanEl);
+                idAmanOngkir = btoa(encodeURIComponent(idStr)).replace(/[^a-zA-Z0-9]/g, '');
+                const inpEl = document.getElementById('slip-ongkir-' + idAmanOngkir);
                 if (inpEl) inpEl.value = nilaiBersih > 0 ? nilaiBersih.toLocaleString('id-ID') : '0';
             } catch (e) {}
         }
@@ -3034,15 +3014,36 @@ function tutupModalTagihan() {
             (Array.isArray(orderData) ? orderData : []).filter(cocokCust).map(o => o.sarimbit).filter(Boolean)
         )].join(', ') || '-';
 
+        const setStatusInputOngkir = (berhasil) => {
+            if (field !== 'ongkir' || !idAmanOngkir) return;
+            try {
+                const daftarInp = [];
+                const inpDesktop = document.getElementById('slip-ongkir-' + idAmanOngkir);
+                if (inpDesktop) daftarInp.push(inpDesktop);
+                document.querySelectorAll('#wadah-slip-android input.input-and-ongkir[data-id-aman="' + idAmanOngkir + '"]').forEach(elA => daftarInp.push(elA));
+                daftarInp.forEach(inp => {
+                    if (!inp || !inp.dataset) return;
+                    delete inp.dataset.savingVal;
+                    if (berhasil) {
+                        inp.dataset.lastSaved = String(nilaiBersih);
+                    } else {
+                        inp.dataset.lastSaved = '';
+                    }
+                });
+            } catch (e) {}
+        };
+
         window.DatabaseAPI.updateFieldKeSheet(
             idStr, field, nilaiBersih,
             () => {
+                setStatusInputOngkir(true);
                 if (typeof showToast === 'function') showToast('✅ ' + fieldLabel + ' tersimpan ke Supabase!');
                 if (teksLama !== teksBaru && typeof catatLog === 'function') {
                     catatLog('UPDATE', 'ORDER', 'Revisi Keuangan ' + namaCustomer + ' (' + daftarSarimbitDirect + '): ' + fieldLabel + ' (' + teksLama + ' ➔ ' + teksBaru + ') [ID: ' + idStr + ']');
                 }
             },
             (e) => {
+                setStatusInputOngkir(false);
                 const msg = (e && e.message) ? e.message : 'Gagal mengirim perubahan ke Supabase.';
                 if (typeof showToast === 'function') showToast((e && e.localSaved ? '⚠️ ' : '❌ ') + msg);
                 if (e && e.localSaved && teksLama !== teksBaru && typeof catatLog === 'function') {
@@ -3050,6 +3051,7 @@ function tutupModalTagihan() {
                 }
             }
         );
+        return true;
     }
 
         /* HMR_CONFIRM_MODAL_HAPUS_V1 */
@@ -3345,7 +3347,15 @@ function tutupModalTagihan() {
             const updateVal = (id, newVal) => {
                 const el = document.getElementById(id);
                 // JANGAN timpa jika admin sedang asyik mengetik!
-                if (el && el.value !== String(newVal) && document.activeElement !== el) {
+                if (!el || document.activeElement === el) return;
+                if (String(id).indexOf('slip-ongkir-') === 0 && el.dataset) {
+                    const parsedVal = typeof window.hmrParseRupiahMurni === 'function'
+                        ? window.hmrParseRupiahMurni(newVal)
+                        : (parseInt(String(newVal == null ? '' : newVal).replace(/[^0-9]/g, ''), 10) || 0);
+                    el.dataset.lastSaved = String(parsedVal);
+                    delete el.dataset.savingVal;
+                }
+                if (el.value !== String(newVal)) {
                     el.value = newVal;
                     beriBlink(el);
                 }
@@ -5158,7 +5168,9 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     let totalMasuk = 0;
                     
                     wadah.querySelectorAll('.input-nom').forEach(input => {
-                        totalMasuk += Number(input.value) || 0;
+                        totalMasuk += typeof window.hmrParseRupiahMurni === 'function'
+                            ? window.hmrParseRupiahMurni(input.value)
+                            : (parseInt(String(input.value || '').replace(/[^0-9]/g, ''), 10) || 0);
                     });
                     
                     const sisa = window.currentRiwayatTagihan - totalMasuk;
@@ -5187,12 +5199,13 @@ async function prosesKirimResi(inputElement, idCustomer) {
                             ? `<div class="w-8 h-8 shrink-0"></div>` 
                             : `<button type="button" onclick="this.closest('.pembayaran-row').remove(); window.updateLabelPembayaran(); window.hitungSisaTagihanModal();" class="w-8 h-8 rounded-full bg-gradient-to-br from-rose-50 to-rose-100 text-rose-600 hover:from-rose-500 hover:to-rose-600 hover:text-white transition-all flex items-center justify-center border border-white shrink-0 shadow-[0_2px_8px_rgba(244,63,94,0.2)] active:scale-90 group"><i class="fa-solid fa-xmark text-xs group-hover:scale-110 transition-transform"></i></button>`;
                         
+                        const nomFmt = Number(b.nominal || 0) > 0 ? Math.round(Number(b.nominal)).toLocaleString('id-ID') : '0';
                         return `
                         <div class="flex items-center gap-2 pembayaran-row bg-white/80 backdrop-blur-sm p-1.5 rounded-full border border-white shadow-[0_4px_15px_rgba(0,0,0,0.03)] focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-100 transition-all hover:shadow-[0_4px_15px_rgba(0,0,0,0.06)]">
                             <div class="nomor-urut-bayar bg-gradient-to-br from-blue-100 to-blue-200 text-blue-700 font-black text-xs w-9 h-9 rounded-full flex items-center justify-center shrink-0 border border-white shadow-sm ml-0.5">${i+1}</div>
                             <div class="flex-1 flex flex-col justify-center px-2">
                                 <span class="tag-label-bayar text-[8px] font-black text-slate-400 uppercase tracking-widest block mb-0.5">${labelTeks}</span>
-                                <input type="text" inputmode="numeric" onfocus="if(this.value==='0')this.value='';" onblur="if(!String(this.value||'').trim())this.value='0';" oninput="if(window.hmrFormatRibuanInput)window.hmrFormatRibuanInput(this);window.hitungSisaTagihanModal();" class="w-full text-[14px] font-black text-slate-700 outline-none border-none bg-transparent p-0 m-0 input-nom appearance-none" value="${b.nominal}">
+                                <input type="text" inputmode="numeric" onfocus="if(this.value==='0')this.value='';" onblur="if(!String(this.value||'').trim())this.value='0';" oninput="if(window.hmrFormatRibuanInput)window.hmrFormatRibuanInput(this);window.hitungSisaTagihanModal();" class="w-full text-[14px] font-black text-slate-700 outline-none border-none bg-transparent p-0 m-0 input-nom appearance-none" value="${nomFmt}">
                             </div>
                             <div class="w-px h-8 bg-slate-200 mx-1 shrink-0"></div>
                             <div class="w-28 flex flex-col justify-center px-1">
@@ -5271,13 +5284,18 @@ async function prosesKirimResi(inputElement, idCustomer) {
 
                     const idCustStr = String(idCustomer || "").trim();
                     if (!idCustStr) return;
+                    if (!window.__hmrSavingBayarIds) window.__hmrSavingBayarIds = new Set();
+                    if (window.__hmrSavingBayarIds.has(idCustStr)) return;
+                    window.__hmrSavingBayarIds.add(idCustStr);
+
+                    try {
                     const cocokBayarCust = (o) => o && String(o.idcustomer || o.idCustomer || "").trim() === idCustStr;
                     const tglFallback = new Date().toISOString().split("T")[0];
 
                     const rows = wadah.querySelectorAll(".pembayaran-row");
                     const riwayat = [];
                     rows.forEach(r => {
-                        /* HMR_BAYAR_SAFE_V2 */
+                        /* HMR_BAYAR_SAFE_V3 */
                         const rawNom = String(r.querySelector(".input-nom")?.value ?? "").trim();
                         const nom = typeof window.hmrParseRupiahMurni === "function"
                             ? window.hmrParseRupiahMurni(rawNom)
@@ -5336,7 +5354,13 @@ async function prosesKirimResi(inputElement, idCustomer) {
                         let rowsLok = [];
                         try { rowsLok = await dbLokal.orders.where("idcustomer").equals(idCustStr).toArray(); } catch (e) {}
                         if (rowsLok.length === 0 && targetRowIds.length > 0) {
-                            try { rowsLok = await dbLokal.orders.where("id").anyOf([...targetRowIds, ...targetRowIds.map(String)]).toArray(); } catch (e) {}
+                            const idKeysFlex = [];
+                            targetRowIds.forEach(rid => {
+                                idKeysFlex.push(rid, String(rid));
+                                const nId = Number(rid);
+                                if (Number.isFinite(nId)) idKeysFlex.push(nId);
+                            });
+                            try { rowsLok = await dbLokal.orders.where("id").anyOf(idKeysFlex).toArray(); } catch (e) {}
                         }
                         if (rowsLok.length === 0) {
                             rowsLok = await dbLokal.orders.filter(cocokBayarCust).toArray();
@@ -5362,7 +5386,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                         }),
                         new Promise(r => setTimeout(r, 2500))
                     ]);
-                    // Jalankan simpan lokal dengan batas aman 2,5 detik agar TIDAK PERNAH memblokir kirim ke Supabase
+                    // Tunggu simpan lokal selesai (maks 2,5 detik) sebelum siarkan/invalidate ke tab lain
                     const janjiSimpanLokal = simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 0 });
                     if (typeof window.__perbaruiVaultOrderPembayaran === "function") {
                         window.__perbaruiVaultOrderPembayaran(idCustStr, {
@@ -5370,10 +5394,13 @@ async function prosesKirimResi(inputElement, idCustomer) {
                             updated_at: now, syncstatus: 0
                         }, false);
                     }
+                    await janjiSimpanLokal;
 
                     if (typeof window.hmrSiarkanSyncLokal === "function") {
                         window.hmrSiarkanSyncLokal("orders", "payment");
-        if (typeof window._hmrInvalidateCacheDanSegarkan === 'function') window._hmrInvalidateCacheDanSegarkan('orders');
+                    }
+                    if (typeof window._hmrInvalidateCacheDanSegarkan === 'function') {
+                        window._hmrInvalidateCacheDanSegarkan('orders');
                     }
                     if (typeof window.renderSlip === "function") window.renderSlip();
 
@@ -5383,13 +5410,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                         ? ([...new Set(orderData.filter(cocokBayarCust).map(o => o.sarimbit).filter(Boolean))].join(", ") || "-")
                         : "-";
 
-                    if (typeof catatLog === "function") {
-                        if (totalLama !== totalBaru) {
-                            catatLog("UPDATE", "SLIP", `Uang Masuk ${namaCustRiwayat} (${daftarSarimbitBayar}): Rp ${totalLama.toLocaleString("id-ID")} ➔ Rp ${totalBaru.toLocaleString("id-ID")} [ID: ${idCustStr}]`);
-                        } else {
-                            catatLog("UPDATE", "SLIP", `Revisi Tanggal Pembayaran ${namaCustRiwayat} (${daftarSarimbitBayar}) [ID: ${idCustStr}]`);
-                        }
-                    }
+                    let berhasilKeAwan = false;
 
                     if (statusOnline && typeof SUPABASE_URL !== "undefined") {
                         const body = { riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now };
@@ -5400,7 +5421,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                             "Prefer": "return=representation"
                         };
                         try {
-                            let resBayar = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idCustStr)}&syncstatus=neq.-1`, {
+                            let resBayar = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idCustStr)}&or=(syncstatus.is.null,syncstatus.neq.-1)`, {
                                 method: "PATCH", headers: hdr, body: JSON.stringify(body)
                             }, 12000);
                             if (!resBayar.ok) {
@@ -5417,8 +5438,8 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                 rowsBayar = await resBayar.json().catch(() => []);
                             }
                             if (Array.isArray(rowsBayar) && rowsBayar.length >= Math.max(1, targetRowIds.length)) {
+                                berhasilKeAwan = true;
                                 const updServer = (rowsBayar[0] && rowsBayar[0].updated_at) ? rowsBayar[0].updated_at : now;
-                                await janjiSimpanLokal;
                                 await simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: updServer, syncstatus: 1 });
                                 if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
                                     orderData.forEach(o => {
@@ -5438,9 +5459,13 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                 const rowsUpsert = (typeof orderData !== "undefined" ? orderData : []).filter(o => cocokBayarCust(o) && o.syncstatus !== -1);
                                 const resUp = rowsUpsert.length > 0 ? await window.kirimBatchOrdersAman(rowsUpsert) : null;
                                 if (resUp && resUp.ok) {
-                                    await janjiSimpanLokal;
-                                await simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 1 });
+                                    berhasilKeAwan = true;
+                                    await simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 1 });
                                     if (typeof orderData !== "undefined") orderData.forEach(o => { if (cocokBayarCust(o) && (!o.updated_at || o.updated_at === now)) o.syncstatus = 1; });
+                                    if (typeof window.__perbaruiVaultOrderPembayaran === "function") {
+                                        window.__perbaruiVaultOrderPembayaran(idCustStr, null, true);
+                                    }
+                                    try { localStorage.removeItem("hmr_last_cloud_sync_ts"); } catch (e) {}
                                     if (typeof showToast === "function") showToast("✅ Pembayaran berhasil disinkronkan ke awan!");
                                 } else if (typeof window.DatabaseAPI !== "undefined" && typeof window.DatabaseAPI.syncOfflineData === "function") {
                                     await window.DatabaseAPI.syncOfflineData();
@@ -5457,7 +5482,19 @@ async function prosesKirimResi(inputElement, idCustomer) {
                         if (typeof showToast === "function") showToast("💾 Offline: pembayaran tersimpan di lokal.");
                     }
 
+                    if (typeof catatLog === "function") {
+                        const sufiksPending = berhasilKeAwan ? "" : " [PENDING LOKAL]";
+                        if (totalLama !== totalBaru) {
+                            catatLog("UPDATE", "SLIP", `Uang Masuk ${namaCustRiwayat} (${daftarSarimbitBayar}): Rp ${totalLama.toLocaleString("id-ID")} ➔ Rp ${totalBaru.toLocaleString("id-ID")} [ID: ${idCustStr}]${sufiksPending}`);
+                        } else {
+                            catatLog("UPDATE", "SLIP", `Revisi Tanggal Pembayaran ${namaCustRiwayat} (${daftarSarimbitBayar}) [ID: ${idCustStr}]${sufiksPending}`);
+                        }
+                    }
+
                     if (typeof window.renderSlip === "function") window.renderSlip();
+                    } finally {
+                        window.__hmrSavingBayarIds.delete(idCustStr);
+                    }
                 };
                 
                 setTimeout(() => { const w = document.getElementById('wadah-pembayaran-form'); if (w && w.children.length === 0 && typeof window.tambahBarisPembayaranForm === 'function') window.tambahBarisPembayaranForm(); }, 1500);
@@ -6234,7 +6271,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
     } catch (e) {}
   });
 </script>
-  <script src="android-slip.js?v=8"></script>
+  <script src="android-slip.js?v=9"></script>
   <script src="universal-download.js?v=4"></script>
   <script src="akses-dual-slot.js?v=43"></script>
   <script src="perf-fix.js?v=4"></script>

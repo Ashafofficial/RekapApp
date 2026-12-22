@@ -7,6 +7,40 @@ window.__hmrIsMobileHp = window.__hmrIsMobileHp || function () {
   }
 };
 
+/* HMR_RUPIAH_GLOBAL_V1 */
+if (typeof window.hmrParseRupiahMurni !== "function") {
+  window.hmrParseRupiahMurni = function (val) {
+    if (typeof val === "number") return (isFinite(val) && val > 0) ? Math.round(val) : 0;
+    const digits = String(val == null ? "" : val).replace(/[^0-9]/g, "");
+    if (!digits) return 0;
+    const num = parseInt(digits, 10);
+    return (isFinite(num) && num > 0) ? num : 0;
+  };
+}
+if (typeof window.hmrFormatRibuanInput !== "function") {
+  window.hmrFormatRibuanInput = function (el) {
+    if (!el) return 0;
+    const raw = String(el.value || "");
+    const caret = (typeof el.selectionStart === "number") ? el.selectionStart : raw.length;
+    const digitsBefore = raw.slice(0, caret).replace(/[^0-9]/g, "").length;
+    const clean = raw.replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, "");
+    const num = clean ? parseInt(clean, 10) : 0;
+    const formatted = clean ? num.toLocaleString("id-ID") : "";
+    el.value = formatted;
+    try {
+      if (typeof el.setSelectionRange === "function") {
+        let pos = 0, seen = 0;
+        while (pos < formatted.length && seen < digitsBefore) {
+          if (/[0-9]/.test(formatted[pos])) seen++;
+          pos++;
+        }
+        el.setSelectionRange(pos, pos);
+      }
+    } catch (e) {}
+    return num;
+  };
+}
+
 try { localStorage.setItem("sacha_vip_token", "SACHA-VVIP-AUTH-999"); } catch (e) {}
 // ========================================================
 // DATABASE ENGINE: NUMERIC ID SYNC & OFFLINE FIRST (TAURI + SUPABASE)
@@ -821,7 +855,7 @@ async function kirimAntreanFieldPatch() {
     const fallbackTime = entry.updated_at || "";
     try {
       const selCols = ["id", "updated_at", "syncstatus"].concat(fieldKeys).join(",");
-      const chkUrl = SUPABASE_URL + "/rest/v1/orders?select=" + selCols + "&idcustomer=eq." + encodeURIComponent(idStr) + "&syncstatus=neq.-1&order=updated_at.desc&limit=200";
+      const chkUrl = SUPABASE_URL + "/rest/v1/orders?select=" + selCols + "&idcustomer=eq." + encodeURIComponent(idStr) + "&or=(syncstatus.is.null,syncstatus.neq.-1)&order=updated_at.desc&limit=200";
       const chkRes = await fetchDenganTimeout(chkUrl, { headers: hdrAuth }, 8000);
       if (!chkRes) continue;
       if (chkRes.status === 401 || chkRes.status === 403 || chkRes.status === 429) break;
@@ -830,7 +864,7 @@ async function kirimAntreanFieldPatch() {
       if ((!Array.isArray(srvRows) || srvRows.length === 0) && Array.isArray(entry.rowIds) && entry.rowIds.length > 0) {
         const numChkIds = entry.rowIds.map(x => Number(x)).filter(n => Number.isFinite(n) && n > 0);
         if (numChkIds.length > 0) {
-          const chkById = await fetchDenganTimeout(SUPABASE_URL + "/rest/v1/orders?select=" + selCols + "&id=in.(" + numChkIds.join(",") + ")&syncstatus=neq.-1", { headers: hdrAuth }, 8000);
+          const chkById = await fetchDenganTimeout(SUPABASE_URL + "/rest/v1/orders?select=" + selCols + "&id=in.(" + numChkIds.join(",") + ")&or=(syncstatus.is.null,syncstatus.neq.-1)", { headers: hdrAuth }, 8000);
           if (chkById && chkById.ok) srvRows = await chkById.json().catch(function () { return null; });
         }
       }
@@ -884,7 +918,7 @@ async function kirimAntreanFieldPatch() {
       const body = { updated_at: sendIso };
       for (const fk of validFields) body[fk] = fieldsSnap[fk];
       const cond = maxSrvRaw ? ("&updated_at=lte." + encodeURIComponent(maxSrvRaw)) : "";
-      const patchUrl = SUPABASE_URL + "/rest/v1/orders?idcustomer=eq." + encodeURIComponent(idStr) + "&syncstatus=neq.-1" + cond;
+      const patchUrl = SUPABASE_URL + "/rest/v1/orders?idcustomer=eq." + encodeURIComponent(idStr) + "&or=(syncstatus.is.null,syncstatus.neq.-1)" + cond;
       let updatedRows = [];
       const res = await fetchDenganTimeout(patchUrl, {
         method: "PATCH",
@@ -899,7 +933,7 @@ async function kirimAntreanFieldPatch() {
       if ((!Array.isArray(updatedRows) || updatedRows.length === 0) && Array.isArray(entry.rowIds) && entry.rowIds.length > 0) {
         const numIds = entry.rowIds.map(x => Number(x)).filter(n => Number.isFinite(n) && n > 0);
         if (numIds.length > 0) {
-          const resById = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=in.(${numIds.join(",")})&syncstatus=neq.-1`, {
+          const resById = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=in.(${numIds.join(",")})&or=(syncstatus.is.null,syncstatus.neq.-1)`, {
             method: "PATCH",
             headers: hdrPatch,
             body: JSON.stringify(body)
@@ -1959,7 +1993,7 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                     'Content-Type': 'application/json',
                     'Prefer': 'return=representation'
                 };
-                const url = SUPABASE_URL + '/rest/v1/orders?idcustomer=eq.' + encodeURIComponent(idStr) + '&syncstatus=neq.-1';
+                const url = SUPABASE_URL + '/rest/v1/orders?idcustomer=eq.' + encodeURIComponent(idStr) + '&or=(syncstatus.is.null,syncstatus.neq.-1)';
                 const res = await fetchDenganTimeout(url, {
                     method: 'PATCH',
                     keepalive: true,
@@ -1973,7 +2007,7 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                 if ((!Array.isArray(updatedRows) || updatedRows.length === 0) && targetRowIds.length > 0) {
                     const numIds = targetRowIds.map(x => Number(x)).filter(n => Number.isFinite(n) && n > 0);
                     if (numIds.length > 0) {
-                        const resById = await fetchDenganTimeout(SUPABASE_URL + '/rest/v1/orders?id=in.(' + numIds.join(',') + ')&syncstatus=neq.-1', {
+                        const resById = await fetchDenganTimeout(SUPABASE_URL + '/rest/v1/orders?id=in.(' + numIds.join(',') + ')&or=(syncstatus.is.null,syncstatus.neq.-1)', {
                             method: 'PATCH',
                             keepalive: true,
                             headers: hdrPatch,
@@ -2047,27 +2081,40 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
         if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
             orderData = orderData.filter(o => String(o.id) !== idStr);
         }
-        if (onSuccess) onSuccess();
 
-        (async () => {
-            try {
-                const keyCandidates = [idBaris, idStr];
-                const numId = Number(idBaris);
-                if (!isNaN(numId)) keyCandidates.push(numId);
-                await dbLokal.orders.where("id").anyOf(keyCandidates).modify({ syncstatus: -1, updated_at: now });
-                _hmrInvalidateCacheDanSegarkan('orders');
-                if (navigator.onLine) {
-                    const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(idStr)}`, {
-                        method: "PATCH",
-                        headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-                        body: JSON.stringify({ syncstatus: -1, updated_at: now })
-                    }, 10000);
-                    if (res && res.ok) {
-                        await dbLokal.orders.where("id").anyOf(keyCandidates).delete();
-                    }
+        const keyCandidates = [idBaris, idStr];
+        const numId = Number(idBaris);
+        if (!isNaN(numId)) keyCandidates.push(numId);
+
+        try {
+            await Promise.race([
+                (typeof bacaDbLokalAman === 'function'
+                    ? bacaDbLokalAman(() => dbLokal.orders.where("id").anyOf(keyCandidates).modify({ syncstatus: -1, updated_at: now }))
+                    : dbLokal.orders.where("id").anyOf(keyCandidates).modify({ syncstatus: -1, updated_at: now })
+                ).catch(() => {}),
+                new Promise(r => setTimeout(r, 2500))
+            ]);
+            _hmrInvalidateCacheDanSegarkan('orders');
+        } catch (e) { console.warn("Tandai hapus lokal tertunda:", e); }
+
+        let janjiPatchBaris = null;
+        if (navigator.onLine) {
+            janjiPatchBaris = fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(idStr)}`, {
+                method: "PATCH",
+                keepalive: true,
+                headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ syncstatus: -1, updated_at: now })
+            }, 10000).then(async (res) => {
+                if (res && res.ok) {
+                    await dbLokal.orders.where("id").anyOf(keyCandidates).delete().catch(() => {});
                 }
-            } catch (e) { console.warn("Sinkron hapus baris di latar:", e); }
-        })();
+            }).catch((e) => { console.warn("Sinkron hapus baris di latar:", e); });
+        }
+
+        if (onSuccess) onSuccess();
+        if (janjiPatchBaris) {
+            await Promise.race([janjiPatchBaris, new Promise(r => setTimeout(r, 2000))]);
+        }
     },
 
     hapusDataCustomer: async function(idCustomer, onSuccess) {
@@ -2109,11 +2156,9 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
             if (vaultIdsCust.length > 0) hapusVaultOrderPending(vaultIdsCust);
         } catch (e) {}
 
-        // Segarkan UI seketika (< 50 ms) sebelum transaksi lokal & cloud berjalan di latar
-        if (onSuccess) onSuccess("Pesanan berhasil dihapus!");
-
-        (async () => {
-            try {
+        // Tunggu penulisan Dexie syncstatus=-1 selesai (timeout aman) sebelum lanjut onSuccess
+        try {
+            const tandaiLokalHapus = async () => {
                 const lokalRows = await dbLokal.orders.where("idcustomer").equals(idClean).toArray().catch(() => []);
                 lokalRows.forEach(r => {
                     if (r && r.id !== undefined && r.id !== null && !targetRowIds.some(x => String(x) === String(r.id))) {
@@ -2134,35 +2179,46 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                 } else {
                     await dbLokal.orders.where("idcustomer").equals(idClean).modify({ syncstatus: -1, updated_at: now });
                 }
-                _hmrInvalidateCacheDanSegarkan('orders');
+            };
+            await Promise.race([
+                (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(tandaiLokalHapus) : tandaiLokalHapus()).catch(() => {}),
+                new Promise(r => setTimeout(r, 2500))
+            ]);
+            _hmrInvalidateCacheDanSegarkan('orders');
+        } catch (eLokH) { console.warn("Tandai hapus customer lokal tertunda:", eLokH); }
 
-                if (navigator.onLine) {
-                    const hdrPatch = { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" };
-                    const bodyPatch = JSON.stringify({ syncstatus: -1, updated_at: now });
-                    const tasks = [
-                        fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idClean)}`, {
-                            method: "PATCH", headers: hdrPatch, body: bodyPatch
-                        }, 10000).catch(() => null)
-                    ];
+        let janjiPatchCust = null;
+        if (navigator.onLine) {
+            const hdrPatch = { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" };
+            const bodyPatch = JSON.stringify({ syncstatus: -1, updated_at: now });
+            const tasks = [
+                fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idClean)}`, {
+                    method: "PATCH", keepalive: true, headers: hdrPatch, body: bodyPatch
+                }, 10000).catch(() => null)
+            ];
+            if (targetRowIds.length > 0) {
+                tasks.push(
+                    fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=in.(${targetRowIds.map(encodeURIComponent).join(",")})`, {
+                        method: "PATCH", keepalive: true, headers: hdrPatch, body: bodyPatch
+                    }, 10000).catch(() => null)
+                );
+            }
+            janjiPatchCust = Promise.all(tasks).then(async (results) => {
+                if (results.length > 0 && results.every(r => r && r.ok)) {
+                    await dbLokal.orders.where("idcustomer").equals(idClean).delete().catch(() => {});
                     if (targetRowIds.length > 0) {
-                        tasks.push(
-                            fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=in.(${targetRowIds.map(encodeURIComponent).join(",")})`, {
-                                method: "PATCH", headers: hdrPatch, body: bodyPatch
-                            }, 10000).catch(() => null)
-                        );
-                    }
-                    const results = await Promise.all(tasks);
-                    if (results.length > 0 && results.every(r => r && r.ok)) {
-                        await dbLokal.orders.where("idcustomer").equals(idClean).delete().catch(() => {});
-                        if (targetRowIds.length > 0) {
-                            const delKeys = [];
-                            targetRowIds.forEach(rid => { delKeys.push(rid, String(rid)); const n = Number(rid); if (!isNaN(n)) delKeys.push(n); });
-                            await dbLokal.orders.where("id").anyOf(delKeys).delete().catch(() => {});
-                        }
+                        const delKeys = [];
+                        targetRowIds.forEach(rid => { delKeys.push(rid, String(rid)); const n = Number(rid); if (!isNaN(n)) delKeys.push(n); });
+                        await dbLokal.orders.where("id").anyOf(delKeys).delete().catch(() => {});
                     }
                 }
-            } catch (e) { console.warn("Sinkron hapus customer di latar:", e); }
-        })();
+            }).catch((e) => { console.warn("Sinkron hapus customer di latar:", e); });
+        }
+
+        if (onSuccess) onSuccess("Pesanan berhasil dihapus!");
+        if (janjiPatchCust) {
+            await Promise.race([janjiPatchCust, new Promise(r => setTimeout(r, 2000))]);
+        }
     },
 
     simpanSetoranPusat: async function(id_koleksi, jumlah_disetor) {

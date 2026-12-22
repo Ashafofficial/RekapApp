@@ -149,7 +149,7 @@
         }
     }
 
-    /* HMR_ONGKIR_SAFE_V2 */
+    /* HMR_ONGKIR_SAFE_V3 */
     window.ubahOngkirDariAndroid = function (idCustomer, idAman, nilaiBaru, inputEl) {
         const keyTimer = String(idCustomer || idAman || '');
         if (_ongkirDebounceMap.has(keyTimer)) {
@@ -160,15 +160,18 @@
             ? window.hmrParseRupiahMurni(nilaiBaru)
             : (parseInt(String(nilaiBaru == null ? '' : nilaiBaru).replace(/[^0-9]/g, ''), 10) || 0);
         if (inputEl && inputEl.dataset) {
-            if (inputEl.dataset.lastSaved === String(ongkirBersih)) return;
-            inputEl.dataset.lastSaved = String(ongkirBersih);
+            if (inputEl.dataset.lastSaved === String(ongkirBersih) || inputEl.dataset.savingVal === String(ongkirBersih)) return;
+            inputEl.dataset.savingVal = String(ongkirBersih);
+        }
+        const dijalankan = typeof updateDataDirect === 'function' ? updateDataDirect(idCustomer, 'ongkir', ongkirBersih) : false;
+        if (!dijalankan) {
+            if (inputEl && inputEl.dataset) delete inputEl.dataset.savingVal;
+            return;
         }
         const inpDesktop = document.getElementById('slip-ongkir-' + idAman);
         if (inpDesktop) {
             inpDesktop.value = ongkirBersih > 0 ? ongkirBersih.toLocaleString('id-ID') : '0';
-            if (inpDesktop.dataset) inpDesktop.dataset.lastSaved = String(ongkirBersih);
         }
-        if (typeof updateDataDirect === 'function') updateDataDirect(idCustomer, 'ongkir', ongkirBersih);
     };
 
     window.onInputOngkirAndroid = function (el, idCustomer, idAman) {

@@ -40,7 +40,7 @@
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
   <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-  <script src="database.js?v=54"></script>
+  <script src="database.js?v=55"></script>
 
  <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -2118,10 +2118,19 @@ window.addEventListener('DOMContentLoaded', () => {
             };
             await dbLokal.logs.put(logPembukuan);
             if (navigator.onLine && typeof SUPABASE_URL !== 'undefined') {
+                const logPembukuanSupabase = {
+                    id: logPembukuan.id,
+                    time: logPembukuan.time,
+                    device: logPembukuan.device,
+                    action: logPembukuan.action,
+                    module: logPembukuan.module,
+                    detail: logPembukuan.detail,
+                    synstatus: 1
+                };
                 (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/logs`, {
                     method: 'POST',
                     headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-                    body: JSON.stringify([logPembukuan])
+                    body: JSON.stringify([logPembukuanSupabase])
                 }).catch(e => {});
             }
         } catch(errLog) {}
