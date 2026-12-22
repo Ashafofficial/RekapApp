@@ -13,12 +13,12 @@
         const ua = (navigator.userAgent || '').toLowerCase();
         const plat = (navigator.platform || '').toLowerCase();
 
-        if (ua.includes('android') || plat.includes('android') || plat.includes('arm') || plat.includes('aarch64')) {
-            return true;
-        }
-
         if ((window.__TAURI__ || window.__TAURI_INTERNALS__) && (plat.includes('win') || plat.includes('mac') || ua.includes('windows') || ua.includes('macintosh'))) {
             return false;
+        }
+
+        if (ua.includes('android') || plat.includes('android')) {
+            return true;
         }
 
         const isIOS = /iphone|ipad|ipod/.test(ua);
@@ -118,7 +118,19 @@
         return modalRefs;
     }
 
-    function sinkronModeAndroid() {
+    let _lastAndroidMode = null;
+    let _pendingAndroidRenderAfterBlur = false;
+    const _ongkirDebounceMap = new Map();
+
+    function sedangFokusInputAndroid() {
+        try {
+            const ae = document.activeElement;
+            const w = document.getElementById('wadah-slip-android');
+            return Boolean(ae && w && w.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT'));
+        } catch (e) { return false; }
+    }
+
+    function sinkronModeAndroid(dariResize) {
         const aktif = window.isApkAndroid();
         document.body.classList.toggle('is-android-apk', aktif);
         const el = pastikanWadahKartu();
@@ -127,20 +139,79 @@
             el.wadah.style.display = aktif ? 'flex' : 'none';
             el.wadah.style.flexDirection = 'column';
         }
+        const modeBerubah = _lastAndroidMode !== aktif;
+        _lastAndroidMode = aktif;
         if (aktif) {
+            if (dariResize && !modeBerubah && el && el.wadah && el.wadah.children.length > 0) {
+                return;
+            }
             window.renderSlipAndroidCards();
         }
     }
 
-    /* HMR_ONGKIR_SAFE_V1 */
-    window.ubahOngkirDariAndroid = function (idCustomer, idAman, nilaiBaru) {
+    /* HMR_ONGKIR_SAFE_V2 */
+    window.ubahOngkirDariAndroid = function (idCustomer, idAman, nilaiBaru, inputEl) {
+        const keyTimer = String(idCustomer || idAman || '');
+        if (_ongkirDebounceMap.has(keyTimer)) {
+            clearTimeout(_ongkirDebounceMap.get(keyTimer));
+            _ongkirDebounceMap.delete(keyTimer);
+        }
         const ongkirBersih = typeof window.hmrParseRupiahMurni === 'function'
             ? window.hmrParseRupiahMurni(nilaiBaru)
             : (parseInt(String(nilaiBaru == null ? '' : nilaiBaru).replace(/[^0-9]/g, ''), 10) || 0);
+        if (inputEl && inputEl.dataset) {
+            if (inputEl.dataset.lastSaved === String(ongkirBersih)) return;
+            inputEl.dataset.lastSaved = String(ongkirBersih);
+        }
         const inpDesktop = document.getElementById('slip-ongkir-' + idAman);
-        if (inpDesktop) inpDesktop.value = ongkirBersih > 0 ? ongkirBersih.toLocaleString('id-ID') : '0';
+        if (inpDesktop) {
+            inpDesktop.value = ongkirBersih > 0 ? ongkirBersih.toLocaleString('id-ID') : '0';
+            if (inpDesktop.dataset) inpDesktop.dataset.lastSaved = String(ongkirBersih);
+        }
         if (typeof updateDataDirect === 'function') updateDataDirect(idCustomer, 'ongkir', ongkirBersih);
     };
+
+    window.onInputOngkirAndroid = function (el, idCustomer, idAman) {
+        if (window.hmrFormatRibuanInput) window.hmrFormatRibuanInput(el);
+        const keyTimer = String(idCustomer || idAman || '');
+        if (_ongkirDebounceMap.has(keyTimer)) clearTimeout(_ongkirDebounceMap.get(keyTimer));
+        const valSnap = el ? el.value : '0';
+        _ongkirDebounceMap.set(keyTimer, setTimeout(() => {
+            _ongkirDebounceMap.delete(keyTimer);
+            window.ubahOngkirDariAndroid(idCustomer, idAman, el ? el.value : valSnap, el);
+        }, 550));
+    };
+
+    window.onBlurOngkirAndroid = function (el, idCustomer, idAman) {
+        if (el && !String(el.value || '').trim()) el.value = '0';
+        window.ubahOngkirDariAndroid(idCustomer, idAman, el ? el.value : '0', el);
+        if (_pendingAndroidRenderAfterBlur) {
+            _pendingAndroidRenderAfterBlur = false;
+            setTimeout(() => {
+                if (!sedangFokusInputAndroid()) window.renderSlipAndroidCards();
+            }, 120);
+        }
+    };
+
+    function flushSemuaInputOngkirAndroid() {
+        try {
+            document.querySelectorAll('#wadah-slip-android input.input-and-ongkir').forEach((inp) => {
+                const idCust = inp.dataset.idCust || '';
+                const idAman = inp.dataset.idAman || '';
+                if (!idCust) return;
+                const valNum = typeof window.hmrParseRupiahMurni === 'function'
+                    ? window.hmrParseRupiahMurni(inp.value)
+                    : (parseInt(String(inp.value || '').replace(/[^0-9]/g, ''), 10) || 0);
+                if (inp.dataset.lastSaved !== String(valNum)) {
+                    window.ubahOngkirDariAndroid(idCust, idAman, valNum, inp);
+                }
+            });
+        } catch (e) {}
+    }
+    window.addEventListener('pagehide', flushSemuaInputOngkirAndroid);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushSemuaInputOngkirAndroid();
+    });
 
     window.ubahKurirDariAndroid = function (idCustomer, idAman, kurirBaru) {
         const selDesktop = document.getElementById('slip-eks-' + idAman);
@@ -154,6 +225,10 @@
     };
 
     window.renderSlipAndroidCards = function () {
+        if (sedangFokusInputAndroid()) {
+            _pendingAndroidRenderAfterBlur = true;
+            return;
+        }
         const el = pastikanWadahKartu();
         const tbody = document.getElementById('tbody-slip');
         if (!el || !el.wadah || !tbody) return;
@@ -180,23 +255,31 @@
             ? formatRp
             : (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 
+        const escJsAttr = (s) => String(s || '')
+            .replace(/\\/g, '\\\\')
+            .replace(/'/g, "\\'")
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/\r|\n/g, ' ');
+
         let htmlCards = '';
         rows.forEach(tr => {
             const idAman = tr.id.replace('slip-row-', '');
             const idCust = mapIdAmanKeCust.get(idAman);
             if (!idCust) return;
 
-            const items = semuaOrder.filter(o => String(o.idcustomer || o.idCustomer) === String(idCust));
+            const items = semuaOrder.filter(o => o && o.syncstatus !== -1 && String(o.syncstatus) !== '-1' && o.isarchived !== true && o.isArchived !== true && String(o.idcustomer || o.idCustomer) === String(idCust));
             if (items.length === 0) return;
 
             const head = items[0];
             const namaCust = (head.customer || 'TANPA NAMA').toUpperCase();
-            const namaAmanJs = namaCust.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-            const idCustJs = String(idCust).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const namaAmanJs = escJsAttr(namaCust);
+            const idCustJs = escJsAttr(idCust);
             const telpCust = head.telepon || head.telp || '-';
             const telpAmanJs = String(telpCust).replace(/['"\r\n]/g, '').trim();
             const tokoCust = (head.toko || 'TIDAK ADA TOKO').toUpperCase();
-            const ongkir = Number(head.ongkir) || 0;
+            const ongkir = items.reduce((mx, it) => Math.max(mx, Number(it.ongkir) || 0), 0);
 
             const mapSarimbit = new Map();
             let totalPcs = 0;
@@ -266,7 +349,7 @@
                         </label>
                         <div class="flex items-center bg-white rounded-full border border-orange-200 px-2.5 h-8 shadow-inner">
                             <span class="text-[10px] font-black text-orange-400 mr-1 select-none">Rp</span>
-                            <input type="text" inputmode="numeric" value="${ongkir>0?Number(ongkir).toLocaleString('id-ID'):'0'}" onfocus="if(this.value==='0')this.value='';" onblur="if(!String(this.value||'').trim())this.value='0';" oninput="if(window.hmrFormatRibuanInput)window.hmrFormatRibuanInput(this);" onchange="ubahOngkirDariAndroid('${idCustJs}', '${idAman}', this.value)" class="input-and-ongkir w-full bg-transparent text-xs font-black text-orange-700 outline-none border-none p-0 tabular-nums" placeholder="0">
+                            <input type="text" inputmode="numeric" enterkeyhint="done" data-id-cust="${esc(String(idCust))}" data-id-aman="${idAman}" data-last-saved="${ongkir}" value="${ongkir>0?Number(ongkir).toLocaleString('id-ID'):'0'}" onfocus="if(this.value==='0')this.value='';" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onblur="onBlurOngkirAndroid(this, '${idCustJs}', '${idAman}')" oninput="onInputOngkirAndroid(this, '${idCustJs}', '${idAman}')" onchange="ubahOngkirDariAndroid('${idCustJs}', '${idAman}', this.value, this)" class="input-and-ongkir w-full bg-transparent text-xs font-black text-orange-700 outline-none border-none p-0 tabular-nums" placeholder="0">
                         </div>
                     </div>
 
@@ -289,6 +372,7 @@
         el.wadah.innerHTML = htmlCards || '<div class="py-14 text-center text-xs font-bold text-slate-400">Tidak ada data customer yang cocok.</div>';
     };
 
+    let modalCloseTimer = null;
     window.tutupModalDetailAndroidSlip = function () {
         const refs = getModalRefs();
         window.currentAndroidSlipId = null;
@@ -296,25 +380,28 @@
         refs.modal.classList.add('opacity-0', 'pointer-events-none');
         refs.content.classList.remove('translate-y-0', 'scale-100');
         refs.content.classList.add('translate-y-12', 'scale-[0.98]');
-        setTimeout(() => refs.modal.classList.add('hidden'), 280);
+        if (modalCloseTimer) clearTimeout(modalCloseTimer);
+        modalCloseTimer = setTimeout(() => { modalCloseTimer = null; refs.modal.classList.add('hidden'); }, 280);
     };
 
     window.renderIsiModalDetailAndroidSlip = function (idCustomer) {
         const refs = getModalRefs();
         const items = (typeof orderData !== 'undefined' ? orderData : []).filter(
-            o => String(o.idcustomer || o.idCustomer) === String(idCustomer)
+            o => o && o.syncstatus !== -1 && String(o.syncstatus) !== '-1' && o.isarchived !== true && o.isArchived !== true && String(o.idcustomer || o.idCustomer) === String(idCustomer)
         );
         if (items.length === 0) {
             window.tutupModalDetailAndroidSlip();
             return;
         }
 
-        const esc = typeof escapeHTML === 'function' ? escapeHTML : (s) => String(s || '');
+        const esc = typeof escapeHTML === 'function'
+            ? escapeHTML
+            : (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
         const fmtRp = typeof formatRp === 'function' ? formatRp : (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 
         const head = items[0];
         const idAman = btoa(encodeURIComponent(idCustomer)).replace(/[^a-zA-Z0-9]/g, '');
-        const idCustJs = String(idCustomer).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const idCustJs = String(idCustomer).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const namaCust = (head.customer || 'TANPA NAMA').toUpperCase();
         const telpCust = head.telepon || head.telp || '-';
         const telpAmanJs = String(telpCust).replace(/['"\r\n]/g, '').trim();
@@ -372,7 +459,7 @@
         const dTipe = head.diskonTipe || 'none';
         const dNilai = Number(head.diskonNilai) || 0;
         const totalDiskon = dTipe === 'persen' ? (totalBelanja * dNilai) / 100 : (dTipe === 'angka' ? dNilai : 0);
-        const ongkir = Number(head.ongkir) || 0;
+        const ongkir = items.reduce((mx, it) => Math.max(mx, Number(it.ongkir) || 0), 0);
         const grandTotal = Math.max(0, totalBelanja - totalDiskon) + ongkir;
         const beratFormatted = totalBeratGram >= 1000 ? (totalBeratGram / 1000).toFixed(2) + ' kg' : totalBeratGram + ' gr';
 
@@ -482,6 +569,7 @@
     };
 
     window.bukaModalDetailAndroidSlip = function (idCustomer) {
+        if (modalCloseTimer) { clearTimeout(modalCloseTimer); modalCloseTimer = null; }
         const refs = getModalRefs();
         window.currentAndroidSlipId = idCustomer;
         window.renderIsiModalDetailAndroidSlip(idCustomer);
@@ -532,6 +620,6 @@
     } else {
         kaitkanKeRenderSlip();
     }
-    window.addEventListener('resize', sinkronModeAndroid);
+    window.addEventListener('resize', () => sinkronModeAndroid(true));
     setTimeout(kaitkanKeRenderSlip, 400);
 })();

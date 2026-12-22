@@ -40,10 +40,12 @@
     }
     return el;
   }
+  let _ldrHideT = null;
   function _clearLdrTimers() {
     if (_ldrT) { clearInterval(_ldrT); _ldrT = null; }
     if (_ldrFallbackT) { clearTimeout(_ldrFallbackT); _ldrFallbackT = null; }
     if (_ldrMaxT) { clearTimeout(_ldrMaxT); _ldrMaxT = null; }
+    if (_ldrHideT) { clearTimeout(_ldrHideT); _ldrHideT = null; }
   }
   function _setLdrUI(pct, subText) {
     const pNum = Math.max(_ldrP, Math.min(100, Math.round(Number(pct) || 0)));
@@ -94,7 +96,7 @@
     const el = document.getElementById("hmr-shell-progress-overlay");
     if (!el) return;
     _setLdrUI(100, "Data siap ditampilkan");
-    setTimeout(() => { el.style.display = "none"; }, 220);
+    _ldrHideT = setTimeout(() => { _ldrHideT = null; el.style.display = "none"; }, 220);
   }
   window.__hmrShellDataProgress = function (key, pct, subText) {
     if (key && Number(pct) >= 100 && _preloadReadyHooks.has(key)) {
@@ -146,7 +148,8 @@
     try {
       const doc = iframe.contentDocument;
       if (!doc || !doc.documentElement) return;
-      const isDark = document.documentElement.classList.contains("dark") || document.body.classList.contains("theme-dark");
+      const isDark = document.documentElement.classList.contains("theme-dark") || document.documentElement.classList.contains("dark") || (document.body && document.body.classList.contains("theme-dark"));
+      doc.documentElement.classList.toggle("theme-dark", isDark);
       doc.documentElement.classList.toggle("dark", isDark);
       if (doc.body) doc.body.classList.toggle("theme-dark", isDark);
     } catch (e) {}
@@ -576,7 +579,8 @@
     const oc = btn.getAttribute("onclick") || "";
     const mTab = oc.match(rxTab);
     const mPage = oc.match(rxPage);
-    const key = mTab ? mTab[1] : (mPage ? urlToKey(mPage[1]) : "");
+    const rawKey = mTab ? mTab[1] : (mPage ? urlToKey(mPage[1]) : "");
+    const key = normalizeShellKey(rawKey);
     if (key && getPageMap()[key]) {
       ev.preventDefault();
       ev.stopPropagation();
@@ -900,7 +904,8 @@
 
     window.addEventListener("hashchange", function () {
       if (!document.getElementById("page-order")) return;
-      const hk = decodeURIComponent((location.hash || "").replace(/^#/, "").trim());
+      let hk = "";
+      try { hk = normalizeShellKey(decodeURIComponent((location.hash || "").replace(/^#/, "").trim())); } catch (e) { hk = ""; }
       if (hk && getPageMap()[hk] && hk !== window.__hmrShellActiveKey) navigateShell(hk);
       else if (!hk && window.__hmrShellActiveKey && window.__hmrShellActiveKey !== "order") showNativeOrder("");
     });

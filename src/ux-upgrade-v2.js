@@ -34,6 +34,16 @@
   function esc(s) {
     return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
+  function escJsAttr(s) {
+    return String(s || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\r/g, '\\r')
+      .replace(/\n/g, '\\n');
+  }
 
   function ambilProfilAksesSekarang() {
     if (window.aksesAktif && typeof window.aksesAktif === 'object') return window.aksesAktif;
@@ -62,7 +72,7 @@
   }
 
   function deteksiMenuAktifSekarang() {
-    if (window.__hmrShellActiveKey) return window.__hmrShellActiveKey;
+    if (window.__hmrShellActiveKey) return window.__hmrShellActiveKey === 'resi-marketplace' ? 'resimarketplace' : window.__hmrShellActiveKey;
     const path = location.pathname.toLowerCase();
     if (!isIndexPage) {
       if (path.includes('rincian-customer')) return 'slip';
@@ -72,7 +82,7 @@
       if (path.includes('log-aktivitas')) return 'notif';
       if (path.includes('pengaturan')) return 'pengaturan';
       if (path.includes('kelola-akses')) return 'kelolaakses';
-      if (path.includes('resi-marketplace')) return 'resi-marketplace';
+      if (path.includes('resi-marketplace')) return 'resimarketplace';
       if (path.includes('dashboard')) return 'dashboard';
       if (path.includes('pembukuan')) return 'pembukuan';
       if (path.includes('logistik')) return 'logistik';
@@ -122,14 +132,18 @@
     const grid = document.getElementById('hmr-subpage-more-grid');
     if (grid) {
       const profil = ambilProfilAksesSekarang();
-      const isOwner = !profil || String(profil.role || '').toLowerCase() === 'owner';
+      const isOwner = Boolean(profil && String(profil.role || '').toLowerCase() === 'owner');
+      const isReadonly = !profil || String(profil.role || '').toLowerCase() === 'readonly';
       const izin = (profil && profil.izin_menu) || {};
       const keys = Object.keys(BB_CATALOG).filter(k => {
-        if (k === 'kelolaakses') return isOwner || izin.kelolaakses === true;
+        if (k === 'kelolaakses') return isOwner || (!isReadonly && izin.kelolaakses === true);
         if (isOwner || k === 'pengaturan') return true;
-        if (k === 'stoksacha' && typeof izin.stoksacha === 'undefined') return true;
-        if (k === 'datadouble' && typeof izin.datadouble === 'undefined') return true;
-        return izin[k] !== false;
+        if (isReadonly) return k === 'pengaturan' || izin[k] === true;
+        if (typeof window.cekIzinMenu === 'function') {
+          const checkKey = k === 'resimarketplace' ? 'resi-marketplace' : k;
+          return window.cekIzinMenu(checkKey) || window.cekIzinMenu(k);
+        }
+        return izin[k] === true;
       });
       grid.innerHTML = keys.map(k => {
         const it = BB_CATALOG[k];
@@ -526,7 +540,7 @@
       qsLoadedFromDb = true;
       try {
         if (!dbLokal.isOpen()) await dbLokal.open();
-        if (!CacheOrders.length && dbLokal.orders) qsCacheOrders = await dbLokal.orders.toArray();
+        if (!qsCacheOrders.length && dbLokal.orders) qsCacheOrders = await dbLokal.orders.toArray();
         if (!qsCacheMaster.length && dbLokal.master) qsCacheMaster = await dbLokal.master.toArray();
       } catch (e) {}
     }
@@ -817,9 +831,9 @@
           <div class="text-[9.5px] font-black text-slate-400 uppercase tracking-widest mb-1.5 px-1">Customer &amp; Invoice (${listCust.length})</div>
           <div class="space-y-1.5">
             ${listCust.map(c => {
-              const namaJs = esc(c.nama).replace(/'/g, "\\'");
-              const telpJs = esc(c.telp).replace(/'/g, "\\'");
-              const idJs = esc(c.idc).replace(/'/g, "\\'");
+              const namaJs = escJsAttr(c.nama);
+              const telpJs = escJsAttr(c.telp);
+              const idJs = escJsAttr(c.idc);
               return `
                 <div class="p-2.5 rounded-2xl bg-slate-50 hover:bg-blue-50/70 border border-slate-200/70 flex items-center justify-between gap-2 transition-all">
                   <button type="button" onclick="lompatDariQuickSearch('customer', '${namaJs}')" class="min-w-0 flex-1 text-left">
@@ -841,7 +855,7 @@
           <div class="text-[9.5px] font-black text-slate-400 uppercase tracking-widest mb-1.5 px-1">Koleksi Sarimbit / Rekap (${listSrm.length})</div>
           <div class="flex flex-wrap gap-1.5">
             ${listSrm.map(s => {
-              const sJs = esc(s).replace(/'/g, "\\'");
+              const sJs = escJsAttr(s);
               return `<button type="button" onclick="lompatDariQuickSearch('rekap', '${sJs}')" class="px-3 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-[11px] font-black transition-all">${esc(s)}</button>`;
             }).join('')}
           </div>
@@ -855,7 +869,7 @@
           <div class="text-[9.5px] font-black text-slate-400 uppercase tracking-widest mb-1.5 px-1">Master Barang (${listMaster.length})</div>
           <div class="space-y-1.5">
             ${listMaster.map(m => {
-              const qJs = esc(m.barang || m.sarimbit || '').replace(/'/g, "\\'");
+              const qJs = escJsAttr(m.barang || m.sarimbit || '');
               return `
                 <button type="button" onclick="lompatDariQuickSearch('master', '${qJs}')" class="w-full p-2.5 rounded-2xl bg-slate-50 hover:bg-blue-50/70 border border-slate-200/70 flex items-center justify-between gap-2 text-left transition-all">
                   <div class="min-w-0 flex-1">
@@ -3672,7 +3686,8 @@
           if (knownSig[sid] === sig) return;
           knownIds.add(sid);
           knownSig[sid] = sig;
-          simpanMasterBaseline }
+          simpanMasterBaseline();
+        }
       }
       if (tipe === "edit") batchEdit.push(row);
       else batchAdd.push(row);

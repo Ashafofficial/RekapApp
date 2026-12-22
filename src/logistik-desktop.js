@@ -48,7 +48,8 @@
       var nama = esc(String(g.customer || 'Tanpa Nama').toUpperCase());
       var telp = esc(g.telepon || '-'), almt = esc(g.alamat || '-');
       var eksRaw = String(g.ekspedisi || 'BELUM DIPILIH').toUpperCase();
-      var eksSafe = eksRaw.replace(/'/g, "\\'"), idSafe = String(id).replace(/'/g, "\\'");
+      var escJs = function (v) { return String(v || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r|\n/g, ' '); };
+      var eksSafe = escJs(eksRaw), idSafe = escJs(id);
       var toko = String(g.toko || 'HABIBACOLLECTIONS').toUpperCase();
       var telpToko = toko === 'MASARA.HIJAB' ? '082123846261' : '082320419977';
 

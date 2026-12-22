@@ -822,9 +822,12 @@ html.theme-dark body [id^="drop-"] {
     const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
 
+    const darkTersimpan = localStorage.getItem('sarimbit_samsung_dark');
+    const isDarkAktif = darkTersimpan !== null ? (darkTersimpan === '1') : !!appSettings.darkMode;
+    appSettings.darkMode = isDarkAktif;
     setChk('set-unduh-bebas', appSettings.unduhBebas);
-    setChk('set-dark-mode', appSettings.darkMode);
-    toggleDarkModeSeketika(appSettings.darkMode);
+    setChk('set-dark-mode', isDarkAktif);
+    toggleDarkModeSeketika(isDarkAktif);
     setChk('set-allow-archive', appSettings.allowArchive);
     setChk('set-show-slip-date', appSettings.showSlipDate);
     setChk('set-allow-delete-master', appSettings.allowDeleteMaster);

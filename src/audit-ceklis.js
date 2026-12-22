@@ -62,9 +62,12 @@
 
         for (let i = 0; i < sumber.length; i++) {
             const o = sumber[i];
+            if (!o) continue;
+            if (o.syncstatus === -1 || String(o.syncstatus) === "-1") continue;
             if (o.isArchived === true || o.isarchived === true) continue;
             if (fTglMulai || fTglAkhir) {
                 const tglOrder = new Date(o.tanggal);
+                if (isNaN(tglOrder.getTime())) continue;
                 if (fTglMulai && tglOrder < new Date(fTglMulai).setHours(0, 0, 0, 0)) continue;
                 if (fTglAkhir && tglOrder > new Date(fTglAkhir).setHours(23, 59, 59, 999)) continue;
             }

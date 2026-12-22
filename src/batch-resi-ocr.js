@@ -227,9 +227,12 @@
         try {
             if ("BarcodeDetector" in window) {
                 const bmp = await createImageBitmap(file);
-                const found = await new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "itf", "qr_code"] }).detect(bmp);
-                if (bmp.close) bmp.close();
-                found.forEach((f) => { const v = validResiKandidat(f.rawValue); if (v) cands.push(v); });
+                try {
+                    const found = await new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "itf", "qr_code"] }).detect(bmp);
+                    found.forEach((f) => { const v = validResiKandidat(f.rawValue); if (v) cands.push(v); });
+                } finally {
+                    if (bmp && bmp.close) bmp.close();
+                }
             }
         } catch (e) {}
         if (!cands.length && typeof window.advancedScanKuat === "function") {
@@ -266,7 +269,10 @@
         if (ocrWorkerPromise) return ocrWorkerPromise;
         ocrWorkerPromise = (async () => {
             try { return await window.Tesseract.createWorker("eng", 1, { workerPath: "./vendor/tesseract/worker.min.js", corePath: "./vendor/tesseract/tesseract-core-lstm.wasm.js", langPath: "./vendor/tesseract", workerBlobURL: false }); }
-            catch (e1) { try { return await window.Tesseract.createWorker("eng"); } catch (e2) { return null; } }
+            catch (e1) {
+                try { return await window.Tesseract.createWorker("eng"); }
+                catch (e2) { ocrWorkerPromise = null; return null; }
+            }
         })();
         return ocrWorkerPromise;
     }
@@ -388,8 +394,8 @@
                 custBlock =
                     '<div class="p-2.5 rounded-xl bg-emerald-50/85 border border-emerald-200 flex items-center justify-between gap-2">' +
                         '<div class="min-w-0">' +
-                            '<div class="text-[11.5px] font-black text-emerald-900 truncate">' + esc(g.customer.toUpperCase()) + "</div>" +
-                            '<div class="text-[9.5px] font-bold text-emerald-700 truncate">' + esc(g.ekspedisi.toUpperCase()) + " | " + esc(g.telepon) + " | " + esc(infoSarimbitGroup(g)) + "</div>" +
+                            '<div class="text-[11.5px] font-black text-emerald-900 truncate">' + esc(String(g.customer || "Tanpa Nama").toUpperCase()) + "</div>" +
+                            '<div class="text-[9.5px] font-bold text-emerald-700 truncate">' + esc(String(g.ekspedisi || "-").toUpperCase()) + " | " + esc(g.telepon || "-") + " | " + esc(infoSarimbitGroup(g)) + "</div>" +
                             '<div class="text-[9px] font-medium text-emerald-800/75 truncate">' + esc(String(g.alamat || "-").slice(0, 68)) + "</div>" +
                         "</div>" +
                         '<button type="button" onclick="lepasPilihanCustBatch(' + it.id + ')" class="h-7 px-2.5 rounded-full bg-white text-slate-600 border border-emerald-200 text-[9.5px] font-black shrink-0 active:scale-95">Ganti</button>' +
@@ -399,8 +405,9 @@
                 const saranBtns = (it.saran || []).map((sg) => {
                     const tw = String(sg.telepon || "").replace(/\D/g, "").slice(-4);
                     const srmInfo = infoSarimbitGroup(sg);
-                    return '<button type="button" onclick="pilihCustBatch(' + it.id + ', \'' + esc(String(sg.idCustomer)) + '\')" class="w-full text-left px-2.5 py-1.5 rounded-xl bg-indigo-50/85 hover:bg-indigo-600 text-indigo-900 hover:text-white border border-indigo-200/80 transition-all active:scale-95">' +
-                        '<div class="flex items-center justify-between gap-1"><span class="text-[10.5px] font-black truncate">' + esc(sg.customer.toUpperCase()) + '</span><span class="text-[9px] font-bold opacity-80 shrink-0">' + esc(sg.ekspedisi + (tw ? " | *" + tw : "")) + "</span></div>" +
+                    const sgIdJs = String(sg.idCustomer || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+                    return '<button type="button" onclick="pilihCustBatch(' + it.id + ', \'' + sgIdJs + '\')" class="w-full text-left px-2.5 py-1.5 rounded-xl bg-indigo-50/85 hover:bg-indigo-600 text-indigo-900 hover:text-white border border-indigo-200/80 transition-all active:scale-95">' +
+                        '<div class="flex items-center justify-between gap-1"><span class="text-[10.5px] font-black truncate">' + esc(String(sg.customer || "Tanpa Nama").toUpperCase()) + '</span><span class="text-[9px] font-bold opacity-80 shrink-0">' + esc(String(sg.ekspedisi || "-") + (tw ? " | *" + tw : "")) + "</span></div>" +
                         '<div class="text-[9px] font-bold text-emerald-700/90 truncate">' + esc(srmInfo) + "</div>" +
                         '<div class="text-[8.5px] font-medium opacity-75 truncate">' + esc(String(sg.alamat || "-").slice(0, 65)) + "</div>" +
                     "</button>";
@@ -429,7 +436,10 @@
         }).join("");
     }
 
+    let batchCloseTimer = null;
+    let batchItemSeq = 0;
     window.bukaModalBatchResiCust = function () {
+        if (batchCloseTimer) { clearTimeout(batchCloseTimer); batchCloseTimer = null; }
         sinkronDropdownSarimbitModal();
         const m = document.getElementById("modalBatchCust"), c = document.getElementById("modalBatchCustContent");
         if (!m) return;
@@ -442,14 +452,17 @@
         if (!m) return;
         m.classList.add("opacity-0", "pointer-events-none");
         if (c) c.classList.add("translate-y-full");
-        setTimeout(() => { m.classList.add("hidden"); }, 260);
+        if (batchCloseTimer) clearTimeout(batchCloseTimer);
+        batchCloseTimer = setTimeout(() => { batchCloseTimer = null; m.classList.add("hidden"); }, 260);
     };
     window.tambahBanyakFotoResiCust = function (inputEl) {
         const files = Array.from(inputEl.files || []);
         inputEl.value = "";
         if (!files.length) return;
-        files.forEach((f, i) => {
-            batchItems.push({ id: Date.now() + i + Math.floor(Math.random() * 999), file: f, previewUrl: URL.createObjectURL(f), ocrState: "pending", ocrText: "", ocrSnippet: "", noResi: "", resiSource: "", berat: "0.00", selectedId: "", selectedGroup: null, saran: [], matchReason: "", searchTxt: "", lastError: "" });
+        const baseTs = Date.now() * 1000;
+        files.forEach((f) => {
+            batchItemSeq = (batchItemSeq + 1) % 1000;
+            batchItems.push({ id: baseTs + batchItemSeq, file: f, previewUrl: URL.createObjectURL(f), ocrState: "pending", ocrText: "", ocrSnippet: "", noResi: "", resiSource: "", berat: "0.00", selectedId: "", selectedGroup: null, saran: [], matchReason: "", searchTxt: "", lastError: "" });
         });
         renderBatchCustomerList();
         jalankanAntreanOCR();
@@ -476,7 +489,10 @@
         const cocok = getGroups().filter((g) => (g.customer || "").toLowerCase().indexOf(clean) !== -1 || String(g.telepon || "").indexOf(clean) !== -1);
         if (srm) cocok.sort((a, b) => (b.items?.some((x) => String(x.sarimbit || "").trim().toLowerCase() === srm) ? 1 : 0) - (a.items?.some((x) => String(x.sarimbit || "").trim().toLowerCase() === srm) ? 1 : 0));
         const top = cocok.slice(0, 8);
-        drop.innerHTML = !top.length ? '<div class="px-3 py-2 text-[10px] font-bold text-slate-400">Customer tidak ditemukan</div>' : top.map((g) => '<button type="button" onclick="pilihCustBatch(' + itemId + ', \'' + esc(String(g.idCustomer)) + '\')" class="w-full text-left px-3 py-2 hover:bg-emerald-50 transition-colors"><div class="text-[11px] font-black text-slate-800 truncate">' + esc(g.customer.toUpperCase()) + '</div><div class="text-[9.5px] font-semibold text-slate-500 truncate">' + esc(g.ekspedisi) + " | " + esc(g.telepon) + (g.items?.[0]?.sarimbit ? " | " + esc(g.items[0].sarimbit) : "") + "</div></button>").join("");
+        drop.innerHTML = !top.length ? '<div class="px-3 py-2 text-[10px] font-bold text-slate-400">Customer tidak ditemukan</div>' : top.map((g) => {
+            const gIdJs = String(g.idCustomer || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+            return '<button type="button" onclick="pilihCustBatch(' + itemId + ', \'' + gIdJs + '\')" class="w-full text-left px-3 py-2 hover:bg-emerald-50 transition-colors"><div class="text-[11px] font-black text-slate-800 truncate">' + esc(String(g.customer || "Tanpa Nama").toUpperCase()) + '</div><div class="text-[9.5px] font-semibold text-slate-500 truncate">' + esc(g.ekspedisi || "-") + " | " + esc(g.telepon || "-") + (g.items?.[0]?.sarimbit ? " | " + esc(g.items[0].sarimbit) : "") + "</div></button>";
+        }).join("");
         drop.classList.remove("hidden");
     };
     window.pilihCustBatch = function (itemId, idCust) {
@@ -561,7 +577,7 @@
         for (let i = 0; i < siapList.length; i++) {
             const it = siapList[i], g = it.selectedGroup;
             if (btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim ' + (i + 1) + "/" + siapList.length + "...";
-            if (typeof showToast === "function") showToast("Mengirim resi " + (i + 1) + "/" + siapList.length + ": " + g.customer.toUpperCase(), "loading");
+            if (typeof showToast === "function") showToast("Mengirim resi " + (i + 1) + "/" + siapList.length + ": " + String(g.customer || "Tanpa Nama").toUpperCase(), "loading");
             try {
                 const foto = typeof window.kompresFotoKilat === "function" ? await window.kompresFotoKilat(it.file) : it.file;
                 const rc = String(it.noResi || "").replace(/`/g, "").trim();

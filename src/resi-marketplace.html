@@ -581,9 +581,21 @@
         try {
           hasil = (await advancedScanKuat(item.file) || "").trim().toUpperCase();
         } catch (e) { hasil = ""; }
-        item.noResi = hasil;
+        if (!item.noResi && hasil) item.noResi = hasil;
         item.scanning = false;
-        renderTabelAntreanRmp();
+        const inpRow = document.getElementById("rmp-q-inp-" + item.id);
+        const stEl = document.getElementById("rmp-q-st-" + item.id);
+        if (inpRow && document.activeElement !== inpRow) {
+          if (!inpRow.value && item.noResi) inpRow.value = item.noResi;
+          if (stEl) {
+            stEl.innerHTML = item.noResi
+              ? '<span class="text-[10px] font-bold text-emerald-600">✅ Resi terisi</span>'
+              : '<span class="text-[10px] font-bold text-amber-600">⚠️ Resi belum terbaca</span>';
+          }
+          updateSummaryAntreanUi();
+        } else if (!document.activeElement || document.activeElement.tagName !== "INPUT") {
+          renderTabelAntreanRmp();
+        }
       }
     }
 
@@ -773,10 +785,15 @@
 
     async function cobaUlangKirimRmp(id) {
       const item = riwayatKirim.find(function (x) { return x.id === id; });
-      if (!item) return;
-      showToast("⏳ Mengirim ulang ke Telegram...", "loading");
-      const ok = await eksekusiKirimSatu(item);
-      showToast(ok ? "✅ Berhasil terkirim ke Telegram!" : "❌ Masih gagal, cek koneksi internet.", ok ? "success" : "error");
+      if (!item || item.__retrying || item.status === "ok") return;
+      item.__retrying = true;
+      try {
+        showToast("⏳ Mengirim ulang ke Telegram...", "loading");
+        const ok = await eksekusiKirimSatu(item);
+        showToast(ok ? "✅ Berhasil terkirim ke Telegram!" : "❌ Masih gagal, cek koneksi internet.", ok ? "success" : "error");
+      } finally {
+        item.__retrying = false;
+      }
     }
 
     /* LIVE_SCANNER_JS_START */

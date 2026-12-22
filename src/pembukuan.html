@@ -1209,6 +1209,12 @@ let rawSummary = [];
                     }
                 });
 
+                const totalGrossPerCust = {};
+                orders.forEach(o => {
+                    const idCust = o.idcustomer || o.idCustomer || o.customer || o.id;
+                    totalGrossPerCust[idCust] = (totalGrossPerCust[idCust] || 0) + ((Number(o.jumlah) || 0) * (Number(o.harga) || 0));
+                });
+
                 const orderGroup = {};
                 orders.forEach(o => {
                     const srmAsli = String(o.sarimbit || '').replace(/\s+/g, ' ').trim();
@@ -1229,12 +1235,15 @@ let rawSummary = [];
                     const namaBrand = grup.brand;
                     let qtyAktif = 0; let omsetAktif = 0; let waktuTerbaru = 0;
 
-                    Object.values(grup.customers).forEach(items => {
+                    Object.entries(grup.customers).forEach(([idCust, items]) => {
                         const grossInvoice = items.reduce((sum, it) => sum + ((Number(it.jumlah) || 0) * (Number(it.harga) || 0)), 0);
                         const dTipe = items[0].diskonTipe || 'none'; const dNilai = Number(items[0].diskonNilai) || 0;
                         let diskonInvoice = 0;
                         if (dTipe === 'persen') diskonInvoice = (grossInvoice * dNilai) / 100;
-                        else if (dTipe === 'angka') diskonInvoice = dNilai;
+                        else if (dTipe === 'angka') {
+                            const totalGrossCust = totalGrossPerCust[idCust] || grossInvoice;
+                            diskonInvoice = totalGrossCust > 0 ? Math.round((grossInvoice / totalGrossCust) * dNilai) : dNilai;
+                        }
                         let netInvoice = grossInvoice - diskonInvoice;
                         if (netInvoice < 0) netInvoice = 0;
 
@@ -1380,6 +1389,15 @@ window.addEventListener('DOMContentLoaded', () => {
            const normCari = (v) => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
            const inputCari = document.getElementById('filter-sarimbit');
            if (inputCari) inputCari.value = sarimbitBidikan;
+           if (brandBidikan) {
+               const selPusatAwal = document.getElementById('filter-pusat');
+               if (selPusatAwal) {
+                   const opsiAwal = Array.from(selPusatAwal.options).find(opt => normCari(opt.value) === normCari(brandBidikan));
+                   if (opsiAwal) selPusatAwal.value = opsiAwal.value;
+               }
+           }
+           if (typeof filterTable === 'function') filterTable();
+           if (typeof window.sinkronisasiUIFilterBuku === 'function') window.sinkronisasiUIFilterBuku();
 
            let percobaanCari = 0;
            const timerCari = setInterval(() => {
@@ -1621,15 +1639,15 @@ window.addEventListener('DOMContentLoaded', () => {
                         <div class="bg-indigo-50/40 rounded-2xl border border-indigo-100 overflow-hidden">
                             <div class="flex items-center px-4 py-3 border-b border-indigo-100/60">
                                 <span class="w-10 text-[10px] text-slate-500 font-bold">C1</span>
-                                <input type="date" id="c1-${idAman}-mobile" value="${amanTgl(item.c1)}" onchange="updateTagihanHp('${idAman}', 'c1', this.value, '${safeSarimbitJS}')" class="flex-1 text-[11px] font-bold bg-transparent outline-none focus:ring-0 focus:outline-none appearance-none border-none p-0 m-0 text-slate-600 shadow-none">
+                                <input type="text" id="c1-${idAman}-mobile" value="${(item.c1 || '').replace(/"/g, '&quot;')}" placeholder="Tgl / Rentang C1" onchange="updateTagihanHp('${idAman}', 'c1', this.value, '${safeSarimbitJS}')" class="flex-1 text-[11px] font-bold bg-transparent outline-none focus:ring-0 focus:outline-none appearance-none border-none p-0 m-0 text-slate-600 shadow-none">
                             </div>
                             <div class="flex items-center px-4 py-3 border-b border-indigo-100/60">
                                 <span class="w-10 text-[10px] text-slate-500 font-bold">C2</span>
-                                <input type="date" id="c2-${idAman}-mobile" value="${amanTgl(item.c2)}" onchange="updateTagihanHp('${idAman}', 'c2', this.value, '${safeSarimbitJS}')" class="flex-1 text-[11px] font-bold bg-transparent outline-none focus:ring-0 focus:outline-none appearance-none border-none p-0 m-0 text-slate-600 shadow-none">
+                                <input type="text" id="c2-${idAman}-mobile" value="${(item.c2 || '').replace(/"/g, '&quot;')}" placeholder="Tgl / Rentang C2" onchange="updateTagihanHp('${idAman}', 'c2', this.value, '${safeSarimbitJS}')" class="flex-1 text-[11px] font-bold bg-transparent outline-none focus:ring-0 focus:outline-none appearance-none border-none p-0 m-0 text-slate-600 shadow-none">
                             </div>
                             <div class="flex items-center px-4 py-3 bg-emerald-50/40">
                                 <span class="w-10 text-[10px] text-emerald-500 font-black"><i class="fa-solid fa-check"></i></span>
-                                <input type="date" id="lunas-${idAman}-mobile" value="${amanTgl(item.Lunas || item.lunas)}" onchange="updateTagihanHp('${idAman}', 'lunas', this.value, '${safeSarimbitJS}')" class="flex-1 text-[11px] font-bold bg-transparent outline-none focus:ring-0 focus:outline-none appearance-none border-none p-0 m-0 text-emerald-600 shadow-none">
+                                <input type="text" id="lunas-${idAman}-mobile" value="${(item.Lunas || item.lunas || '').replace(/"/g, '&quot;')}" placeholder="Tgl / Rentang Lunas" onchange="updateTagihanHp('${idAman}', 'lunas', this.value, '${safeSarimbitJS}')" class="flex-1 text-[11px] font-bold bg-transparent outline-none focus:ring-0 focus:outline-none appearance-none border-none p-0 m-0 text-emerald-600 shadow-none">
                             </div>
                         </div>
                     </div>
@@ -1827,7 +1845,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 </td>
                 
                 <td class="p-2 pt-3 text-center align-top w-10">
-                    <button onclick="bukaModalDetailMobile('${safeSarimbitJS}', '${item.brand || ''}', '${htmlBentukInput}')" class="w-7 h-7 mx-auto rounded-full bg-slate-100 border border-slate-200 text-slate-400 flex items-center justify-center hover:bg-blue-100 hover:text-blue-600 hover:border-blue-200 transition-all shadow-sm active:scale-90">
+                    <button onclick="bukaModalDetailMobile('${safeSarimbitJS}', '${String(item.brand || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;')}', '${htmlBentukInput}')" class="w-7 h-7 mx-auto rounded-full bg-slate-100 border border-slate-200 text-slate-400 flex items-center justify-center hover:bg-blue-100 hover:text-blue-600 hover:border-blue-200 transition-all shadow-sm active:scale-90">
                         <i class="fa-solid fa-eye text-[10px]"></i>
                     </button>
                 </td>
@@ -2010,7 +2028,7 @@ window.addEventListener('DOMContentLoaded', () => {
         isarchived: statusArsipAsli,
         isPrinted: isPrintedBaru,
         isInformed: isInformedBaru,
-        omset: activeData ? (Number(activeData.omset) || 0) : 0,
+        omset: activeData ? (Number(activeData.totalOmset) || Number(activeData.omset) || 0) : 0,
         updated_at: new Date().toISOString()
       };
 
@@ -2081,7 +2099,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 action: 'UPDATE',
                 module: 'PEMBUKUAN',
                 detail: `Pembukuan ${sarimbit}${brandBaru ? ` (${brandBaru})` : ''}: ${daftarPerubahan.join(' | ')} [KEY: ${sarimbit}${brandBaru ? `||${brandBaru}` : ''}]`,
-                synstatus: 1
+                syncstatus: 1
             };
             await dbLokal.logs.put(logPembukuan);
             if (navigator.onLine && typeof SUPABASE_URL !== 'undefined') {
@@ -2165,37 +2183,60 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
     function exportToExcel() {
-      const rows = document.querySelectorAll('.item-row');
       const dataForExcel = [["No", "Koleksi Sarimbit", "Nama Pusat", "Total Pcs", "Tgl Close", "Tgl Ready", "Jadwal C1", "Jadwal C2", "Pelunasan", "Nominal DP", "Nominal Pelunasan", "Status Kirim", "Status Alamat", "Sudah Diprint", "Info Lunas"]];
-      rows.forEach((row, i) => {
-        if (row.id && row.id.endsWith('-mobile')) return; // Mencegah Data Ganda/Error dari HP
-        if (row.style.display !== 'none') {
+      const listAll = typeof window.__pbkGetFilteredList === 'function' ? window.__pbkGetFilteredList() : null;
+      if (Array.isArray(listAll) && listAll.length > 0) {
+        listAll.forEach((it) => {
           dataForExcel.push([
-            dataForExcel.length, 
-            row.querySelector('.sarimbit-name').innerText.replace('Diarsip','').trim(), 
-            row.querySelector('.brand-name').value, 
-            row.querySelector('.val-total-pcs').innerText,
-            formatTanggalPanjang(row.querySelectorAll('input[type="date"]')[0].value), 
-            formatTanggalPanjang(row.querySelectorAll('input[type="date"]')[1].value),
-            row.querySelectorAll('input[type="text"]')[0].value, 
-            row.querySelectorAll('input[type="text"]')[1].value, 
-            row.querySelectorAll('input[type="text"]')[2].value,
-            bersihkanAngka(row.querySelector('.input-dp').value),
-            bersihkanAngka(row.querySelector('.input-bayar').value),
-            row.querySelectorAll('select')[0].value, 
-            row.querySelectorAll('select')[1].value,
-            row.querySelectorAll('input[type="checkbox"]')[0].checked ? "Ya" : "Belum",
-            row.querySelectorAll('input[type="checkbox"]')[1].checked ? "Ya" : "Belum"
+            dataForExcel.length,
+            String(it.sarimbit || '').trim(),
+            String(it.brand || it.pusat || '').trim(),
+            String(Number(it.totalOrder || it.total || 0)) + ' Pcs',
+            it.close ? formatTanggalPanjang(it.close) : '-',
+            it.ready ? formatTanggalPanjang(it.ready) : '-',
+            String(it.c1 || ''),
+            String(it.c2 || ''),
+            String(it.Lunas || it.lunas || ''),
+            Number(it.dp) || 0,
+            Number(it.bayar) || 0,
+            String(it.statusKirim || '-'),
+            String(it.statusAlamat || '-'),
+            (it.isPrinted || it.isprinted) ? "Ya" : "Belum",
+            (it.isInformed || it.isinformed) ? "Ya" : "Belum"
           ]);
-        }
-      });
+        });
+      } else {
+        const rows = document.querySelectorAll('.item-row');
+        rows.forEach((row) => {
+          if (row.id && row.id.endsWith('-mobile')) return;
+          if (row.style.display !== 'none') {
+            dataForExcel.push([
+              dataForExcel.length,
+              row.querySelector('.sarimbit-name').innerText.replace(/\b(Diarsip|Arsip)\b/gi, '').trim(),
+              row.querySelector('.brand-name').value,
+              row.querySelector('.val-total-pcs').innerText,
+              formatTanggalPanjang(row.querySelectorAll('input[type="date"]')[0].value),
+              formatTanggalPanjang(row.querySelectorAll('input[type="date"]')[1].value),
+              row.querySelectorAll('input[type="text"]')[0].value,
+              row.querySelectorAll('input[type="text"]')[1].value,
+              row.querySelectorAll('input[type="text"]')[2].value,
+              bersihkanAngka(row.querySelector('.input-dp').value),
+              bersihkanAngka(row.querySelector('.input-bayar').value),
+              row.querySelectorAll('select')[0].value,
+              row.querySelectorAll('select')[1].value,
+              row.querySelectorAll('input[type="checkbox"]')[0].checked ? "Ya" : "Belum",
+              row.querySelectorAll('input[type="checkbox"]')[1].checked ? "Ya" : "Belum"
+            ]);
+          }
+        });
+      }
       const ws = XLSX.utils.aoa_to_sheet(dataForExcel); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Pembukuan");
       const filename = `Pembukuan_Export_${new Date().toLocaleDateString('id-ID').replace(/\//g,'-')}.xlsx`;
       
       if (window.__TAURI__) {
           const arrayBuffer = window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-          const uint8Array = new Uint8Array(arrayBuffer);
-          window.simpanKeTauriData(uint8Array, filename);
+          const blobXlsx = new Blob([arrayBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+          window.simpanKeTauriData(blobXlsx, filename);
       } else {
           XLSX.writeFile(wb, filename);
       }
@@ -2208,25 +2249,41 @@ window.addEventListener('DOMContentLoaded', () => {
         const { jsPDF } = window.jspdf; const doc = new jsPDF('l', 'mm', 'a4');
         doc.setFontSize(16); doc.text("LAPORAN PEMBUKUAN PO", 14, 15); doc.setFontSize(10); doc.text(`Tanggal Cetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
         const visibleRows = [];
-        document.querySelectorAll('.item-row').forEach((row) => {
-          if (row.id && row.id.endsWith('-mobile')) return;
-          if (row.style.display === 'none') return;
-          const elNama = row.querySelector('.sarimbit-name');
-          if (!elNama) return;
-          const nama = (elNama.textContent || elNama.innerText || '').replace(/Diarsip/gi, '').trim();
-          const brand = row.querySelector('.brand-name')?.value || '-';
-          const elQty = row.querySelector('.val-total-pcs');
-          const qty = (elQty ? (elQty.textContent || elQty.innerText) : '0').trim();
-          const dates = row.querySelectorAll('input[type="date"]');
-          const tClose = dates[0]?.value ? formatTanggalPanjang(dates[0].value) : '-';
-          const tReady = dates[1]?.value ? formatTanggalPanjang(dates[1].value) : '-';
-          const dp = row.querySelector('.input-dp')?.value || '0';
-          const bayar = row.querySelector('.input-bayar')?.value || '0';
-          const selects = row.querySelectorAll('select');
-          const logistik = selects[0]?.value || '-';
-          const alamat = selects[1]?.value || '-';
-          visibleRows.push([visibleRows.length + 1, nama, brand, qty, tClose, tReady, `Rp ${dp} / Rp ${bayar}`, logistik, alamat]);
-        });
+        const listAll = typeof window.__pbkGetFilteredList === 'function' ? window.__pbkGetFilteredList() : null;
+        if (Array.isArray(listAll) && listAll.length > 0) {
+          listAll.forEach((it) => {
+            const nama = String(it.sarimbit || '').trim();
+            const brand = String(it.brand || it.pusat || '-').trim() || '-';
+            const qty = String(Number(it.totalOrder || it.total || 0)) + ' Pcs';
+            const tClose = it.close ? formatTanggalPanjang(it.close) : '-';
+            const tReady = it.ready ? formatTanggalPanjang(it.ready) : '-';
+            const dp = (Number(it.dp) || 0).toLocaleString('id-ID');
+            const bayar = (Number(it.bayar) || 0).toLocaleString('id-ID');
+            const logistik = String(it.statusKirim || '-');
+            const alamat = String(it.statusAlamat || '-');
+            visibleRows.push([visibleRows.length + 1, nama, brand, qty, tClose, tReady, `Rp ${dp} / Rp ${bayar}`, logistik, alamat]);
+          });
+        } else {
+          document.querySelectorAll('.item-row').forEach((row) => {
+            if (row.id && row.id.endsWith('-mobile')) return;
+            if (row.style.display === 'none') return;
+            const elNama = row.querySelector('.sarimbit-name');
+            if (!elNama) return;
+            const nama = (elNama.textContent || elNama.innerText || '').replace(/\b(Diarsip|Arsip)\b/gi, '').trim();
+            const brand = row.querySelector('.brand-name')?.value || '-';
+            const elQty = row.querySelector('.val-total-pcs');
+            const qty = (elQty ? (elQty.textContent || elQty.innerText) : '0').trim();
+            const dates = row.querySelectorAll('input[type="date"]');
+            const tClose = dates[0]?.value ? formatTanggalPanjang(dates[0].value) : '-';
+            const tReady = dates[1]?.value ? formatTanggalPanjang(dates[1].value) : '-';
+            const dp = row.querySelector('.input-dp')?.value || '0';
+            const bayar = row.querySelector('.input-bayar')?.value || '0';
+            const selects = row.querySelectorAll('select');
+            const logistik = selects[0]?.value || '-';
+            const alamat = selects[1]?.value || '-';
+            visibleRows.push([visibleRows.length + 1, nama, brand, qty, tClose, tReady, `Rp ${dp} / Rp ${bayar}`, logistik, alamat]);
+          });
+        }
         if (visibleRows.length === 0) {
           if (typeof showToast === 'function') showToast('Tidak ada data untuk diunduh.');
           return;
@@ -2362,7 +2419,7 @@ window.bukaModalStatistikBuku = function() {
             
             // Masukkan ke Keranjang Keuangan jika lulus syarat
             if (akumulasiMasuk > 0) listDP.push(labelSrm);
-            if (akumulasiMasuk > 0 && akumulasiMasuk >= totalOmsetToko) listLunas.push(labelSrm);
+            if (totalOmsetToko > 0 && akumulasiMasuk >= totalOmsetToko) listLunas.push(labelSrm);
         }
     });
 
@@ -3083,6 +3140,10 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
     }
   }
 
+  window.__pbkGetFilteredList = function () {
+    return saringDaftar(fullList, ambilFilterAktif());
+  };
+
   window.renderPembukuan = function (summaryArray) {
     fullList = Array.isArray(summaryArray) ? summaryArray : [];
     if (typeof rawSummary !== "undefined") rawSummary = fullList;
@@ -3097,9 +3158,14 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
   if (typeof origSimpan === "function") {
     window.simpanRow = async function (idAman, sarimbit) {
       var res = await origSimpan.apply(this, arguments);
-      var target = fullList.find(function (x) { return x && x.sarimbit === sarimbit; });
+      var g = function (p) { return document.getElementById(p + "-" + idAman); };
+      var brandVal = g("brand") ? String(g("brand").value || "").trim().toLowerCase() : "";
+      var target = fullList.find(function (x) {
+        if (!x || x.sarimbit !== sarimbit) return false;
+        if (brandVal) return String(x.brand || x.pusat || "").trim().toLowerCase() === brandVal;
+        return true;
+      }) || fullList.find(function (x) { return x && x.sarimbit === sarimbit; });
       if (target) {
-        var g = function (p) { return document.getElementById(p + "-" + idAman); };
         if (g("brand")) target.brand = g("brand").value || "";
         if (g("close")) target.close = g("close").value || "";
         if (g("ready")) target.ready = g("ready").value || "";

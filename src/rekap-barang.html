@@ -1800,8 +1800,10 @@ const tglCetak = new Date().toLocaleString('id-ID');
             if (sortedKeys.length > 0) {
                 wadahProgres.classList.remove('hidden');
                 const persentase = Math.round((countSudahDiCeklis / sortedKeys.length) * 100);
-                document.getElementById('text-progres-ceklis').innerText = `${countSudahDiCeklis} / ${sortedKeys.length} Item (${persentase}%)`;
-                document.getElementById('bar-progres-ceklis').style.width = `${persentase}%`;
+                const elTxtProg = document.getElementById('text-progres-ceklis');
+                const elBarProg = document.getElementById('bar-progres-ceklis');
+                if (elTxtProg) elTxtProg.innerText = `${countSudahDiCeklis} / ${sortedKeys.length} Item (${persentase}%)`;
+                if (elBarProg) elBarProg.style.width = `${persentase}%`;
             } else {
                 wadahProgres.classList.add('hidden');
             }

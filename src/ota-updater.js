@@ -286,7 +286,10 @@
             throw new Error('HTTP ' + (res ? res.status : 'Error'));
           }
           var blob = await res.clone().blob();
-          if (newCache) await newCache.put(fullUrl, res);
+          if (newCache) {
+            if (relPath === 'index.html') await newCache.put(location.origin + basePath, res.clone());
+            await newCache.put(fullUrl, res);
+          }
           selesaiFile++;
           selesaiBytes += (Number(item.size) || blob.size || 0);
         } catch (errFile) {
@@ -338,6 +341,13 @@
         true
       );
       if (typeof showToast === 'function') showToast('✅ Pembaruan berhasil diunduh! Memuat ulang aplikasi...');
+
+      if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistration === 'function') {
+        try {
+          var swReg = await navigator.serviceWorker.getRegistration();
+          if (swReg && typeof swReg.update === 'function') await swReg.update().catch(function () {});
+        } catch (eSw) {}
+      }
 
       setTimeout(function () {
         var fname = /\.html?$/i.test(location.pathname) ? location.pathname.split('/').pop() : '';

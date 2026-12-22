@@ -1441,8 +1441,10 @@ html.theme-dark body [id^="drop-"] {
 <script>
   window.addEventListener('load', function () {
     setTimeout(function () {
+      const bolehAkses = (typeof window.cekIzinMenu === 'function' && window.cekIzinMenu('kelolaakses'))
+        || (window.aksesAktif && String(window.aksesAktif.role || '').toLowerCase() === 'owner');
       if (typeof window.renderKelolaAkses === 'function') window.renderKelolaAkses(true);
-      if (typeof window.muatRiwayatMasukKeluarAkses === 'function') window.muatRiwayatMasukKeluarAkses(true);
+      if (bolehAkses && typeof window.muatRiwayatMasukKeluarAkses === 'function') window.muatRiwayatMasukKeluarAkses(true);
     }, 150);
   });
 </script>

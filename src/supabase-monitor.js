@@ -121,13 +121,15 @@
         });
       }
 
-      var ttlMs = tabel === "akses_perangkat" ? 60000 : (tabel === "logs" ? 15000 : 0);
+      var ttlMs = tabel === "akses_perangkat" ? 15000 : (tabel === "logs" ? 15000 : 0);
       if (!isWrite && method === "GET" && ttlMs > 0) {
         var cached = window.__hmrGetCache[urlStr];
         if (cached && (Date.now() - cached.ts) < ttlMs) {
+          var cachedHdrs = { "Content-Type": "application/json" };
+          if (cached.contentRange) cachedHdrs["content-range"] = cached.contentRange;
           return Promise.resolve(new Response(cached.body, {
             status: cached.status,
-            headers: { "Content-Type": "application/json" }
+            headers: cachedHdrs
           }));
         }
       }
@@ -135,15 +137,17 @@
       return origFetch.apply(this, arguments).then(function (res) {
         if (!isWrite && method === "GET" && ttlMs > 0 && res.ok) {
           try {
+            var cr = res.headers ? res.headers.get("content-range") : null;
             res.clone().text().then(function (txt) {
-              window.__hmrGetCache[urlStr] = { ts: Date.now(), status: res.status, body: txt };
+              window.__hmrGetCache[urlStr] = { ts: Date.now(), status: res.status, body: txt, contentRange: cr };
             }).catch(function () {});
           } catch (e) {}
         }
-        // Jika tabel non-order dipanggil lewat URL supabase.co, biarkan hook database.js mencatatnya sbg Appwrite agar tidak double-count
-        if (isSupa && isAwTable) return res;
+        // Hanya lewati jika trafik berasal dari Appwrite langsung atau AW_ENABLED aktif
+        var awAktif = typeof AW_ENABLED !== "undefined" && AW_ENABLED === true;
+        if (isSupa && isAwTable && awAktif) return res;
 
-        var cloudTag = isAwTable ? "aw" : "supa";
+        var cloudTag = isAwDirect ? "aw" : "supa";
         if (isWrite && upBytes > 0) {
           catatLaluLintas("KIRIM", tabel, upBytes, res.ok, cloudTag);
         } else if (!isWrite && method !== "HEAD") {

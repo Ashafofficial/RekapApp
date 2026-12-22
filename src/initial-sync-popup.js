@@ -220,20 +220,20 @@
     window.fetch = async function (input, init) {
         const url = typeof input === "string" ? input : (input && input.url ? input.url : "");
         const method = ((init && init.method) || "GET").toUpperCase();
-        const isSupaGet = url.indexOf("supabase.co/rest/v1/") !== -1 && method === "GET" && url.indexOf("select=id&limit=1") === -1;
+        const isCloudGet = (url.indexOf("supabase.co/rest/v1/") !== -1 || url.indexOf("appwrite.io/v1/tablesdb/") !== -1) && method === "GET" && url.indexOf("select=id&limit=1") === -1;
 
         let res;
         try {
             res = await origFetch(input, init);
         } catch (errNet) {
-            if (trackingMode !== "none" && isSupaGet) {
+            if (trackingMode !== "none" && isCloudGet) {
                 adaErrorUnduh = true;
                 pesanErrorUnduh = errNet.message || "Jaringan terputus saat mengunduh";
             }
             throw errNet;
         }
 
-        if (trackingMode === "none" || !isSupaGet) return res;
+        if (trackingMode === "none" || !isCloudGet) return res;
 
         if (!res.ok) {
             adaErrorUnduh = true;
@@ -242,27 +242,33 @@
         }
 
         try {
-            if (url.indexOf("/rest/v1/master") !== -1) {
-                const arr = await res.clone().json().catch(function () { return []; });
-                if (Array.isArray(arr)) gotMaster += arr.length;
+            const hitungLen = function (payload) {
+                if (Array.isArray(payload)) return payload.length;
+                if (payload && Array.isArray(payload.rows)) return payload.rows.length;
+                if (payload && Array.isArray(payload.documents)) return payload.documents.length;
+                return 0;
+            };
+            if (url.indexOf("/rest/v1/master") !== -1 || url.indexOf("/tables/master/rows") !== -1) {
+                const payload = await res.clone().json().catch(function () { return []; });
+                gotMaster += hitungLen(payload);
                 if (trackingMode === "popup") {
                     const frac = estMaster > 0 ? Math.min(1, gotMaster / estMaster) : 1;
                     setProgress(12 + frac * 22, "Mengunduh Master Barang...", "Master: " + gotMaster.toLocaleString("id-ID") + (estMaster > 0 ? " / " + estMaster.toLocaleString("id-ID") : ""));
                 }
-            } else if (url.indexOf("/rest/v1/orders") !== -1) {
-                const arr = await res.clone().json().catch(function () { return []; });
-                if (Array.isArray(arr)) gotOrders += arr.length;
+            } else if (url.indexOf("/rest/v1/orders") !== -1 || url.indexOf("/tables/orders/rows") !== -1) {
+                const payload = await res.clone().json().catch(function () { return []; });
+                gotOrders += hitungLen(payload);
                 if (trackingMode === "popup") {
                     const frac = estOrders > 0 ? Math.min(1, gotOrders / estOrders) : 1;
                     setProgress(35 + frac * 48, "Mengunduh Data Pesanan...", "Pesanan: " + gotOrders.toLocaleString("id-ID") + (estOrders > 0 ? " / " + estOrders.toLocaleString("id-ID") : ""));
                 }
-            } else if (url.indexOf("/rest/v1/pembukuan") !== -1) {
-                const arr = await res.clone().json().catch(function () { return []; });
-                if (Array.isArray(arr)) gotBuku += arr.length;
+            } else if (url.indexOf("/rest/v1/pembukuan") !== -1 || url.indexOf("/tables/pembukuan/rows") !== -1) {
+                const payload = await res.clone().json().catch(function () { return []; });
+                gotBuku += hitungLen(payload);
                 if (trackingMode === "popup") {
                     setProgress(88, "Mengunduh Data Pembukuan...", "Pembukuan: " + gotBuku.toLocaleString("id-ID") + (estBuku > 0 ? " / " + estBuku.toLocaleString("id-ID") : ""));
                 }
-            } else if (url.indexOf("/rest/v1/setoran_pusat") !== -1 && trackingMode === "popup") {
+            } else if ((url.indexOf("/rest/v1/setoran_pusat") !== -1 || url.indexOf("/tables/setoran_pusat/rows") !== -1) && trackingMode === "popup") {
                 setProgress(95, "Mengunduh Setoran Pusat...", "Menyusun tampilan aplikasi...");
             }
         } catch (e) {}
@@ -347,18 +353,20 @@
             }
 
             try {
-                await origGetAll(onSuccess, onFailure);
+                const out = await origGetAll(onSuccess, onFailure);
                 if (adaErrorUnduh && (gotOrders + gotMaster + gotBuku) === 0) {
                     window.__lastCloudSyncOk = false;
                     showFailState(pesanErrorUnduh || "Koneksi terputus saat mengunduh data.");
-                    return;
+                    return out;
                 }
                 window.__lastCloudSyncOk = true;
                 const teksRingkas = gotOrders.toLocaleString("id-ID") + " pesanan & " + gotMaster.toLocaleString("id-ID") + " master barang tersimpan.";
                 finishPopup(teksRingkas);
+                return out;
             } catch (err) {
                 window.__lastCloudSyncOk = false;
                 showFailState((err && err.message) ? err.message : "Gagal mengunduh data dari server.");
+                throw err;
             }
         };
         wrappedGetAll.__wrappedInitialPop = true;

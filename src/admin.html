@@ -384,26 +384,27 @@
     }
 
     window.bukaModalDetailCustomerMobile = function(idCustomer) {
-        const items = orderData.filter(o => (o.idcustomer || o.idCustomer) === idCustomer);
+        const items = orderData.filter(o => String(o.idcustomer || o.idCustomer || ('ID_LAMA_' + (o.customer || ''))) === String(idCustomer));
         if(items.length === 0) return;
         
         window.currentMdcIdCustomer = idCustomer;
         const c = items[0];
         
         // Tulis Nama
-        document.getElementById('mdc-nama').innerText = c.customer.toUpperCase();
+        document.getElementById('mdc-nama').innerText = String(c.customer || 'TANPA NAMA').toUpperCase();
         
         // Hanya menghitung total item Pcs
         const totalPcs = items.reduce((sum, it) => sum + (Number(it.jumlah) || 0), 0);
         document.getElementById('mdc-totalpcs').innerText = totalPcs + " Pcs";
         
+        const escA = typeof escapeHTML === 'function' ? escapeHTML : (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
         // Susun Daftar Barang
         const htmlItems = items.map(it => `
             <div class="py-3 border-b border-slate-200/50 last:border-0">
-                <div class="text-[11.5px] font-bold text-slate-700 leading-tight mb-2"><span class="text-blue-600 font-black mr-1 text-[13px]">${it.jumlah}x</span> ${it.sarimbit} - ${it.barang}</div>
+                <div class="text-[11.5px] font-bold text-slate-700 leading-tight mb-2"><span class="text-blue-600 font-black mr-1 text-[13px]">${Number(it.jumlah) || 0}x</span> ${escA(it.sarimbit)} - ${escA(it.barang)}</div>
                 <div class="flex gap-2">
-                    <span class="text-[9px] font-bold text-slate-500 uppercase bg-slate-100/50 px-2.5 py-0.5 rounded-md border border-slate-200/60 tracking-wider">${it.varian}</span>
-                    <span class="text-[9px] font-black text-indigo-600 bg-indigo-50/50 px-2.5 py-0.5 rounded-md border border-indigo-200/60 tracking-wider">SZ: ${it.size}</span>
+                    <span class="text-[9px] font-bold text-slate-500 uppercase bg-slate-100/50 px-2.5 py-0.5 rounded-md border border-slate-200/60 tracking-wider">${escA(it.varian)}</span>
+                    <span class="text-[9px] font-black text-indigo-600 bg-indigo-50/50 px-2.5 py-0.5 rounded-md border border-indigo-200/60 tracking-wider">SZ: ${escA(it.size)}</span>
                 </div>
             </div>
         `).join('');
@@ -433,7 +434,7 @@
     // ==========================================
     window.mdcUnduhPdf = async function() {
         if(!window.currentMdcIdCustomer) return;
-        const items = orderData.filter(o => (o.idcustomer || o.idCustomer) === window.currentMdcIdCustomer);
+        const items = orderData.filter(o => String(o.idcustomer || o.idCustomer || ('ID_LAMA_' + (o.customer || ''))) === String(window.currentMdcIdCustomer));
         if(items.length === 0) return showToast("⚠️ Data tidak ditemukan!");
         
         showToast("⏳ Sedang memproses PDF Nota...");
@@ -604,24 +605,23 @@
         doc.text(formatRp(grandTotal), 192, yInfo + 6.5, { align: "right" });
 
         yInfo += 16;
-        doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
-        doc.text("Pembayaran Masuk (DP/Cicilan 1)", 104, yInfo);
-        doc.setTextColor(5, 150, 105); doc.setFont(undefined, 'bold'); 
-        doc.text(`- ${formatRp(cicilan1)}`, 192, yInfo, { align: "right" });
+        if (riwayat.length > 0) {
+            riwayat.forEach((byr, idxByr) => {
+                const lblByr = idxByr === 0 ? "Pembayaran Masuk (DP/Cicilan 1)" : `Pembayaran Masuk (Cicilan ${idxByr + 1})`;
+                doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
+                doc.text(lblByr + (byr.tgl ? ` [${byr.tgl}]` : ""), 104, yInfo);
+                doc.setTextColor(5, 150, 105); doc.setFont(undefined, 'bold');
+                doc.text(`- ${formatRp(Number(byr.nominal) || 0)}`, 192, yInfo, { align: "right" });
+                yInfo += 6;
+            });
+        } else {
+            doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
+            doc.text("Pembayaran Masuk", 104, yInfo);
+            doc.setTextColor(5, 150, 105); doc.setFont(undefined, 'bold');
+            doc.text(`- ${formatRp(0)}`, 192, yInfo, { align: "right" });
+            yInfo += 6;
+        }
 
-        yInfo += 6;
-        doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
-        doc.text("Pembayaran Masuk (Cicilan 2)", 104, yInfo);
-        doc.setTextColor(5, 150, 105); doc.setFont(undefined, 'bold');
-        doc.text(`- ${formatRp(cicilan2)}`, 192, yInfo, { align: "right" });
-        
-        yInfo += 6;
-        doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
-        doc.text("Pembayaran Masuk (Pelunasan)", 104, yInfo);
-        doc.setTextColor(5, 150, 105); doc.setFont(undefined, 'bold');
-        doc.text(`- ${formatRp(cicilan3)}`, 192, yInfo, { align: "right" });
-
-        yInfo += 6;
         doc.setFillColor(255, 241, 242);
         doc.setDrawColor(244, 63, 94);
         doc.setLineWidth(0.5);

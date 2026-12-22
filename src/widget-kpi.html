@@ -91,13 +91,21 @@
 
         async function fetchWidgetData() {
             try {
-                // Tarik langsung dari server Supabase agar selalu Real-Time
-                const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=*`, {
-                    headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
-                });
-                
-                if (!res.ok) return;
-                const orders = await res.json();
+                // Tarik seluruh data orders dengan paginasi agar tidak terpotong di 1.000 baris
+                let orders = [];
+                let offset = 0;
+                const pageSize = 1000;
+                while (true) {
+                    const res = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=id,idcustomer,jumlah,harga,diskonTipe,diskonNilai,cicilan1,cicilan2,cicilan3,riwayat_pembayaran,syncstatus,isarchived&syncstatus=neq.-1&order=id.asc&limit=${pageSize}&offset=${offset}`, {
+                        headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
+                    });
+                    if (!res.ok) return;
+                    const batch = await res.json();
+                    if (!Array.isArray(batch) || batch.length === 0) break;
+                    orders = orders.concat(batch);
+                    if (batch.length < pageSize) break;
+                    offset += pageSize;
+                }
 
                 // Kalkulasi Logic Sama Persis dengan Dashboard.html
                 let totalPcs = 0;
@@ -107,8 +115,11 @@
                 const grouped = {};
                 orders.forEach(it => {
                     if (it.syncstatus === -1) return; // Abaikan data terhapus
-                    if(!grouped[it.idcustomer]) grouped[it.idcustomer] = [];
-                    grouped[it.idcustomer].push(it);
+                    const keyCust = (it.idcustomer !== undefined && it.idcustomer !== null && String(it.idcustomer).trim() !== '')
+                        ? String(it.idcustomer)
+                        : ('NO_ID_' + String(it.id || Math.random()));
+                    if (!grouped[keyCust]) grouped[keyCust] = [];
+                    grouped[keyCust].push(it);
                 });
 
                 Object.values(grouped).forEach(items => {
@@ -127,8 +138,16 @@
                     
                     items.forEach(it => totalPcs += (Number(it.jumlah)||0));
                     
-                    // Hitung Dana Masuk (Ambil dari baris pertama tiap invoice agar tidak ganda)
-                    totalDanaMasuk += (Number(items[0].cicilan1)||0) + (Number(items[0].cicilan2)||0) + (Number(items[0].cicilan3)||0);
+                    // Hitung Dana Masuk (mendukung riwayat_pembayaran array/JSON string maupun cicilan1-3)
+                    let rw = items[0].riwayat_pembayaran;
+                    if (typeof rw === 'string' && rw.trim()) {
+                        try { rw = JSON.parse(rw); } catch (e) { rw = []; }
+                    }
+                    if (Array.isArray(rw) && rw.length > 0) {
+                        totalDanaMasuk += rw.reduce((s, r) => s + (Number(r && r.nominal) || 0), 0);
+                    } else {
+                        totalDanaMasuk += (Number(items[0].cicilan1)||0) + (Number(items[0].cicilan2)||0) + (Number(items[0].cicilan3)||0);
+                    }
                 });
 
                 const sisaTagihan = grossNilaiOrder - totalDanaMasuk;

@@ -170,7 +170,11 @@ class AndroidDownloadBridge(private val activity: Activity) {
         if (!dir.exists()) dir.mkdirs()
         val outFile = File(dir, safeName)
         FileOutputStream(outFile).use { it.write(bytes) }
-        savedUri = Uri.fromFile(outFile)
+        savedUri = try {
+          androidx.core.content.FileProvider.getUriForFile(activity, activity.packageName + ".fileprovider", outFile)
+        } catch (_: Exception) {
+          Uri.fromFile(outFile)
+        }
         MediaScannerConnection.scanFile(activity, arrayOf(outFile.absolutePath), arrayOf(mime)) { _, contentUri ->
           if (contentUri != null) lastUri = contentUri
         }

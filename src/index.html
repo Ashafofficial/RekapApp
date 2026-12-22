@@ -1176,7 +1176,12 @@ html.theme-dark body [id^="drop-"] {
         document.getElementById('o-nama').value = head.customer;
         document.getElementById('o-telp').value = head.telepon;
         document.getElementById('o-alamat').value = head.alamat;
-        document.getElementById('o-toko').value = head.toko || "";
+        const dropdownToko = document.getElementById('o-toko');
+        if (dropdownToko) {
+            const tokoAsli = String(head.toko || "").trim().toLowerCase();
+            const matchToko = Array.from(dropdownToko.options).find(opt => opt.value.trim().toLowerCase() === tokoAsli);
+            dropdownToko.value = matchToko ? matchToko.value : (head.toko || "");
+        }
         document.getElementById('o-sumber').value = head.asal_order || ""; 
         
         // Membaca Ekspedisi dengan aman dari perbedaan huruf besar/kecil
@@ -1201,7 +1206,9 @@ html.theme-dark body [id^="drop-"] {
         const wadahBayar = document.getElementById('wadah-pembayaran-form');
         if (wadahBayar) wadahBayar.innerHTML = '';
         
-        let riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(head) : [];
+        let riwayat = typeof window.pilihRiwayatTerlengkap === 'function'
+            ? window.pilihRiwayatTerlengkap(itemsToEdit)
+            : (typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(head) : []);
         
         riwayat.forEach(byr => {
             if (typeof window.tambahBarisPembayaranForm === 'function') window.tambahBarisPembayaranForm(byr.nominal, byr.tgl);
@@ -1284,7 +1291,8 @@ html.theme-dark body [id^="drop-"] {
             try {
                 const sp = new URLSearchParams(window.location.search || '');
                 const editId = (sp.get('edit') || sessionStorage.getItem('hmr_pending_edit_id') || '').trim();
-                if (editId) {
+                if (editId && !window.__hmrAutoEditTriggered) {
+                    window.__hmrAutoEditTriggered = editId;
                     if (sp.has('edit')) history.replaceState(null, '', window.location.pathname + window.location.hash);
                     setTimeout(() => window.editOrderan(editId), 150);
                 }

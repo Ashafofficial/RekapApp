@@ -1541,7 +1541,7 @@ function renderGrafikTrenSumber() {
 
 async function bukaModalStatistikSumber() {
     try {
-        const orders = await dbLokal.orders.filter(o => o.syncstatus !== -1).toArray();
+        const orders = await dbLokal.orders.filter(o => o && o.syncstatus !== -1 && String(o.syncstatus) !== '-1').toArray();
         const batasTanggal = new Date(2026, 7, 21);
         batasTanggal.setHours(0, 0, 0, 0);
 
@@ -1552,6 +1552,7 @@ async function bukaModalStatistikSumber() {
 
         const filteredOrders = orders.filter(o => {
             const dateObj = o.tanggal ? new Date(o.tanggal) : new Date();
+            if (isNaN(dateObj.getTime())) return false;
             const objWaktu = new Date(dateObj);
             objWaktu.setHours(0, 0, 0, 0);
             const namaBulan = dateObj.toLocaleDateString('id-ID', opsiBulan);
@@ -1845,7 +1846,7 @@ function unduhPdfSumber(tipe) {
 
   document.addEventListener('DOMContentLoaded', function () {
     const elBln = document.getElementById('filter-bulan-sumber');
-    if (elBln && !elBln.__hmrBound) {
+    if (elBln && !elBln.__hmrBound && !elBln.getAttribute('onchange')) {
       elBln.__hmrBound = true;
       elBln.addEventListener('change', function () { renderDashboardSumber(false); });
     }

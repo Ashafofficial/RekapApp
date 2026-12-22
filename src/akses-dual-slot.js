@@ -26,7 +26,7 @@
         jabatan: "Mode Baca Saja",
         role: "readonly",
         aktif: false,
-        izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
+        izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, resimarketplace: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
         izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: false, kelola_master: false, setor_rekap: false, ceklis_pabrik: false, unduh: false, arsip: false }
     };
 
@@ -388,9 +388,12 @@
 
             let slotTerikat = 0;
             list.forEach(function (x) { if (x.role !== "owner") { const s = parseSlots(x); if (s.win) slotTerikat++; if (s.and) slotTerikat++; } });
-            document.getElementById("stat-aks-total").innerText = list.length;
-            document.getElementById("stat-aks-terikat").innerText = slotTerikat;
-            document.getElementById("stat-aks-aktif").innerText = list.filter(function (x) { return x.aktif !== false; }).length;
+            const elTot = document.getElementById("stat-aks-total");
+            const elTer = document.getElementById("stat-aks-terikat");
+            const elAkt = document.getElementById("stat-aks-aktif");
+            if (elTot) elTot.innerText = list.length;
+            if (elTer) elTer.innerText = slotTerikat;
+            if (elAkt) elAkt.innerText = list.filter(function (x) { return x.aktif !== false; }).length;
 
             const tbody = document.getElementById("tbody-pertama-masuk-akses");
             const badge = document.getElementById("badge-sudah-masuk-akses");
@@ -419,7 +422,7 @@
                 const isOwn = u.role === "owner";
                 const idSafe = String(u.kode_akses).replace(/[^a-zA-Z0-9_-]/g, "");
                 const kodeEnc = encodeURIComponent(u.kode_akses).replace(/'/g, "%27");
-                const namaJs = escapeHTML(u.nama || "").replace(/'/g, "\\'");
+                const namaJs = String(u.nama || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r|\n/g, " ");
                 const mObj = u.izin_menu || {};
                 const aObj = u.izin_aksi || {};
                 const s = parseSlots(u);
@@ -854,8 +857,9 @@
     window.simpanIzinKaryawan = async function (kodeEnc, idSafe) {
         if (!window.cekIzinMenu("kelolaakses") && !isAdminSilvi()) return;
         const kode = decodeURIComponent(kodeEnc);
-        /* SILVI_GUARD_SIMPAN */ if (isAdminSilvi() && !bolehKodeDikelolaSilvi(kode, "")) { if (typeof showToast === "function") showToast("⚠️ Akses Anda terbatas hanya untuk ID Iman, Zidan, dan Silvi."); return; }
         const card = document.getElementById("card-akses-" + idSafe);
+        const namaKartu = card ? String((card.querySelector("h4, .font-black") && card.querySelector("h4, .font-black").textContent) || "") : "";
+        /* SILVI_GUARD_SIMPAN */ if (isAdminSilvi() && !bolehKodeDikelolaSilvi(kode, namaKartu)) { if (typeof showToast === "function") showToast("⚠️ Akses Anda terbatas hanya untuk ID Iman, Zidan, dan Silvi."); return; }
         if (!card) return;
 
         const izin_menu = {};
@@ -991,7 +995,7 @@
             const all = idStr + " " + phStr + " " + nmStr;
 
             if (/(search|cari|customer|master|sarimbit|barang|harga|berat|ongkir|diskon|telp|alamat|catatan)/i.test(idStr)) return false;
-            if (/(akses|login.*id|id.*login|kode.*akses|id[-_ ]?perangkat|masukkans*id|ketiks*id|contoh.*hmr)/i.test(all)) return true;
+            if (/(akses|login.*id|id.*login|kode.*akses|id[-_ ]?perangkat|masukkan\s*id|ketik\s*id|contoh.*hmr)/i.test(all)) return true;
 
             const box = el.closest("form, [id*='modal'], [id*='login'], [id*='akses']");
             if (box && !box.closest("#page-kelolaakses")) {
@@ -1605,8 +1609,9 @@
       window.simpanBottomBarIDAkses = async function (kodeEnc, idSafe) {
         if (!window.cekIzinMenu("kelolaakses") && !isAdminSilvi()) return;
         const kode = decodeURIComponent(kodeEnc);
-        if (isAdminSilvi() && !bolehKodeDikelolaSilvi(kode, "")) { if (typeof showToast === "function") showToast("⚠️ Akses terbatas."); return; }
         const card = document.getElementById("card-akses-" + idSafe);
+        const namaKartuBb = card ? String((card.querySelector("h4, .font-black") && card.querySelector("h4, .font-black").textContent) || "") : "";
+        if (isAdminSilvi() && !bolehKodeDikelolaSilvi(kode, namaKartuBb)) { if (typeof showToast === "function") showToast("⚠️ Akses terbatas."); return; }
         if (!card) return;
         const arrBaru = normBB(window.__ambilCustomBottomBarCard(card));
         const btn = card.querySelector('[data-btn-simpan-bb="1"]'), orig = btn ? btn.innerHTML : "";
@@ -1639,6 +1644,7 @@
         const wrapped = async function () {
           await origRender.apply(this, arguments);
           try {
+            if (!window.cekIzinMenu("kelolaakses") && !isAdminSilvi()) return;
             if (!navigator.onLine || typeof SUPABASE_URL === "undefined") return;
             const res = await fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?select=kode_akses,role,izin_menu", { headers: hdr() });
             if (!res.ok) return;

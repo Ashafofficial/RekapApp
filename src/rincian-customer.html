@@ -2966,6 +2966,30 @@ function tutupModalTagihan() {
       return num;
   };
 
+  const __hmrDesktopOngkirTimers = new Map();
+  window.hmrOnInputOngkirDesktop = function(el, idCustomer) {
+      if (window.hmrFormatRibuanInput) window.hmrFormatRibuanInput(el);
+      const k = String(idCustomer || '');
+      if (__hmrDesktopOngkirTimers.has(k)) clearTimeout(__hmrDesktopOngkirTimers.get(k));
+      __hmrDesktopOngkirTimers.set(k, setTimeout(() => {
+          __hmrDesktopOngkirTimers.delete(k);
+          window.hmrCommitOngkirDesktop(el, idCustomer);
+      }, 600));
+  };
+  window.hmrCommitOngkirDesktop = function(el, idCustomer) {
+      if (!el) return;
+      const k = String(idCustomer || '');
+      if (__hmrDesktopOngkirTimers.has(k)) {
+          clearTimeout(__hmrDesktopOngkirTimers.get(k));
+          __hmrDesktopOngkirTimers.delete(k);
+      }
+      if (!String(el.value || '').trim()) el.value = '0';
+      const num = window.hmrParseRupiahMurni(el.value);
+      if (el.dataset && el.dataset.lastSaved === String(num)) return;
+      if (el.dataset) el.dataset.lastSaved = String(num);
+      updateDataDirect(idCustomer, 'ongkir', num);
+  };
+
   function updateDataDirect(idCustomer, field, nilai) {
         const idStr = String(idCustomer || '').trim();
         if (!idStr) return;
@@ -3249,6 +3273,7 @@ function tutupModalTagihan() {
             } else {
                 const gNow = groups[idUnik];
                 if (numIdBaris > gNow._maxId) gNow._maxId = numIdBaris;
+                if ((Number(o.ongkir) || 0) > (Number(gNow.ongkir) || 0)) gNow.ongkir = Number(o.ongkir) || 0;
                 if (!gNow._punyaTsId) {
                     const kandidatTs = tsDariId > 0 ? tsDariId : tglBarang;
                     if (kandidatTs > 0 && (gNow.tanggal === 0 || kandidatTs < gNow.tanggal)) gNow.tanggal = kandidatTs;
@@ -3396,7 +3421,7 @@ function tutupModalTagihan() {
                             <label class="text-[9px] font-black text-orange-600 uppercase tracking-widest block mb-1 relative z-10"><i class="fa-solid fa-truck-fast mr-1"></i> Biaya Ongkir</label>
                             <div class="flex items-center w-full relative z-10">
                                 <span class="text-[10px] font-black text-orange-400 mr-1.5 select-none">Rp</span>
-                                <input type="text" inputmode="numeric" id="slip-ongkir-${idAman}" value="${Number(c.ongkir||0)>0?Number(c.ongkir).toLocaleString('id-ID'):'0'}" onfocus="if(this.value==='0')this.value='';" onblur="if(!String(this.value||'').trim())this.value='0';" oninput="if(window.hmrFormatRibuanInput)window.hmrFormatRibuanInput(this);" onchange="updateDataDirect('${c.idCustomer}', 'ongkir', this.value)" class="w-full bg-transparent border-none outline-none focus:ring-0 focus:border-none focus:outline-none text-[13px] font-black text-orange-700 p-0 m-0 appearance-none drop-shadow-sm">
+                                <input type="text" inputmode="numeric" enterkeyhint="done" id="slip-ongkir-${idAman}" data-last-saved="${Number(c.ongkir||0)}" value="${Number(c.ongkir||0)>0?Number(c.ongkir).toLocaleString('id-ID'):'0'}" onfocus="if(this.value==='0')this.value='';" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onblur="hmrCommitOngkirDesktop(this, '${c.idCustomer}')" oninput="hmrOnInputOngkirDesktop(this, '${c.idCustomer}')" onchange="hmrCommitOngkirDesktop(this, '${c.idCustomer}')" class="w-full bg-transparent border-none outline-none focus:ring-0 focus:border-none focus:outline-none text-[13px] font-black text-orange-700 p-0 m-0 appearance-none drop-shadow-sm">
                             </div>
                         </div>
 
@@ -4482,12 +4507,16 @@ const ws = XLSX.utils.aoa_to_sheet(excelData);
                     showToast(`✅ Sukses! Orderan disembunyikan. Target Omset aman di Dashboard Pembukuan.`);
                     appSettings.allowArchive = false;
                     localStorage.setItem('sarimbitSettings', JSON.stringify(appSettings));
-                    document.getElementById('set-allow-archive').checked = false;
-                    document.getElementById('filter-sarimbit-slip').value = "";
+                    const elAllowArs = document.getElementById('set-allow-archive');
+                    if (elAllowArs) elAllowArs.checked = false;
+                    const elFiltSlip = document.getElementById('filter-sarimbit-slip');
+                    if (elFiltSlip) elFiltSlip.value = "";
                     
-                    updateGlobalFilters();
-                if (typeof window.segarkanStatistikMasterJikaTerbuka === 'function') window.segarkanStatistikMasterJikaTerbuka();
-                    renderMaster(); renderRekap(); renderSlip(); 
+                    if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
+                    if (typeof window.segarkanStatistikMasterJikaTerbuka === 'function') window.segarkanStatistikMasterJikaTerbuka();
+                    if (typeof renderMaster === 'function') renderMaster();
+                    if (typeof renderRekap === 'function') renderRekap();
+                    if (typeof renderSlip === 'function') renderSlip(); 
                 },
                 (e) => { showToast("❌ Gagal melakukan proses arsip. Cek koneksi!"); }
             );
@@ -6191,7 +6220,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
     } catch (e) {}
   });
 </script>
-  <script src="android-slip.js?v=7"></script>
+  <script src="android-slip.js?v=8"></script>
   <script src="universal-download.js?v=4"></script>
   <script src="akses-dual-slot.js?v=43"></script>
   <script src="perf-fix.js?v=4"></script>

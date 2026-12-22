@@ -588,7 +588,7 @@
                         },
                         body: JSON.stringify([{
                             id: logObj.id, action: logObj.action, module: logObj.module,
-                            detail: logObj.detail, device: logObj.device, time: logObj.time, synstatus: 1
+                            detail: logObj.detail, device: logObj.device, time: logObj.time, syncstatus: 1
                         }])
                     }).catch(() => {});
                 }
@@ -702,12 +702,13 @@
             });
             if (returError) throw returError;
 
-            const { data: barang, error: barangError } = await _supabase.from('master_barang').select('stok').eq('kode', data.kode).single();
+            const { data: barangList, error: barangError } = await _supabase.from('master_barang').select('kode,stok').ilike('kode', data.kode).limit(1);
+            const barang = Array.isArray(barangList) && barangList.length > 0 ? barangList[0] : null;
             let stokLama = 0, newStock = Number(data.jumlah) || 0;
             if (!barangError && barang) {
                 stokLama = Number(barang.stok) || 0;
                 newStock = stokLama + Number(data.jumlah);
-                await _supabase.from('master_barang').update({ stok: newStock }).eq('kode', data.kode);
+                await _supabase.from('master_barang').update({ stok: newStock }).eq('kode', barang.kode);
             }
             catatLogSacha("CREATE", "Retur Stok Sacha " + data.nama + " (" + data.kode + ") [" + String(data.kondisi || "").toUpperCase() + "]: Retur: +" + data.jumlah + " Pcs | Stok: " + stokLama + " Pcs ➔ " + newStock + " Pcs [KEY: retur||" + data.kode + "]");
             return await window.getData();
@@ -1429,21 +1430,32 @@
 
         function hapusDariKeranjang(i) { keranjangTransaksi.splice(i, 1); renderKeranjangTransaksi(); }
 
+        let sedangSimpanKeranjang = false;
         async function prosesSimpanSemua() {
-            if (keranjangTransaksi.length === 0) return;
+            if (sedangSimpanKeranjang || keranjangTransaksi.length === 0) return;
+            sedangSimpanKeranjang = true;
+            const btnSimpan = document.getElementById('btnSimpanSemua');
+            if (btnSimpan) btnSimpan.disabled = true;
             const jenis = document.getElementById('jenisTransaksi').value;
             const waktu = document.getElementById('tanggalTransaksi').value;
-            showLoader(`Menyimpan ${keranjangTransaksi.length} Item...`);
+            const totalAwal = keranjangTransaksi.length;
+            showLoader(`Menyimpan ${totalAwal} Item...`);
             try {
-                for (const item of keranjangTransaksi) {
+                while (keranjangTransaksi.length > 0) {
+                    const item = keranjangTransaksi[0];
                     await window.simpanTransaksiGS({ kode: item.kode, nama: item.nama, jumlah: item.jumlah, jenis, waktu });
+                    keranjangTransaksi.shift();
                 }
                 tutupModalSacha('formModal');
                 await refreshData();
                 showToast("Transaksi berhasil disimpan!", "success");
             } catch (err) {
                 hideLoader();
+                renderKeranjangTransaksi();
                 showToast("Gagal: " + err.message, "danger");
+            } finally {
+                sedangSimpanKeranjang = false;
+                if (btnSimpan) btnSimpan.disabled = keranjangTransaksi.length === 0;
             }
         }
 
@@ -1531,10 +1543,14 @@
                 const okCari = r.nama.toLowerCase().includes(cari) || r.kode.toLowerCase().includes(cari);
                 const okKon = fKon === 'ALL' || r.kondisi === fKon;
                 let okTgl = true;
-                if (tAwal && tAkhir) {
-                    const rt = new Date(r.tanggal), aw = new Date(tAwal), ak = new Date(tAkhir);
-                    ak.setHours(23, 59, 59);
-                    okTgl = rt >= aw && rt <= ak;
+                if (tAwal || tAkhir) {
+                    const rt = new Date(r.tanggal);
+                    if (isNaN(rt.getTime())) {
+                        okTgl = false;
+                    } else {
+                        if (tAwal) { const aw = new Date(tAwal); aw.setHours(0, 0, 0, 0); if (rt < aw) okTgl = false; }
+                        if (tAkhir) { const ak = new Date(tAkhir); ak.setHours(23, 59, 59, 999); if (rt > ak) okTgl = false; }
+                    }
                 }
                 return okCari && okKon && okTgl;
             });
@@ -2308,7 +2324,7 @@
             if (typeof window.simpanKeTauriData === "function") {
                 return window.simpanKeTauriData(doc.output("blob"), namaFile);
             }
-            return simpanPdfSacha(doc, namaFile);
+            return doc.save(namaFile);
         }
 
         function showLoader(t) {

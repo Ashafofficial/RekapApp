@@ -77,7 +77,7 @@
     var s = String(url || "").toLowerCase();
     for (var i = 0; i < TABLES.length; i++) {
       var t = TABLES[i];
-      if (s.indexOf("/rest/v1/" + t) !== -1 || s.indexOf("/collections/" + t) !== -1) return t;
+      if (s.indexOf("/rest/v1/" + t) !== -1 || s.indexOf("/collections/" + t) !== -1 || s.indexOf("/tables/" + t + "/rows") !== -1) return t;
     }
     return null;
   }
@@ -283,7 +283,9 @@
             return resp.clone().json().then(function (data) {
               var arrLen = Array.isArray(data)
                 ? data.length
-                : (data && Array.isArray(data.documents) ? data.documents.length : -1);
+                : (data && Array.isArray(data.rows)
+                  ? data.rows.length
+                  : (data && Array.isArray(data.documents) ? data.documents.length : -1));
               if (arrLen >= 0) {
                 stats[tbl].fetched += arrLen;
                 naikPct(Math.min(89, bobotMap[tbl]), "Memproses " + labelMap[tbl] + " (" + fmt(stats[tbl].fetched) + " baris)...");

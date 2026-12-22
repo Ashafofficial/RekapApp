@@ -27,6 +27,12 @@
     return h;
   }
 
+  function escHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
   function isRowOwner(r) {
     return String(r.role || '').trim().toLowerCase() === 'owner';
   }
@@ -104,7 +110,10 @@
       for (var i = 0; i < daftarID.length; i++) {
         var r = daftarID[i];
         if (isRowOwner(r)) continue;
-        var inp = m.querySelector('input.chk-ota-id[data-kode="' + r.kode_akses + '"]');
+        var kodeSafe = (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
+          ? CSS.escape(String(r.kode_akses || ''))
+          : String(r.kode_akses || '').replace(/["\\]/g, '\\$&');
+        var inp = m.querySelector('input.chk-ota-id[data-kode="' + kodeSafe + '"]');
         if (!inp) continue;
         var baru = !!inp.checked;
         if (baru === getRowBeta(r)) continue;
@@ -148,13 +157,13 @@
     boxInfo.innerHTML =
       '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">' +
         '<div class="text-[9px] font-black uppercase tracking-wider text-slate-500">Jalur Stabil (Default Tim)</div>' +
-        '<div class="text-xs font-black text-slate-800 mt-0.5">' + (sInfo ? ('v' + sInfo.appVersion + ' (' + sInfo.commit + ')') : 'Belum tersedia') + '</div>' +
-        '<div class="text-[10px] font-semibold text-slate-500 truncate mt-0.5">' + (sInfo ? sInfo.notes : '-') + '</div>' +
+        '<div class="text-xs font-black text-slate-800 mt-0.5">' + (sInfo ? ('v' + escHtml(sInfo.appVersion) + ' (' + escHtml(sInfo.commit) + ')') : 'Belum tersedia') + '</div>' +
+        '<div class="text-[10px] font-semibold text-slate-500 truncate mt-0.5">' + (sInfo ? escHtml(sInfo.notes) : '-') + '</div>' +
       '</div>' +
       '<div class="p-3 rounded-2xl ' + (sama ? 'bg-blue-50/70 border-blue-200/80' : 'bg-emerald-50/80 border-emerald-200/90') + ' border">' +
         '<div class="text-[9px] font-black uppercase tracking-wider ' + (sama ? 'text-blue-600' : 'text-emerald-700') + '">' + (sama ? 'Pengujian (Sama dgn Stabil)' : 'Update Baru Siap Dibagikan') + '</div>' +
-        '<div class="text-xs font-black text-slate-800 mt-0.5">' + (bInfo ? ('v' + bInfo.appVersion + ' (' + bInfo.commit + ')') : 'Belum tersedia') + '</div>' +
-        '<div class="text-[10px] font-semibold text-slate-600 truncate mt-0.5">' + (bInfo ? bInfo.notes : '-') + '</div>' +
+        '<div class="text-xs font-black text-slate-800 mt-0.5">' + (bInfo ? ('v' + escHtml(bInfo.appVersion) + ' (' + escHtml(bInfo.commit) + ')') : 'Belum tersedia') + '</div>' +
+        '<div class="text-[10px] font-semibold text-slate-600 truncate mt-0.5">' + (bInfo ? escHtml(bInfo.notes) : '-') + '</div>' +
       '</div>';
 
     if (!Array.isArray(rows)) {
@@ -166,15 +175,15 @@
       var own = isRowOwner(r), cek = getRowBeta(r);
       return '<label class="flex items-center justify-between gap-3 p-3 rounded-2xl border ' + (own ? 'bg-indigo-50/70 border-indigo-200/80' : 'bg-white border-slate-200/80 hover:border-emerald-300 cursor-pointer') + '">' +
         '<div class="min-w-0">' +
-          '<div class="flex items-center gap-1.5"><span class="text-xs font-black text-slate-800 truncate">' + (r.nama || r.kode_akses) + '</span>' +
+          '<div class="flex items-center gap-1.5"><span class="text-xs font-black text-slate-800 truncate">' + escHtml(r.nama || r.kode_akses) + '</span>' +
           (own ? '<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[8.5px] font-black uppercase">Owner</span>' : '') +
           (r.aktif === false ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[8.5px] font-black uppercase">Nonaktif</span>' : '') +
           '</div>' +
-          '<div class="text-[10px] font-bold text-slate-400 truncate">' + r.kode_akses + (r.jabatan ? ' • ' + r.jabatan : '') + '</div>' +
+          '<div class="text-[10px] font-bold text-slate-400 truncate">' + escHtml(r.kode_akses) + (r.jabatan ? ' • ' + escHtml(r.jabatan) : '') + '</div>' +
         '</div>' +
         '<div class="flex items-center gap-2 shrink-0">' +
           '<span class="text-[9.5px] font-black ' + (cek ? 'text-emerald-600' : 'text-slate-400') + '">' + (own ? 'Uji Utama' : (cek ? 'Update Baru' : 'Stabil')) + '</span>' +
-          '<input type="checkbox" class="chk-ota-id w-4 h-4 accent-emerald-600 cursor-pointer" data-kode="' + r.kode_akses + '" ' + (cek ? 'checked ' : '') + (own ? 'disabled' : '') + '>' +
+          '<input type="checkbox" class="chk-ota-id w-4 h-4 accent-emerald-600 cursor-pointer" data-kode="' + escHtml(r.kode_akses) + '" ' + (cek ? 'checked ' : '') + (own ? 'disabled' : '') + '>' +
         '</div>' +
       '</label>';
     }).join('');

@@ -428,6 +428,7 @@
         const delay = setMobileSidebar(!!step.inSidebar);
 
         setTimeout(function () {
+            if (!tourRunning || !elCapsule) return;
             if (!step.inSidebar) paksaTutupSidebarMobile();
             const el = resolveStepEl(step);
             if (!el || !isVisibleElement(el, false)) { nextStep(); return; }
@@ -586,9 +587,11 @@
         pasangPendengarNavigasi();
         if (isTourDisabledAll()) return;
         let scheduled = false;
+        let ticks = 0;
         const timer = setInterval(function () {
-            if (isTourDisabledAll()) { clearInterval(timer); return; }
-            if (scheduled || tourRunning || adaPenghalangAwal()) return;
+            ticks++;
+            if (isTourDisabledAll() || ticks > 60) { clearInterval(timer); return; }
+            if (document.hidden || scheduled || tourRunning || adaPenghalangAwal()) return;
             scheduled = true;
             setTimeout(function () {
                 if (isTourDisabledAll() || tourRunning || adaPenghalangAwal()) { scheduled = false; return; }

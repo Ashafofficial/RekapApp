@@ -54,7 +54,7 @@ if (typeof window.toggleSidebar !== 'function') {
     if (!sb) return;
     const closed = sb.classList.contains('-translate-x-full');
     if (closed) {
-List.remove('-translate-x-full');
+      sb.classList.remove('-translate-x-full');
       if (ov) ov.classList.remove('hidden');
     } else {
       sb.classList.add('-translate-x-full');
@@ -205,10 +205,17 @@ if (window.self === window.top && !window.__hmrSignalHeartbeatInstalled) {
         if (window.__TAURI__ && pathFisik) {
             try {
                 const tauriCore = window.__TAURI__.core;
-                // Perintah ampuh Tauri untuk langsung membuka file dengan aplikasi bawaan komputer (Misal: Microsoft Excel / Word)
-                await tauriCore.invoke('plugin:shell|open', { path: pathFisik });
+                if (window.__TAURI__.opener && typeof window.__TAURI__.opener.openPath === 'function') {
+                    await window.__TAURI__.opener.openPath(pathFisik);
+                } else {
+                    await tauriCore.invoke('plugin:opener|open_path', { path: pathFisik });
+                }
             } catch (e) {
-                console.log("Gagal buka otomatis:", e);
+                try {
+                    await window.__TAURI__.core.invoke('plugin:opener|open_url', { url: pathFisik });
+                } catch (e2) {
+                    console.log("Gagal buka otomatis:", e, e2);
+                }
             }
         }
     };
@@ -245,8 +252,11 @@ if (window.self === window.top && !window.__hmrSignalHeartbeatInstalled) {
             
             try {
                 const tauriCore = window.__TAURI__.core;
-                const arrayBuffer = await blob.arrayBuffer();
-                const uint8Array = new Uint8Array(arrayBuffer);
+                const uint8Array = (blob instanceof Uint8Array)
+                    ? blob
+                    : (blob instanceof ArrayBuffer)
+                        ? new Uint8Array(blob)
+                        : new Uint8Array(await blob.arrayBuffer());
                 
                 const extMatch = filename.match(/\.([^.]+)$/);
                 const ext = extMatch ? extMatch[1].toLowerCase() : '';
@@ -262,9 +272,15 @@ if (window.self === window.top && !window.__hmrSignalHeartbeatInstalled) {
                 if (savePath) {
                     try {
                         const fs = window.__TAURI__.fs || window.__TAURI__.plugin_fs;
-                        await fs.writeFile(savePath, uint8Array);
+                        if (fs && typeof fs.writeFile === 'function') {
+                            await fs.writeFile(savePath, uint8Array);
+                        } else {
+                            await tauriCore.invoke('plugin:fs|write_file', uint8Array, {
+                                headers: { path: encodeURIComponent(savePath), options: JSON.stringify({}) }
+                            });
+                        }
                     } catch(err) {
-                        await tauriCore.invoke('plugin:fs|write', { path: savePath, contents: Array.from(uint8Array) });
+                        await tauriCore.invoke('plugin:fs|write_file', { path: savePath, contents: Array.from(uint8Array) });
                     }
                     
                     if (typeof showToast === 'function') showToast("✅ File " + ext.toUpperCase() + " berhasil disimpan!");

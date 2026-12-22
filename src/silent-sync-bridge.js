@@ -6,11 +6,7 @@
   var PAGE_HOOKS = {
   "admin.html": [
     {
-      "name": "supabaseFetch",
-      "arg": "none"
-    },
-    {
-      "name": "muatSkemaTabelSupabase",
+      "name": "muatDataAplikasi",
       "arg": "none"
     }
   ],
@@ -27,10 +23,6 @@
   "datadouble.html": [
     {
       "name": "lakukanAudit",
-      "arg": "none"
-    },
-    {
-      "name": "supabaseFetch",
       "arg": "none"
     }
   ],
@@ -67,11 +59,7 @@
   ],
   "logistik.html": [
     {
-      "name": "supabaseFetch",
-      "arg": "none"
-    },
-    {
-      "name": "muatSkemaTabelSupabase",
+      "name": "muatDataLogistik",
       "arg": "none"
     }
   ],
@@ -79,19 +67,11 @@
     {
       "name": "sinkronisasiSenyap",
       "arg": "none"
-    },
-    {
-      "name": "supabaseFetch",
-      "arg": "none"
     }
   ],
   "simulasidatabse.html": [
     {
       "name": "sinkronisasiSenyap",
-      "arg": "none"
-    },
-    {
-      "name": "supabaseFetch",
       "arg": "none"
     }
   ],
@@ -118,6 +98,7 @@
   var STALE_MS = 25000;
 
   var pageName = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+  var tabInstanceId = Math.random().toString(36).slice(2) + "_" + Date.now();
   var lastSyncAt = Date.now();
   var lastRemoteChangeAt = 0;
   var sedangSinkron = false;
@@ -132,6 +113,7 @@
     var payload = {
       type: "HMR_DATA_CHANGED",
       page: pageName,
+      tabId: tabInstanceId,
       sumber: sumber || "mutasi",
       ts: Date.now()
     };
@@ -250,7 +232,8 @@
   function tanganiSinyalMasuk(data) {
     if (!data || typeof data !== "object") return;
     if (data.type === "HMR_DATA_CHANGED") {
-      if (data.page === pageName) return;
+      if (data.tabId && data.tabId === tabInstanceId) return;
+      if (!data.tabId && data.page === pageName) return;
       lastRemoteChangeAt = Math.max(lastRemoteChangeAt, Number(data.ts) || Date.now());
       if (halamanTerlihat()) {
         setTimeout(function () { jalankanSinkronDiamDiam(true); }, 350);

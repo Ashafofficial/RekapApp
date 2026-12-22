@@ -994,12 +994,17 @@
                     if (dTipe === 'persen') totalDiskonInvoice = Math.round((grossInvoice * dNilai) / 100);
                     else if (dTipe === 'angka' || dTipe === 'rp') totalDiskonInvoice = dNilai;
 
+                    let rwDash = head.riwayat_pembayaran;
+                    if (typeof rwDash === 'string' && rwDash.trim()) {
+                        try { rwDash = JSON.parse(rwDash); } catch (e) { rwDash = []; }
+                    }
                     let danaMasukInvoice = 0;
-                    if (Array.isArray(head.riwayat_pembayaran) && head.riwayat_pembayaran.length > 0) {
-                        danaMasukInvoice = head.riwayat_pembayaran.reduce((s, r) => s + (Number(r.nominal) || 0), 0);
+                    if (Array.isArray(rwDash) && rwDash.length > 0) {
+                        danaMasukInvoice = rwDash.reduce((s, r) => s + (Number(r && r.nominal) || 0), 0);
                     } else {
                         danaMasukInvoice = (Number(head.cicilan1) || Number(head.dp) || 0) + (Number(head.cicilan2) || 0) + (Number(head.cicilan3) || Number(head.bayar) || 0);
                     }
+                    const netInvoiceTotal = Math.max(0, grossInvoice - totalDiskonInvoice);
 
                     items.forEach(order => {
                         let safeDate = "";
@@ -1044,6 +1049,8 @@
                         if (namaTokoAsli.toLowerCase().includes("habiba")) tokoStandar = "Habibacollections";
                         else if (namaTokoAsli.toLowerCase().includes("masara")) tokoStandar = "Masara.hijab";
 
+                        const danaMasukItem = netInvoiceTotal > 0 ? ((danaMasukInvoice * netItem) / netInvoiceTotal) : 0;
+
                         semuaOrderan.push({
                             idcustomer: idCust,
                             customer: order.customer || "-",
@@ -1056,6 +1063,7 @@
                             potongan: potonganItem,
                             netTotal: netItem,
                             danaMasukInvoice: danaMasukInvoice,
+                            danaMasukProporsi: danaMasukItem,
                             tanggal: safeDate,
                             isArchived: apakahDiarsip
                         });
@@ -1209,10 +1217,13 @@
         function generateStoreFilterButtons() {
             const stores = ["Habibacollections", "Masara.hijab"];
             const container = document.getElementById('storeFilterContainer');
-            let html = `<button onclick="setToko('Semua')" id="btn-toko-Semua" class="store-btn h-7 md:h-8 px-3 rounded-full text-[10px] font-extrabold transition-all bg-gradient-to-r from-emerald-700 to-emerald-900 text-white shadow-sm whitespace-nowrap shrink-0 border border-transparent">Semua Toko</button>`;
+            const aktifCls = "store-btn h-7 md:h-8 px-3 rounded-full text-[10px] font-extrabold transition-all bg-gradient-to-r from-emerald-700 to-emerald-900 text-white shadow-sm whitespace-nowrap shrink-0 border border-transparent";
+            const pasifCls = "store-btn h-7 md:h-8 px-3 rounded-full text-[10px] font-extrabold text-slate-600 bg-white hover:bg-emerald-50 hover:text-emerald-800 transition-all border border-slate-200 whitespace-nowrap shrink-0 shadow-sm";
+            let html = `<button onclick="setToko('Semua')" id="btn-toko-Semua" class="${currentFilter === 'Semua' ? aktifCls : pasifCls}">Semua Toko</button>`;
             
             stores.forEach(toko => {
-                html += `<button onclick="setToko('${toko}')" id="btn-toko-${toko.replace(/[^a-zA-Z0-9]/g, '')}" class="store-btn h-7 md:h-8 px-3 rounded-full text-[10px] font-extrabold text-slate-600 bg-white hover:bg-emerald-50 hover:text-emerald-800 transition-all border border-slate-200 whitespace-nowrap shrink-0 shadow-sm">${toko}</button>`;
+                const isAct = String(currentFilter || '').toLowerCase() === toko.toLowerCase();
+                html += `<button onclick="setToko('${toko}')" id="btn-toko-${toko.replace(/[^a-zA-Z0-9]/g, '')}" class="${isAct ? aktifCls : pasifCls}">${toko}</button>`;
             });
             container.innerHTML = html;
         }
@@ -1909,10 +1920,7 @@
                 const tPcs = items.reduce((s, x) => s + x.pcs, 0);
                 const tOrder = items.reduce((s, x) => s + x.netTotal, 0);
                 
-                const uniqueCust = new Map();
-                items.forEach(it => { if (!uniqueCust.has(it.idcustomer)) uniqueCust.set(it.idcustomer, it.danaMasukInvoice || 0); });
-                
-                let tMasuk = 0; uniqueCust.forEach(val => tMasuk += val);
+                const tMasuk = Math.round(items.reduce((s, it) => s + (Number(it.danaMasukProporsi) || 0), 0));
                 const tSisa = isArchivedTable ? 0 : Math.max(0, tOrder - tMasuk);
 
                 grandTotalPcs += tPcs; grandTotalOrder += tOrder; grandTotalMasuk += tMasuk; grandTotalSisa += tSisa;
@@ -2234,20 +2242,18 @@
                 g.pcs += (Number(d.pcs) || 0);
                 g.omset += (Number(d.netTotal) || 0);
                 g.provite += hitungProvite(d.netTotal, d.sarimbit);
-                if (!g.custSemua.has(d.idcustomer)) g.custSemua.set(d.idcustomer, Number(d.danaMasukInvoice) || 0);
+                g.masukProporsi = (g.masukProporsi || 0) + (Number(d.danaMasukProporsi) || 0);
                 if (!d.isArchived) {
                     g.netAktif += (Number(d.netTotal) || 0);
-                    if (!g.custAktif.has(d.idcustomer)) g.custAktif.set(d.idcustomer, Number(d.danaMasukInvoice) || 0);
+                    g.masukAktifProporsi = (g.masukAktifProporsi || 0) + (Number(d.danaMasukProporsi) || 0);
                 }
             });
 
             return Object.values(mapGrup).map(g => {
-                let danaMasuk = 0;
-                g.custSemua.forEach(v => danaMasuk += v);
-                let masukAktif = 0;
-                g.custAktif.forEach(v => masukAktif += v);
+                const danaMasuk = Math.round(g.masukProporsi || 0);
+                const masukAktif = Math.round(g.masukAktifProporsi || 0);
                 const piutang = Math.max(0, g.netAktif - masukAktif);
-                const daftarBatch = Array.from(g.batchSet).sort((a, b) => ((Number(b.pcs) || 0) - (Number(a.pcs) || 0)) || ((Number(b.omset) || 0) - (Number(a.omset) || 0)));
+                const daftarBatch = Array.from(g.batchSet).sort((a, b) => String(a).localeCompare(String(b), 'id-ID'));
                 const labelBatchSingkat = daftarBatch.map(b => {
                     const sisa = b.toUpperCase().startsWith(g.namaInduk) ? b.slice(g.namaInduk.length).replace(/^[\s\-_.:\/]+/, '').trim() : b;
                     return sisa || 'Utama';

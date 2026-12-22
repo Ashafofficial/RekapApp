@@ -92,7 +92,7 @@
       }
       var fn = 'Statistik_Master_' + info.slug + '_' + String(now.getDate()).padStart(2, '0') + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + now.getFullYear() + '.pdf';
       if ((window.__TAURI__ || window.__TAURI_INTERNALS__) && typeof window.simpanKeTauriData === 'function') {
-        await window.simpanKeTauriData(new Uint8Array(doc.output('arraybuffer')), fn);
+        await window.simpanKeTauriData(doc.output('blob'), fn);
       } else {
         doc.save(fn);
         if (typeof showToast === 'function') showToast('✅ PDF ' + info.lbl + ' (' + list.length + ' sarimbit) diunduh.');

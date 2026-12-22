@@ -140,10 +140,13 @@
       };
       window.renderCards.__ldFilterSync = true;
     }
-    document.addEventListener('click', function (e) {
-      var w = document.getElementById('wadah-custom-sarimbit-logistik');
-      if (w && !w.contains(e.target)) tutupDrop();
-    });
+    if (!window.__ldFilterClickBound) {
+      window.__ldFilterClickBound = true;
+      document.addEventListener('click', function (e) {
+        var w = document.getElementById('wadah-custom-sarimbit-logistik');
+        if (w && !w.contains(e.target)) tutupDrop();
+      });
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

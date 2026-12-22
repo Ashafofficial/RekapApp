@@ -18,7 +18,7 @@
                 if (!db.objectStoreNames.contains(STORE_QUEUE)) db.createObjectStore(STORE_QUEUE, { keyPath: "id", autoIncrement: true });
             };
             req.onsuccess = function () { resolve(req.result); };
-            req.onerror = function () { reject(req.error); };
+            req.onerror = function () { dbPromise = null; reject(req.error); };
         });
         return dbPromise;
     }
@@ -146,9 +146,13 @@
                 const item = list[i];
                 try {
                     const r = await rawFetch(item.url, { method: item.method, headers: item.headers, body: item.body });
-                    if (r.ok || (r.status >= 400 && r.status < 500)) {
+                    const isTransient4xx = r.status === 401 || r.status === 403 || r.status === 408 || r.status === 409 || r.status === 429;
+                    if (r.ok) {
                         await queueDelete(item.id);
-                        if (r.ok) sukses++;
+                        sukses++;
+                    } else if (r.status >= 400 && r.status < 500 && !isTransient4xx) {
+                        await queueDelete(item.id);
+                        console.warn("[offline-engine] Antrean gagal permanen (" + r.status + "):", item.method, item.url);
                     } else {
                         break;
                     }

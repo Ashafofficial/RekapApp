@@ -150,7 +150,7 @@
 
             try {
                 // 1. Tarik seluruh data orderan aktif dari Dexie lokal
-                const rawOrders = await dbLokal.orders.filter(o => o.syncstatus !== -1 && o.isarchived !== true).toArray();
+                const rawOrders = await dbLokal.orders.filter(o => o.syncstatus !== -1 && String(o.syncstatus) !== '-1' && o.isarchived !== true && o.isArchived !== true).toArray();
                 
                 // 2. Kelompokkan menjadi berbasis Invoice (Berdasarkan idcustomer)
                 const grupInvoice = {};
@@ -239,7 +239,10 @@
 
             // Perbarui Angka Statistik
             document.getElementById('stat-nama').innerText = hitungTotalInvoiceDuplikat(kelompokAudit.nama);
-            document.getElementById('stat-kontak').innerText = hitungTotalInvoiceDuplikat(kelompokAudit.nohp);
+            const setKontakDup = new Set();
+            kelompokAudit.nohp.forEach(g => g.forEach(inv => setKontakDup.add(inv.idcustomer)));
+            kelompokAudit.alamat.forEach(g => g.forEach(inv => setKontakDup.add(inv.idcustomer)));
+            document.getElementById('stat-kontak').innerText = setKontakDup.size;
             document.getElementById('stat-identik').innerText = hitungTotalInvoiceDuplikat(kelompokAudit.identik);
 
             // Tampilkan tab yang sedang aktif

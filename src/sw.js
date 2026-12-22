@@ -1,5 +1,5 @@
 const CACHE_NAME = "sarimbit-stable-v-0.1.29-ec0d042-1796788289873-v27-v70";
-const CACHE_PREFIX = "sarimbit-stable-v--v70";
+const CACHE_PREFIX = "sarimbit-stable-v-";
 const CHANNEL = "stable";
 const ASSETS = [
   "./",
@@ -9,11 +9,12 @@ const ASSETS = [
   "./android-slip.css",
   "./android-slip.js",
   "./audit-ceklis.js",
+  "./batch-ai-vision.js",
   "./batch-resi-ocr.js",
   "./cloud-storage-modal.js",
+  "./cool-mode.css",
   "./dashboard.html",
   "./database.js",
-  "./databsejs.html",
   "./datadouble.html",
   "./dexie.js",
   "./index.html",
@@ -21,7 +22,9 @@ const ASSETS = [
   "./log-aktivitas.html",
   "./kelola-akses.html",
   "./master-barang.html",
+  "./master-katalog.json",
   "./rekap-barang.html",
+  "./resi-marketplace.html",
   "./app-routes.js",
   "./app-shared.js",
   "./pengaturan.html",
@@ -30,11 +33,15 @@ const ASSETS = [
   "./kunci-rahasia.html",
   "./log-diff.js",
   "./logistik.html",
+  "./logistik-desktop.css",
+  "./logistik-desktop.js",
+  "./logistik-filter-ui.js",
   "./logo-habiba.png",
   "./logo-masara.png",
   "./logo-toko.png",
   "./manifest.json",
   "./manifest_logistik.json",
+  "./mobile-spa-keepalive.js",
   "./offline-engine.js",
   "./onboarding-tour.js",
   "./ota-rollout.js",
@@ -42,10 +49,20 @@ const ASSETS = [
   "./pdf-stat-master.js",
   "./pembukuan.html",
   "./perf-fix.js",
+  "./quick-search-fix.js",
+  "./samsung-dark.css",
+  "./samsung-dark.js",
+  "./silent-sync-bridge.js",
   "./simulasidatabse.html",
   "./stok-sacha.html",
+  "./supabase-monitor.js",
   "./swipe-back.js",
+  "./sync-progress-modal.js",
+  "./unified-theme.css",
   "./universal-download.js",
+  "./ux-upgrade-v2.css",
+  "./ux-upgrade-v2.js",
+  "./wa-nota-png.js",
   "./vendor/cdn-jsdelivr-net-npm-chart-js-3-7-0-dist-c-1a424ce5.js",
   "./vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js",
   "./vendor/cdn-jsdelivr-net-npm-flatpickr-dist-flatpi-01e5beab.css",
@@ -88,4 +105,4 @@ self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.o
 self.addEventListener("message", e => { if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.map(k => (k !== CACHE_NAME && (k.startsWith(CACHE_PREFIX) || k.startsWith("sarimbit-pro-v-"))) ? caches.delete(k) : null))).then(() => self.clients.claim())); });
 async function fetchTO(req, ms) { const ac = new AbortController(), id = setTimeout(() => ac.abort(), ms); try { return await fetch(req, { cache: "no-cache", signal: ac.signal }); } finally { clearTimeout(id); } }
-self.addEventListener("fetch", e => { const req = e.request; if (req.method !== "GET") return; const u = new URL(req.url); if (u.origin !== self.location.origin) return; if (CHANNEL === "stable" && u.pathname.includes("/beta/")) return; if (u.pathname.endsWith("/version.json")) { e.respondWith(fetch(req, { cache: "no-store" })); return; } const isCore = req.mode === "navigate" || (/\.(html|js|css)$/i.test(u.pathname) && !u.pathname.includes("/vendor/")); if (isCore) { e.respondWith(fetchTO(req, 4500).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(async () => (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true })) || (req.mode === "navigate" ? caches.match(new URL("./index.html", self.location.href).href) : Response.error()))); return; } e.respondWith(caches.match(req).then(async hit => hit || (await caches.match(req, { ignoreSearch: true })) || fetch(req).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }))); });
+self.addEventListener("fetch", e => { const req = e.request; if (req.method !== "GET") return; const u = new URL(req.url); if (u.origin !== self.location.origin) return; if (CHANNEL === "stable" && u.pathname.includes("/beta/")) return; if (u.pathname.endsWith("/version.json")) { e.respondWith(fetch(req, { cache: "no-store" })); return; } const isCore = req.mode === "navigate" || (/\.(html|js|css)$/i.test(u.pathname) && !u.pathname.includes("/vendor/")); if (isCore) { e.respondWith(fetchTO(req, 4500).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(async () => (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true })) || (req.mode === "navigate" ? caches.match(new URL("./index.html", self.location.href).href) : Response.error()))); return; } e.respondWith(caches.match(req).then(async hit => hit || (await caches.match(req, { ignoreSearch: true })) || fetch(req).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(() => Response.error()))); });

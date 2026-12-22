@@ -83,7 +83,6 @@
                     return;
                 }
                 if (typeof simpanMemoriTampilanKeSesi === "function") simpanMemoriTampilanKeSesi();
-                try { if (typeof dbLokal !== "undefined" && dbLokal.isOpen()) dbLokal.close(); } catch (e) {}
                 if (document.body) document.body.classList.add("fade-keluar");
                 setTimeout(function () { window.location.href = url; }, 70);
             };
@@ -120,10 +119,10 @@
     "  backdrop-filter: none !important;",
     "  -webkit-backdrop-filter: none !important;",
     "}",
-    "body.perf-lite main .bg-white\/40, body.perf-lite main .bg-white\/50, body.perf-lite main .bg-white\/60, body.perf-lite main .bg-white\/70, body.perf-lite main .bg-white\/80 {",
+    "body.perf-lite main .bg-white\\/40, body.perf-lite main .bg-white\\/50, body.perf-lite main .bg-white\\/60, body.perf-lite main .bg-white\\/70, body.perf-lite main .bg-white\\/80 {",
     "  background-color: rgba(255, 255, 255, 0.94) !important;",
     "}",
-    "body.perf-lite.theme-dark main .bg-white\/40, body.perf-lite.theme-dark main .bg-white\/50, body.perf-lite.theme-dark main .bg-white\/60, body.perf-lite.theme-dark main .bg-white\/70, body.perf-lite.theme-dark main .bg-white\/80 {",
+    "body.perf-lite.theme-dark main .bg-white\\/40, body.perf-lite.theme-dark main .bg-white\\/50, body.perf-lite.theme-dark main .bg-white\\/60, body.perf-lite.theme-dark main .bg-white\\/70, body.perf-lite.theme-dark main .bg-white\\/80 {",
     "  background-color: rgba(17, 24, 39, 0.94) !important;",
     "}",
     "body.perf-lite .animate-bounce, body.perf-lite .animate-pulse { animation: none !important; }",

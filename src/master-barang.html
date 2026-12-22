@@ -1444,8 +1444,10 @@ html.theme-dark body [id^="drop-"] {
                     showToast("✅ " + pesan);
                     appSettings.allowDeleteMaster = false;
                     localStorage.setItem('sarimbitSettings', JSON.stringify(appSettings));
-                    document.getElementById('set-allow-delete-master').checked = false;
-                    document.getElementById('filter-sarimbit-master').value = ""; 
+                    const elAllowDel = document.getElementById('set-allow-delete-master');
+                    if (elAllowDel) elAllowDel.checked = false;
+                    const elFiltSrm = document.getElementById('filter-sarimbit-master');
+                    if (elFiltSrm) elFiltSrm.value = "";
                     loadAllData(); 
                 },
                 (e) => showToast("❌ Gagal menghapus koleksi.")

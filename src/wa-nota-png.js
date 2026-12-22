@@ -724,7 +724,9 @@
     await renderIsiModalWaNota();
   };
 
+  let renderSeqWaNota = 0;
   async function renderIsiModalWaNota() {
+    const seq = ++renderSeqWaNota;
     const inv = stateAktif.kandidatInvoices[stateAktif.invoiceIdx] || null;
     const elNama = document.getElementById('wanota-nama');
     const elToko = document.getElementById('wanota-toko-badge');
@@ -761,6 +763,7 @@
 
     try {
       const blob = await buatNotaPNG(inv);
+      if (seq !== renderSeqWaNota) return;
       stateAktif.pngBlob = blob;
       stateAktif.pngUrl = URL.createObjectURL(blob);
       const slugNama = inv.nama.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'Customer';
@@ -771,6 +774,7 @@
       }
       if (elLoad) elLoad.classList.add('hidden');
     } catch (err) {
+      if (seq !== renderSeqWaNota) return;
       if (elLoad) {
         elLoad.innerHTML = '<span class="text-rose-500">❌ Gagal membuat Nota PNG.</span>';
       }
@@ -949,9 +953,10 @@
       const selInv = document.getElementById('wanota-select-inv');
       if (wrapSel && selInv) {
         if (kandidat.length > 1) {
+          const escOpt = (v) => String(v || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
           selInv.innerHTML = kandidat.map((inv, idx) => {
             const srm = inv.daftarSarimbit.join(', ') || 'Pesanan';
-            return `<option value="${idx}">${inv.nama} — ${srm} (${inv.totalPcs} pcs • Sisa ${rp(inv.sisaTagihan)})</option>`;
+            return `<option value="${idx}">${escOpt(inv.nama)} — ${escOpt(srm)} (${inv.totalPcs} pcs • Sisa ${rp(inv.sisaTagihan)})</option>`;
           }).join('');
           wrapSel.classList.remove('hidden');
         } else {

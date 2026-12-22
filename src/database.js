@@ -134,8 +134,11 @@ if (dbLokal && dbLokal.master && !dbLokal.master.__hmrPendingHooked) {
     };
 }
 
+let __hmrLastNumericId = 0;
 function generateNumericID() {
-    return Date.now() + Math.floor(Math.random() * 1000);
+    const cand = Date.now() + Math.floor(Math.random() * 1000);
+    __hmrLastNumericId = cand > __hmrLastNumericId ? cand : (__hmrLastNumericId + 1);
+    return __hmrLastNumericId;
 }
 
 // Sensor Pintar Pengecek Internet Nyata
@@ -555,7 +558,7 @@ async function supabaseFetch(endpoint, options = {}) {
         }, options.timeoutMs || 25000);
         if (!res.ok) return null;
         const textData = await res.text();
-        if (!textData) return null;
+        if (!textData) return [];
 
         return JSON.parse(textData, (key, value) => {
             const kolomAngka = ['syncstatus', 'diskonNilai', 'jumlah', 'harga', 'total', 'berat', 'cicilan1', 'cicilan2', 'cicilan3', 'ongkir', 'dp', 'bayar', 'omset', 'disetor'];
@@ -587,7 +590,10 @@ async function bacaDbLokalAman(fnBaca) {
             return await fnBaca();
         } catch (e) {
             if (i === 5) throw e;
-            try { if (dbLokal.isOpen()) dbLokal.close(); } catch (e2) {}
+            const errName = String((e && e.name) || "");
+            if (/DatabaseClosed|InvalidState|VersionError|UnknownError/i.test(errName)) {
+                try { if (dbLokal.isOpen()) dbLokal.close(); } catch (e2) {}
+            }
             await new Promise(r => setTimeout(r, 180 + i * 120));
         }
     }
@@ -664,16 +670,48 @@ const HMR_FIELD_PATCH_KEY = "hmr_pending_field_patches_v1";
 function bacaAntreanFieldPatch() {
   try { return JSON.parse(localStorage.getItem(HMR_FIELD_PATCH_KEY) || "{}") || {}; } catch (e) { return {}; }
 }
-function simpanAntreanFieldPatch(idCust, field, nilai, waktuIso) {
+function simpanAntreanFieldPatch(idCust, field, nilai, waktuIso, rowIds) {
   try {
     const idStr = String(idCust || "").trim();
     if (!idStr || !field) return;
     const map = bacaAntreanFieldPatch();
-    if (!map[idStr]) map[idStr] = { updated_at: waktuIso, fields: {} };
+    if (!map[idStr]) map[idStr] = { updated_at: waktuIso, fields: {}, rowIds: [] };
     map[idStr].fields[field] = nilai;
     map[idStr].updated_at = waktuIso;
+    if (Array.isArray(rowIds) && rowIds.length > 0) {
+      const merged = new Set((map[idStr].rowIds || []).map(String));
+      rowIds.forEach(r => { if (r !== undefined && r !== null && r !== "") merged.add(String(r)); });
+      map[idStr].rowIds = Array.from(merged);
+    }
     localStorage.setItem(HMR_FIELD_PATCH_KEY, JSON.stringify(map));
   } catch (e) {}
+}
+function terapkanAntreanFieldPatchKeArray(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return rows;
+  try {
+    const map = bacaAntreanFieldPatch();
+    const keys = Object.keys(map);
+    if (keys.length === 0) return rows;
+    rows.forEach(o => {
+      if (!o) return;
+      const cid = String(o.idcustomer || o.idCustomer || "").trim();
+      let entry = cid ? map[cid] : null;
+      if (!entry && o.id !== undefined && o.id !== null) {
+        const oid = String(o.id);
+        for (let i = 0; i < keys.length; i++) {
+          const e = map[keys[i]];
+          if (e && Array.isArray(e.rowIds) && e.rowIds.includes(oid)) { entry = e; break; }
+        }
+      }
+      if (entry && entry.fields) {
+        Object.assign(o, entry.fields);
+        if (entry.updated_at && (!o.updated_at || Date.parse(entry.updated_at) > Date.parse(o.updated_at))) {
+          o.updated_at = entry.updated_at;
+        }
+      }
+    });
+  } catch (e) {}
+  return rows;
 }
 function hapusAntreanFieldPatch(idCust, fieldOpsional) {
   try {
@@ -693,6 +731,7 @@ async function kirimAntreanFieldPatch() {
   const map = bacaAntreanFieldPatch();
   const ids = Object.keys(map);
   if (ids.length === 0) return;
+  let adaYangTerkirim = false;
   for (const idStr of ids) {
     const entry = map[idStr];
     if (!entry || !entry.fields || Object.keys(entry.fields).length === 0) {
@@ -700,24 +739,51 @@ async function kirimAntreanFieldPatch() {
       continue;
     }
     try {
-      const body = Object.assign({ updated_at: new Date().toISOString() }, entry.fields);
-      const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idStr)}`, {
+      const nowPatchIso = new Date().toISOString();
+      const body = Object.assign({ updated_at: nowPatchIso }, entry.fields);
+      const hdrPatch = {
+        "apikey": SUPABASE_KEY,
+        "Authorization": `Bearer ${SUPABASE_KEY}`,
+        "Content-Type": "application/json",
+        "Prefer": "return=representation"
+      };
+      let updatedRows = [];
+      let res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idStr)}`, {
         method: "PATCH",
-        headers: {
-          "apikey": SUPABASE_KEY,
-          "Authorization": `Bearer ${SUPABASE_KEY}`,
-          "Content-Type": "application/json",
-          "Prefer": "return=representation"
-        },
+        headers: hdrPatch,
         body: JSON.stringify(body)
       }, 8000);
       if (res && res.ok) {
-        hapusAntreanFieldPatch(idStr);
+        updatedRows = await res.json().catch(() => []);
       } else if (res && (res.status === 401 || res.status === 403)) {
         break;
       }
+      if ((!Array.isArray(updatedRows) || updatedRows.length === 0) && Array.isArray(entry.rowIds) && entry.rowIds.length > 0) {
+        const numIds = entry.rowIds.map(x => Number(x)).filter(n => Number.isFinite(n) && n > 0);
+        if (numIds.length > 0) {
+          const resById = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=in.(${numIds.join(",")})`, {
+            method: "PATCH",
+            headers: hdrPatch,
+            body: JSON.stringify(body)
+          }, 8000);
+          if (resById && resById.ok) {
+            updatedRows = await resById.json().catch(() => []);
+          }
+        }
+      }
+      if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+        adaYangTerkirim = true;
+        Object.keys(entry.fields).forEach(fk => hapusAntreanFieldPatch(idStr, fk));
+        try {
+          if (typeof dbLokal !== "undefined" && dbLokal.orders) {
+            const normRows = updatedRows.map(r => Object.assign({}, r, { id: Number(r.id) || r.id, syncstatus: 1 }));
+            await dbLokal.orders.bulkPut(normRows);
+          }
+        } catch (eDb) {}
+      }
     } catch (e) {}
   }
+  if (adaYangTerkirim) _hmrInvalidateCacheDanSegarkan('orders');
 }
 
 const HMR_ORDER_VAULT_KEY = "hmr_pending_orders_vault_v1";
@@ -785,10 +851,17 @@ async function pulihkanVaultOrderKeLokal() {
         }
         const lok = mapLokal.get(k);
         if (lok) {
+            if (lok.syncstatus === -1 || String(lok.syncstatus) === "-1") {
+                toClean.push(k);
+                return;
+            }
             const tVault = Date.parse(item.updated_at || "") || 0;
             const tLok = Date.parse(lok.updated_at || "") || 0;
-            if ((lok.syncstatus === 1 && tLok >= tVault) || tLok > tVault) {
+            if (lok.syncstatus === 1 && tLok >= tVault) {
                 toClean.push(k);
+                return;
+            }
+            if ((lok.syncstatus === 0 || String(lok.syncstatus) === "0") && tLok >= tVault) {
                 return;
             }
         }
@@ -886,7 +959,7 @@ window.DatabaseAPI = {
             }
 
             let localMaster = [...localMasterRaw];
-            let localOrders = localOrdersRaw.filter(o => !isOrderDihapusMemori(o));
+            let localOrders = terapkanAntreanFieldPatchKeArray(localOrdersRaw.filter(o => !isOrderDihapusMemori(o)));
             let localPembukuan = [...localPembukuanRaw];
 
             const butuhOrders = !__pt || __pt.orders !== false;
@@ -949,7 +1022,7 @@ window.DatabaseAPI = {
                     if (oNow.length > 0 || mNow.length > 0 || pNow.length > 0) {
                         onSuccess({
                             master: mNow,
-                            orders: oNow.filter(o => !isOrderDihapusMemori(o)),
+                            orders: terapkanAntreanFieldPatchKeArray(oNow.filter(o => !isOrderDihapusMemori(o))),
                             pembukuan: pNow
                         });
                     }
@@ -999,7 +1072,7 @@ window.DatabaseAPI = {
                     const __cachedMaster = (__scM && Array.isArray(__scM.master) && __scM.master.length > 0) ? __scM.master : null;
                     fMaster = (!__masterBerubahDiSyncIni && __cachedMaster) ? __cachedMaster : await dbLokal.master.toArray();
                 }
-                let fOrders = (!__ptL || __ptL.orders !== false) ? (await dbLokal.orders.toArray()).filter(o => !isOrderDihapusMemori(o)) : [];
+                let fOrders = (!__ptL || __ptL.orders !== false) ? terapkanAntreanFieldPatchKeArray((await dbLokal.orders.toArray()).filter(o => !isOrderDihapusMemori(o))) : [];
                 if (window.__hmrRecentOrdersMap && window.__hmrRecentOrdersMap.size > 0) {
                     const sudahAdaIds = new Set(fOrders.map(o => String(o.id)));
                     const batasUmur = Date.now() - 600000;
@@ -1086,7 +1159,7 @@ window.DatabaseAPI = {
                 const filterQuery = isFullSyncOrder
                     ? "syncstatus=neq.-1&isarchived=eq.false"
                     : `updated_at=gte.${encodeURIComponent(batasOrderIso)}`;
-                const ep = `/rest/v1/orders?select=*&${filterQuery}&order=updated_at.desc&limit=${BATCH_SIZE}&offset=${offsetOrder}`;
+                const ep = `/rest/v1/orders?select=*&${filterQuery}&order=updated_at.desc,id.asc&limit=${BATCH_SIZE}&offset=${offsetOrder}`;
                 const batch = await supabaseFetchRetry(ep, {}, 2);
 
                 if (batch === null) {
@@ -1115,8 +1188,8 @@ window.DatabaseAPI = {
                         const tLokal = Date.parse(lo.updated_at || "") || 0;
                         const bedaBayar = hmrAdaBedaPembayaranOrder(co, lo);
                         if (lo.syncstatus === 0 || String(lo.syncstatus) === "0") {
-                            // Jangan pernah timpa perubahan lokal pending kecuali data awan jelas lebih baru (>15 dtk)
-                            return tCloud > (tLokal + 15000);
+                            // Jangan pernah timpa perubahan lokal yang belum tersinkron ke awan
+                            return false;
                         }
                         if (tCloud > tLokal) return true;
                         if (tCloud === tLokal && bedaBayar) {
@@ -1135,8 +1208,18 @@ window.DatabaseAPI = {
                     }
                 }
                 if (dataDihapusPusat.length > 0) {
-                    const idsToDel = dataDihapusPusat.map(o => o.id);
-                    await dbLokal.orders.where('id').anyOf(idsToDel).delete();
+                    const idsToDel = [];
+                    dataDihapusPusat.forEach(o => {
+                        if (o && o.id !== undefined && o.id !== null) {
+                            idsToDel.push(o.id, String(o.id));
+                            const n = Number(o.id);
+                            if (Number.isFinite(n)) idsToDel.push(n);
+                        }
+                    });
+                    if (idsToDel.length > 0) {
+                        await dbLokal.orders.where('id').anyOf(idsToDel).delete();
+                        hapusVaultOrderPending(dataDihapusPusat.map(o => o.id));
+                    }
                 }
 
                 batch.forEach(p => {
@@ -1310,7 +1393,7 @@ window.DatabaseAPI = {
                 semuaSetoranLokal.forEach(s => {
                     if (s && s.id) memoriSetoran[s.id] = Number(s.disetor) || 0;
                 });
-                localStorage.setItem('DataSetoranPusat', JSON.stringify(memoriSetoran));
+                try { localStorage.setItem('DataSetoranPusat', JSON.stringify(memoriSetoran)); } catch (e) {}
             }
 
             // --- D. SINKRONISASI MASTER BARANG (Awan #2 GitHub Pages untuk Tarik Penuh + Incremental Supabase) ---
@@ -1328,20 +1411,23 @@ window.DatabaseAPI = {
                         if (pak && pak.d && Array.isArray(pak.r) && pak.r.length > 0) {
                             const { p, s, b, v, z } = pak.d;
                             const snapUpd = pak.updated_at || new Date().toISOString();
+                            const pendingMasterIds = new Set(_hmrBacaPendingMasterIds().map(String));
                             const CHUNK = 5000;
                             for (let i = 0; i < pak.r.length; i += CHUNK) {
-                                const slice = pak.r.slice(i, i + CHUNK).map(row => ({
-                                    id: row[0],
-                                    pusat: p[row[1]] || "",
-                                    sarimbit: s[row[2]] || "",
-                                    barang: b[row[3]] || "",
-                                    varian: v[row[4]] || "",
-                                    size: z[row[5]] || "",
-                                    harga: row[6] || 0,
-                                    berat: row[7] || 0,
-                                    updated_at: snapUpd
-                                }));
-                                await dbLokal.master.bulkPut(slice);
+                                const slice = pak.r.slice(i, i + CHUNK)
+                                    .filter(row => !pendingMasterIds.has(String(row[0])))
+                                    .map(row => ({
+                                        id: row[0],
+                                        pusat: p[row[1]] || "",
+                                        sarimbit: s[row[2]] || "",
+                                        barang: b[row[3]] || "",
+                                        varian: v[row[4]] || "",
+                                        size: z[row[5]] || "",
+                                        harga: row[6] || 0,
+                                        berat: row[7] || 0,
+                                        updated_at: snapUpd
+                                    }));
+                                if (slice.length > 0) await dbLokal.master.bulkPut(slice);
                             }
                             lastSyncMaster = snapUpd;
                             await dbLokal.metadata.put({ key: "last_sync_master", value: snapUpd });
@@ -1364,7 +1450,7 @@ window.DatabaseAPI = {
                 ? new Date(__useCapMaster ? Math.max(__rawMasterMs, __batasMinMs) : __rawMasterMs).toISOString()
                 : (__useCapMaster ? new Date(__batasMinMs).toISOString() : lastSyncMaster);
             while (keepFetchingMaster) {
-                const batchMaster = await supabaseFetchRetry(`/rest/v1/master?select=*&updated_at=gt.${encodeURIComponent(batasMasterIso)}&order=updated_at.desc&limit=500&offset=${offsetMaster}`, {}, 2);
+                const batchMaster = await supabaseFetchRetry(`/rest/v1/master?select=*&updated_at=gt.${encodeURIComponent(batasMasterIso)}&order=updated_at.desc,id.asc&limit=500&offset=${offsetMaster}`, {}, 2);
                 if (batchMaster === null) { masterGagal = true; keepFetchingMaster = false; break; }
                 if (batchMaster.length > 0) {
                     cloudMaster = cloudMaster.concat(batchMaster);
@@ -1394,35 +1480,45 @@ window.DatabaseAPI = {
             // === DORONG DATA LAMA LOKAL (PEMBUKUAN & SETORAN) YANG BELUM ADA DI AWAN ===
             if (butuhReconcilePenuh) {
                 try {
-                    const setCloudBukuIds = new Set((Array.isArray(cloudPembukuan) ? cloudPembukuan : []).map(x => String(x.id)));
-                    const lokalBukuSemua = await dbLokal.pembukuan.toArray();
-                    const bukuBelumDiAwan = lokalBukuSemua.filter(lb => lb && lb.id && !setCloudBukuIds.has(String(lb.id)));
-                    if (bukuBelumDiAwan.length > 0 && typeof window.bersihkanPembukuanUntukSupabase === 'function') {
-                        const payloadBuku = bukuBelumDiAwan.map(b => window.bersihkanPembukuanUntukSupabase(b)).filter(Boolean);
-                        if (payloadBuku.length > 0) {
-                            await supabaseFetch('/rest/v1/pembukuan?on_conflict=id', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
-                                body: JSON.stringify(payloadBuku)
-                            });
+                    let bukuRecOk = false;
+                    if (Array.isArray(cloudPembukuan)) {
+                        const setCloudBukuIds = new Set(cloudPembukuan.map(x => String(x.id)));
+                        const lokalBukuSemua = await dbLokal.pembukuan.toArray();
+                        const bukuBelumDiAwan = lokalBukuSemua.filter(lb => lb && lb.id && !setCloudBukuIds.has(String(lb.id)));
+                        bukuRecOk = true;
+                        if (bukuBelumDiAwan.length > 0 && typeof window.bersihkanPembukuanUntukSupabase === 'function') {
+                            const payloadBuku = bukuBelumDiAwan.map(b => window.bersihkanPembukuanUntukSupabase(b)).filter(Boolean);
+                            if (payloadBuku.length > 0) {
+                                const resB = await supabaseFetch('/rest/v1/pembukuan?on_conflict=id', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+                                    body: JSON.stringify(payloadBuku)
+                                });
+                                if (resB === null) bukuRecOk = false;
+                            }
                         }
                     }
 
-                    const setCloudSetoranIds = new Set((Array.isArray(cloudSetoranAll) ? cloudSetoranAll : []).map(x => String(x.id)));
-                    const lokalSetoranSemua = await dbLokal.setoran_pusat.toArray();
-                    const setoranBelumDiAwan = lokalSetoranSemua.filter(ls => ls && ls.id && !setCloudSetoranIds.has(String(ls.id)));
-                    if (setoranBelumDiAwan.length > 0 && typeof window.bersihkanSetoranUntukSupabase === 'function') {
-                        const payloadSetoran = setoranBelumDiAwan.map(s => window.bersihkanSetoranUntukSupabase(s)).filter(Boolean);
-                        if (payloadSetoran.length > 0) {
-                            await supabaseFetch('/rest/v1/setoran_pusat?on_conflict=id', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
-                                body: JSON.stringify(payloadSetoran)
-                            });
+                    let setoranRecOk = false;
+                    if (!setoranGagal && Array.isArray(cloudSetoranAll)) {
+                        const setCloudSetoranIds = new Set(cloudSetoranAll.map(x => String(x.id)));
+                        const lokalSetoranSemua = await dbLokal.setoran_pusat.toArray();
+                        const setoranBelumDiAwan = lokalSetoranSemua.filter(ls => ls && ls.id && !setCloudSetoranIds.has(String(ls.id)));
+                        setoranRecOk = true;
+                        if (setoranBelumDiAwan.length > 0 && typeof window.bersihkanSetoranUntukSupabase === 'function') {
+                            const payloadSetoran = setoranBelumDiAwan.map(s => window.bersihkanSetoranUntukSupabase(s)).filter(Boolean);
+                            if (payloadSetoran.length > 0) {
+                                const resS = await supabaseFetch('/rest/v1/setoran_pusat?on_conflict=id', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+                                    body: JSON.stringify(payloadSetoran)
+                                });
+                                if (resS === null) setoranRecOk = false;
+                            }
                         }
                     }
 
-                    if (!orderGagalBatch) {
+                    if (!orderGagalBatch && bukuRecOk && setoranRecOk) {
                         if (!__skipFullReconcile) await dbLokal.metadata.put({ key: "full_reconcile_20261216_v1", value: new Date().toISOString() });
                         console.log("✅ Sinkronisasi penuh seluruh data lama selesai!");
                     }
@@ -1552,15 +1648,17 @@ window.DatabaseAPI = {
                     /* HMR_MASTER_OFFLINE_SAFE */ await dbLokal.master.update(dataLama.id, { ...payload, updated_at: now, syncstatus: 0 });
                     if (await cekInternetAktif()) {
                         const resM = await supabaseFetch(`/rest/v1/master?id=eq.${dataLama.id}`, { method: 'PATCH', headers: { "Prefer": "return=representation" }, body: JSON.stringify({ ...payload, updated_at: now }) });
-                        if (resM !== null) await dbLokal.master.update(dataLama.id, { syncstatus: 1 }); else if (typeof showToast === 'function') showToast('⚠️ Perubahan master tersimpan lokal, akan terkirim otomatis saat sinyal stabil.');
+                        if (Array.isArray(resM) && resM.length > 0) await dbLokal.master.update(dataLama.id, { syncstatus: 1 }); else if (typeof showToast === 'function') showToast('⚠️ Perubahan master tersimpan lokal, akan terkirim otomatis saat sinyal stabil.');
                     }
                 }
             } else {
                 const newData = { id: generateNumericID(), ...payload, updated_at: now, syncstatus: 0 };
                 await dbLokal.master.add(newData);
                 if (await cekInternetAktif()) {
-                    const resM = await supabaseFetch(`/rest/v1/master`, { method: 'POST', headers: { "Prefer": "return=representation" }, body: JSON.stringify(newData) });
-                    if (resM !== null) await dbLokal.master.update(newData.id, { syncstatus: 1 }); else if (typeof showToast === 'function') showToast('⚠️ Master baru tersimpan lokal, akan terkirim otomatis saat sinyal stabil.');
+                    const cloudNewMaster = { ...newData };
+                    delete cloudNewMaster.syncstatus;
+                    const resM = await supabaseFetch(`/rest/v1/master`, { method: 'POST', headers: { "Prefer": "return=representation" }, body: JSON.stringify(cloudNewMaster) });
+                    if (Array.isArray(resM) && resM.length > 0) await dbLokal.master.update(newData.id, { syncstatus: 1 }); else if (typeof showToast === 'function') showToast('⚠️ Master baru tersimpan lokal, akan terkirim otomatis saat sinyal stabil.');
                 }
             }
                         _hmrInvalidateCacheDanSegarkan('master');
@@ -1575,15 +1673,21 @@ if (onSuccess) onSuccess();
             return;
         }
         try {
-            await dbLokal.master.bulkPut(dataArray); 
-            if(await cekInternetAktif()) {
-                for (let i = 0; i < dataArray.length; i += 500) {
-                    const resImp = await supabaseFetch('/rest/v1/master?on_conflict=id', { method: "POST", headers: { "Prefer": "return=representation,resolution=merge-duplicates" }, body: JSON.stringify(dataArray.slice(i, i + 500)) });
-                    if (resImp === null) throw new Error("Gagal mengunggah sebagian batch master ke server.");
-                }
+            if (!(await cekInternetAktif())) {
+                throw new Error("Koneksi internet ke server tidak terdeteksi. Import dibatalkan.");
             }
-                        _hmrInvalidateCacheDanSegarkan('master');
-if (onSuccess) onSuccess();
+            await dbLokal.master.bulkPut(dataArray);
+            for (let i = 0; i < dataArray.length; i += 500) {
+                const chunkClean = dataArray.slice(i, i + 500).map(item => {
+                    const c = Object.assign({}, item);
+                    delete c.syncstatus;
+                    return c;
+                });
+                const resImp = await supabaseFetch('/rest/v1/master?on_conflict=id', { method: "POST", headers: { "Prefer": "return=representation,resolution=merge-duplicates" }, body: JSON.stringify(chunkClean) });
+                if (resImp === null) throw new Error("Gagal mengunggah sebagian batch master ke server.");
+            }
+            _hmrInvalidateCacheDanSegarkan('master');
+            if (onSuccess) onSuccess();
         } catch (e) { if (onFailure) onFailure(e); }
     },
 
@@ -1621,37 +1725,66 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                     nilaiKirim = digits ? parseInt(digits, 10) : 0;
                 }
             }
-            const cocokCust = (o) => o && String(o.idcustomer || o.idCustomer || '').trim() === idStr;
+            const cocokCust = (o) => o && (
+                String(o.idcustomer || o.idCustomer || '').trim() === idStr ||
+                ('NOID-' + String(o.id || '')) === idStr
+            );
 
             /* HMR_FIELD_PATCH_SAFE */
+            const targetRowIdSet = new Set();
             if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
                 orderData.forEach(o => {
-                    if (cocokCust(o)) { o[field] = nilaiKirim; o.updated_at = now; o.syncstatus = 0; }
+                    if (cocokCust(o)) {
+                        o[field] = nilaiKirim;
+                        o.updated_at = now;
+                        o.syncstatus = 0;
+                        if (o.id !== undefined && o.id !== null) targetRowIdSet.add(o.id);
+                    }
                 });
             }
             if (window.__hmrRecentOrdersMap) {
                 for (const [k, v] of window.__hmrRecentOrdersMap.entries()) {
                     if (v && cocokCust(v)) {
                         window.__hmrRecentOrdersMap.set(k, Object.assign({}, v, { [field]: nilaiKirim, updated_at: now, syncstatus: 0 }));
+                        if (v.id !== undefined && v.id !== null) targetRowIdSet.add(v.id);
                     }
                 }
             }
-            const _modCustLokal = (modFn) => {
+            const targetRowIds = Array.from(targetRowIdSet);
+            const _modCustLokal = async (modFn) => {
+                let countMod = 0;
                 const idxMap = dbLokal && dbLokal.orders && dbLokal.orders.schema && dbLokal.orders.schema.idxByName;
-                return (idxMap && idxMap.idcustomer)
-                    ? dbLokal.orders.where('idcustomer').equals(idStr).modify(modFn)
-                    : dbLokal.orders.filter(cocokCust).modify(modFn);
+                if (idxMap && idxMap.idcustomer) {
+                    const keysCust = [idStr];
+                    const numC = Number(idStr);
+                    if (Number.isFinite(numC)) keysCust.push(numC);
+                    countMod = await dbLokal.orders.where('idcustomer').anyOf(keysCust).modify(modFn);
+                }
+                if (countMod === 0 && targetRowIds.length > 0) {
+                    const idKeys = [];
+                    targetRowIds.forEach(rid => {
+                        idKeys.push(rid, String(rid));
+                        const n = Number(rid);
+                        if (Number.isFinite(n)) idKeys.push(n);
+                    });
+                    countMod = await dbLokal.orders.where('id').anyOf(idKeys).modify(modFn);
+                }
+                if (countMod === 0) {
+                    countMod = await dbLokal.orders.filter(cocokCust).modify(modFn);
+                }
+                return countMod;
             };
             const _modLokalAman = (fn) => Promise.race([
-                (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(fn) : fn()).catch(() => {}),
-                new Promise(r => setTimeout(r, 2000))
+                (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(fn) : fn()).catch(() => 0),
+                new Promise(r => setTimeout(() => r(0), 2500))
             ]);
+            simpanAntreanFieldPatch(idStr, field, nilaiKirim, now, targetRowIds);
+            perbaruiVaultOrderPembayaran(idStr, { [field]: nilaiKirim, updated_at: now }, false);
             await _modLokalAman(() => _modCustLokal(o => {
                 o[field] = nilaiKirim;
                 o.updated_at = now;
                 o.syncstatus = 0;
             }));
-            simpanAntreanFieldPatch(idStr, field, nilaiKirim, now);
             savedLocal = true;
 
             let synced = false;
@@ -1659,34 +1792,54 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
             if (navigator.onLine) {
                 const body = { updated_at: now };
                 body[field] = nilaiKirim;
+                const hdrPatch = {
+                    'apikey': SUPABASE_KEY,
+                    'Authorization': 'Bearer ' + SUPABASE_KEY,
+                    'Content-Type': 'application/json',
+                    'Prefer': 'return=representation'
+                };
                 const url = SUPABASE_URL + '/rest/v1/orders?idcustomer=eq.' + encodeURIComponent(idStr);
                 const res = await fetchDenganTimeout(url, {
                     method: 'PATCH',
-                    headers: {
-                        'apikey': SUPABASE_KEY,
-                        'Authorization': 'Bearer ' + SUPABASE_KEY,
-                        'Content-Type': 'application/json',
-                        'Prefer': 'return=representation'
-                    },
+                    keepalive: true,
+                    headers: hdrPatch,
                     body: JSON.stringify(body)
                 });
+                let updatedRows = [];
                 if (res && res.ok) {
-                    const updatedRows = await res.json().catch(() => []);
-                    if (Array.isArray(updatedRows) && updatedRows.length > 0) {
-                        hapusAntreanFieldPatch(idStr, field);
-                        await _modLokalAman(() => _modCustLokal(o => {
-                            if (!o.updated_at || o.updated_at === now) o.syncstatus = 1;
-                        }));
-                        synced = true;
-                    } else {
-                        if (typeof this.syncOfflineData === 'function') {
-                            try { await this.syncOfflineData(); } catch (eSync) {}
+                    updatedRows = await res.json().catch(() => []);
+                }
+                if ((!Array.isArray(updatedRows) || updatedRows.length === 0) && targetRowIds.length > 0) {
+                    const numIds = targetRowIds.map(x => Number(x)).filter(n => Number.isFinite(n) && n > 0);
+                    if (numIds.length > 0) {
+                        const resById = await fetchDenganTimeout(SUPABASE_URL + '/rest/v1/orders?id=in.(' + numIds.join(',') + ')', {
+                            method: 'PATCH',
+                            keepalive: true,
+                            headers: hdrPatch,
+                            body: JSON.stringify(body)
+                        });
+                        if (resById && resById.ok) {
+                            updatedRows = await resById.json().catch(() => []);
                         }
-                        failErr = Object.assign(
-                            new Error('Baris customer belum terkonfirmasi di Supabase — tersimpan lokal & antre sinkron.'),
-                            { localSaved: true, pendingCloud: true }
-                        );
                     }
+                }
+                if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+                    hapusAntreanFieldPatch(idStr, field);
+                    await _modLokalAman(() => _modCustLokal(o => {
+                        if (!o.updated_at || o.updated_at === now) o.syncstatus = 1;
+                    }));
+                    if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+                        orderData.forEach(o => { if (cocokCust(o) && (!o.updated_at || o.updated_at === now)) o.syncstatus = 1; });
+                    }
+                    synced = true;
+                } else if (res && res.ok) {
+                    if (typeof this.syncOfflineData === 'function') {
+                        try { await this.syncOfflineData(); } catch (eSync) {}
+                    }
+                    failErr = Object.assign(
+                        new Error('Baris customer belum terkonfirmasi di Supabase — tersimpan lokal & antre sinkron.'),
+                        { localSaved: true, pendingCloud: true }
+                    );
                 } else {
                     const kodeHttp = res ? res.status : 'ERR';
                     failErr = Object.assign(
@@ -1725,13 +1878,14 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
         const idStr = String(idBaris);
         if (!window.__hmrDeletedOrderIds) window.__hmrDeletedOrderIds = new Set();
         window.__hmrDeletedOrderIds.add(idStr);
+        try { if (window.top && window.top !== window) { if (!window.top.__hmrDeletedOrderIds) window.top.__hmrDeletedOrderIds = new Set(); window.top.__hmrDeletedOrderIds.add(idStr); } } catch (e) {}
         if (window.__hmrRecentOrdersMap) window.__hmrRecentOrdersMap.delete(idStr);
+        hapusVaultOrderPending([idBaris, idStr]);
 
         if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
             orderData = orderData.filter(o => String(o.id) !== idStr);
         }
-                    _hmrInvalidateCacheDanSegarkan('orders');
-if (onSuccess) onSuccess();
+        if (onSuccess) onSuccess();
 
         (async () => {
             try {
@@ -1739,6 +1893,7 @@ if (onSuccess) onSuccess();
                 const numId = Number(idBaris);
                 if (!isNaN(numId)) keyCandidates.push(numId);
                 await dbLokal.orders.where("id").anyOf(keyCandidates).modify({ syncstatus: -1, updated_at: now });
+                _hmrInvalidateCacheDanSegarkan('orders');
                 if (navigator.onLine) {
                     const res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(idStr)}`, {
                         method: "PATCH",
@@ -1759,6 +1914,8 @@ if (onSuccess) onSuccess();
         if (!window.__hmrDeletedOrderIds) window.__hmrDeletedOrderIds = new Set();
         if (!window.__hmrDeletedCustomerIds) window.__hmrDeletedCustomerIds = new Set();
         window.__hmrDeletedCustomerIds.add(idClean);
+        try { if (window.top && window.top !== window) { if (!window.top.__hmrDeletedCustomerIds) window.top.__hmrDeletedCustomerIds = new Set(); window.top.__hmrDeletedCustomerIds.add(idClean); } } catch (e) {}
+        hapusAntreanFieldPatch(idClean);
         const cocokCust = (o) => String(o.idcustomer || o.idCustomer || "").trim() === idClean;
 
         let targetRowIds = [];
@@ -1774,6 +1931,7 @@ if (onSuccess) onSuccess();
             window.__hmrDeletedOrderIds.add(sRid);
             if (window.__hmrRecentOrdersMap) window.__hmrRecentOrdersMap.delete(sRid);
         });
+        if (targetRowIds.length > 0) hapusVaultOrderPending(targetRowIds);
         if (window.__hmrRecentOrdersMap) {
             for (const [k, v] of window.__hmrRecentOrdersMap.entries()) {
                 if (v && cocokCust(v)) {
@@ -1782,10 +1940,15 @@ if (onSuccess) onSuccess();
                 }
             }
         }
+        // Bersihkan juga seluruh entri vault milik customer ini
+        try {
+            const vaultAll = bacaVaultOrderPending();
+            const vaultIdsCust = Object.keys(vaultAll).filter(vk => vaultAll[vk] && cocokCust(vaultAll[vk]));
+            if (vaultIdsCust.length > 0) hapusVaultOrderPending(vaultIdsCust);
+        } catch (e) {}
 
         // Segarkan UI seketika (< 50 ms) sebelum transaksi lokal & cloud berjalan di latar
-                    _hmrInvalidateCacheDanSegarkan('orders');
-if (onSuccess) onSuccess("Pesanan berhasil dihapus!");
+        if (onSuccess) onSuccess("Pesanan berhasil dihapus!");
 
         (async () => {
             try {
@@ -1796,6 +1959,7 @@ if (onSuccess) onSuccess("Pesanan berhasil dihapus!");
                         window.__hmrDeletedOrderIds.add(String(r.id));
                     }
                 });
+                if (targetRowIds.length > 0) hapusVaultOrderPending(targetRowIds);
 
                 if (targetRowIds.length > 0) {
                     const allKeys = [];
@@ -1808,6 +1972,7 @@ if (onSuccess) onSuccess("Pesanan berhasil dihapus!");
                 } else {
                     await dbLokal.orders.where("idcustomer").equals(idClean).modify({ syncstatus: -1, updated_at: now });
                 }
+                _hmrInvalidateCacheDanSegarkan('orders');
 
                 if (navigator.onLine) {
                     const hdrPatch = { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" };
@@ -1825,7 +1990,7 @@ if (onSuccess) onSuccess("Pesanan berhasil dihapus!");
                         );
                     }
                     const results = await Promise.all(tasks);
-                    if (results.some(r => r && r.ok)) {
+                    if (results.length > 0 && results.every(r => r && r.ok)) {
                         await dbLokal.orders.where("idcustomer").equals(idClean).delete().catch(() => {});
                         if (targetRowIds.length > 0) {
                             const delKeys = [];
@@ -1876,14 +2041,18 @@ if (onSuccess) onSuccess("Pesanan berhasil dihapus!");
             else await dbLokal.pembukuan.add(archivePayload);
 
             const tNow = new Date().toISOString();
+            let arsipOrdOk = false;
             if (isOnline) {
                 const resArsOrd = await supabaseFetch(`/rest/v1/orders?sarimbit=eq.${encodeURIComponent(fSarimbit)}`, { method: 'PATCH', headers: headersJSON, body: JSON.stringify({ isarchived: true, updated_at: tNow }) });
-                if (resArsOrd === null && typeof showToast === 'function') showToast('⚠️ Arsip order di server tertunda, akan disinkronkan ulang.');
+                arsipOrdOk = resArsOrd !== null;
+                if (!arsipOrdOk && typeof showToast === 'function') showToast('⚠️ Arsip order di server tertunda, akan disinkronkan ulang.');
             }
-            await dbLokal.orders.where('sarimbit').equals(fSarimbit).modify({ isarchived: true, syncstatus: isOnline ? 1 : 0, updated_at: tNow });
+            await dbLokal.orders.where('sarimbit').equals(fSarimbit).modify({ isarchived: true, syncstatus: (isOnline && arsipOrdOk) ? 1 : 0, updated_at: tNow });
 
-            if (isOnline) await supabaseFetch(`/rest/v1/master?sarimbit=eq.${encodeURIComponent(fSarimbit)}`, { method: 'DELETE' });
-            await dbLokal.master.where('sarimbit').equals(fSarimbit).delete();
+            if (isOnline) {
+                const resDelM = await supabaseFetch(`/rest/v1/master?sarimbit=eq.${encodeURIComponent(fSarimbit)}`, { method: 'DELETE' });
+                if (resDelM !== null) await dbLokal.master.where('sarimbit').equals(fSarimbit).delete();
+            }
 
                         _hmrInvalidateCacheDanSegarkan('all');
 if (onSuccess) onSuccess();
@@ -1996,19 +2165,57 @@ async function cekKapasitasSupabase() {
     }
 }
 
+function jalankanPenyegaranLayarWindowsGlobal() {
+    if (typeof DatabaseAPI === 'undefined') return;
+    return DatabaseAPI.getAllData((res) => {
+        const mainElement = document.querySelector('main');
+        const posisiScrollAsli = mainElement ? mainElement.scrollTop : 0;
+
+        if (typeof masterData !== 'undefined') {
+            masterData = res.master || [];
+            window.cacheBeratMaster = null;
+        }
+        if (typeof orderData !== 'undefined') orderData = res.orders || [];
+        if (typeof pembukuanData !== 'undefined') pembukuanData = res.pembukuan || [];
+
+        if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
+
+        if (document.getElementById('page-slip')?.classList.contains('active') && typeof renderSlip === 'function') renderSlip();
+        if (document.getElementById('page-rekap')?.classList.contains('active') && typeof renderRekap === 'function') renderRekap();
+        if (document.getElementById('page-master')?.classList.contains('active') && typeof renderMaster === 'function') renderMaster();
+        if (typeof muatDataPembukuan === 'function' && !window.__hmrBukuMuatSedangJalan) muatDataPembukuan();
+
+        if (typeof cekNotifikasiProduksi === 'function') {
+            try { cekNotifikasiProduksi(); } catch (e) {}
+        } else if (typeof renderNotifikasiProduksi === 'function') {
+            try { renderNotifikasiProduksi(); } catch (e) {}
+        }
+
+        if (mainElement) {
+            setTimeout(() => { mainElement.scrollTop = posisiScrollAsli; }, 20);
+        }
+    });
+}
+window.jalankanPenyegaranLayarWindows = jalankanPenyegaranLayarWindowsGlobal;
+
+let __hmrRtGen = 0;
 async function inisialisasiSupabaseRealtime() {
+    if (_hmrIframeTersembunyi()) return;
     if (window.__hmrRealtimeConnecting && (Date.now() - (window.__hmrRealtimeConnectingAt || 0) < 15000)) return;
+    const myRtGen = ++__hmrRtGen;
     window.__hmrRealtimeConnecting = true;
     window.__hmrRealtimeConnectingAt = Date.now();
     if (window.__hmrRealtimeChannel) {
-        try { window.__hmrRealtimeClient && window.__hmrRealtimeClient.removeChannel(window.__hmrRealtimeChannel); } catch (e) {}
+        const oldCh = window.__hmrRealtimeChannel;
         window.__hmrRealtimeChannel = null;
+        try { window.__hmrRealtimeClient && window.__hmrRealtimeClient.removeChannel(oldCh); } catch (e) {}
     }
     if (!(await cekInternetAktif())) {
-        window.__hmrRealtimeConnecting = false;
+        if (myRtGen === __hmrRtGen) window.__hmrRealtimeConnecting = false;
         console.warn("⚠️ Offline: Supabase Realtime ditunda.");
         return;
     }
+    if (myRtGen !== __hmrRtGen) return;
     try {
         if (typeof supabase === 'undefined') {
             window.__hmrRealtimeConnecting = false;
@@ -2022,39 +2229,7 @@ async function inisialisasiSupabaseRealtime() {
         let debounceSetoranTimer = null;
         let debounceLogTimer = null;
 
-        function jalankanPenyegaranLayarWindows() {
-            if (typeof DatabaseAPI === 'undefined') return;
-            return DatabaseAPI.getAllData((res) => {
-                const mainElement = document.querySelector('main');
-                const posisiScrollAsli = mainElement ? mainElement.scrollTop : 0;
-
-                if (typeof masterData !== 'undefined') {
-                    masterData = res.master || [];
-                    window.cacheBeratMaster = null;
-                }
-                if (typeof orderData !== 'undefined') orderData = res.orders || [];
-                if (typeof pembukuanData !== 'undefined') pembukuanData = res.pembukuan || [];
-
-                if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
-
-                if (document.getElementById('page-slip')?.classList.contains('active') && typeof renderSlip === 'function') renderSlip();
-                if (document.getElementById('page-rekap')?.classList.contains('active') && typeof renderRekap === 'function') renderRekap();
-                if (document.getElementById('page-master')?.classList.contains('active') && typeof renderMaster === 'function') renderMaster();
-                if (typeof muatDataPembukuan === 'function' && !window.__hmrBukuMuatSedangJalan) muatDataPembukuan();
-
-                // Segarkan Smart Alarm / Notifikasi Produksi jika fungsinya tersedia
-                if (typeof cekNotifikasiProduksi === 'function') {
-                    try { cekNotifikasiProduksi(); } catch (e) {}
-                } else if (typeof renderNotifikasiProduksi === 'function') {
-                    try { renderNotifikasiProduksi(); } catch (e) {}
-                }
-
-                if (mainElement) {
-                    setTimeout(() => { mainElement.scrollTop = posisiScrollAsli; }, 20);
-                }
-            });
-        }
-        window.jalankanPenyegaranLayarWindows = jalankanPenyegaranLayarWindows;
+        const jalankanPenyegaranLayarWindows = jalankanPenyegaranLayarWindowsGlobal;
 
         function handleSmartRefresh() {
             const elemenAktif = document.activeElement;
@@ -2120,12 +2295,19 @@ async function inisialisasiSupabaseRealtime() {
                         }
                     } else {
                         let adaPendingLokal = false;
+                        let lokalLebihBaru = false;
                         if (typeof dbLokal !== 'undefined' && dbLokal.orders) {
                             const lokalNow = await dbLokal.orders.get(cleanRec.id).catch(() => null);
-                            if (lokalNow && lokalNow.syncstatus === 0) adaPendingLokal = true;
-                            else await dbLokal.orders.put(cleanRec).catch(() => {});
+                            if (lokalNow && (lokalNow.syncstatus === 0 || lokalNow.syncstatus === -1)) {
+                                adaPendingLokal = true;
+                            } else if (lokalNow && (Date.parse(cleanRec.updated_at || '') || 0) < (Date.parse(lokalNow.updated_at || '') || 0)) {
+                                lokalLebihBaru = true;
+                            } else {
+                                await dbLokal.orders.put(cleanRec).catch(() => {});
+                                _hmrInvalidateCacheDanSegarkan('orders');
+                            }
                         }
-                        if (!adaPendingLokal && typeof orderData !== 'undefined' && Array.isArray(orderData)) {
+                        if (!adaPendingLokal && !lokalLebihBaru && typeof orderData !== 'undefined' && Array.isArray(orderData)) {
                             const idxO = orderData.findIndex(o => String(o.id) === String(cleanRec.id));
                             if (idxO !== -1) orderData[idxO] = Object.assign({}, orderData[idxO], cleanRec);
                             else orderData.unshift(cleanRec);
@@ -2148,6 +2330,24 @@ async function inisialisasiSupabaseRealtime() {
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'master' }, async (payload) => {
             try {
+                if (payload && payload.eventType === 'DELETE' && payload.old && payload.old.id !== undefined) {
+                    const delMId = payload.old.id;
+                    const numDelM = Number(delMId);
+                    if (typeof dbLokal !== 'undefined' && dbLokal.master) {
+                        const keysDel = [delMId, String(delMId)];
+                        if (Number.isFinite(numDelM)) keysDel.push(numDelM);
+                        await dbLokal.master.where('id').anyOf(keysDel).delete().catch(() => {});
+                    }
+                    if (typeof masterData !== 'undefined' && Array.isArray(masterData)) {
+                        masterData = masterData.filter(m => String(m.id) !== String(delMId));
+                        window.cacheBeratMaster = null;
+                        if (typeof updateGlobalFilters === 'function') updateGlobalFilters();
+                        if (document.getElementById('page-master')?.classList.contains('active') && typeof renderMaster === 'function') renderMaster();
+                    }
+                    _hmrInvalidateCacheDanSegarkan('master');
+                    handleSmartRefresh();
+                    return;
+                }
                 const rec = payload && payload.new;
                 if (rec && rec.id !== undefined && rec.id !== null) {
                     const numId = Number(rec.id);
@@ -2156,10 +2356,14 @@ async function inisialisasiSupabaseRealtime() {
                         harga: Number(rec.harga) || 0,
                         berat: Number(rec.berat) || 0
                     });
+                    let skipMasterPut = false;
                     if (typeof dbLokal !== 'undefined' && dbLokal.master) {
-                        await dbLokal.master.put(cleanRec).catch(() => {});
+                        const lokM = await dbLokal.master.get(cleanRec.id).catch(() => null);
+                        if (lokM && lokM.syncstatus === 0) skipMasterPut = true;
+                        else if (lokM && (Date.parse(cleanRec.updated_at || '') || 0) < (Date.parse(lokM.updated_at || '') || 0)) skipMasterPut = true;
+                        else await dbLokal.master.put(cleanRec).catch(() => {});
                     }
-                    if (typeof masterData !== 'undefined' && Array.isArray(masterData)) {
+                    if (!skipMasterPut && typeof masterData !== 'undefined' && Array.isArray(masterData)) {
                         const idxM = masterData.findIndex(m => String(m.id) === String(cleanRec.id));
                         if (idxM !== -1) masterData[idxM] = Object.assign({}, masterData[idxM], cleanRec);
                         else masterData.unshift(cleanRec);
@@ -2212,10 +2416,11 @@ async function inisialisasiSupabaseRealtime() {
                 }
             } catch (e) {}
         })
-        .subscribe((status, err) => {
+        window.__hmrRealtimeChannel = channel;
+        channel.subscribe((status, err) => {
+            if (myRtGen !== __hmrRtGen) return;
             if (status === 'SUBSCRIBED') {
                 window.__hmrRealtimeConnecting = false;
-                window.__hmrRealtimeChannel = channel;
                 window.__hmrRealtimeConnected = true;
                 console.log("✅ KONEKSI REALTIME AKTIF (orders, pembukuan, master, setoran_pusat, logs)!");
             } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
@@ -2224,7 +2429,7 @@ async function inisialisasiSupabaseRealtime() {
                 console.warn("⚠️ Koneksi Realtime terputus (" + status + "), menyambung ulang...", err || "");
                 clearTimeout(window.__hmrRtReconnectTimer);
                 window.__hmrRtReconnectTimer = setTimeout(() => {
-                    if (navigator.onLine) inisialisasiSupabaseRealtime();
+                    if (navigator.onLine && !_hmrIframeTersembunyi()) inisialisasiSupabaseRealtime();
                 }, 4000);
             }
         });
@@ -2411,7 +2616,7 @@ async function prosesPotongStokKeduanya(daftarMutasi, keterangan = "") {
         if (sachaItem) {
             const stokBaru = Math.max(0, (Number(sachaItem.stok) || 0) - deltaQty);
             sachaItem.stok = stokBaru;
-            localStorage.setItem(SACHA_CACHE_KEY, JSON.stringify(window.__sachaMasterList));
+            try { localStorage.setItem(SACHA_CACHE_KEY, JSON.stringify(window.__sachaMasterList)); } catch (eLs) {}
 
             if (navigator.onLine) {
                 try {
@@ -2454,14 +2659,19 @@ if (window.DatabaseAPI && !window.DatabaseAPI.__sachaIntegrated) {
             if (typeof onSuccess === "function") onSuccess(res);
         };
         const out = await _origGetAllData.call(this, wrappedSuccess, onFailure);
-        if (!window.__hmrSkipSachaAutoLoad) Promise.resolve()
-            .then(() => window.muatMasterStokSachaOtomatis(true))
-            .then(() => {
-                if (typeof masterData !== "undefined" && Array.isArray(masterData)) {
-                    if (typeof updateGlobalFilters === "function") updateGlobalFilters();
-                }
-            })
-            .catch(() => {});
+        const nowSacha = Date.now();
+        const butuhSegarSacha = !window.__hmrLastSachaAutoLoadAt || (nowSacha - window.__hmrLastSachaAutoLoadAt) > 120000;
+        if (!window.__hmrSkipSachaAutoLoad && butuhSegarSacha) {
+            window.__hmrLastSachaAutoLoadAt = nowSacha;
+            Promise.resolve()
+                .then(() => window.muatMasterStokSachaOtomatis(true))
+                .then(() => {
+                    if (typeof masterData !== "undefined" && Array.isArray(masterData)) {
+                        if (typeof updateGlobalFilters === "function") updateGlobalFilters();
+                    }
+                })
+                .catch(() => {});
+        }
         return out;
     };
 
@@ -2471,11 +2681,15 @@ if (window.DatabaseAPI && !window.DatabaseAPI.__sachaIntegrated) {
     window.DatabaseAPI.hapusSatuBaris = async function(idBaris, onSuccess) {
         let itemHapus = null;
         if (typeof dbLokal !== "undefined" && dbLokal.orders) {
-            try { itemHapus = await dbLokal.orders.get(idBaris); } catch (e) {}
+            try {
+                itemHapus = await dbLokal.orders.get(idBaris);
+                if (!itemHapus && Number.isFinite(Number(idBaris))) itemHapus = await dbLokal.orders.get(Number(idBaris));
+                if (!itemHapus) itemHapus = await dbLokal.orders.get(String(idBaris));
+            } catch (e) {}
         }
         const res = await _origHapusBaris.call(this, idBaris, onSuccess);
         if (itemHapus && (Number(itemHapus.jumlah) || 0) > 0) {
-            prosesPotongStokKeduanya([{ item: itemHapus, deltaQty: -(Number(itemHapus.jumlah) || 0) }], "Batal " + (itemHapus.customer || ""));
+            prosesPotongStokKeduanya([{ item: itemHapus, deltaQty: -(Number(itemHapus.jumlah) || 0) }], "Batal " + (itemHapus.customer || "")).catch(() => {});
         }
         return res;
     };
@@ -2489,7 +2703,7 @@ if (window.DatabaseAPI && !window.DatabaseAPI.__sachaIntegrated) {
         const res = await _origHapusCustomer.call(this, idCustomer, onSuccess);
         if (itemsHapus.length > 0) {
             const mutasi = itemsHapus.map(it => ({ item: it, deltaQty: -(Number(it.jumlah) || 0) }));
-            prosesPotongStokKeduanya(mutasi, "Hapus " + (itemsHapus[0].customer || ""));
+            prosesPotongStokKeduanya(mutasi, "Hapus " + (itemsHapus[0].customer || "")).catch(() => {});
         }
         return res;
     };
@@ -2895,6 +3109,15 @@ window.__autoRetryPendingSync = setInterval(async () => {
             if (lo) keyValid = numK;
           }
         }
+        if (!lo) {
+          const strK = String(k);
+          lo = await dbLokal.orders.get(strK).catch(() => null);
+          if (lo) keyValid = strK;
+        }
+        if (lo && (lo.syncstatus === -1 || String(lo.syncstatus) === '-1')) {
+          keysAmanHapus.push(k);
+          continue;
+        }
         if (lo && expectedUpdatedAt) {
           const exp = expectedUpdatedAt instanceof Map ? expectedUpdatedAt.get(String(k)) : expectedUpdatedAt;
           if (exp !== undefined && exp !== null && exp !== '' && lo.updated_at && String(lo.updated_at) !== String(exp)) {
@@ -2902,7 +3125,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
           }
         }
         const updateObj = waktuUpdate ? { syncstatus: 1, updated_at: waktuUpdate } : { syncstatus: 1 };
-        await dbLokal.orders.update(keyValid, updateObj);
+        if (lo) await dbLokal.orders.update(keyValid, updateObj);
         keysAmanHapus.push(k);
       } catch (e) {}
     }
@@ -2924,6 +3147,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
         }, 15000);
         if (res.ok) {
           await dbLokal.orders.delete(d.id);
+          hapusVaultOrderPending([d.id, String(d.id)]);
           sukses++;
         } else {
           const txt = await res.text().catch(() => '');
@@ -2953,7 +3177,9 @@ window.__autoRetryPendingSync = setInterval(async () => {
           let qtyLama = 0;
           if (it.id && typeof dbLokal !== 'undefined' && dbLokal.orders) {
             try {
-              const lama = await dbLokal.orders.get(it.id);
+              let lama = await dbLokal.orders.get(it.id);
+              if (!lama && Number.isFinite(Number(it.id))) lama = await dbLokal.orders.get(Number(it.id));
+              if (!lama) lama = await dbLokal.orders.get(String(it.id));
               if (lama && lama.syncstatus !== -1) qtyLama = angkaAman(lama.jumlah);
             } catch (e) {}
           }
@@ -2994,9 +3220,13 @@ window.__autoRetryPendingSync = setInterval(async () => {
 
       try {
         simpanVaultOrderPending(dataWithId);
+        let sudahTerkirimAwan = false;
         const simpanLokalCepat = async () => {
           if (!dbLokal.isOpen()) await dbLokal.open();
-          await dbLokal.orders.bulkPut(dataWithId);
+          const rowsUntukLokal = sudahTerkirimAwan
+            ? dataWithId.map(r => Object.assign({}, r, { syncstatus: 1 }))
+            : dataWithId;
+          await dbLokal.orders.bulkPut(rowsUntukLokal);
         };
         const statusLokal = await Promise.race([
           simpanLokalCepat().then(() => 'ok').catch(() => 'err'),
@@ -3005,8 +3235,12 @@ window.__autoRetryPendingSync = setInterval(async () => {
         if (statusLokal === 'timeout') {
           setTimeout(() => { simpanLokalCepat().catch(() => {}); }, 1200);
         }
+        _hmrInvalidateCacheDanSegarkan('orders');
+        if (typeof window.hmrSiarkanSyncLokal === 'function') {
+          window.hmrSiarkanSyncLokal('orders', 'save');
+        }
         if (mutasi.length > 0 && typeof prosesPotongStokKeduanya === 'function') {
-          prosesPotongStokKeduanya(mutasi, namaCust);
+          prosesPotongStokKeduanya(mutasi, namaCust).catch(() => {});
         }
 
         if (!navigator.onLine) {
@@ -3019,6 +3253,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
         const janjiKirim = window.kirimBatchOrdersAman(dataWithId)
           .then(async (hasilKirim) => {
             if (hasilKirim && Array.isArray(hasilKirim.suksesOrigKeys) && hasilKirim.suksesOrigKeys.length > 0) {
+              sudahTerkirimAwan = true;
               await tandaiOrdersLokalTerkirim(hasilKirim.suksesOrigKeys, null, now);
               if (typeof kirimAntreanFieldPatch === 'function') {
                 await kirimAntreanFieldPatch().catch(() => {});
@@ -3232,10 +3467,15 @@ window.__autoRetryPendingSync = setInterval(async () => {
             for (let i = 0; i < pendingMaster.length; i += 100) {
               const chunkM = pendingMaster.slice(i, i + 100);
               const payloadM = chunkM.map(m => {
+                if (typeof window.bersihkanMasterUntukSupabase === 'function') {
+                  return window.bersihkanMasterUntukSupabase(m, waktuM);
+                }
                 const c = Object.assign({}, m, { updated_at: waktuM });
                 delete c.syncstatus;
+                Object.keys(c).forEach(k => { if (k.startsWith('_')) delete c[k]; });
+                delete c.stok;
                 return c;
-              });
+              }).filter(Boolean);
               try {
                 const resM = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/master?on_conflict=id`, {
                   method: "POST",
@@ -3470,11 +3710,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
         let mapOrdersLokal = null;
         if (rows.length > 20) {
           try {
-            const semuaOrd = await dbLokal.orders.toArray();
-            mapOrdersLokal = new Map();
-            for (const item of semuaOrd) {
-              if (item && item.id !== undefined && item.id !== null) mapOrdersLokal.set(String(item.id), item);
-            }
+            mapOrdersLokal = await _hmrBacaMapByIds(dbLokal.orders, rows);
           } catch (e) {}
         }
         for (const sr of rows) {
@@ -3517,7 +3753,10 @@ window.__autoRetryPendingSync = setInterval(async () => {
         if (idsToFetch.length > 0) {
           totalChanged += await ambilDanTerapkanByIds(idsToFetch);
         }
-        window.__hmrFastOrderCursor = Math.min(nowMs, maxCloudMs);
+        // Jangan lompati kursor jika hasil mencapai batas 200 baris (burst besar)
+        if (rows.length < 200) {
+          window.__hmrFastOrderCursor = Math.min(nowMs, maxCloudMs);
+        }
         diag.lastPullChanged = totalChanged;
         diag.lastPullError = '';
         if (totalChanged > 0) {
@@ -3596,13 +3835,15 @@ window.__autoRetryPendingSync = setInterval(async () => {
         diag.lastRescueAt = new Date().toISOString();
         if (toRescue.length > 0) {
           const waktuNow = new Date().toISOString();
+          const rescueUpdMap = new Map();
+          toRescue.forEach(o => { if (o && o.id !== undefined) rescueUpdMap.set(String(o.id), o.updated_at || ''); });
           let pushed = 0;
           let errMsg = '';
           for (let i = 0; i < toRescue.length; i += 40) {
             const batch = toRescue.slice(i, i + 40).map(o => Object.assign({}, o, { updated_at: waktuNow, syncstatus: 1 }));
             const hasil = await window.kirimBatchOrdersAman(batch);
             if (hasil && Array.isArray(hasil.suksesOrigKeys) && hasil.suksesOrigKeys.length > 0) {
-              await tandaiOrdersLokalTerkirim(hasil.suksesOrigKeys, waktuNow);
+              await tandaiOrdersLokalTerkirim(hasil.suksesOrigKeys, waktuNow, rescueUpdMap);
               hasil.suksesOrigKeys.forEach(k => verifiedSet.add(String(k)));
               pushed += hasil.suksesOrigKeys.length;
             }
@@ -3623,9 +3864,39 @@ window.__autoRetryPendingSync = setInterval(async () => {
 
     function kirimPendingKeepalive() {
       try {
-        if (!navigator.onLine || typeof bacaVaultOrderPending !== 'function') return;
+        if (!navigator.onLine) return;
+        // 1. Kirim antrean PATCH ongkir/kurir/cicilan dengan keepalive agar tidak putus saat refresh
+        if (typeof bacaAntreanFieldPatch === 'function') {
+          const patchMap = bacaAntreanFieldPatch();
+          Object.keys(patchMap).slice(0, 8).forEach(idStr => {
+            const entry = patchMap[idStr];
+            if (!entry || !entry.fields || Object.keys(entry.fields).length === 0) return;
+            const bodyObj = Object.assign({ updated_at: entry.updated_at || new Date().toISOString() }, entry.fields);
+            const bodyPatchStr = JSON.stringify(bodyObj);
+            if (bodyPatchStr.length > 20000) return;
+            fetch(SUPABASE_URL + '/rest/v1/orders?idcustomer=eq.' + encodeURIComponent(idStr), {
+              method: 'PATCH',
+              keepalive: true,
+              headers: authHeaders(),
+              body: bodyPatchStr
+            }).catch(() => {});
+            if (Array.isArray(entry.rowIds) && entry.rowIds.length > 0) {
+              const numIds = entry.rowIds.map(x => Number(x)).filter(n => Number.isFinite(n) && n > 0);
+              if (numIds.length > 0) {
+                fetch(SUPABASE_URL + '/rest/v1/orders?id=in.(' + numIds.join(',') + ')', {
+                  method: 'PATCH',
+                  keepalive: true,
+                  headers: authHeaders(),
+                  body: bodyPatchStr
+                }).catch(() => {});
+              }
+            }
+          });
+        }
+        if (typeof bacaVaultOrderPending !== 'function') return;
         const vault = bacaVaultOrderPending();
-        const vals = Object.values(vault).filter(v => v && !isDihapusMemori(v)).slice(0, 10);
+        const inFlight = window.__hmrInFlightOrderIds;
+        const vals = Object.values(vault).filter(v => v && !isDihapusMemori(v) && !(inFlight && inFlight.has(String(v.id)))).slice(0, 10);
         if (vals.length === 0) return;
         const nowIso = new Date().toISOString();
         const cleaned = vals.map(o => {
@@ -3839,7 +4110,10 @@ window.__autoRetryPendingSync = setInterval(async () => {
       rowsAktif.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
 
       for (let i = 0; i < rowsAktif.length; i += 40) {
-        const chunk = rowsAktif.slice(i, i + 40).map(o => Object.assign({}, o, { updated_at: waktuSekarang }));
+        const sliceOrig = rowsAktif.slice(i, i + 40);
+        const expMap = new Map();
+        sliceOrig.forEach(o => { if (o && o.id !== undefined) expMap.set(String(o.id), o.updated_at || ''); });
+        const chunk = sliceOrig.map(o => Object.assign({}, o, { updated_at: waktuSekarang }));
         const persen = 10 + ((i / Math.max(1, rowsAktif.length)) * 80);
         updateProgres('Mengirim Orders (' + Math.min(i + 40, rowsAktif.length) + '/' + rowsAktif.length + ')...', persen);
         const hasil = await window.kirimBatchOrdersAman(chunk);
@@ -3847,7 +4121,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
         totalGagal += hasil.gagalList.length;
         if (hasil.lastError) errorTerakhir = hasil.lastError;
         if (hasil.suksesOrigKeys.length > 0) {
-          await tandaiOrdersLokalTerkirim(hasil.suksesOrigKeys, waktuSekarang);
+          await tandaiOrdersLokalTerkirim(hasil.suksesOrigKeys, waktuSekarang, expMap);
         }
       }
 
@@ -3878,7 +4152,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
         totalGagal += hasil.gagalList.length;
         if (hasil.lastError) errorTerakhir = hasil.lastError;
         for (const k of hasil.suksesOrigKeys) {
-          try { await dbLokal.master.update(k, { updated_at: waktuSekarang }); } catch (e) {}
+          try { await dbLokal.master.update(k, { syncstatus: 1, updated_at: waktuSekarang }); } catch (e) {}
         }
       }
     };
@@ -3977,6 +4251,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
         }
         await dbLokal.metadata.bulkDelete(['last_sync_order', 'last_sync_master', 'last_sync_pembukuan', 'last_sync_setoran']);
         if (typeof window.__resetCekBootPopupSync === 'function') window.__resetCekBootPopupSync();
+        window.__hmrForceCloudSyncNow = true;
         if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
           await window.DatabaseAPI.getAllData(window.segarkanTampilanSemuaHalaman);
         }
@@ -4004,6 +4279,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
           { key: 'last_sync_master', value: isoExact }
         ]);
 
+        window.__hmrForceCloudSyncNow = true;
         if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
           await window.DatabaseAPI.getAllData(window.segarkanTampilanSemuaHalaman);
         }
@@ -4015,8 +4291,6 @@ window.__autoRetryPendingSync = setInterval(async () => {
   };
 
   pasangFungsiSinkronPenuh();
-  window.addEventListener('DOMContentLoaded', pasangFungsiSinkronPenuh);
-  window.addEventListener('load', pasangFungsiSinkronPenuh);
 })();
 // === PATCH_SYNC_ANTI_GAGAL_V32_END ===
 
@@ -4025,6 +4299,7 @@ window.__autoRetryPendingSync = setInterval(async () => {
 // === REALTIME DUAL-CLOUD SYNC (SUPABASE + APPWRITE) ===
 window.__hmrRealtimeDualCloudSync = setInterval(async () => {
   try {
+    if (_hmrIframeTersembunyi()) return;
     if (window.__hmrIsMobileHp && window.__hmrIsMobileHp()) return;
     if (document.hidden || !navigator.onLine || window.__sedangSimpanOrder) return;
     if (typeof window.DatabaseAPI !== 'undefined' && typeof window.DatabaseAPI.syncOfflineData === 'function') {
@@ -4042,6 +4317,7 @@ window.__hmrRealtimeDualCloudSync = setInterval(async () => {
 window.__hmrDualCloudSyncBusy = false;
 window.__hmrDualCloudAutoSyncLoop = setInterval(async () => {
   try {
+    if (_hmrIframeTersembunyi()) return;
     if (window.__hmrIsMobileHp && window.__hmrIsMobileHp()) return;
     if (document.hidden || !navigator.onLine || window.__hmrDualCloudSyncBusy || window.__sedangSimpanOrder) return;
     if (!window.__hmrRealtimeConnected && !window.__hmrRealtimeConnecting && typeof inisialisasiSupabaseRealtime === 'function') {
@@ -4104,6 +4380,7 @@ if (!window.__hmrDesktopFocusSyncWired) {
 
 window.paksaSinkronSemuaDataLama = async function() {
   await dbLokal.metadata.delete("full_reconcile_20261216_v1");
+  window.__hmrForceCloudSyncNow = true;
   if (typeof window.jalankanPenyegaranLayarWindows === 'function') {
     window.jalankanPenyegaranLayarWindows();
   } else if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {

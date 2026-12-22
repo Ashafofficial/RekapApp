@@ -177,9 +177,11 @@
                 try {
                     const tFs = window.__TAURI__.fs || window.__TAURI__.plugin_fs;
                     if (tFs && typeof tFs.writeFile === "function") await tFs.writeFile(savePath, bytes);
-                    else await core.invoke("plugin:fs|write_file", { path: savePath, contents: Array.from(bytes) });
+                    else await core.invoke("plugin:fs|write_file", bytes, {
+                        headers: { path: encodeURIComponent(savePath), options: JSON.stringify({}) }
+                    });
                 } catch (e1) {
-                    await core.invoke("plugin:fs|write", { path: savePath, contents: Array.from(bytes) });
+                    await core.invoke("plugin:fs|write_file", { path: savePath, contents: Array.from(bytes) });
                 }
                 if (typeof showToast === "function") showToast("File " + ext.toUpperCase() + " tersimpan!", "success");
                 if (typeof window.tampilkanNotifLaptop === "function") {

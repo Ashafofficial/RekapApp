@@ -108,19 +108,23 @@
         return m;
     }
 
+    let closeCloudTimer = null;
     function tutupModalCloudStorage() {
         const m = document.getElementById("modal-cloud-storage-ios");
         const c = document.getElementById("cloud-ios-card");
         if (!m) return;
         m.classList.add("opacity-0");
         if (c) c.classList.add("scale-95");
-        setTimeout(function () {
+        if (closeCloudTimer) clearTimeout(closeCloudTimer);
+        closeCloudTimer = setTimeout(function () {
+            closeCloudTimer = null;
             m.classList.add("hidden");
             m.classList.remove("flex");
         }, 230);
     }
 
     function bukaModalCloudStorage() {
+        if (closeCloudTimer) { clearTimeout(closeCloudTimer); closeCloudTimer = null; }
         const sb = document.getElementById("main-sidebar");
         if (sb && window.innerWidth < 768 && !sb.classList.contains("-translate-x-full") && typeof window.toggleSidebar === "function") {
             try { window.toggleSidebar(); } catch (e) {}

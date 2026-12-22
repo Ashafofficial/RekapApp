@@ -173,7 +173,8 @@
         setTimeout(function () { window.switchTab(tabReq, { paksaRender: true }); }, 120);
       }
       const editReq = sp.get('edit');
-      if (editReq) {
+      if (editReq && !window.__hmrAutoEditTriggered) {
+        window.__hmrAutoEditTriggered = editReq;
         window.__hmrPendingEditOrderId = editReq;
         let tries = 0;
         const tmr = setInterval(function () {
