@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=2"></script>
+  <script src="offline-engine.js?v=3"></script>
   <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -22,7 +22,7 @@
   <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=53"></script>
+  <script src="database.js?v=54"></script>
   <script src="app-routes.js?v=6"></script>
   <script src="app-shared.js?v=4"></script>
 <style>
@@ -1281,7 +1281,7 @@ html.theme-dark body [id^="drop-"] {
         }
         
         const formTargetEdit = document.getElementById('form-order') || document.querySelector('form');
-        if (formTargetEdit) formTargetEdit.dataset.editMode = idCustomer;
+        if (formTargetEdit) formTargetEdit.dataset.editMode = String(idCustomer || "").trim();
         if (typeof window.sinkronisasiUIFilterSlip === 'function') window.sinkronisasiUIFilterSlip();
         showToast("✍️ Mode Edit Aktif");
     }
@@ -1540,7 +1540,8 @@ async function handleOrderSubmit(e) {
             btnSave.innerHTML = `<i class="fa-solid fa-floppy-disk mr-2"></i> SIMPAN PESANAN`;
         }
     };
-    timerKunciSimpan = setTimeout(bukaKunciSimpan, 6000);
+    /* HMR_EDIT_SAFE_V2 */
+    timerKunciSimpan = setTimeout(bukaKunciSimpan, 25000);
 
     try {
         const form = (e && e.target && e.target.id === 'form-order') ? e.target : document.getElementById('form-order');
@@ -1641,6 +1642,12 @@ async function handleOrderSubmit(e) {
         const grandTotalLog = subtotalLog - diskonFinalLog;
 
         // Cegah double order akibat klik ulang pesanan yang persis sama dalam 20 detik
+        const sigEditNow = isEditMode ? [String(isEditMode).trim(), normGabung(customer), items.map(x => `${normGabung(x.sarimbit)}:${normGabung(x.barang)}:${normGabung(x.varian)}:${normGabung(x.size)}:${x.jumlah}`).join(","), grandTotalLog].join("|") : "";
+        if (isEditMode && window.__lastEditSubmitSig === sigEditNow && (Date.now() - (window.__lastEditSubmitAt || 0)) < 8000) {
+            bukaKunciSimpan();
+            return showToast("⚠️ Perubahan yang sama sedang/baru saja disimpan!");
+        }
+        if (isEditMode) { window.__lastEditSubmitSig = sigEditNow; window.__lastEditSubmitAt = Date.now(); }
         if (!isEditMode) {
             const sigOrder = [
                 normGabung(customer), normGabung(telepon), normGabung(alamat),
@@ -1666,9 +1673,13 @@ async function handleOrderSubmit(e) {
                 let allLocalOrders = [];
                 const _bacaEditAman = (fn) => Promise.race([
                     (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(fn) : fn()).catch(() => []),
-                    new Promise(r => setTimeout(() => r([]), 2000))
+                    new Promise(r => setTimeout(() => r([]), 8000))
                 ]);
-                allLocalOrders = await _bacaEditAman(() => dbLokal.orders.where('idcustomer').equals(String(isEditMode)).toArray());
+                const idEditTrim = String(isEditMode).trim();
+                allLocalOrders = await _bacaEditAman(() => dbLokal.orders.where('idcustomer').equals(idEditTrim).toArray());
+                if (!allLocalOrders || !allLocalOrders.length) {
+                    allLocalOrders = await _bacaEditAman(() => dbLokal.orders.filter(o => o && String(o.idcustomer || o.idCustomer || '').trim() === idEditTrim).toArray());
+                }
                 const mapGabungOld = new Map();
                 allLocalOrders.forEach(o => {
                     if ((String(o.idcustomer) === String(isEditMode) || String(o.idCustomer) === String(isEditMode)) && o.syncstatus !== -1) {
@@ -1703,19 +1714,34 @@ async function handleOrderSubmit(e) {
                     if (!window.__hmrDeletedOrderIds) window.__hmrDeletedOrderIds = new Set();
                     removedOldIds.forEach(oid => window.__hmrDeletedOrderIds.add(String(oid)));
                     if (typeof window.__hapusVaultOrderPending === 'function') window.__hapusVaultOrderPending(removedOldIds);
+                    const rmKeysFlex = [];
+                    removedOldIds.forEach(oid => {
+                        rmKeysFlex.push(oid, String(oid));
+                        const nn = Number(oid);
+                        if (Number.isFinite(nn)) rmKeysFlex.push(nn);
+                    });
                     await Promise.race([
                         (typeof bacaDbLokalAman === 'function'
-                            ? bacaDbLokalAman(() => dbLokal.orders.where('id').anyOf(removedOldIds).modify({ syncstatus: -1, updated_at: waktuSekarang }))
-                            : dbLokal.orders.where('id').anyOf(removedOldIds).modify({ syncstatus: -1, updated_at: waktuSekarang })
+                            ? bacaDbLokalAman(() => dbLokal.orders.where('id').anyOf(rmKeysFlex).modify({ syncstatus: -1, updated_at: waktuSekarang }))
+                            : dbLokal.orders.where('id').anyOf(rmKeysFlex).modify({ syncstatus: -1, updated_at: waktuSekarang })
                         ).catch(() => {}),
-                        new Promise(r => setTimeout(r, 2000))
+                        new Promise(r => setTimeout(r, 8000))
                     ]);
-                    if (navigator.onLine && typeof supabaseFetch === 'function') {
-                        supabaseFetch(`/rest/v1/orders?id=in.(${removedOldIds.join(',')})`, {
+                    if (navigator.onLine && typeof SUPABASE_URL !== 'undefined') {
+                        const rmIn = removedOldIds.map(id => /^\d+$/.test(String(id)) ? String(id) : encodeURIComponent('"' + String(id).replace(/"/g, '') + '"')).join(',');
+                        (window.fetchDenganTimeout || fetch)(SUPABASE_URL + '/rest/v1/orders?id=in.(' + rmIn + ')', {
                             method: "PATCH",
+                            headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", Prefer: "return=representation" },
                             body: JSON.stringify({ syncstatus: -1, updated_at: waktuSekarang })
-                        }).then(res => {
-                            if (res !== null) dbLokal.orders.where('id').anyOf(removedOldIds).delete();
+                        }, 12000).then(async res => {
+                            if (res && res.ok) {
+                                const arr = await res.json().catch(() => []);
+                                if (Array.isArray(arr) && arr.length > 0) {
+                                    const delFlex = [];
+                                    arr.forEach(x => { delFlex.push(x.id, String(x.id)); const nn = Number(x.id); if (Number.isFinite(nn)) delFlex.push(nn); });
+                                    await dbLokal.orders.where('id').anyOf(delFlex).delete().catch(() => {});
+                                }
+                            }
                         }).catch(() => {});
                     }
                 }
@@ -1773,7 +1799,7 @@ async function handleOrderSubmit(e) {
         if (!window.__hmrRecentOrdersMap) window.__hmrRecentOrdersMap = new Map();
         if (isEditMode) {
             for (const [k, v] of window.__hmrRecentOrdersMap.entries()) {
-                if (v && String(v.idcustomer || v.idCustomer) === String(isEditMode)) {
+                if (v && String(v.idcustomer || v.idCustomer || "").trim() === String(isEditMode).trim()) {
                     window.__hmrRecentOrdersMap.delete(k);
                 }
             }
@@ -1790,7 +1816,7 @@ async function handleOrderSubmit(e) {
 
         if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
             if (isEditMode) {
-                orderData = orderData.filter(o => String(o.idcustomer || o.idCustomer) !== String(isEditMode));
+                orderData = orderData.filter(o => String(o.idcustomer || o.idCustomer || "").trim() !== String(isEditMode).trim());
             }
             orderData = itemMemoriBaru.concat(orderData);
         }
@@ -1853,7 +1879,7 @@ async function handleOrderSubmit(e) {
                 }
                 if (isEditMode) {
                     try {
-                        const namaTargetEdit = String((itemsFinal[0] && itemsFinal[0].nama) || (typeof customer !== 'undefined' && customer) || '').trim();
+                        const namaTargetEdit = String((itemsFinal[0] && itemsFinal[0].customer) || (typeof customer !== 'undefined' && customer) || '').trim();
                         const idTargetEdit = String((itemsFinal[0] && itemsFinal[0].idcustomer) || '').trim();
                         if (namaTargetEdit || idTargetEdit) {
                             sessionStorage.setItem('hmr_focus_customer_after_edit', JSON.stringify({
@@ -2576,7 +2602,7 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
                         <div class="flex items-center gap-2 pembayaran-row bg-white p-1 rounded-full border border-slate-200 hover:border-slate-300 shadow-sm focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-100 transition-all">
                             <div class="flex-1 flex items-center px-4 h-10">
                                 <span class="text-[10px] font-bold text-blue-500 mr-2">Rp</span>
-                                <input type="number" class="w-full bg-transparent outline-none border-none focus:ring-0 focus:border-none focus:outline-none text-sm font-black text-slate-700 p-0 m-0 input-nominal-bayar appearance-none" value="${nominal}" placeholder="0" oninput="if(typeof updateLiveStruk==='function') updateLiveStruk(); else if(typeof window.updateLiveStruk==='function') window.updateLiveStruk();">
+                                <input type="text" inputmode="numeric" class="w-full bg-transparent outline-none border-none focus:ring-0 focus:border-none focus:outline-none text-sm font-black text-slate-700 p-0 m-0 input-nominal-bayar appearance-none" value="${nominal}" placeholder="0" oninput="if(window.hmrFormatRibuanInput)window.hmrFormatRibuanInput(this);if(typeof updateLiveStruk==='function') updateLiveStruk(); else if(typeof window.updateLiveStruk==='function') window.updateLiveStruk();">
                             </div>
                             <div class="w-px h-6 bg-slate-200 mx-1 shrink-0"></div>
                             <div class="w-28 flex items-center px-3 h-10">
@@ -2596,7 +2622,7 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
                     const rows = document.querySelectorAll('#wadah-pembayaran-form .pembayaran-row');
                     const hasil = [];
                     rows.forEach(r => {
-                        const nominal = Number(r.querySelector('.input-nominal-bayar').value) || 0;
+                        const _rawNB = String(r.querySelector('.input-nominal-bayar')?.value ?? '').trim(); const nominal = typeof window.hmrParseRupiahMurni === 'function' ? window.hmrParseRupiahMurni(_rawNB) : (parseInt(_rawNB.replace(/[^\d]/g, ''), 10) || 0);
                         const tgl = r.querySelector('.input-tgl-bayar').value;
                         if (nominal > 0) hasil.push({ nominal: nominal, tgl: tgl });
                     });

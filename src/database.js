@@ -665,8 +665,72 @@ window.samakanKunciBatch = function(arr) {
 };
 
 
-/* HMR_FIELD_PATCH_QUEUE_V1 */
+/* HMR_FIELD_PATCH_QUEUE_V2 */
 const HMR_FIELD_PATCH_KEY = "hmr_pending_field_patches_v1";
+const HMR_SYNC_CONFLICT_KEY = "hmr_sync_conflicts_v1";
+function _hmrFmtInPostgrest(arr) {
+  return arr.map(function (id) {
+    const str = String(id);
+    if (/^\d+$/.test(str)) return str;
+    return encodeURIComponent("\"" + str.replace(/\\/g, "\\\\").replace(/"/g, "\\\"") + "\"");
+  }).join(",");
+}
+function _hmrIdKeysFlex(idVal) {
+  const out = [idVal];
+  const str = String(idVal);
+  if (!out.includes(str)) out.push(str);
+  const num = Number(idVal);
+  if (Number.isFinite(num) && str.trim() !== "" && !out.includes(num)) out.push(num);
+  return out;
+}
+async function _hmrDeleteOrderFlex(idVal) {
+  const keys = _hmrIdKeysFlex(idVal);
+  await dbLokal.orders.where("id").anyOf(keys).delete().catch(function () {});
+}
+async function _hmrReplaceOrderFlex(winRow, expectedOrigUpd) {
+  const keys = _hmrIdKeysFlex(winRow.id);
+  const existing = await dbLokal.orders.where("id").anyOf(keys).toArray().catch(function () { return []; });
+  if (expectedOrigUpd !== undefined && expectedOrigUpd !== null && expectedOrigUpd !== "") {
+    const mismatch = existing.some(function (r) { return r && r.updated_at && String(r.updated_at) !== String(expectedOrigUpd); });
+    if (mismatch) return false;
+  }
+  const num = Number(winRow.id);
+  const cleanId = (Number.isFinite(num) && String(winRow.id).trim() !== "" && num > 0) ? num : winRow.id;
+  const dupKeys = existing.filter(function (r) { return r && r.id !== cleanId; }).map(function (r) { return r.id; });
+  if (dupKeys.length > 0) await dbLokal.orders.where("id").anyOf(dupKeys).delete().catch(function () {});
+  const nextStatus = Number(winRow.syncstatus) === -1 ? -1 : 1;
+  await dbLokal.orders.put(Object.assign({}, winRow, { id: cleanId, syncstatus: nextStatus }));
+  return true;
+}
+function _hmrNilaiSama(a, b) {
+  if (a === b) return true;
+  const emptyA = (a === null || a === undefined || a === "");
+  const emptyB = (b === null || b === undefined || b === "");
+  if (emptyA && emptyB) return true;
+  if (typeof a === "number" || typeof b === "number") {
+    const na = Number(a), nb = Number(b);
+    if (Number.isFinite(na) && Number.isFinite(nb) && na === nb) return true;
+  }
+  try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+}
+function catatKonflikSync(info) {
+  try {
+    const arr = JSON.parse(localStorage.getItem(HMR_SYNC_CONFLICT_KEY) || "[]");
+    const list = Array.isArray(arr) ? arr : [];
+    list.push(Object.assign({ loggedAt: new Date().toISOString() }, info));
+    localStorage.setItem(HMR_SYNC_CONFLICT_KEY, JSON.stringify(list.slice(-100)));
+  } catch (e) {}
+  try { console.warn("[HMR Konflik Sync]", info); } catch (e) {}
+}
+window.hmrGetSyncConflicts = function () {
+  try {
+    const arr = JSON.parse(localStorage.getItem(HMR_SYNC_CONFLICT_KEY) || "[]");
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+};
+window.hmrClearSyncConflicts = function () {
+  try { localStorage.removeItem(HMR_SYNC_CONFLICT_KEY); } catch (e) {}
+};
 function bacaAntreanFieldPatch() {
   try { return JSON.parse(localStorage.getItem(HMR_FIELD_PATCH_KEY) || "{}") || {}; } catch (e) { return {}; }
 }
@@ -675,8 +739,11 @@ function simpanAntreanFieldPatch(idCust, field, nilai, waktuIso, rowIds) {
     const idStr = String(idCust || "").trim();
     if (!idStr || !field) return;
     const map = bacaAntreanFieldPatch();
-    if (!map[idStr]) map[idStr] = { updated_at: waktuIso, fields: {}, rowIds: [] };
+    if (!map[idStr]) map[idStr] = { updated_at: waktuIso, fields: {}, fieldTimes: {}, rowIds: [] };
+    if (!map[idStr].fields) map[idStr].fields = {};
+    if (!map[idStr].fieldTimes) map[idStr].fieldTimes = {};
     map[idStr].fields[field] = nilai;
+    map[idStr].fieldTimes[field] = waktuIso;
     map[idStr].updated_at = waktuIso;
     if (Array.isArray(rowIds) && rowIds.length > 0) {
       const merged = new Set((map[idStr].rowIds || []).map(String));
@@ -713,15 +780,22 @@ function terapkanAntreanFieldPatchKeArray(rows) {
   } catch (e) {}
   return rows;
 }
-function hapusAntreanFieldPatch(idCust, fieldOpsional) {
+function hapusAntreanFieldPatch(idCust, fieldOpsional, expectedTimeIso) {
   try {
     const idStr = String(idCust || "").trim();
     const map = bacaAntreanFieldPatch();
     if (!map[idStr]) return;
+    const expMs = expectedTimeIso ? new Date(expectedTimeIso).getTime() : 0;
     if (fieldOpsional && map[idStr].fields) {
+      const curT = (map[idStr].fieldTimes && map[idStr].fieldTimes[fieldOpsional]) || "";
+      const curMs = curT ? new Date(curT).getTime() : 0;
+      if (expMs > 0 && curMs > expMs) return;
       delete map[idStr].fields[fieldOpsional];
+      if (map[idStr].fieldTimes) delete map[idStr].fieldTimes[fieldOpsional];
       if (Object.keys(map[idStr].fields).length === 0) delete map[idStr];
     } else {
+      const curAllMs = map[idStr].updated_at ? new Date(map[idStr].updated_at).getTime() : 0;
+      if (expMs > 0 && curAllMs > expMs) return;
       delete map[idStr];
     }
     localStorage.setItem(HMR_FIELD_PATCH_KEY, JSON.stringify(map));
@@ -732,36 +806,100 @@ async function kirimAntreanFieldPatch() {
   const ids = Object.keys(map);
   if (ids.length === 0) return;
   let adaYangTerkirim = false;
+  const hdrAuth = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY };
+  const hdrPatch = Object.assign({ "Content-Type": "application/json", "Prefer": "return=representation" }, hdrAuth);
   for (const idStr of ids) {
     const entry = map[idStr];
     if (!entry || !entry.fields || Object.keys(entry.fields).length === 0) {
-      hapusAntreanFieldPatch(idStr);
+      hapusAntreanFieldPatch(idStr, null, entry && entry.updated_at);
       continue;
     }
+    const fieldKeys = Object.keys(entry.fields).filter(function (k) { return /^[a-zA-Z0-9_]+$/.test(k); });
+    if (fieldKeys.length === 0) continue;
+    const fieldsSnap = Object.assign({}, entry.fields);
+    const timesSnap = Object.assign({}, entry.fieldTimes || {});
+    const fallbackTime = entry.updated_at || "";
     try {
-      const nowPatchIso = new Date().toISOString();
-      const body = Object.assign({ updated_at: nowPatchIso }, entry.fields);
-      const hdrPatch = {
-        "apikey": SUPABASE_KEY,
-        "Authorization": `Bearer ${SUPABASE_KEY}`,
-        "Content-Type": "application/json",
-        "Prefer": "return=representation"
-      };
+      const selCols = ["id", "updated_at", "syncstatus"].concat(fieldKeys).join(",");
+      const chkUrl = SUPABASE_URL + "/rest/v1/orders?select=" + selCols + "&idcustomer=eq." + encodeURIComponent(idStr) + "&syncstatus=neq.-1&order=updated_at.desc&limit=200";
+      const chkRes = await fetchDenganTimeout(chkUrl, { headers: hdrAuth }, 8000);
+      if (!chkRes) continue;
+      if (chkRes.status === 401 || chkRes.status === 403 || chkRes.status === 429) break;
+      if (!chkRes.ok) continue;
+      let srvRows = await chkRes.json().catch(function () { return null; });
+      if ((!Array.isArray(srvRows) || srvRows.length === 0) && Array.isArray(entry.rowIds) && entry.rowIds.length > 0) {
+        const numChkIds = entry.rowIds.map(x => Number(x)).filter(n => Number.isFinite(n) && n > 0);
+        if (numChkIds.length > 0) {
+          const chkById = await fetchDenganTimeout(SUPABASE_URL + "/rest/v1/orders?select=" + selCols + "&id=in.(" + numChkIds.join(",") + ")&syncstatus=neq.-1", { headers: hdrAuth }, 8000);
+          if (chkById && chkById.ok) srvRows = await chkById.json().catch(function () { return null; });
+        }
+      }
+      if (!Array.isArray(srvRows) || srvRows.length === 0) continue;
+      let maxSrvRaw = "", maxSrvMs = 0;
+      srvRows.forEach(function (sr) {
+        const rt = sr.updated_at || "";
+        const ms = rt ? (new Date(rt).getTime() || 0) : 0;
+        if (ms >= maxSrvMs) { maxSrvMs = ms; maxSrvRaw = rt; }
+      });
+      const validFields = [];
+      const winFieldPatch = {};
+      let maxValidMs = 0;
+      for (const fk of fieldKeys) {
+        const fTime = timesSnap[fk] || fallbackTime;
+        const fMs = fTime ? (new Date(fTime).getTime() || 0) : 0;
+        const semuaSama = srvRows.every(function (sr) { return _hmrNilaiSama(sr[fk], fieldsSnap[fk]); });
+        if (semuaSama) {
+          hapusAntreanFieldPatch(idStr, fk, fTime);
+          continue;
+        }
+        if (maxSrvMs > fMs && (fMs > 0 || maxSrvMs > 0)) {
+          catatKonflikSync({
+            jenis: "field_patch", idcustomer: idStr, field: fk,
+            localValue: fieldsSnap[fk], serverValue: srvRows[0][fk],
+            localUpdatedAt: fTime, serverUpdatedAt: maxSrvRaw
+          });
+          winFieldPatch[fk] = srvRows[0][fk];
+          hapusAntreanFieldPatch(idStr, fk, fTime);
+        } else {
+          validFields.push(fk);
+          if (fMs > maxValidMs) maxValidMs = fMs;
+        }
+      }
+      if (Object.keys(winFieldPatch).length > 0) {
+        winFieldPatch.updated_at = maxSrvRaw;
+        winFieldPatch.syncstatus = 1;
+        const cocokC = function (o) { return o && String(o.idcustomer || o.idCustomer || "").trim() === idStr; };
+        if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
+          orderData.forEach(function (o) { if (cocokC(o) && Number(o.syncstatus) !== -1) Object.assign(o, winFieldPatch); });
+        }
+        if (typeof dbLokal !== "undefined" && dbLokal.orders) {
+          await dbLokal.orders.where("idcustomer").equals(idStr).modify(function (o) {
+            const lm = o.updated_at ? (new Date(o.updated_at).getTime() || 0) : 0;
+            if (Number(o.syncstatus) !== -1 && lm <= maxSrvMs) Object.assign(o, winFieldPatch);
+          }).catch(function () {});
+        }
+      }
+      if (validFields.length === 0) continue;
+      const sendIso = new Date(Math.max(Date.now(), maxSrvMs + 1, maxValidMs)).toISOString();
+      const body = { updated_at: sendIso };
+      for (const fk of validFields) body[fk] = fieldsSnap[fk];
+      const cond = maxSrvRaw ? ("&updated_at=lte." + encodeURIComponent(maxSrvRaw)) : "";
+      const patchUrl = SUPABASE_URL + "/rest/v1/orders?idcustomer=eq." + encodeURIComponent(idStr) + "&syncstatus=neq.-1" + cond;
       let updatedRows = [];
-      let res = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?idcustomer=eq.${encodeURIComponent(idStr)}`, {
+      const res = await fetchDenganTimeout(patchUrl, {
         method: "PATCH",
         headers: hdrPatch,
         body: JSON.stringify(body)
       }, 8000);
-      if (res && res.ok) {
-        updatedRows = await res.json().catch(() => []);
-      } else if (res && (res.status === 401 || res.status === 403)) {
-        break;
+      if (!res) continue;
+      if (res.status === 401 || res.status === 403 || res.status === 429) break;
+      if (res.ok) {
+        updatedRows = await res.json().catch(function () { return []; });
       }
       if ((!Array.isArray(updatedRows) || updatedRows.length === 0) && Array.isArray(entry.rowIds) && entry.rowIds.length > 0) {
         const numIds = entry.rowIds.map(x => Number(x)).filter(n => Number.isFinite(n) && n > 0);
         if (numIds.length > 0) {
-          const resById = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=in.(${numIds.join(",")})`, {
+          const resById = await fetchDenganTimeout(`${SUPABASE_URL}/rest/v1/orders?id=in.(${numIds.join(",")})&syncstatus=neq.-1`, {
             method: "PATCH",
             headers: hdrPatch,
             body: JSON.stringify(body)
@@ -773,7 +911,9 @@ async function kirimAntreanFieldPatch() {
       }
       if (Array.isArray(updatedRows) && updatedRows.length > 0) {
         adaYangTerkirim = true;
-        Object.keys(entry.fields).forEach(fk => hapusAntreanFieldPatch(idStr, fk));
+        for (const fk of validFields) {
+          hapusAntreanFieldPatch(idStr, fk, timesSnap[fk] || fallbackTime);
+        }
         try {
           if (typeof dbLokal !== "undefined" && dbLokal.orders) {
             const normRows = updatedRows.map(r => Object.assign({}, r, { id: Number(r.id) || r.id, syncstatus: 1 }));
@@ -1306,8 +1446,22 @@ window.DatabaseAPI = {
             const batasPembukuanIso = __rawBukuMs > 0
                 ? new Date(__useCapBuku ? Math.max(__rawBukuMs, __batasMinMs) : __rawBukuMs).toISOString()
                 : (__useCapBuku ? new Date(__batasMinMs).toISOString() : lastSyncPembukuan);
-            const cloudPembukuan = await supabaseFetchRetry(`/rest/v1/pembukuan?select=*&updated_at=gt.${encodeURIComponent(batasPembukuanIso)}&order=updated_at.desc&limit=2000`, {}, 2);
-            if (Array.isArray(cloudPembukuan) && cloudPembukuan.length > 0) {
+            /* HMR_PEMBUKUAN_PAGE_V1 */
+            const BUKU_BATCH = 500;
+            let cloudPembukuan = [];
+            let offsetBuku = 0;
+            let bukuGagalBatch = false;
+            while (true) {
+                const epBuku = "/rest/v1/pembukuan?select=*&updated_at=gt." + encodeURIComponent(batasPembukuanIso) + "&order=updated_at.asc,id.asc&limit=" + BUKU_BATCH + "&offset=" + offsetBuku;
+                const batchBuku = await supabaseFetchRetry(epBuku, {}, 2);
+                if (batchBuku === null) { bukuGagalBatch = true; break; }
+                if (!Array.isArray(batchBuku) || batchBuku.length === 0) break;
+                cloudPembukuan = cloudPembukuan.concat(batchBuku);
+                if (batchBuku.length < BUKU_BATCH) break;
+                offsetBuku += BUKU_BATCH;
+                if (offsetBuku >= 50000) { bukuGagalBatch = true; break; }
+            }
+            if (cloudPembukuan.length > 0) {
                 const mapBuku = new Map();
                 (await dbLokal.pembukuan.toArray()).forEach(l => mapBuku.set(String(l.id), l));
                 const toPutBuku = cloudPembukuan.filter(cb => {
@@ -1320,8 +1474,10 @@ window.DatabaseAPI = {
                     await dbLokal.pembukuan.bulkPut(toPutBuku);
                     if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.pembukuan += toPutBuku.length;
                 }
-                const maxPMs = cloudPembukuan.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
-                if (maxPMs > 0) await dbLokal.metadata.put({ key: "last_sync_pembukuan", value: new Date(maxPMs).toISOString() });
+                if (!bukuGagalBatch) {
+                    const maxPMs = cloudPembukuan.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
+                    if (maxPMs > 0) await dbLokal.metadata.put({ key: "last_sync_pembukuan", value: new Date(maxPMs).toISOString() });
+                }
             }
 
             // --- C. SINKRONISASI SETORAN PUSAT (Pagination 1000/batch + Incremental 24 jam + Anti-Timpa Lokal Pending) ---
@@ -1648,7 +1804,7 @@ window.DatabaseAPI = {
                     /* HMR_MASTER_OFFLINE_SAFE */ await dbLokal.master.update(dataLama.id, { ...payload, updated_at: now, syncstatus: 0 });
                     if (await cekInternetAktif()) {
                         const resM = await supabaseFetch(`/rest/v1/master?id=eq.${dataLama.id}`, { method: 'PATCH', headers: { "Prefer": "return=representation" }, body: JSON.stringify({ ...payload, updated_at: now }) });
-                        if (Array.isArray(resM) && resM.length > 0) await dbLokal.master.update(dataLama.id, { syncstatus: 1 }); else if (typeof showToast === 'function') showToast('⚠️ Perubahan master tersimpan lokal, akan terkirim otomatis saat sinyal stabil.');
+                        /* HMR_MASTER_RES_OK */ if (Array.isArray(resM) ? resM.length > 0 : Boolean(resM && resM.id)) await dbLokal.master.update(dataLama.id, { syncstatus: 1 }); else if (typeof showToast === 'function') showToast('⚠️ Perubahan master tersimpan lokal, akan terkirim otomatis saat sinyal stabil.');
                     }
                 }
             } else {
@@ -1658,7 +1814,7 @@ window.DatabaseAPI = {
                     const cloudNewMaster = { ...newData };
                     delete cloudNewMaster.syncstatus;
                     const resM = await supabaseFetch(`/rest/v1/master`, { method: 'POST', headers: { "Prefer": "return=representation" }, body: JSON.stringify(cloudNewMaster) });
-                    if (Array.isArray(resM) && resM.length > 0) await dbLokal.master.update(newData.id, { syncstatus: 1 }); else if (typeof showToast === 'function') showToast('⚠️ Master baru tersimpan lokal, akan terkirim otomatis saat sinyal stabil.');
+                    /* HMR_MASTER_RES_OK */ if (Array.isArray(resM) ? resM.length > 0 : Boolean(resM && resM.id)) await dbLokal.master.update(newData.id, { syncstatus: 1 }); else if (typeof showToast === 'function') showToast('⚠️ Master baru tersimpan lokal, akan terkirim otomatis saat sinyal stabil.');
                 }
             }
                         _hmrInvalidateCacheDanSegarkan('master');
@@ -1706,7 +1862,7 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
         } catch(e) { if(onFailure) onFailure(e); }
     },
 
-    /* HMR_ONGKIR_SAFE_V1 */
+    /* HMR_ONGKIR_SAFE_V2 */
     updateFieldKeSheet: async function(idCustomer, field, nilaiBersih, onSuccess, onFailure) {
         let savedLocal = false;
         try {
@@ -1780,11 +1936,16 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
             ]);
             simpanAntreanFieldPatch(idStr, field, nilaiKirim, now, targetRowIds);
             perbaruiVaultOrderPembayaran(idStr, { [field]: nilaiKirim, updated_at: now }, false);
-            await _modLokalAman(() => _modCustLokal(o => {
+            const _rawModAwal = (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(() => _modCustLokal(o => {
                 o[field] = nilaiKirim;
                 o.updated_at = now;
                 o.syncstatus = 0;
-            }));
+            })) : _modCustLokal(o => {
+                o[field] = nilaiKirim;
+                o.updated_at = now;
+                o.syncstatus = 0;
+            })).catch(() => 0);
+            await Promise.race([_rawModAwal, new Promise(r => setTimeout(() => r(0), 2500))]);
             savedLocal = true;
 
             let synced = false;
@@ -1798,7 +1959,7 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                     'Content-Type': 'application/json',
                     'Prefer': 'return=representation'
                 };
-                const url = SUPABASE_URL + '/rest/v1/orders?idcustomer=eq.' + encodeURIComponent(idStr);
+                const url = SUPABASE_URL + '/rest/v1/orders?idcustomer=eq.' + encodeURIComponent(idStr) + '&syncstatus=neq.-1';
                 const res = await fetchDenganTimeout(url, {
                     method: 'PATCH',
                     keepalive: true,
@@ -1812,7 +1973,7 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                 if ((!Array.isArray(updatedRows) || updatedRows.length === 0) && targetRowIds.length > 0) {
                     const numIds = targetRowIds.map(x => Number(x)).filter(n => Number.isFinite(n) && n > 0);
                     if (numIds.length > 0) {
-                        const resById = await fetchDenganTimeout(SUPABASE_URL + '/rest/v1/orders?id=in.(' + numIds.join(',') + ')', {
+                        const resById = await fetchDenganTimeout(SUPABASE_URL + '/rest/v1/orders?id=in.(' + numIds.join(',') + ')&syncstatus=neq.-1', {
                             method: 'PATCH',
                             keepalive: true,
                             headers: hdrPatch,
@@ -1824,7 +1985,8 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                     }
                 }
                 if (Array.isArray(updatedRows) && updatedRows.length > 0) {
-                    hapusAntreanFieldPatch(idStr, field);
+                    hapusAntreanFieldPatch(idStr, field, now);
+                    await Promise.race([_rawModAwal, new Promise(r => setTimeout(r, 3000))]);
                     await _modLokalAman(() => _modCustLokal(o => {
                         if (!o.updated_at || o.updated_at === now) o.syncstatus = 1;
                     }));
@@ -3132,30 +3294,62 @@ window.__autoRetryPendingSync = setInterval(async () => {
     if (keysAmanHapus.length > 0) hapusVaultOrderPending(keysAmanHapus);
   }
 
+  /* HMR_DEL_QUEUE_CAS_V1 */
   async function kirimAntreanHapusOrders(deletedRows) {
-    let sukses = 0, gagal = 0, lastError = '';
+    let sukses = 0, gagal = 0, lastError = "";
+    const hdrAuth = { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY };
     for (const d of deletedRows) {
       try {
-        const res = await fetchDenganTimeout(SUPABASE_URL + '/rest/v1/orders?id=eq.' + encodeURIComponent(d.id), {
-          method: 'PATCH',
-          headers: {
-            apikey: SUPABASE_KEY,
-            Authorization: 'Bearer ' + SUPABASE_KEY,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ syncstatus: -1, updated_at: new Date().toISOString() })
+        const idEnc = encodeURIComponent(String(d.id));
+        const chk = await fetchDenganTimeout(SUPABASE_URL + "/rest/v1/orders?select=id,updated_at,syncstatus&id=eq." + idEnc, { headers: hdrAuth }, 10000);
+        if (!chk) { gagal++; lastError = "Hapus ID " + d.id + ": offline"; continue; }
+        if (chk.status === 401 || chk.status === 403 || chk.status === 429) { lastError = "HTTP " + chk.status; gagal++; break; }
+        if (!chk.ok) { lastError = "Cek hapus ID " + d.id + " HTTP " + chk.status; gagal++; continue; }
+        const dRows = await chk.json().catch(function () { return null; });
+        if (!Array.isArray(dRows)) { gagal++; continue; }
+        if (dRows.length === 0) {
+          await _hmrDeleteOrderFlex(d.id);
+          sukses++; continue;
+        }
+        const srvRaw = dRows[0].updated_at || "";
+        const srvMs = srvRaw ? (new Date(srvRaw).getTime() || 0) : 0;
+        const locMs = d.updated_at ? (new Date(d.updated_at).getTime() || 0) : 0;
+        if (Number(dRows[0].syncstatus) !== -1 && srvMs > locMs && (locMs > 0 || srvMs > 0)) {
+          catatKonflikSync({ jenis: "order_delete", id: d.id, localUpdatedAt: d.updated_at || "", serverUpdatedAt: srvRaw });
+          const restRes = await fetchDenganTimeout(SUPABASE_URL + "/rest/v1/orders?select=*&id=eq." + idEnc, { headers: hdrAuth }, 10000);
+          if (restRes && restRes.ok) {
+            const restArr = await restRes.json().catch(function () { return []; });
+            if (Array.isArray(restArr) && restArr[0]) {
+              await _hmrReplaceOrderFlex(restArr[0]);
+              if (window.__hmrDeletedOrderIds) window.__hmrDeletedOrderIds.delete(String(d.id));
+            }
+          }
+          continue;
+        }
+        const cond = srvRaw ? ("&updated_at=lte." + encodeURIComponent(srvRaw)) : "";
+        const res = await fetchDenganTimeout(SUPABASE_URL + "/rest/v1/orders?id=eq." + idEnc + cond, {
+          method: "PATCH",
+          headers: Object.assign({ "Content-Type": "application/json", "Prefer": "return=representation" }, hdrAuth),
+          body: JSON.stringify({ syncstatus: -1, updated_at: new Date(Math.max(Date.now(), srvMs + 1)).toISOString() })
         }, 15000);
+        if (!res) { gagal++; continue; }
+        if (res.status === 401 || res.status === 403 || res.status === 429) { lastError = "HTTP " + res.status; gagal++; break; }
         if (res.ok) {
-          await dbLokal.orders.delete(d.id);
-          hapusVaultOrderPending([d.id, String(d.id)]);
-          sukses++;
+          const done = await res.json().catch(function () { return []; });
+          if (Array.isArray(done) && done.length > 0) {
+            await _hmrDeleteOrderFlex(d.id);
+            hapusVaultOrderPending([d.id, String(d.id)]);
+            sukses++;
+          } else {
+            gagal++; lastError = "Hapus ID " + d.id + ": konflik/0 baris";
+          }
         } else {
-          const txt = await res.text().catch(() => '');
-          lastError = 'Hapus ID ' + d.id + ' HTTP ' + res.status + ': ' + txt.slice(0, 120);
+          const txt = await res.text().catch(function () { return ""; });
+          lastError = "Hapus ID " + d.id + " HTTP " + res.status + ": " + txt.slice(0, 120);
           gagal++;
         }
       } catch (e) {
-        lastError = 'Hapus ID ' + d.id + ': ' + (e.message || 'Gagal koneksi');
+        lastError = "Hapus ID " + d.id + ": " + (e.message || "Gagal koneksi");
         gagal++;
       }
     }
@@ -3394,36 +3588,118 @@ window.__autoRetryPendingSync = setInterval(async () => {
             });
           }
 
+          /* HMR_SYNC_ACTIVE_CAS_V2 */
           const pending = Array.from(mapPending.values());
           diag.lastPushAt = new Date().toISOString();
           if (pending.length > 0) {
+            const hdrAuth = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY };
             const verifiedSet = window.__hmrVerifiedCloudOrderIds || (window.__hmrVerifiedCloudOrderIds = new Set());
             const origUpdMap = new Map();
-            pending.forEach(p => { if (p && p.id !== undefined) origUpdMap.set(String(p.id), p.updated_at || ''); });
-            const waktuKirimSekarang = new Date().toISOString();
-            const antrean = pending
-              .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))
-              .map(o => Object.assign({}, o, { updated_at: waktuKirimSekarang, syncstatus: 1 }));
-            let totalSukses = 0;
-            let lastErr = '';
-            for (let i = 0; i < antrean.length; i += 40) {
-              const chunk = antrean.slice(i, i + 40);
-              const hasil = await window.kirimBatchOrdersAman(chunk);
-              if (hasil && Array.isArray(hasil.suksesOrigKeys) && hasil.suksesOrigKeys.length > 0) {
-                await tandaiOrdersLokalTerkirim(hasil.suksesOrigKeys, waktuKirimSekarang, origUpdMap);
-                hasil.suksesOrigKeys.forEach(k => verifiedSet.add(String(k)));
-                totalSukses += hasil.suksesOrigKeys.length;
+            pending.forEach(function (pr) { if (pr && pr.id !== undefined) origUpdMap.set(String(pr.id), pr.updated_at || ""); });
+            const sortedPending = pending.sort(function (a, b) { return (Number(b.id) || 0) - (Number(a.id) || 0); });
+            let totalSukses = 0, lastErr = "", authStop = false;
+            for (let i = 0; i < sortedPending.length && !authStop; i += 40) {
+              const chunkOrig = sortedPending.slice(i, i + 40);
+              const idsIn = _hmrFmtInPostgrest(chunkOrig.map(function (o) { return o.id; }));
+              const chkRes = await fetchDenganTimeout(SUPABASE_URL + "/rest/v1/orders?select=id,updated_at,syncstatus&id=in.(" + idsIn + ")", { headers: hdrAuth }, 12000);
+              if (!chkRes) { lastErr = "Offline saat cek konflik"; break; }
+              if (chkRes.status === 401 || chkRes.status === 403 || chkRes.status === 429) { lastErr = "HTTP " + chkRes.status; authStop = true; break; }
+              if (!chkRes.ok) { lastErr = "Cek konflik HTTP " + chkRes.status; continue; }
+              const srvList = await chkRes.json().catch(function () { return null; });
+              if (!Array.isArray(srvList)) { lastErr = "Respon cek konflik bukan array"; continue; }
+              const srvMap = new Map();
+              srvList.forEach(function (r) {
+                const rt = r.updated_at || "";
+                srvMap.set(String(r.id), { raw: rt, ms: rt ? (new Date(rt).getTime() || 0) : 0, syncstatus: Number(r.syncstatus) });
+              });
+              const baruRows = [], updateRows = [], staleRows = [];
+              for (const o of chunkOrig) {
+                const srv = srvMap.get(String(o.id));
+                const locMs = o.updated_at ? (new Date(o.updated_at).getTime() || 0) : 0;
+                if (!srv) baruRows.push(o);
+                else if (srv.ms > locMs && (locMs > 0 || srv.ms > 0)) staleRows.push({ orig: o, srv: srv });
+                else if (locMs === 0 && srv.ms > 0) staleRows.push({ orig: o, srv: srv });
+                else updateRows.push({ orig: o, srv: srv });
               }
-              if (hasil && !hasil.ok && hasil.lastError) {
-                lastErr = hasil.lastError;
+              if (staleRows.length > 0) {
+                staleRows.forEach(function (x) {
+                  catatKonflikSync({
+                    jenis: x.srv.syncstatus === -1 ? "order_vs_deleted" : "order_update",
+                    id: x.orig.id, idcustomer: x.orig.idcustomer || x.orig.idCustomer || "",
+                    localUpdatedAt: x.orig.updated_at || "", serverUpdatedAt: x.srv.raw
+                  });
+                });
+                const staleIn = _hmrFmtInPostgrest(staleRows.map(function (x) { return x.orig.id; }));
+                const winRes = await fetchDenganTimeout(SUPABASE_URL + "/rest/v1/orders?select=*&id=in.(" + staleIn + ")", { headers: hdrAuth }, 12000);
+                if (winRes && winRes.ok) {
+                  const winners = await winRes.json().catch(function () { return []; });
+                  for (const w of (Array.isArray(winners) ? winners : [])) {
+                    const expUpd = origUpdMap.get(String(w.id));
+                    if (Number(w.syncstatus) === -1) {
+                      await _hmrDeleteOrderFlex(w.id);
+                      if (typeof hapusVaultOrderPending === "function") hapusVaultOrderPending([w.id]);
+                    } else {
+                      const okRep = await _hmrReplaceOrderFlex(w, expUpd);
+                      if (okRep && typeof hapusVaultOrderPending === "function") hapusVaultOrderPending([w.id]);
+                    }
+                  }
+                }
+              }
+              if (baruRows.length > 0 && !authStop) {
+                const waktuKirimBaru = new Date().toISOString();
+                const antreanBaru = baruRows.map(function (o) {
+                  const lm = o.updated_at ? (new Date(o.updated_at).getTime() || 0) : 0;
+                  const ts = new Date(Math.max(new Date(waktuKirimBaru).getTime(), lm)).toISOString();
+                  return Object.assign({}, o, { updated_at: ts, syncstatus: 1 });
+                });
+                const hasilBaru = await window.kirimBatchOrdersAman(antreanBaru);
+                if (hasilBaru && Array.isArray(hasilBaru.suksesOrigKeys) && hasilBaru.suksesOrigKeys.length > 0) {
+                  await tandaiOrdersLokalTerkirim(hasilBaru.suksesOrigKeys, waktuKirimBaru, origUpdMap);
+                  hasilBaru.suksesOrigKeys.forEach(function (k) { verifiedSet.add(String(k)); });
+                  totalSukses += hasilBaru.suksesOrigKeys.length;
+                }
+                if (hasilBaru && !hasilBaru.ok && hasilBaru.lastError) lastErr = hasilBaru.lastError;
+              }
+              for (let w = 0; w < updateRows.length && !authStop; w += 5) {
+                const wave = updateRows.slice(w, w + 5);
+                await Promise.all(wave.map(async function (pair) {
+                  if (authStop) return;
+                  const o = pair.orig, srv = pair.srv;
+                  try {
+                    const lm = o.updated_at ? (new Date(o.updated_at).getTime() || 0) : 0;
+                    const kirimTs = new Date(Math.max(Date.now(), (srv.ms || 0) + 1, lm)).toISOString();
+                    const bodyObj = window.bersihkanOrderUntukSupabase(Object.assign({}, o, { updated_at: kirimTs }));
+                    delete bodyObj.id;
+                    const cond = srv.raw ? ("&updated_at=lte." + encodeURIComponent(srv.raw)) : "";
+                    const resP = await fetchDenganTimeout(SUPABASE_URL + "/rest/v1/orders?id=eq." + encodeURIComponent(String(o.id)) + cond, {
+                      method: "PATCH",
+                      headers: Object.assign({ "Content-Type": "application/json", "Prefer": "return=representation" }, hdrAuth),
+                      body: JSON.stringify(bodyObj)
+                    }, 12000);
+                    if (!resP) { lastErr = "Timeout PATCH ID " + o.id; return; }
+                    if (resP.status === 401 || resP.status === 403 || resP.status === 429) { lastErr = "HTTP " + resP.status; authStop = true; return; }
+                    if (resP.ok) {
+                      const updRows = await resP.json().catch(function () { return []; });
+                      if (Array.isArray(updRows) && updRows.length > 0) {
+                        await tandaiOrdersLokalTerkirim([o.id], kirimTs, origUpdMap);
+                        verifiedSet.add(String(o.id));
+                        totalSukses++;
+                      }
+                    } else {
+                      lastErr = "PATCH ID " + o.id + " HTTP " + resP.status;
+                    }
+                  } catch (eP) {
+                    lastErr = "PATCH ID " + o.id + ": " + (eP.message || "err");
+                  }
+                }));
               }
             }
             diag.lastPushCount = totalSukses;
             diag.lastPushError = lastErr;
-            if (lastErr) console.warn('⚠️ Auto-push orders sebagian gagal:', lastErr);
-            else if (totalSukses > 0) console.log('✅ Auto-push orders berhasil:', totalSukses, 'baris');
+            if (lastErr) console.warn("⚠️ Auto-push orders sebagian gagal:", lastErr);
+            else if (totalSukses > 0) console.log("✅ Auto-push orders berhasil:", totalSukses, "baris");
           } else {
-            diag.lastPushError = '';
+            diag.lastPushError = "";
           }
 
           if (deleted.length > 0) {

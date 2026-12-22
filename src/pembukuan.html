@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=2"></script>
+  <script src="offline-engine.js?v=3"></script>
   <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -40,7 +40,7 @@
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
   <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-  <script src="database.js?v=53"></script>
+  <script src="database.js?v=54"></script>
 
  <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -1080,11 +1080,17 @@ let rawSummary = [];
             let dataServerBuku = [];
             let serverFetchOk = false;
             if (typeof supabaseFetch === 'function') {
-                const resServer = await supabaseFetch('/rest/v1/pembukuan?select=id,updated_at&limit=5000');
-                if (Array.isArray(resServer)) {
-                    dataServerBuku = resServer;
-                    serverFetchOk = true;
+                /* HMR_BUKU_PAGE_V2 */
+                let offS = 0, okAll = true, allS = [];
+                while (true) {
+                    const b = await supabaseFetch('/rest/v1/pembukuan?select=id,updated_at&order=id.asc&limit=500&offset=' + offS);
+                    if (!Array.isArray(b)) { okAll = false; break; }
+                    allS = allS.concat(b);
+                    if (b.length < 500) break;
+                    offS += 500;
+                    if (offS >= 50000) { okAll = false; break; }
                 }
+                if (okAll) { dataServerBuku = allS; serverFetchOk = true; }
             }
 
             const mapServerBuku = new Map();
@@ -1143,7 +1149,8 @@ let rawSummary = [];
                     body: JSON.stringify(payloadBukuBersih)
                 });
                 if (resSyncBuku && !resSyncBuku.error) {
-                    await dbLokal.pembukuan.where('id').anyOf(payloadBukuBersih.map(x => x.id)).modify({ syncstatus: 1 });
+                    const _pbUpd = new Map(payloadBukuBersih.map(x => [String(x.id), x.updated_at || '']));
+                    await dbLokal.pembukuan.where('id').anyOf(payloadBukuBersih.map(x => x.id)).modify(row => { const exp = _pbUpd.get(String(row.id)); if (!exp || !row.updated_at || String(row.updated_at) === String(exp)) row.syncstatus = 1; });
                 }
                 console.log(`✅ Smart Auto-Sync: Berhasil menembakkan ${payloadBukuBersih.length} data Pembukuan ke Supabase.`);
             } else {
@@ -1309,7 +1316,15 @@ let rawSummary = [];
                             await window.DatabaseAPI.syncOfflineData();
                         }
                         if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(86, "Mengunduh tabel pembukuan dari awan...", "Menunggu respons server");
-                        const cloudData = await supabaseFetch('/rest/v1/pembukuan?select=*&order=updated_at.asc&limit=5000');
+                        let cloudData = [], offC = 0;
+                        while (true) {
+                            const bC = await supabaseFetch('/rest/v1/pembukuan?select=*&order=updated_at.asc,id.asc&limit=500&offset=' + offC);
+                            if (!Array.isArray(bC)) break;
+                            cloudData = cloudData.concat(bC);
+                            if (bC.length < 500) break;
+                            offC += 500;
+                            if (offC >= 50000) break;
+                        }
                         if (Array.isArray(cloudData) && cloudData.length > 0) {
                             const mapLokalBuku = new Map();
                             (await dbLokal.pembukuan.toArray()).forEach(l => mapLokalBuku.set(String(l.id), l));
