@@ -191,8 +191,8 @@
     } catch (e) {}
   }
 
-  // Init awal untuk halaman terpisah
-  if (getCurrentFile() !== 'index.html') pasangHookSwitchTab();
+  // Init awal segera pada semua halaman (termasuk index.html) agar klik dini switchTab tidak pernah gagal
+  pasangHookSwitchTab();
   document.addEventListener('DOMContentLoaded', function () {
     pasangHookSwitchTab();
     setTimeout(pasangHookSwitchTab, 500);

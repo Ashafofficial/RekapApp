@@ -928,11 +928,13 @@ function bikinStylingExcel(ws) {
 
         // 4. Jika halaman yang sedang dibuka tidak diizinkan, pindahkan otomatis ke tab pertama yang diizinkan
         const _dalamIframeAkses = (function () { try { return window.self !== window.top; } catch (e) { return false; } })();
+        const shellKeyAktif = String(window.__hmrShellActiveKey || '').trim();
         const pageAktif = document.querySelector('.page.active');
-        if (pageAktif && !_dalamIframeAkses && !window.__hmrBootPreloadPending) {
-            const tabAktif = pageAktif.id.replace('page-', '');
-            if (!window.cekIzinMenu(tabAktif)) {
-                const prioritas = ['slip', 'rekap', 'master', 'dashboardsumber', 'pengaturan'];
+        if (!_dalamIframeAkses && !window.__hmrBootPreloadPending) {
+            const tabAktifRaw = shellKeyAktif || (pageAktif && pageAktif.id ? pageAktif.id.replace('page-', '') : '');
+            const tabAktif = tabAktifRaw === 'resi-marketplace' ? 'resimarketplace' : tabAktifRaw;
+            if (tabAktif && !window.cekIzinMenu(tabAktif)) {
+                const prioritas = ['slip', 'rekap', 'master', 'stoksacha', 'logistik', 'pembukuan', 'dashboardsumber', 'pengaturan'];
                 const tujuan = prioritas.find(t => window.cekIzinMenu(t)) || 'pengaturan';
                 if (typeof window.switchTab === 'function') window.switchTab(tujuan);
             }

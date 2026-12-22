@@ -234,6 +234,15 @@
       return;
     }
 
+    // Jika berada di dalam iframe SPA (termasuk subpage tanpa app-routes.js),
+    // arahkan SEMUA menu (baik type 'tab' seperti master/rekap/slip maupun 'page') langsung ke bukaSubpageHmr induk
+    if (dalamIframeSpa && typeof window.parent.bukaSubpageHmr === 'function') {
+      const targetKey = (item.type === 'tab' && item.target) ? item.target : key;
+      if (deteksiMenuAktifSekarang() === key || deteksiMenuAktifSekarang() === targetKey) return;
+      window.parent.bukaSubpageHmr(targetKey);
+      return;
+    }
+
     const __splitTarget = (window.HMR_SPLIT_ACTIVE && (window.HMR_SPLIT_ACTIVE[key] || window.HMR_SPLIT_ACTIVE[item.target])) || '';
     if (__splitTarget) {
       if (deteksiMenuAktifSekarang() === key) return;
@@ -244,23 +253,12 @@
 
     if (item.type === 'page') {
       if (deteksiMenuAktifSekarang() === key) return;
-      if (dalamIframeSpa && typeof window.parent.bukaSubpageHmr === 'function') {
-        window.parent.bukaSubpageHmr(key);
-        return;
-      }
       window.location.href = item.target;
       return;
     }
 
     // Tipe 'tab' (milik index.html)
     if (!isIndexPage) {
-      if (dalamIframeSpa) {
-        try {
-          if (typeof window.parent.tutupSubpageHmr === 'function') window.parent.tutupSubpageHmr();
-          if (typeof window.parent.switchTab === 'function') window.parent.switchTab(item.target);
-        } catch (e) {}
-        return;
-      }
       try {
         sessionStorage.setItem('hmr_bb_jump_tab', item.target);
         // Perbarui memori tampilan agar tidak membajak tab tujuan setelah kembali ke index.html

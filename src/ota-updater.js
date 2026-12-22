@@ -112,6 +112,43 @@
     } catch (e) {}
     return Boolean(window.__hmrBetaIzinState && window.__hmrBetaIzinState.allowed === true);
   }
+  function tampilkanBannerOtaTerlihat(detail) {
+    try {
+      if (!document.body || !detail) return;
+      var lama = document.getElementById('hmr-ota-visible-banner');
+      if (lama) lama.remove();
+      var b = document.createElement('div');
+      b.id = 'hmr-ota-visible-banner';
+      b.style.cssText = 'position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:999990;width:min(94vw,420px);background:#0f172a;color:#fff;border:1px solid rgba(255,255,255,0.18);border-radius:18px;padding:12px 14px;box-shadow:0 16px 38px rgba(15,23,42,0.38);display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:sans-serif;';
+      var infoDiv = document.createElement('div');
+      infoDiv.style.cssText = 'min-width:0;flex:1;';
+      infoDiv.innerHTML =
+        '<div style="font-size:11px;font-weight:900;color:#38bdf8;text-transform:uppercase;letter-spacing:0.06em;">' + (detail.judul || 'Pembaruan Tersedia') + '</div>' +
+        '<div style="font-size:11px;font-weight:700;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">' + (detail.versi || 'Versi baru siap diterapkan') + '</div>';
+      var btnWrap = document.createElement('div');
+      btnWrap.style.cssText = 'display:flex;align-items:center;gap:6px;shrink:0;';
+      var btnTerapkan = document.createElement('button');
+      btnTerapkan.type = 'button';
+      btnTerapkan.textContent = 'Terapkan Update';
+      btnTerapkan.style.cssText = 'background:linear-gradient(90deg,#2563eb,#4f46e5);color:#fff;border:0;border-radius:12px;padding:7px 11px;font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;';
+      btnTerapkan.onclick = function () {
+        b.remove();
+        if (typeof window.__hmrBukaPopupUpdateOta === 'function') window.__hmrBukaPopupUpdateOta();
+      };
+      var btnTutup = document.createElement('button');
+      btnTutup.type = 'button';
+      btnTutup.textContent = '×';
+      btnTutup.setAttribute('aria-label', 'Tutup');
+      btnTutup.style.cssText = 'background:rgba(255,255,255,0.12);color:#cbd5e1;border:0;border-radius:999px;width:26px;height:26px;font-size:15px;font-weight:900;cursor:pointer;line-height:1;';
+      btnTutup.onclick = function () { b.remove(); };
+      btnWrap.appendChild(btnTerapkan);
+      btnWrap.appendChild(btnTutup);
+      b.appendChild(infoDiv);
+      b.appendChild(btnWrap);
+      document.body.appendChild(b);
+    } catch (e) {}
+  }
+
   function __hmrHandleOtaReveal(el) {
     if (!el || !el.classList) return;
     if (el.id === 'modal-ota-update-sarimbit' && !__hmrOtaManualPaksa && window.__HMR_NC_ACTIVE__) {
@@ -131,6 +168,7 @@
           var detail = { jalur: jalur || (isBeta ? 'Uji Coba' : 'Resmi'), isBeta: isBeta, judul: judul, versi: versi, catatan: catatan, ts: Date.now() };
           window.__hmrLastOtaNotif = detail;
           window.dispatchEvent(new CustomEvent('hmr-ota-update-tersedia', { detail: detail }));
+          tampilkanBannerOtaTerlihat(detail);
         } catch (e) {
           el.classList.remove('hidden');
         }
@@ -432,10 +470,35 @@
         bInfo && sInfo && bInfo.commit && sInfo.commit && bInfo.commit === sInfo.commit
       );
       var jalurCocok = ((ch === 'beta') === isBetaPage()) || jalurSamaCommit;
+      // Deteksi versi build tertanam / cache SW lama agar !lokal tidak diam-diam menimpa KEY_VER dengan versi remote
+      var buildTertanam = '';
+      try {
+        buildTertanam = String(
+          window.__HMR_BUILD_VERSION__ ||
+          (document.querySelector('meta[name="hmr-build-version"]')?.getAttribute('content') || '')
+        ).trim();
+      } catch (eBv) {}
+      var swCacheVer = '';
+      try {
+        if (!buildTertanam && typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+          var ksOta = await caches.keys();
+          var hitSw = ksOta.find(function (k) { return /^sarimbit-(stable|beta|pro)-v-/i.test(k); });
+          if (hitSw) swCacheVer = hitSw.replace(/^sarimbit-(stable|beta|pro)-v-/i, '');
+        }
+      } catch (eSw) {}
+      var detectedLokalVer = buildTertanam || swCacheVer;
+      var detectedLokalKey = detectedLokalVer ? releaseKey(detectedLokalVer) : '';
       if (!lokal && jalurCocok) {
-        localStorage.setItem(KV, remoteKey);
-        if (remoteDevVer !== null) localStorage.setItem(KTV, String(remoteDevVer));
-        if (!paksa) return;
+        if (detectedLokalKey && detectedLokalKey !== remoteKey) {
+          // Cache/HTML lokal terbukti lebih lama dari remote -> JANGAN silent overwrite, biarkan memicu update!
+          lokalKey = detectedLokalKey;
+        } else {
+          localStorage.setItem(KV, remoteKey);
+          if (remoteDevVer !== null) localStorage.setItem(KTV, String(remoteDevVer));
+          if (!paksa) return;
+        }
+      } else if (!lokalKey && detectedLokalKey) {
+        lokalKey = detectedLokalKey;
       }
       var perluUpdate = false;
       if (lokalKey && lokalKey === remoteKey && jalurCocok) {

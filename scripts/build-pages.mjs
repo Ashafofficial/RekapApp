@@ -61,6 +61,26 @@ try {
   otaTargetCfg = JSON.parse(rawT);
 } catch (e) {}
 const versionId = `${appVersion}-${sha}`;
+// Tanamkan penanda versi build ke semua file HTML hasil build agar ota-updater.js dapat mendeteksi cache SW lama
+function stampBuildVersionHtml(dir) {
+  const tag = `<meta name="hmr-build-version" content="${versionId}"><script>window.__HMR_BUILD_VERSION__=${JSON.stringify(versionId)};</script>`;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      stampBuildVersionHtml(full);
+    } else if (/\.html$/i.test(ent.name)) {
+      let html = fs.readFileSync(full, 'utf8');
+      if (html.includes('name="hmr-build-version"')) continue;
+      if (/<head[^>]*>/i.test(html)) {
+        html = html.replace(/<head([^>]*)>/i, `<head$1>\n  ${tag}`);
+      } else {
+        html = tag + '\n' + html;
+      }
+      fs.writeFileSync(full, html, 'utf8');
+    }
+  }
+}
+stampBuildVersionHtml(outDir);
 fs.writeFileSync(path.join(outDir, 'version.json'), JSON.stringify({
   version: versionId,
   appVersion,

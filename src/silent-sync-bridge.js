@@ -65,6 +65,10 @@
   ],
   "pembukuan.html": [
     {
+      "name": "muatDataPembukuan",
+      "arg": "none"
+    },
+    {
       "name": "sinkronisasiSenyap",
       "arg": "none"
     }
@@ -175,13 +179,14 @@
   }
 
   async function jalankanSinkronDiamDiam(paksa) {
-    if (!navigator.onLine) return;
+    var isInstant = paksa === "instant";
+    if (!isInstant && !navigator.onLine) return;
     if (sedangSinkron) return;
     if (!halamanTerlihat()) return;
 
     var now = Date.now();
-    if (now - lastSyncAt < COOLDOWN_MS) return;
-    var perlu = Boolean(paksa) || (lastRemoteChangeAt > lastSyncAt) || (now - lastSyncAt > STALE_MS);
+    if (!isInstant && (now - lastSyncAt < COOLDOWN_MS)) return;
+    var perlu = isInstant || Boolean(paksa) || (lastRemoteChangeAt > lastSyncAt) || (now - lastSyncAt > STALE_MS);
     if (!perlu) return;
 
     if (sedangInteraksi()) {
@@ -241,7 +246,11 @@
         antreSinkron = true;
       }
     } else if (data.type === "HMR_SILENT_SYNC_WAKE") {
-      setTimeout(function () { jalankanSinkronDiamDiam(antreSinkron || lastRemoteChangeAt > lastSyncAt); }, 250);
+      if (data.instant) {
+        setTimeout(function () { jalankanSinkronDiamDiam("instant"); }, 40);
+      } else {
+        setTimeout(function () { jalankanSinkronDiamDiam(antreSinkron || lastRemoteChangeAt > lastSyncAt); }, 250);
+      }
     }
   }
 
