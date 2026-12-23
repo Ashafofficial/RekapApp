@@ -411,7 +411,8 @@
     if (key !== "pengaturan" && typeof window.cekIzinMenu === "function") {
       const izinKey = key === "resi-marketplace" ? "resimarketplace" : key;
       const bolehSilviKa = izinKey === "kelolaakses" && typeof window.adalahAdminSilvi === "function" && window.adalahAdminSilvi();
-      if (!bolehSilviKa && !window.cekIzinMenu(izinKey)) {
+      const bolehEditOrder = key === "order" && /(?:^|\?|&)edit=/.test(String(queryStr || "")) && typeof window.cekIzinAksi === "function" && window.cekIzinAksi("edit_order") === true;
+      if (!bolehSilviKa && !bolehEditOrder && !window.cekIzinMenu(izinKey)) {
         if (typeof window.showToast === "function") window.showToast("⛔ Menu ini tidak tersedia untuk ID akses Anda.");
         return;
       }
@@ -914,7 +915,8 @@
           if (k && getPageMap()[k]) {
             const izinKey = k === "resi-marketplace" ? "resimarketplace" : k;
             const bolehSilviKa = izinKey === "kelolaakses" && typeof window.adalahAdminSilvi === "function" && window.adalahAdminSilvi();
-            if (k !== "pengaturan" && typeof window.cekIzinMenu === "function" && !bolehSilviKa && !window.cekIzinMenu(izinKey)) {
+            const bolehEditOrder = k === "order" && /(?:^|\?|&)edit=/.test(String(queryStr || "")) && typeof window.cekIzinAksi === "function" && window.cekIzinAksi("edit_order") === true;
+            if (k !== "pengaturan" && typeof window.cekIzinMenu === "function" && !bolehSilviKa && !bolehEditOrder && !window.cekIzinMenu(izinKey)) {
               if (typeof window.showToast === "function") window.showToast("⛔ Menu ini tidak tersedia untuk ID akses Anda.");
               return;
             }

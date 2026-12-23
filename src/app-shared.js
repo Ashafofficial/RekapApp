@@ -655,16 +655,17 @@ function bikinStylingExcel(ws) {
         const formOrder = document.getElementById('form-order');
         if (formOrder) {
             formOrder.addEventListener('submit', function(e) {
+                const sedangEdit = Boolean(String(formOrder.dataset.editMode || '').trim());
                 const valSumber = document.getElementById('o-sumber')?.value;
                 const valToko = document.getElementById('o-toko')?.value;
-                if (!valSumber) {
+                if (!sedangEdit && !valSumber) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
                     if (typeof showToast === 'function') showToast("⚠️ Pilih Asal Orderan (Sumber) terlebih dahulu!");
                     window.toggleCustomFilterSlip('order-sumber');
                     return false;
                 }
-                if (!valToko) {
+                if (!sedangEdit && !valToko) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
                     if (typeof showToast === 'function') showToast("⚠️ Pilih Toko terlebih dahulu!");
@@ -933,7 +934,8 @@ function bikinStylingExcel(ws) {
         if (!_dalamIframeAkses && !window.__hmrBootPreloadPending) {
             const tabAktifRaw = shellKeyAktif || (pageAktif && pageAktif.id ? pageAktif.id.replace('page-', '') : '');
             const tabAktif = tabAktifRaw === 'resi-marketplace' ? 'resimarketplace' : tabAktifRaw;
-            if (tabAktif && !window.cekIzinMenu(tabAktif)) {
+            const sedangEditOrder = Boolean(document.getElementById('form-order')?.dataset?.editMode && String(document.getElementById('form-order').dataset.editMode).trim());
+            if (tabAktif && !(tabAktif === 'order' && sedangEditOrder) && !window.cekIzinMenu(tabAktif)) {
                 const prioritas = ['slip', 'rekap', 'master', 'stoksacha', 'logistik', 'pembukuan', 'dashboardsumber', 'pengaturan'];
                 const tujuan = prioritas.find(t => window.cekIzinMenu(t)) || 'pengaturan';
                 if (typeof window.switchTab === 'function') window.switchTab(tujuan);
@@ -1407,7 +1409,23 @@ function bikinStylingExcel(ws) {
             window[namaFn] = baru;
         };
 
-        bungkusAksi('handleOrderSubmit', 'simpan_order', '⛔ ID Anda tidak memiliki izin input/simpan pesanan.');
+        const asliSubmitOrder = window.handleOrderSubmit;
+        if (typeof asliSubmitOrder === 'function' && !asliSubmitOrder.__guardAkses) {
+            const baruSubmitOrder = function(...args) {
+                const formOrder = document.getElementById('form-order');
+                const sedangEdit = Boolean(formOrder && String(formOrder.dataset.editMode || '').trim());
+                const bolehSimpan = sedangEdit
+                    ? (window.cekIzinAksi('edit_order') || window.cekIzinAksi('simpan_order'))
+                    : window.cekIzinAksi('simpan_order');
+                if (!bolehSimpan) {
+                    if (typeof showToast === 'function') showToast(sedangEdit ? '⛔ ID Anda tidak memiliki izin mengedit pesanan.' : '⛔ ID Anda tidak memiliki izin input/simpan pesanan.');
+                    return;
+                }
+                return asliSubmitOrder.apply(this, args);
+            };
+            baruSubmitOrder.__guardAkses = true;
+            window.handleOrderSubmit = baruSubmitOrder;
+        }
         bungkusAksi('editOrderan', 'edit_order', '⛔ ID Anda tidak memiliki izin mengedit pesanan.');
         bungkusAksi('hapusSatuCustomer', 'hapus_data', '⛔ ID Anda tidak memiliki izin menghapus data.');
         bungkusAksi('hapusSatuItem', 'hapus_data', '⛔ ID Anda tidak memiliki izin menghapus item.');
@@ -1436,7 +1454,8 @@ function bikinStylingExcel(ws) {
         const asliSwitch = window.switchTab;
         if (typeof asliSwitch === 'function' && !asliSwitch.__guardAkses) {
             const baruSwitch = function(t, opsi) {
-                if (!window.cekIzinMenu(t)) {
+                const sedangEditOrder = t === 'order' && Boolean(document.getElementById('form-order')?.dataset?.editMode && String(document.getElementById('form-order').dataset.editMode).trim()) && window.cekIzinAksi('edit_order');
+                if (!sedangEditOrder && !window.cekIzinMenu(t)) {
                     if (typeof showToast === 'function') showToast('⛔ Menu ini tidak tersedia untuk ID akses Anda.');
                     return;
                 }

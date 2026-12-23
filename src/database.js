@@ -3564,6 +3564,8 @@ window.__autoRetryPendingSync = setInterval(async () => {
       const mutasi = [];
       const dataWithId = [];
       const skipPotongStok = Boolean(items && items.__skipPotongStok);
+      const removedIdsOpt = Array.isArray(items && items.__removedOldIds) ? items.__removedOldIds : null;
+      const replaceCustOpt = (items && items.__replaceCustomerId) ? items.__replaceCustomerId : null;
 
       for (let idx = 0; idx < (items || []).length; idx++) {
         const it = items[idx];
@@ -3631,13 +3633,13 @@ window.__autoRetryPendingSync = setInterval(async () => {
         if (statusLokal === 'timeout') {
           setTimeout(() => {
             simpanLokalCepat().then(() => {
-              _hmrPerbaruiSharedCacheOrders(dataWithId, null, null);
+              _hmrPerbaruiSharedCacheOrders(dataWithId, removedIdsOpt, replaceCustOpt);
               if (typeof window.hmrSiarkanSyncLokal === 'function') window.hmrSiarkanSyncLokal('orders', 'save');
             }).catch(() => {});
           }, 800);
         } else {
           // Perbarui RAM global & dorong langsung ke iframe aktif SETELAH bulkPut selesai
-          _hmrPerbaruiSharedCacheOrders(dataWithId, null, null);
+          _hmrPerbaruiSharedCacheOrders(dataWithId, removedIdsOpt, replaceCustOpt);
           if (typeof window.hmrSiarkanSyncLokal === 'function') {
             window.hmrSiarkanSyncLokal('orders', 'save');
           }
