@@ -11,7 +11,8 @@
       return;
     }
   } catch (e) { return; }
-  var KV = 'sarimbit_ota_version', KC = 'sarimbit_ota_channel', KA = 'sarimbit_ota_beta_allowed', KT = 'sarimbit_ota_dismissed', KAK = 'sarimbit_ota_beta_kode';
+  var KV = 'sarimbit_ota_version', KC = 'sarimbit_ota_channel', KA = 'sarimbit_ota_beta_allowed', KT = 'sarimbit_ota_dismissed', KAK = 'sarimbit_ota_beta_kode', KCLEAN = 'sarimbit_last_clean_ver';
+  var S_RELOAD_VER = 'hmr_ota_reloaded_ver', S_RELOAD_TS = 'hmr_ota_reloaded_ts', S_RELOAD_CNT = 'hmr_ota_reload_cnt';
   function releaseKey(v, obj) {
     if (obj && obj.appVersion && obj.commit) return String(obj.appVersion) + '-' + String(obj.commit);
     return String(v || '').replace(/-\d{10,}$/, '');
@@ -57,6 +58,23 @@
   }
 
   function xhrJson(url, headers) {
+    if (typeof fetch === 'function') {
+      var ac = typeof AbortController === 'function' ? new AbortController() : null;
+      var tid = ac ? setTimeout(function () { try { ac.abort(); } catch (e) {} }, 12000) : null;
+      return fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        headers: headers || undefined,
+        signal: ac ? ac.signal : undefined
+      }).then(function (res) {
+        if (tid) clearTimeout(tid);
+        if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'Error'));
+        return res.json();
+      }, function (err) {
+        if (tid) clearTimeout(tid);
+        throw err;
+      });
+    }
     return new Promise(function (resolve, reject) {
       var x = new XMLHttpRequest();
       x.open('GET', url, true);
@@ -71,6 +89,80 @@
       x.ontimeout = function () { reject(new Error('Koneksi timeout')); };
       x.send();
     });
+  }
+
+  // Hapus seluruh Cache Storage lama (JANGAN pernah menyentuh IndexedDB/Dexie atau localStorage sesi login)
+  async function bersihkanSemuaCacheLama(keepCacheName) {
+    if (typeof caches === 'undefined' || typeof caches.keys !== 'function') return;
+    try {
+      var ks = await caches.keys();
+      await Promise.all(ks.map(function (k) {
+        return (!keepCacheName || k !== keepCacheName) ? caches.delete(k).catch(function () {}) : null;
+      }));
+    } catch (e) {}
+  }
+
+  // Segarkan Service Worker (update & SKIP_WAITING; unregister hanya jika SW macet atau diminta bersih total)
+  async function segarkanServiceWorker(paksaUnregister) {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      var regs = typeof navigator.serviceWorker.getRegistrations === 'function'
+        ? await navigator.serviceWorker.getRegistrations()
+        : (typeof navigator.serviceWorker.getRegistration === 'function'
+            ? [await navigator.serviceWorker.getRegistration()].filter(Boolean)
+            : []);
+      for (var i = 0; i < regs.length; i++) {
+        var reg = regs[i];
+        if (!reg) continue;
+        var updateGagal = false;
+        if (typeof reg.update === 'function') {
+          try {
+            await Promise.race([
+              reg.update(),
+              new Promise(function (_, rej) { setTimeout(function () { rej(new Error('sw_update_timeout')); }, 4000); })
+            ]);
+          } catch (eUp) { updateGagal = true; }
+        }
+        try {
+          if (reg.waiting && typeof reg.waiting.postMessage === 'function') {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        } catch (eSkip) {}
+        if ((paksaUnregister || updateGagal) && typeof reg.unregister === 'function') {
+          try { await reg.unregister(); } catch (eUnreg) {}
+        }
+      }
+    } catch (eSw) {}
+  }
+
+  // Guard anti-reload-loop: cegah refresh berulang pada sesi/versi yang sama (maks 2x per 5 menit)
+  function bolehHardReloadSekali(verKey) {
+    try {
+      var now = Date.now();
+      var lastVer = sessionStorage.getItem(S_RELOAD_VER) || '';
+      var lastTs = Number(sessionStorage.getItem(S_RELOAD_TS) || '0');
+      var cnt = Number(sessionStorage.getItem(S_RELOAD_CNT) || '0');
+      if (now - lastTs > 300000) {
+        cnt = 0;
+        sessionStorage.setItem(S_RELOAD_CNT, '0');
+      }
+      if (cnt >= 2) return false;
+      if (verKey && lastVer === verKey && (now - lastTs) < 120000) return false;
+      if (lastTs > 0 && (now - lastTs) < 12000) return false;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function tandaiDanHardReload(targetUrl, verKey) {
+    try {
+      var now = Date.now();
+      var lastTs = Number(sessionStorage.getItem(S_RELOAD_TS) || '0');
+      var cnt = (now - lastTs > 300000) ? 0 : Number(sessionStorage.getItem(S_RELOAD_CNT) || '0');
+      sessionStorage.setItem(S_RELOAD_VER, String(verKey || ''));
+      sessionStorage.setItem(S_RELOAD_TS, String(now));
+      sessionStorage.setItem(S_RELOAD_CNT, String(cnt + 1));
+    } catch (e) {}
+    location.replace(targetUrl);
   }
 
   function getProfilLokal() {
@@ -290,7 +382,7 @@
       var selesaiBytes = 0;
       var gagalInti = [];
 
-      var newCacheName = 'sarimbit-' + targetCh + '-v-' + r.version;
+      var newCacheName = (targetCh === 'beta' ? 'rekap-app-beta-' : 'rekap-app-') + r.version;
       var newCache = ('caches' in window) ? await caches.open(newCacheName) : null;
 
       for (var i = 0; i < daftarAset.length; i++) {
@@ -343,18 +435,13 @@
       }
 
       setOtaProgres(98, 'Membersihkan cache versi lama...', 'Menyiapkan tampilan versi terbaru...', false, false);
-      if ('caches' in window) {
-        try {
-          var pref = 'sarimbit-' + targetCh + '-v-';
-          var ks = await caches.keys();
-          await Promise.all(ks.map(function (k) {
-            return (k !== newCacheName && (k.startsWith(pref) || k.startsWith('sarimbit-pro-v-'))) ? caches.delete(k) : null;
-          }));
-        } catch (e) {}
-      }
+      await bersihkanSemuaCacheLama(newCacheName);
+      await segarkanServiceWorker(false);
 
+      var appliedKey = releaseKey(r.version, r);
       localStorage.setItem(KC, targetCh);
-      localStorage.setItem(KV, releaseKey(r.version, r));
+      localStorage.setItem(KV, appliedKey);
+      localStorage.setItem(KCLEAN, appliedKey);
       try {
         var devSave = deteksiPerangkatOta();
         if (r && r.deviceTargets && typeof r.deviceTargets[devSave] === 'number') {
@@ -380,16 +467,9 @@
       );
       if (typeof showToast === 'function') showToast('✅ Pembaruan berhasil diunduh! Memuat ulang aplikasi...');
 
-      if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistration === 'function') {
-        try {
-          var swReg = await navigator.serviceWorker.getRegistration();
-          if (swReg && typeof swReg.update === 'function') await swReg.update().catch(function () {});
-        } catch (eSw) {}
-      }
-
       setTimeout(function () {
         var fname = /\.html?$/i.test(location.pathname) ? location.pathname.split('/').pop() : '';
-        location.replace(location.origin + basePath + fname + '?ota=' + Date.now());
+        tandaiDanHardReload(location.origin + basePath + fname + '?ota=' + Date.now(), appliedKey);
       }, 700);
     } catch (err) {
       var errMsg = (err && err.message) ? err.message : 'Koneksi terputus';
@@ -482,10 +562,28 @@
       try {
         if (!buildTertanam && typeof caches !== 'undefined' && typeof caches.keys === 'function') {
           var ksOta = await caches.keys();
-          var hitSw = ksOta.find(function (k) { return /^sarimbit-(stable|beta|pro)-v-/i.test(k); });
-          if (hitSw) swCacheVer = hitSw.replace(/^sarimbit-(stable|beta|pro)-v-/i, '');
+          var hitSw = ksOta.find(function (k) { return /^(?:rekap-app(?:-beta)?-|sarimbit-(?:stable|beta|pro)-v-)/i.test(k); });
+          if (hitSw) swCacheVer = hitSw.replace(/^(?:rekap-app(?:-beta)?-|sarimbit-(?:stable|beta|pro)-v-)/i, '');
         }
       } catch (eSw) {}
+      var buildKey = buildTertanam ? releaseKey(buildTertanam) : '';
+      // Jika HTML tertanam (__HMR_BUILD_VERSION__) lebih lama dari version.json (remoteKey):
+      // bersihkan seluruh Cache Storage lama, segarkan/unregister SW macet, simpan penanda versi baru, lalu hard reload 1x (anti-loop)
+      if (buildKey && buildKey !== remoteKey && jalurCocok) {
+        if (bolehHardReloadSekali(remoteKey)) {
+          await bersihkanSemuaCacheLama(null);
+          await segarkanServiceWorker(true);
+          localStorage.setItem(KC, ch);
+          localStorage.setItem(KV, remoteKey);
+          localStorage.setItem(KCLEAN, remoteKey);
+          if (remoteDevVer !== null) localStorage.setItem(KTV, String(remoteDevVer));
+          var baseAuto = ch === 'beta' ? BETA_PATH : ROOT_PATH;
+          var fnameAuto = /\.html?$/i.test(location.pathname) ? location.pathname.split('/').pop() : '';
+          if (typeof showToast === 'function') showToast('🔄 Membersihkan cache lama & memuat versi terbaru...');
+          tandaiDanHardReload(location.origin + baseAuto + fnameAuto + '?ota=' + Date.now(), remoteKey);
+          return;
+        }
+      }
       var detectedLokalVer = buildTertanam || swCacheVer;
       var detectedLokalKey = detectedLokalVer ? releaseKey(detectedLokalVer) : '';
       if (!lokal && jalurCocok) {
@@ -537,13 +635,28 @@
   };
 
   if ('serviceWorker' in navigator && boleh()) {
+    if (!window.__hmrSwMsgListenerBound) {
+      window.__hmrSwMsgListenerBound = true;
+      navigator.serviceWorker.addEventListener('message', function (ev) {
+        try {
+          var data = ev && ev.data;
+          if (!data || data.type !== 'HMR_SW_UPDATED') return;
+          var activeCache = String(data.cacheName || '').trim();
+          if (activeCache) bersihkanSemuaCacheLama(activeCache);
+          if (window.__hmrLastSwToast !== activeCache) {
+            window.__hmrLastSwToast = activeCache;
+            if (typeof showToast === 'function') showToast('✨ Versi terbaru aktif — cache lama dibersihkan.');
+          }
+        } catch (eMsg) {}
+      });
+    }
     window.addEventListener('load', function () {
       if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
         navigator.serviceWorker.getRegistrations().then(function (regs) { regs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
         if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }).catch(function () {});
         return;
       }
-      navigator.serviceWorker.register('./sw.js?v=33').catch(function () {});
+      navigator.serviceWorker.register('./sw.js?v=34').catch(function () {});
     });
   }
   window.addEventListener('load', function () { setTimeout(function () { window.cekUpdateAplikasi(false); }, 2500); });

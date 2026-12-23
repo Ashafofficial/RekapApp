@@ -1524,5 +1524,25 @@ function bikinStylingExcel(ws) {
         const kode = localStorage.getItem('sarimbit_akses_kode');
         if (kode) window.verifikasiIDAkses(kode, false);
     });
+
+    // Listener global saat Service Worker baru aktif: bersihkan sisa cache lama & beri notifikasi singkat
+    if ('serviceWorker' in navigator && !window.__hmrSwMsgListenerBound) {
+        window.__hmrSwMsgListenerBound = true;
+        navigator.serviceWorker.addEventListener('message', (ev) => {
+            try {
+                const data = ev && ev.data;
+                if (!data || data.type !== 'HMR_SW_UPDATED') return;
+                const activeCache = String(data.cacheName || '').trim();
+                if (activeCache && typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+                    caches.keys().then((ks) => Promise.all(ks.map((k) => (k !== activeCache ? caches.delete(k).catch(() => {}) : null)))).catch(() => {});
+                }
+                const dalamIframe = (() => { try { return window.self !== window.top; } catch (e) { return false; } })();
+                if (!dalamIframe && window.__hmrLastSwToast !== activeCache) {
+                    window.__hmrLastSwToast = activeCache;
+                    if (typeof showToast === 'function') showToast('✨ Versi terbaru aktif — cache lama dibersihkan.');
+                }
+            } catch (eSwMsg) {}
+        });
+    }
 })();
 
