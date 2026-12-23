@@ -220,7 +220,7 @@
     window.fetch = async function (input, init) {
         const url = typeof input === "string" ? input : (input && input.url ? input.url : "");
         const method = ((init && init.method) || "GET").toUpperCase();
-        const isCloudGet = (url.indexOf("supabase.co/rest/v1/") !== -1 || url.indexOf("appwrite.io/v1/tablesdb/") !== -1) && method === "GET" && url.indexOf("select=id&limit=1") === -1;
+        const isCloudGet = (url.indexOf("supabase.co/rest/v1/") !== -1 || url.indexOf("appwrite.io/v1/tablesdb/") !== -1 || url.indexOf("master-katalog.json") !== -1) && method === "GET" && url.indexOf("select=id&limit=1") === -1;
 
         let res;
         try {
@@ -248,28 +248,33 @@
                 if (payload && Array.isArray(payload.documents)) return payload.documents.length;
                 return 0;
             };
-            if (url.indexOf("/rest/v1/master") !== -1 || url.indexOf("/tables/master/rows") !== -1) {
+            if (url.indexOf("master-katalog.json") !== -1) {
+                if (trackingMode === "popup") {
+                    setProgress(88, "Mengunduh Katalog Master...", "Menyimpan katalog ke perangkat...");
+                }
+            } else if (url.indexOf("/rest/v1/master") !== -1 || url.indexOf("/tables/master/rows") !== -1) {
                 const payload = await res.clone().json().catch(function () { return []; });
                 gotMaster += hitungLen(payload);
                 if (trackingMode === "popup") {
                     const frac = estMaster > 0 ? Math.min(1, gotMaster / estMaster) : 1;
-                    setProgress(12 + frac * 22, "Mengunduh Master Barang...", "Master: " + gotMaster.toLocaleString("id-ID") + (estMaster > 0 ? " / " + estMaster.toLocaleString("id-ID") : ""));
+                    const pctMaster = Math.min(95, 89 + frac * 6);
+                    setProgress(pctMaster, pctMaster >= 95 ? "Menyusun tampilan aplikasi..." : "Mengunduh Master Barang...", "Master: " + gotMaster.toLocaleString("id-ID") + (estMaster > 0 ? " / " + estMaster.toLocaleString("id-ID") : ""));
                 }
             } else if (url.indexOf("/rest/v1/orders") !== -1 || url.indexOf("/tables/orders/rows") !== -1) {
                 const payload = await res.clone().json().catch(function () { return []; });
                 gotOrders += hitungLen(payload);
                 if (trackingMode === "popup") {
                     const frac = estOrders > 0 ? Math.min(1, gotOrders / estOrders) : 1;
-                    setProgress(35 + frac * 48, "Mengunduh Data Pesanan...", "Pesanan: " + gotOrders.toLocaleString("id-ID") + (estOrders > 0 ? " / " + estOrders.toLocaleString("id-ID") : ""));
+                    setProgress(18 + frac * 44, "Mengunduh Data Pesanan...", "Pesanan: " + gotOrders.toLocaleString("id-ID") + (estOrders > 0 ? " / " + estOrders.toLocaleString("id-ID") : ""));
                 }
             } else if (url.indexOf("/rest/v1/pembukuan") !== -1 || url.indexOf("/tables/pembukuan/rows") !== -1) {
                 const payload = await res.clone().json().catch(function () { return []; });
                 gotBuku += hitungLen(payload);
                 if (trackingMode === "popup") {
-                    setProgress(88, "Mengunduh Data Pembukuan...", "Pembukuan: " + gotBuku.toLocaleString("id-ID") + (estBuku > 0 ? " / " + estBuku.toLocaleString("id-ID") : ""));
+                    setProgress(72, "Mengunduh Data Pembukuan...", "Pembukuan: " + gotBuku.toLocaleString("id-ID") + (estBuku > 0 ? " / " + estBuku.toLocaleString("id-ID") : ""));
                 }
             } else if ((url.indexOf("/rest/v1/setoran_pusat") !== -1 || url.indexOf("/tables/setoran_pusat/rows") !== -1) && trackingMode === "popup") {
-                setProgress(95, "Mengunduh Setoran Pusat...", "Menyusun tampilan aplikasi...");
+                setProgress(82, "Mengunduh Setoran Pusat...", "Menyiapkan katalog master...");
             }
         } catch (e) {}
         return res;
@@ -352,14 +357,31 @@
                 return await origGetAll(onSuccess, onFailure);
             }
 
+            let hardTimer = null;
+            let timedOut = false;
+            let selesaiNormal = false;
             try {
-                const out = await origGetAll(onSuccess, onFailure);
+                const out = await Promise.race([
+                    origGetAll(onSuccess, onFailure),
+                    new Promise(function (resolve) {
+                        hardTimer = setTimeout(function () {
+                            timedOut = true;
+                            resolve(undefined);
+                        }, 60000);
+                    })
+                ]);
+                if (timedOut) {
+                    window.__lastCloudSyncOk = false;
+                    showFailState("Waktu tunggu habis (60 detik). Unduhan dilanjutkan di latar — klik Lanjutkan atau Coba Lagi.");
+                    return out;
+                }
                 if (adaErrorUnduh && (gotOrders + gotMaster + gotBuku) === 0) {
                     window.__lastCloudSyncOk = false;
                     showFailState(pesanErrorUnduh || "Koneksi terputus saat mengunduh data.");
                     return out;
                 }
                 window.__lastCloudSyncOk = true;
+                selesaiNormal = true;
                 const teksRingkas = gotOrders.toLocaleString("id-ID") + " pesanan & " + gotMaster.toLocaleString("id-ID") + " master barang tersimpan.";
                 finishPopup(teksRingkas);
                 return out;
@@ -367,6 +389,16 @@
                 window.__lastCloudSyncOk = false;
                 showFailState((err && err.message) ? err.message : "Gagal mengunduh data dari server.");
                 throw err;
+            } finally {
+                if (hardTimer) clearTimeout(hardTimer);
+                clearInterval(pulseTimer);
+                clearTimeout(watchdogTimer);
+                trackingMode = "none";
+                if (!selesaiNormal) {
+                    window.__hmrInitialDownloadActive = false;
+                    const actEl = document.getElementById("sync-pop-actions");
+                    if (actEl) actEl.classList.remove("hidden");
+                }
             }
         };
         wrappedGetAll.__wrappedInitialPop = true;

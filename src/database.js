@@ -1275,7 +1275,10 @@ window.DatabaseAPI = {
                     new Promise(r => setTimeout(r, 3000))
                 ]);
             } else {
-            await __syncTopWin.__hmrCloudSyncPromise;
+            await Promise.race([
+                __syncTopWin.__hmrCloudSyncPromise.catch(() => {}),
+                new Promise(r => setTimeout(r, 8000))
+            ]);
             if ((__localReadFailed || __localDataKosong) && onSuccess) {
                 try {
                     const __ptAfter = (typeof window !== 'undefined' && window.__hmrPageTables) ? window.__hmrPageTables : null;
@@ -1698,7 +1701,7 @@ window.DatabaseAPI = {
 
             if (butuhTarikPenuhMaster) {
                 try {
-                    const resGh = await fetch("./master-katalog.json?v=" + Math.floor(Date.now() / 3600000), { cache: "no-cache" });
+                    const resGh = await fetchDenganTimeout("./master-katalog.json?v=" + Math.floor(Date.now() / 3600000), { cache: "no-cache" }, 20000);
                     if (resGh && resGh.ok) {
                         const pak = await resGh.json();
                         if (pak && pak.d && Array.isArray(pak.r) && pak.r.length > 0) {
@@ -1836,6 +1839,40 @@ window.DatabaseAPI = {
                         } catch (eFr) {}
                     });
                 } catch (eAllFr) {}
+            } else if (__isInsideShellFrame && __isManualForceSync) {
+                try {
+                    const scTop = __syncTopWin.__hmrSharedCache;
+                    const srTop = __syncTopWin.__hmrSharedReads;
+                    if (scTop) {
+                        scTop.master = null;
+                        scTop.orders = null;
+                        scTop.pembukuan = null;
+                        scTop.ordersTs = Date.now();
+                    }
+                    if (srTop) {
+                        delete srTop.master;
+                        delete srTop.orders;
+                        delete srTop.pembukuan;
+                    }
+                    if (__syncTopWin && __syncTopWin !== window) {
+                        if (__syncTopWin.__hmrShellActiveKey && __syncTopWin.__hmrShellActiveKey !== 'order') {
+                            __syncTopWin.__hmrNativeOrderDirty = true;
+                        }
+                        try {
+                            __syncTopWin.dispatchEvent(new CustomEvent('hmr-local-data-changed', { detail: { tabel: 'all', source: 'manual-cloud-sync' } }));
+                        } catch (eTopEv) {}
+                    }
+                    if (__syncTopWin && __syncTopWin.document) {
+                        __syncTopWin.document.querySelectorAll('iframe.hmr-shell-iframe').forEach(fr => {
+                            try {
+                                const cw = fr && fr.contentWindow;
+                                if (!cw || cw === window) return;
+                                if (fr.style.display === 'none') fr.dataset.hmrDirty = '1';
+                                cw.dispatchEvent(new CustomEvent('hmr-local-data-changed', { detail: { tabel: 'all', source: 'manual-cloud-sync' } }));
+                            } catch (eFrMan) {}
+                        });
+                    }
+                } catch (eManSync) {}
             }
         } catch (e) {
             console.error("Sinkronisasi gagal, menggunakan data lokal:", e);

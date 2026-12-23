@@ -80,7 +80,7 @@
         _setLdrUI(_ldrP, "Mengambil data dari database/server...");
       }
     }, 350);
-    _ldrMaxT = setTimeout(() => finishShellLoader(key), 25000);
+    _ldrMaxT = setTimeout(() => finishShellLoader(key), 12000);
   }
   function onShellIframeHtmlLoaded(key) {
     if (_ldrKey !== key) return;
@@ -93,6 +93,7 @@
   function finishShellLoader(key) {
     if (key && _ldrKey && key !== _ldrKey) return;
     _clearLdrTimers();
+    _ldrKey = "";
     const el = document.getElementById("hmr-shell-progress-overlay");
     if (!el) return;
     _setLdrUI(100, "Data siap ditampilkan");
