@@ -1199,6 +1199,14 @@ window.DatabaseAPI = {
                 } catch (e) { return null; }
             };
             const _sc = _getShared();
+            const __skipLocalReadNow = Boolean(window.__hmrSkipLocalRenderInGetAllData);
+            const __punyaDataSudahAda = Boolean(
+                (_sc && ((Array.isArray(_sc.orders) && _sc.orders.length > 0) || (Array.isArray(_sc.master) && _sc.master.length > 0)))
+                || (typeof orderData !== 'undefined' && Array.isArray(orderData) && orderData.length > 0)
+                || (typeof masterData !== 'undefined' && Array.isArray(masterData) && masterData.length > 0)
+                || (function () { try { return Number(localStorage.getItem('hmr_last_cloud_sync_ts') || 0) > 0; } catch (e) { return false; } })()
+            );
+            if (!(__skipLocalReadNow && __punyaDataSudahAda)) {
             const _isFresh = (k) => {
                 const ttl = k === 'master' ? 3600000 : 300000;
                 return _sc && Array.isArray(_sc[k]) && _sc[k].length > 0 && (Date.now() - ((_sc.ts && _sc.ts[k]) || 0) < ttl);
@@ -1254,6 +1262,7 @@ window.DatabaseAPI = {
 
             if (onSuccess && !(__localReadFailed && __localDataKosong && navigator.onLine)) {
                 onSuccess({ master: localMaster, orders: localOrders, pembukuan: localPembukuan });
+            }
             }
         } catch (e) {
             __localReadFailed = true;
@@ -1339,7 +1348,10 @@ window.DatabaseAPI = {
                 return;
             }
 
-            await pulihkanVaultOrderKeLokal();
+            await Promise.race([
+                pulihkanVaultOrderKeLokal().catch(() => {}),
+                new Promise(r => setTimeout(r, 2000))
+            ]);
             if (window.__hmrSkipPushInGetAllDataUntil && Date.now() < window.__hmrSkipPushInGetAllDataUntil) {
                 window.__hmrSkipPushInGetAllDataUntil = 0;
             } else {
@@ -1404,11 +1416,24 @@ window.DatabaseAPI = {
             };
 
             // === MIGRASI OTOMATIS 1x: TARIK & COCOKKAN SEMUA DATA LAMA TANPA INPUT BARU ===
+            const _hmrCountCepat = (tbl, fallbackVal) => Promise.race([
+                tbl.count().catch(() => fallbackVal),
+                new Promise(r => setTimeout(() => r(fallbackVal), 2000))
+            ]);
+            const _hmrMetaGetCepat = (key) => Promise.race([
+                dbLokal.metadata.get(key).catch(() => null),
+                new Promise(r => setTimeout(() => r(null), 2000))
+            ]);
+            const __punyaRiwayatSync = (function () { try { return Number(localStorage.getItem('hmr_last_cloud_sync_ts') || 0) > 0; } catch (e) { return false; } })();
             const __maxLookbackHari = Number(window.__hmrForceDeltaMaxDays) || 0;
+            const __isFastDeltaModal = __maxLookbackHari > 0;
+            const __overlapDeltaMs = __isFastDeltaModal ? 900000 : 86400000;
+            const __fetchCloudOpts = __isFastDeltaModal ? { timeoutMs: 9000 } : { timeoutMs: 25000 };
+            const __fetchCloudRetry = __isFastDeltaModal ? 1 : 2;
             const __batasMinMs = __maxLookbackHari > 0 ? (Date.now() - __maxLookbackHari * 86400000) : 0;
-            const __localOrderCnt = __maxLookbackHari > 0 ? await dbLokal.orders.count() : 0;
+            const __localOrderCnt = __maxLookbackHari > 0 ? await _hmrCountCepat(dbLokal.orders, __punyaRiwayatSync ? 1 : 0) : 0;
             const __skipFullReconcile = __maxLookbackHari > 0 && __localOrderCnt > 0;
-            const flagReconcileLama = (await dbLokal.metadata.get("full_reconcile_20261216_v1"))?.value;
+            const flagReconcileLama = (await _hmrMetaGetCepat("full_reconcile_20261216_v1"))?.value;
             const butuhReconcilePenuh = !flagReconcileLama && !__skipFullReconcile && __maxLookbackHari === 0;
             _hmrSetSyncStage("tarik-orders");
             if (butuhReconcilePenuh) {
@@ -1421,359 +1446,383 @@ window.DatabaseAPI = {
             }
 
             window.__hmrLastCommittedSyncDelta = { orders: 0, master: 0, pembukuan: 0, ts: Date.now() };
-            // --- A. PRIORITAS #1: SINKRONISASI ORDER (TERBARU DULUAN / DESC!) ---
-            const lastSyncOrderRaw = (await dbLokal.metadata.get("last_sync_order"))?.value || "";
-            const lastSyncMs = lastSyncOrderRaw ? new Date(lastSyncOrderRaw).getTime() : 0;
-            const __useCapOrder = __maxLookbackHari > 0 && __localOrderCnt > 0;
-            const isFullSyncOrder = !__useCapOrder && (!lastSyncOrderRaw || !Number.isFinite(lastSyncMs) || lastSyncMs <= 86400000);
-            const __rawOrderMs = (Number.isFinite(lastSyncMs) && lastSyncMs > 86400000) ? (lastSyncMs - 86400000) : __batasMinMs;
-            const batasOrderIso = isFullSyncOrder
-                ? ""
-                : new Date(__useCapOrder ? Math.max(__rawOrderMs, __batasMinMs) : __rawOrderMs).toISOString();
-
-            const BATCH_SIZE = 500;
             let cloudOrders = [];
-            let offsetOrder = 0;
-            let keepFetchingOrder = true;
             let orderGagalBatch = false;
-            let maxOrderMs = lastSyncMs || 0;
-
-            while (keepFetchingOrder) {
-                const filterQuery = isFullSyncOrder
-                    ? "syncstatus=neq.-1&isarchived=eq.false"
-                    : `updated_at=gte.${encodeURIComponent(batasOrderIso)}`;
-                const ep = `/rest/v1/orders?select=*&${filterQuery}&order=updated_at.desc,id.asc&limit=${BATCH_SIZE}&offset=${offsetOrder}`;
-                const batch = await supabaseFetchRetry(ep, {}, 2);
-
-                if (batch === null) {
-                    orderGagalBatch = true;
-                    keepFetchingOrder = false;
-                    break;
-                }
-                if (batch.length === 0) {
-                    keepFetchingOrder = false;
-                    break;
-                }
-
-                cloudOrders = cloudOrders.concat(batch);
-
-                // Simpan batch ini langsung ke lokal agar orderan hari ini (batch pertama) LANGSUNG MUNCUL!
-                const mapOrderLokal = await _hmrBacaMapByIds(dbLokal.orders, batch);
-                const dataAktif = batch.filter(o => o.syncstatus !== -1);
-                const dataDihapusPusat = batch.filter(o => o.syncstatus === -1);
-
-                if (dataAktif.length > 0) {
-                    const toPutOrders = dataAktif.filter(co => {
-                        const lo = mapOrderLokal.get(String(co.id));
-                        if (!lo) return true;
-                        if (lo.syncstatus === -1 || String(lo.syncstatus) === "-1") return false;
-                        const tCloud = Date.parse(co.updated_at || "") || 0;
-                        const tLokal = Date.parse(lo.updated_at || "") || 0;
-                        const bedaBayar = hmrAdaBedaPembayaranOrder(co, lo);
-                        if (lo.syncstatus === 0 || String(lo.syncstatus) === "0") {
-                            // Jangan pernah timpa perubahan lokal yang belum tersinkron ke awan
-                            return false;
-                        }
-                        if (tCloud > tLokal) return true;
-                        if (tCloud === tLokal && bedaBayar) {
-                            const lenC = Array.isArray(co.riwayat_pembayaran) ? co.riwayat_pembayaran.length : 0;
-                            const lenL = Array.isArray(lo.riwayat_pembayaran) ? lo.riwayat_pembayaran.length : 0;
-                            return lenC > lenL;
-                        }
-                        return false;
-                    });
-                    if (toPutOrders.length > 0) {
-                        const normalizedPut = toPutOrders.map(o => ({ ...o, syncstatus: 1 }));
-                        await hmrBersihkanDuplikatIdOrder(normalizedPut);
-                        await dbLokal.orders.bulkPut(normalizedPut);
-                        if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.orders += normalizedPut.length;
-                        if (offsetOrder > 0) await segarkanLayarDariLokal(true);
-                    }
-                }
-                if (dataDihapusPusat.length > 0) {
-                    const idsToDel = [];
-                    dataDihapusPusat.forEach(o => {
-                        if (o && o.id !== undefined && o.id !== null) {
-                            idsToDel.push(o.id, String(o.id));
-                            const n = Number(o.id);
-                            if (Number.isFinite(n)) idsToDel.push(n);
-                        }
-                    });
-                    if (idsToDel.length > 0) {
-                        await dbLokal.orders.where('id').anyOf(idsToDel).delete();
-                        hapusVaultOrderPending(dataDihapusPusat.map(o => o.id));
-                    }
-                }
-
-                batch.forEach(p => {
-                    const t = new Date(p.updated_at || 0).getTime();
-                    if (Number.isFinite(t) && t > maxOrderMs) maxOrderMs = t;
-                });
-
-                // Segarkan layar SEGERA setelah batch pertama HANYA jika ada perubahan data
-                if (offsetOrder === 0 && (dataAktif.length > 0 || dataDihapusPusat.length > 0)) {
-                    await segarkanLayarDariLokal(true);
-                }
-
-                if (batch.length < BATCH_SIZE) {
-                    keepFetchingOrder = false;
-                } else {
-                    offsetOrder += BATCH_SIZE;
-                }
-            }
-
-            // Jika tarik penuh selesai 100% tanpa gagal, bersihkan order lokal lama yang sudah diarsip/dihapus di server
-            if (isFullSyncOrder && !orderGagalBatch && cloudOrders.length > 0) {
-                const setIdAktifCloud = new Set(cloudOrders.map(o => String(o.id)));
-                const semuaLokal = await dbLokal.orders.toArray();
-                const batasAmanMs = Date.now() - 600000;
-                const idUsang = semuaLokal
-                    .filter(lo => {
-                        if (lo.syncstatus !== 1 || setIdAktifCloud.has(String(lo.id))) return false;
-                        if (window.__hmrRecentOrdersMap && window.__hmrRecentOrdersMap.has(String(lo.id))) return false;
-                        const tUpd = new Date(lo.updated_at || lo.tanggal || 0).getTime();
-                        if (Number.isFinite(tUpd) && tUpd > batasAmanMs) return false;
-                        return true;
-                    })
-                    .map(lo => lo.id);
-                if (idUsang.length > 0) {
-                    await dbLokal.orders.where('id').anyOf(idUsang).delete();
-                }
-            } else if (!orderGagalBatch && !__useCapOrder && (!window.__lastOrderIdReconcile || Date.now() - window.__lastOrderIdReconcile > 120000)) {
-                _hmrSetSyncStage("reconcile-id-orders");
-                try {
-                    const activeCloudIds = new Set();
-                    let offId = 0;
-                    let okIdFetch = true;
-                    while (true) {
-                        const batchIds = await supabaseFetchRetry(`/rest/v1/orders?select=id&syncstatus=neq.-1&isarchived=eq.false&order=id.asc&limit=1000&offset=${offId}`, {}, 1);
-                        if (!Array.isArray(batchIds)) { okIdFetch = false; break; }
-                        batchIds.forEach(r => { if (r && r.id !== undefined && r.id !== null) activeCloudIds.add(String(r.id)); });
-                        if (batchIds.length < 1000) break;
-                        offId += 1000;
-                    }
-                    if (okIdFetch && activeCloudIds.size > 0) {
-                        window.__lastOrderIdReconcile = Date.now();
-                        const semuaLokalInc = await dbLokal.orders.toArray();
-                        const batasAmanInc = Date.now() - 600000;
-                        const idUsangInc = semuaLokalInc
-                            .filter(lo => {
-                                if (lo.syncstatus !== 1 || activeCloudIds.has(String(lo.id))) return false;
-                                if (window.__hmrRecentOrdersMap && window.__hmrRecentOrdersMap.has(String(lo.id))) return false;
-                                const tUpd = new Date(lo.updated_at || lo.tanggal || 0).getTime();
-                                if (Number.isFinite(tUpd) && tUpd > batasAmanInc) return false;
-                                return true;
-                            })
-                            .map(lo => lo.id);
-                        if (idUsangInc.length > 0) {
-                            await dbLokal.orders.where('id').anyOf(idUsangInc).delete();
-                            await segarkanLayarDariLokal(true);
-                        }
-                    }
-                } catch (eRecId) {}
-            }
-
-            if (!orderGagalBatch && maxOrderMs > 0) {
-                await dbLokal.metadata.put({ key: "last_sync_order", value: new Date(maxOrderMs).toISOString() });
-            } else if (orderGagalBatch && typeof showToast === 'function') {
-                showToast("⚠️ Sebagian data order gagal ditarik karena koneksi lambat. Coba tarik ulang saat sinyal stabil.");
-            }
-
-            // --- B. SINKRONISASI PEMBUKUAN ---
-            _hmrSetSyncStage("tarik-pembukuan");
-            const lastSyncPembukuan = (await dbLokal.metadata.get("last_sync_pembukuan"))?.value || "1970-01-01T00:00:00Z";
-            const lastSyncBukuMs = new Date(lastSyncPembukuan).getTime();
-            const __localBukuCnt = __maxLookbackHari > 0 ? await dbLokal.pembukuan.count() : 0;
-            const __useCapBuku = __maxLookbackHari > 0 && __localBukuCnt > 0;
-            const __rawBukuMs = (Number.isFinite(lastSyncBukuMs) && lastSyncBukuMs > 86400000) ? (lastSyncBukuMs - 86400000) : 0;
-            const batasPembukuanIso = __rawBukuMs > 0
-                ? new Date(__useCapBuku ? Math.max(__rawBukuMs, __batasMinMs) : __rawBukuMs).toISOString()
-                : (__useCapBuku ? new Date(__batasMinMs).toISOString() : lastSyncPembukuan);
-            /* HMR_PEMBUKUAN_PAGE_V1 */
-            const BUKU_BATCH = 500;
             let cloudPembukuan = [];
-            let offsetBuku = 0;
-            let bukuGagalBatch = false;
-            while (true) {
-                const epBuku = "/rest/v1/pembukuan?select=*&updated_at=gt." + encodeURIComponent(batasPembukuanIso) + "&order=updated_at.asc,id.asc&limit=" + BUKU_BATCH + "&offset=" + offsetBuku;
-                const batchBuku = await supabaseFetchRetry(epBuku, {}, 2);
-                if (batchBuku === null) { bukuGagalBatch = true; break; }
-                if (!Array.isArray(batchBuku) || batchBuku.length === 0) break;
-                cloudPembukuan = cloudPembukuan.concat(batchBuku);
-                if (batchBuku.length < BUKU_BATCH) break;
-                offsetBuku += BUKU_BATCH;
-                if (offsetBuku >= 50000) { bukuGagalBatch = true; break; }
-            }
-            if (cloudPembukuan.length > 0) {
-                const mapBuku = new Map();
-                (await dbLokal.pembukuan.toArray()).forEach(l => mapBuku.set(String(l.id), l));
-                const toPutBuku = cloudPembukuan.filter(cb => {
-                    const lb = mapBuku.get(String(cb.id));
-                    if (!lb) return true;
-                    if (lb.syncstatus === 0) return false;
-                    return new Date(cb.updated_at || 0).getTime() > new Date(lb.updated_at || 0).getTime();
-                });
-                if (toPutBuku.length > 0) {
-                    await dbLokal.pembukuan.bulkPut(toPutBuku);
-                    if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.pembukuan += toPutBuku.length;
-                }
-                if (!bukuGagalBatch) {
-                    const maxPMs = cloudPembukuan.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
-                    if (maxPMs > 0) await dbLokal.metadata.put({ key: "last_sync_pembukuan", value: new Date(maxPMs).toISOString() });
-                }
-            }
-
-            // --- C. SINKRONISASI SETORAN PUSAT (Pagination 1000/batch + Incremental 24 jam + Anti-Timpa Lokal Pending) ---
-            _hmrSetSyncStage("tarik-setoran");
-            const lastSyncSetoranRaw = (await dbLokal.metadata.get("last_sync_setoran"))?.value || "";
-            const lastSyncSetMs = lastSyncSetoranRaw ? new Date(lastSyncSetoranRaw).getTime() : 0;
-            const localSetoranCount = await dbLokal.setoran_pusat.count();
-            const __useCapSet = __maxLookbackHari > 0 && localSetoranCount > 0;
-            const isFullSetoran = !__useCapSet && (!lastSyncSetoranRaw || !Number.isFinite(lastSyncSetMs) || lastSyncSetMs <= 86400000 || localSetoranCount === 0);
-            const __rawSetMs = (Number.isFinite(lastSyncSetMs) && lastSyncSetMs > 86400000) ? (lastSyncSetMs - 86400000) : __batasMinMs;
-            const batasSetoranIso = isFullSetoran ? "" : new Date(__useCapSet ? Math.max(__rawSetMs, __batasMinMs) : __rawSetMs).toISOString();
-
-            const SETORAN_BATCH = 1000;
             let cloudSetoranAll = [];
-            let offsetSetoran = 0;
-            let keepFetchSetoran = true;
             let setoranGagal = false;
-            let maxSetoranMs = lastSyncSetMs || 0;
-
-            while (keepFetchSetoran) {
-                const filterSet = isFullSetoran ? "" : `&updated_at=gte.${encodeURIComponent(batasSetoranIso)}`;
-                const epSet = `/rest/v1/setoran_pusat?select=*${filterSet}&order=updated_at.desc,id.asc&limit=${SETORAN_BATCH}&offset=${offsetSetoran}`;
-                const batchSet = await supabaseFetchRetry(epSet, {}, 2);
-                if (batchSet === null) { setoranGagal = true; keepFetchSetoran = false; break; }
-                if (batchSet.length === 0) { keepFetchSetoran = false; break; }
-                cloudSetoranAll = cloudSetoranAll.concat(batchSet);
-                batchSet.forEach(s => {
-                    const t = new Date(s.updated_at || 0).getTime();
-                    if (Number.isFinite(t) && t > maxSetoranMs) maxSetoranMs = t;
-                });
-                if (batchSet.length < SETORAN_BATCH) keepFetchSetoran = false;
-                else offsetSetoran += SETORAN_BATCH;
-            }
-
-            if (cloudSetoranAll.length > 0) {
-                const mapSetLokal = await _hmrBacaMapByIds(dbLokal.setoran_pusat, cloudSetoranAll);
-                const toPutSetoran = [];
-                cloudSetoranAll.forEach(cs => {
-                    const ls = mapSetLokal.get(String(cs.id));
-                    if (!ls) {
-                        toPutSetoran.push(Object.assign({}, cs, { syncstatus: 1 }));
-                        return;
-                    }
-                    // Jangan pernah menimpa setoran lokal yang masih menunggu terkirim (syncstatus === 0)
-                    if (ls.syncstatus === 0) return;
-                    const tCloud = new Date(cs.updated_at || 0).getTime() || 0;
-                    const tLokal = new Date(ls.updated_at || 0).getTime() || 0;
-                    if (tCloud >= tLokal) {
-                        toPutSetoran.push(Object.assign({}, cs, { syncstatus: 1 }));
-                    }
-                });
-                if (toPutSetoran.length > 0) {
-                    await dbLokal.setoran_pusat.bulkPut(toPutSetoran);
-                }
-                if (!setoranGagal && maxSetoranMs > 0) {
-                    await dbLokal.metadata.put({ key: "last_sync_setoran", value: new Date(maxSetoranMs).toISOString() });
-                }
-            }
-
-            // Bangun ulang cache DataSetoranPusat hanya jika ada setoran berubah atau cache belum ada
-            let __punyaCacheSetoran = false;
-            try { __punyaCacheSetoran = Boolean(localStorage.getItem('DataSetoranPusat')); } catch (e) {}
-            const semuaSetoranLokal = (cloudSetoranAll.length > 0 || !__punyaCacheSetoran)
-                ? await dbLokal.setoran_pusat.toArray()
-                : [];
-            if (semuaSetoranLokal.length > 0) {
-                let memoriSetoran = {};
-                try { memoriSetoran = JSON.parse(localStorage.getItem('DataSetoranPusat')) || {}; } catch (e) { memoriSetoran = {}; }
-                semuaSetoranLokal.forEach(s => {
-                    if (s && s.id) memoriSetoran[s.id] = Number(s.disetor) || 0;
-                });
-                try { localStorage.setItem('DataSetoranPusat', JSON.stringify(memoriSetoran)); } catch (e) {}
-            }
-
-            // --- D. SINKRONISASI MASTER BARANG (Awan #2 GitHub Pages untuk Tarik Penuh + Incremental Supabase) ---
-            _hmrSetSyncStage("tarik-master");
-            let lastSyncMaster = (await dbLokal.metadata.get("last_sync_master"))?.value || "1970-01-01T00:00:00Z";
+            let cloudMaster = [];
             let masterDariGithub = false;
-            const localMasterCount = await dbLokal.master.count();
-            const butuhTarikPenuhMaster = lastSyncMaster === "1970-01-01T00:00:00Z" || localMasterCount < 1000;
 
-            if (butuhTarikPenuhMaster) {
-                try {
-                    const resGh = await fetchDenganTimeout("./master-katalog.json?v=" + Math.floor(Date.now() / 3600000), { cache: "no-cache" }, 20000);
-                    if (resGh && resGh.ok) {
-                        const pak = await resGh.json();
-                        if (pak && pak.d && Array.isArray(pak.r) && pak.r.length > 0) {
-                            const { p, s, b, v, z } = pak.d;
-                            const snapUpd = pak.updated_at || new Date().toISOString();
-                            const pendingMasterIds = new Set(_hmrBacaPendingMasterIds().map(String));
-                            const CHUNK = 5000;
-                            for (let i = 0; i < pak.r.length; i += CHUNK) {
-                                const slice = pak.r.slice(i, i + CHUNK)
-                                    .filter(row => !pendingMasterIds.has(String(row[0])))
-                                    .map(row => ({
-                                        id: row[0],
-                                        pusat: p[row[1]] || "",
-                                        sarimbit: s[row[2]] || "",
-                                        barang: b[row[3]] || "",
-                                        varian: v[row[4]] || "",
-                                        size: z[row[5]] || "",
-                                        harga: row[6] || 0,
-                                        berat: row[7] || 0,
-                                        updated_at: snapUpd
-                                    }));
-                                if (slice.length > 0) await dbLokal.master.bulkPut(slice);
+            const jalankanTarikOrders = async () => {
+                // --- A. PRIORITAS #1: SINKRONISASI ORDER (TERBARU DULUAN / DESC!) ---
+                const lastSyncOrderRaw = (await _hmrMetaGetCepat("last_sync_order"))?.value || "";
+                const lastSyncMs = lastSyncOrderRaw ? new Date(lastSyncOrderRaw).getTime() : 0;
+                const __useCapOrder = __maxLookbackHari > 0 && __localOrderCnt > 0;
+                const isFullSyncOrder = !__useCapOrder && (!lastSyncOrderRaw || !Number.isFinite(lastSyncMs) || lastSyncMs <= 86400000);
+                const __rawOrderMs = (Number.isFinite(lastSyncMs) && lastSyncMs > 86400000) ? (lastSyncMs - __overlapDeltaMs) : __batasMinMs;
+                const batasOrderIso = isFullSyncOrder
+                    ? ""
+                    : new Date(__useCapOrder ? Math.max(__rawOrderMs, __batasMinMs) : __rawOrderMs).toISOString();
+
+                const BATCH_SIZE = 500;
+                let offsetOrder = 0;
+                let keepFetchingOrder = true;
+                let maxOrderMs = lastSyncMs || 0;
+
+                while (keepFetchingOrder) {
+                    const filterQuery = isFullSyncOrder
+                        ? "syncstatus=neq.-1&isarchived=eq.false"
+                        : `updated_at=gte.${encodeURIComponent(batasOrderIso)}`;
+                    const ep = `/rest/v1/orders?select=*&${filterQuery}&order=updated_at.desc,id.asc&limit=${BATCH_SIZE}&offset=${offsetOrder}`;
+                    const batch = await supabaseFetchRetry(ep, __fetchCloudOpts, __fetchCloudRetry);
+
+                    if (batch === null) {
+                        orderGagalBatch = true;
+                        keepFetchingOrder = false;
+                        break;
+                    }
+                    if (batch.length === 0) {
+                        keepFetchingOrder = false;
+                        break;
+                    }
+
+                    cloudOrders = cloudOrders.concat(batch);
+
+                    // Simpan batch ini langsung ke lokal agar orderan hari ini (batch pertama) LANGSUNG MUNCUL!
+                    const mapOrderLokal = await _hmrBacaMapByIds(dbLokal.orders, batch);
+                    const dataAktif = batch.filter(o => o.syncstatus !== -1);
+                    const dataDihapusPusat = batch.filter(o => o.syncstatus === -1);
+
+                    if (dataAktif.length > 0) {
+                        const toPutOrders = dataAktif.filter(co => {
+                            const lo = mapOrderLokal.get(String(co.id));
+                            if (!lo) return true;
+                            if (lo.syncstatus === -1 || String(lo.syncstatus) === "-1") return false;
+                            const tCloud = Date.parse(co.updated_at || "") || 0;
+                            const tLokal = Date.parse(lo.updated_at || "") || 0;
+                            const bedaBayar = hmrAdaBedaPembayaranOrder(co, lo);
+                            if (lo.syncstatus === 0 || String(lo.syncstatus) === "0") {
+                                // Jangan pernah timpa perubahan lokal yang belum tersinkron ke awan
+                                return false;
                             }
-                            lastSyncMaster = snapUpd;
-                            await dbLokal.metadata.put({ key: "last_sync_master", value: snapUpd });
-                            masterDariGithub = true;
-                            __masterBerubahDiSyncIni = true;
-                            console.log("✅ Katalog Master (" + pak.r.length + " baris) berhasil dimuat dari Awan #2 (GitHub Pages) - 0 MB Egress Supabase.");
+                            if (tCloud > tLokal) return true;
+                            if (tCloud === tLokal && bedaBayar) {
+                                const lenC = Array.isArray(co.riwayat_pembayaran) ? co.riwayat_pembayaran.length : 0;
+                                const lenL = Array.isArray(lo.riwayat_pembayaran) ? lo.riwayat_pembayaran.length : 0;
+                                return lenC > lenL;
+                            }
+                            return false;
+                        });
+                        if (toPutOrders.length > 0) {
+                            const normalizedPut = toPutOrders.map(o => ({ ...o, syncstatus: 1 }));
+                            await hmrBersihkanDuplikatIdOrder(normalizedPut);
+                            await dbLokal.orders.bulkPut(normalizedPut);
+                            if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.orders += normalizedPut.length;
+                            if (!__isFastDeltaModal && offsetOrder > 0) await segarkanLayarDariLokal(true);
                         }
                     }
-                } catch (errGh) {
-                    console.warn("⚠️ Awan #2 (GitHub Pages) gagal diakses, otomatis beralih ke Supabase:", errGh);
-                }
-            }
+                    if (dataDihapusPusat.length > 0) {
+                        const idsToDel = [];
+                        dataDihapusPusat.forEach(o => {
+                            if (o && o.id !== undefined && o.id !== null) {
+                                idsToDel.push(o.id, String(o.id));
+                                const n = Number(o.id);
+                                if (Number.isFinite(n)) idsToDel.push(n);
+                            }
+                        });
+                        if (idsToDel.length > 0) {
+                            await dbLokal.orders.where('id').anyOf(idsToDel).delete();
+                            hapusVaultOrderPending(dataDihapusPusat.map(o => o.id));
+                        }
+                    }
 
-            let cloudMaster = []; let offsetMaster = 0; let keepFetchingMaster = true; let masterGagal = false;
-            const lastSyncMasterMs = new Date(lastSyncMaster).getTime();
-            const __localMasterCnt = __maxLookbackHari > 0 ? await dbLokal.master.count() : 0;
-            const __useCapMaster = __maxLookbackHari > 0 && __localMasterCnt > 0;
-            const __rawMasterMs = (Number.isFinite(lastSyncMasterMs) && lastSyncMasterMs > 86400000) ? (lastSyncMasterMs - 86400000) : 0;
-            const batasMasterIso = __rawMasterMs > 0
-                ? new Date(__useCapMaster ? Math.max(__rawMasterMs, __batasMinMs) : __rawMasterMs).toISOString()
-                : (__useCapMaster ? new Date(__batasMinMs).toISOString() : lastSyncMaster);
-            while (keepFetchingMaster) {
-                const batchMaster = await supabaseFetchRetry(`/rest/v1/master?select=*&updated_at=gt.${encodeURIComponent(batasMasterIso)}&order=updated_at.desc,id.asc&limit=500&offset=${offsetMaster}`, {}, 2);
-                if (batchMaster === null) { masterGagal = true; keepFetchingMaster = false; break; }
-                if (batchMaster.length > 0) {
-                    cloudMaster = cloudMaster.concat(batchMaster);
-                    if (batchMaster.length < 500) keepFetchingMaster = false;
-                    else offsetMaster += 500;
-                } else keepFetchingMaster = false;
-            }
-            if (cloudMaster.length > 0) {
-                const mapMaster = await _hmrBacaMapByIds(dbLokal.master, cloudMaster);
-                const toPutMaster = cloudMaster.filter(cm => {
-                    const lm = mapMaster.get(String(cm.id));
-                    if (!lm) return true;
-                    if (lm.syncstatus === 0) return false;
-                    return new Date(cm.updated_at || 0).getTime() > new Date(lm.updated_at || 0).getTime();
-                });
-                if (toPutMaster.length > 0) {
-                    await dbLokal.master.bulkPut(toPutMaster);
-                    __masterBerubahDiSyncIni = true;
-                    if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.master += toPutMaster.length;
+                    batch.forEach(p => {
+                        const t = new Date(p.updated_at || 0).getTime();
+                        if (Number.isFinite(t) && t > maxOrderMs) maxOrderMs = t;
+                    });
+
+                    // Segarkan layar SEGERA setelah batch pertama HANYA jika ada perubahan data (non-paralel)
+                    if (!__isFastDeltaModal && offsetOrder === 0 && (dataAktif.length > 0 || dataDihapusPusat.length > 0)) {
+                        await segarkanLayarDariLokal(true);
+                    }
+
+                    if (batch.length < BATCH_SIZE) {
+                        keepFetchingOrder = false;
+                    } else {
+                        offsetOrder += BATCH_SIZE;
+                    }
                 }
-                if (!masterGagal) {
-                    const maxMMs = cloudMaster.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
-                    if (maxMMs > 0) await dbLokal.metadata.put({ key: "last_sync_master", value: new Date(maxMMs).toISOString() });
+
+                // Jika tarik penuh selesai 100% tanpa gagal, bersihkan order lokal lama yang sudah diarsip/dihapus di server
+                if (isFullSyncOrder && !orderGagalBatch && cloudOrders.length > 0) {
+                    const setIdAktifCloud = new Set(cloudOrders.map(o => String(o.id)));
+                    const semuaLokal = await dbLokal.orders.toArray();
+                    const batasAmanMs = Date.now() - 600000;
+                    const idUsang = semuaLokal
+                        .filter(lo => {
+                            if (lo.syncstatus !== 1 || setIdAktifCloud.has(String(lo.id))) return false;
+                            if (window.__hmrRecentOrdersMap && window.__hmrRecentOrdersMap.has(String(lo.id))) return false;
+                            const tUpd = new Date(lo.updated_at || lo.tanggal || 0).getTime();
+                            if (Number.isFinite(tUpd) && tUpd > batasAmanMs) return false;
+                            return true;
+                        })
+                        .map(lo => lo.id);
+                    if (idUsang.length > 0) {
+                        await dbLokal.orders.where('id').anyOf(idUsang).delete();
+                    }
+                } else if (!orderGagalBatch && !__useCapOrder && (!window.__lastOrderIdReconcile || Date.now() - window.__lastOrderIdReconcile > 120000)) {
+                    _hmrSetSyncStage("reconcile-id-orders");
+                    try {
+                        const activeCloudIds = new Set();
+                        let offId = 0;
+                        let okIdFetch = true;
+                        while (true) {
+                            const batchIds = await supabaseFetchRetry(`/rest/v1/orders?select=id&syncstatus=neq.-1&isarchived=eq.false&order=id.asc&limit=1000&offset=${offId}`, {}, 1);
+                            if (!Array.isArray(batchIds)) { okIdFetch = false; break; }
+                            batchIds.forEach(r => { if (r && r.id !== undefined && r.id !== null) activeCloudIds.add(String(r.id)); });
+                            if (batchIds.length < 1000) break;
+                            offId += 1000;
+                        }
+                        if (okIdFetch && activeCloudIds.size > 0) {
+                            window.__lastOrderIdReconcile = Date.now();
+                            const semuaLokalInc = await dbLokal.orders.toArray();
+                            const batasAmanInc = Date.now() - 600000;
+                            const idUsangInc = semuaLokalInc
+                                .filter(lo => {
+                                    if (lo.syncstatus !== 1 || activeCloudIds.has(String(lo.id))) return false;
+                                    if (window.__hmrRecentOrdersMap && window.__hmrRecentOrdersMap.has(String(lo.id))) return false;
+                                    const tUpd = new Date(lo.updated_at || lo.tanggal || 0).getTime();
+                                    if (Number.isFinite(tUpd) && tUpd > batasAmanInc) return false;
+                                    return true;
+                                })
+                                .map(lo => lo.id);
+                            if (idUsangInc.length > 0) {
+                                await dbLokal.orders.where('id').anyOf(idUsangInc).delete();
+                                await segarkanLayarDariLokal(true);
+                            }
+                        }
+                    } catch (eRecId) {}
                 }
+
+                if (!orderGagalBatch && maxOrderMs > 0) {
+                    await dbLokal.metadata.put({ key: "last_sync_order", value: new Date(maxOrderMs).toISOString() });
+                } else if (orderGagalBatch && typeof showToast === 'function') {
+                    showToast("⚠️ Sebagian data order gagal ditarik karena koneksi lambat. Coba tarik ulang saat sinyal stabil.");
+                }
+            };
+
+            const jalankanTarikPembukuan = async () => {
+                // --- B. SINKRONISASI PEMBUKUAN ---
+                if (!__isFastDeltaModal) _hmrSetSyncStage("tarik-pembukuan");
+                const lastSyncPembukuan = (await _hmrMetaGetCepat("last_sync_pembukuan"))?.value || "1970-01-01T00:00:00Z";
+                const lastSyncBukuMs = new Date(lastSyncPembukuan).getTime();
+                const __localBukuCnt = __maxLookbackHari > 0 ? await _hmrCountCepat(dbLokal.pembukuan, __punyaRiwayatSync ? 1 : 0) : 0;
+                const __useCapBuku = __maxLookbackHari > 0 && __localBukuCnt > 0;
+                const __rawBukuMs = (Number.isFinite(lastSyncBukuMs) && lastSyncBukuMs > 86400000) ? (lastSyncBukuMs - __overlapDeltaMs) : 0;
+                const batasPembukuanIso = __rawBukuMs > 0
+                    ? new Date(__useCapBuku ? Math.max(__rawBukuMs, __batasMinMs) : __rawBukuMs).toISOString()
+                    : (__useCapBuku ? new Date(__batasMinMs).toISOString() : lastSyncPembukuan);
+                /* HMR_PEMBUKUAN_PAGE_V1 */
+                const BUKU_BATCH = 500;
+                let offsetBuku = 0;
+                let bukuGagalBatch = false;
+                while (true) {
+                    const epBuku = "/rest/v1/pembukuan?select=*&updated_at=gt." + encodeURIComponent(batasPembukuanIso) + "&order=updated_at.asc,id.asc&limit=" + BUKU_BATCH + "&offset=" + offsetBuku;
+                    const batchBuku = await supabaseFetchRetry(epBuku, __fetchCloudOpts, __fetchCloudRetry);
+                    if (batchBuku === null) { bukuGagalBatch = true; break; }
+                    if (!Array.isArray(batchBuku) || batchBuku.length === 0) break;
+                    cloudPembukuan = cloudPembukuan.concat(batchBuku);
+                    if (batchBuku.length < BUKU_BATCH) break;
+                    offsetBuku += BUKU_BATCH;
+                    if (offsetBuku >= 50000) { bukuGagalBatch = true; break; }
+                }
+                if (cloudPembukuan.length > 0) {
+                    const mapBuku = new Map();
+                    (await dbLokal.pembukuan.toArray()).forEach(l => mapBuku.set(String(l.id), l));
+                    const toPutBuku = cloudPembukuan.filter(cb => {
+                        const lb = mapBuku.get(String(cb.id));
+                        if (!lb) return true;
+                        if (lb.syncstatus === 0) return false;
+                        return new Date(cb.updated_at || 0).getTime() > new Date(lb.updated_at || 0).getTime();
+                    });
+                    if (toPutBuku.length > 0) {
+                        await dbLokal.pembukuan.bulkPut(toPutBuku);
+                        if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.pembukuan += toPutBuku.length;
+                    }
+                    if (!bukuGagalBatch) {
+                        const maxPMs = cloudPembukuan.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
+                        if (maxPMs > 0) await dbLokal.metadata.put({ key: "last_sync_pembukuan", value: new Date(maxPMs).toISOString() });
+                    }
+                }
+            };
+
+            const jalankanTarikSetoran = async () => {
+                // --- C. SINKRONISASI SETORAN PUSAT (Pagination 1000/batch + Incremental + Anti-Timpa Lokal Pending) ---
+                if (!__isFastDeltaModal) _hmrSetSyncStage("tarik-setoran");
+                const lastSyncSetoranRaw = (await _hmrMetaGetCepat("last_sync_setoran"))?.value || "";
+                const lastSyncSetMs = lastSyncSetoranRaw ? new Date(lastSyncSetoranRaw).getTime() : 0;
+                const localSetoranCount = await _hmrCountCepat(dbLokal.setoran_pusat, __punyaRiwayatSync ? 1 : 0);
+                const __useCapSet = __maxLookbackHari > 0 && localSetoranCount > 0;
+                const isFullSetoran = !__useCapSet && (!lastSyncSetoranRaw || !Number.isFinite(lastSyncSetMs) || lastSyncSetMs <= 86400000 || localSetoranCount === 0);
+                const __rawSetMs = (Number.isFinite(lastSyncSetMs) && lastSyncSetMs > 86400000) ? (lastSyncSetMs - __overlapDeltaMs) : __batasMinMs;
+                const batasSetoranIso = isFullSetoran ? "" : new Date(__useCapSet ? Math.max(__rawSetMs, __batasMinMs) : __rawSetMs).toISOString();
+
+                const SETORAN_BATCH = 1000;
+                let offsetSetoran = 0;
+                let keepFetchSetoran = true;
+                let maxSetoranMs = lastSyncSetMs || 0;
+
+                while (keepFetchSetoran) {
+                    const filterSet = isFullSetoran ? "" : `&updated_at=gte.${encodeURIComponent(batasSetoranIso)}`;
+                    const epSet = `/rest/v1/setoran_pusat?select=*${filterSet}&order=updated_at.desc,id.asc&limit=${SETORAN_BATCH}&offset=${offsetSetoran}`;
+                    const batchSet = await supabaseFetchRetry(epSet, __fetchCloudOpts, __fetchCloudRetry);
+                    if (batchSet === null) { setoranGagal = true; keepFetchSetoran = false; break; }
+                    if (batchSet.length === 0) { keepFetchSetoran = false; break; }
+                    cloudSetoranAll = cloudSetoranAll.concat(batchSet);
+                    batchSet.forEach(s => {
+                        const t = new Date(s.updated_at || 0).getTime();
+                        if (Number.isFinite(t) && t > maxSetoranMs) maxSetoranMs = t;
+                    });
+                    if (batchSet.length < SETORAN_BATCH) keepFetchSetoran = false;
+                    else offsetSetoran += SETORAN_BATCH;
+                }
+
+                if (cloudSetoranAll.length > 0) {
+                    const mapSetLokal = await _hmrBacaMapByIds(dbLokal.setoran_pusat, cloudSetoranAll);
+                    const toPutSetoran = [];
+                    cloudSetoranAll.forEach(cs => {
+                        const ls = mapSetLokal.get(String(cs.id));
+                        if (!ls) {
+                            toPutSetoran.push(Object.assign({}, cs, { syncstatus: 1 }));
+                            return;
+                        }
+                        // Jangan pernah menimpa setoran lokal yang masih menunggu terkirim (syncstatus === 0)
+                        if (ls.syncstatus === 0) return;
+                        const tCloud = new Date(cs.updated_at || 0).getTime() || 0;
+                        const tLokal = new Date(ls.updated_at || 0).getTime() || 0;
+                        if (tCloud >= tLokal) {
+                            toPutSetoran.push(Object.assign({}, cs, { syncstatus: 1 }));
+                        }
+                    });
+                    if (toPutSetoran.length > 0) {
+                        await dbLokal.setoran_pusat.bulkPut(toPutSetoran);
+                    }
+                    if (!setoranGagal && maxSetoranMs > 0) {
+                        await dbLokal.metadata.put({ key: "last_sync_setoran", value: new Date(maxSetoranMs).toISOString() });
+                    }
+                }
+
+                // Bangun ulang cache DataSetoranPusat hanya jika ada setoran berubah atau cache belum ada
+                let __punyaCacheSetoran = false;
+                try { __punyaCacheSetoran = Boolean(localStorage.getItem('DataSetoranPusat')); } catch (e) {}
+                const semuaSetoranLokal = (cloudSetoranAll.length > 0 || !__punyaCacheSetoran)
+                    ? await dbLokal.setoran_pusat.toArray()
+                    : [];
+                if (semuaSetoranLokal.length > 0) {
+                    let memoriSetoran = {};
+                    try { memoriSetoran = JSON.parse(localStorage.getItem('DataSetoranPusat')) || {}; } catch (e) { memoriSetoran = {}; }
+                    semuaSetoranLokal.forEach(s => {
+                        if (s && s.id) memoriSetoran[s.id] = Number(s.disetor) || 0;
+                    });
+                    try { localStorage.setItem('DataSetoranPusat', JSON.stringify(memoriSetoran)); } catch (e) {}
+                }
+            };
+
+            const jalankanTarikMaster = async () => {
+                // --- D. SINKRONISASI MASTER BARANG (Awan #2 GitHub Pages untuk Tarik Penuh + Incremental Supabase) ---
+                if (!__isFastDeltaModal) _hmrSetSyncStage("tarik-master");
+                let lastSyncMaster = (await _hmrMetaGetCepat("last_sync_master"))?.value || "1970-01-01T00:00:00Z";
+                const localMasterCount = await _hmrCountCepat(dbLokal.master, __punyaRiwayatSync ? 1000 : 0);
+                const __useCapMaster = __maxLookbackHari > 0 && localMasterCount > 0;
+                const butuhTarikPenuhMaster = !__useCapMaster && (lastSyncMaster === "1970-01-01T00:00:00Z" || localMasterCount < 1000);
+
+                if (butuhTarikPenuhMaster) {
+                    try {
+                        const resGh = await fetchDenganTimeout("./master-katalog.json?v=" + Math.floor(Date.now() / 3600000), { cache: "no-cache" }, 20000);
+                        if (resGh && resGh.ok) {
+                            const pak = await resGh.json();
+                            if (pak && pak.d && Array.isArray(pak.r) && pak.r.length > 0) {
+                                const { p, s, b, v, z } = pak.d;
+                                const snapUpd = pak.updated_at || new Date().toISOString();
+                                const pendingMasterIds = new Set(_hmrBacaPendingMasterIds().map(String));
+                                const CHUNK = 5000;
+                                for (let i = 0; i < pak.r.length; i += CHUNK) {
+                                    const slice = pak.r.slice(i, i + CHUNK)
+                                        .filter(row => !pendingMasterIds.has(String(row[0])))
+                                        .map(row => ({
+                                            id: row[0],
+                                            pusat: p[row[1]] || "",
+                                            sarimbit: s[row[2]] || "",
+                                            barang: b[row[3]] || "",
+                                            varian: v[row[4]] || "",
+                                            size: z[row[5]] || "",
+                                            harga: row[6] || 0,
+                                            berat: row[7] || 0,
+                                            updated_at: snapUpd
+                                        }));
+                                    if (slice.length > 0) await dbLokal.master.bulkPut(slice);
+                                }
+                                lastSyncMaster = snapUpd;
+                                await dbLokal.metadata.put({ key: "last_sync_master", value: snapUpd });
+                                masterDariGithub = true;
+                                __masterBerubahDiSyncIni = true;
+                                console.log("✅ Katalog Master (" + pak.r.length + " baris) berhasil dimuat dari Awan #2 (GitHub Pages) - 0 MB Egress Supabase.");
+                            }
+                        }
+                    } catch (errGh) {
+                        console.warn("⚠️ Awan #2 (GitHub Pages) gagal diakses, otomatis beralih ke Supabase:", errGh);
+                    }
+                }
+
+                let offsetMaster = 0; let keepFetchingMaster = true; let masterGagal = false;
+                const lastSyncMasterMs = new Date(lastSyncMaster).getTime();
+                const __rawMasterMs = (Number.isFinite(lastSyncMasterMs) && lastSyncMasterMs > 86400000) ? (lastSyncMasterMs - __overlapDeltaMs) : 0;
+                const batasMasterIso = __rawMasterMs > 0
+                    ? new Date(__useCapMaster ? Math.max(__rawMasterMs, __batasMinMs) : __rawMasterMs).toISOString()
+                    : (__useCapMaster ? new Date(__batasMinMs).toISOString() : lastSyncMaster);
+                while (keepFetchingMaster) {
+                    const batchMaster = await supabaseFetchRetry(`/rest/v1/master?select=*&updated_at=gt.${encodeURIComponent(batasMasterIso)}&order=updated_at.desc,id.asc&limit=500&offset=${offsetMaster}`, __fetchCloudOpts, __fetchCloudRetry);
+                    if (batchMaster === null) { masterGagal = true; keepFetchingMaster = false; break; }
+                    if (batchMaster.length > 0) {
+                        cloudMaster = cloudMaster.concat(batchMaster);
+                        if (batchMaster.length < 500) keepFetchingMaster = false;
+                        else offsetMaster += 500;
+                    } else keepFetchingMaster = false;
+                }
+                if (cloudMaster.length > 0) {
+                    const mapMaster = await _hmrBacaMapByIds(dbLokal.master, cloudMaster);
+                    const toPutMaster = cloudMaster.filter(cm => {
+                        const lm = mapMaster.get(String(cm.id));
+                        if (!lm) return true;
+                        if (lm.syncstatus === 0) return false;
+                        return new Date(cm.updated_at || 0).getTime() > new Date(lm.updated_at || 0).getTime();
+                    });
+                    if (toPutMaster.length > 0) {
+                        await dbLokal.master.bulkPut(toPutMaster);
+                        __masterBerubahDiSyncIni = true;
+                        if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.master += toPutMaster.length;
+                    }
+                    if (!masterGagal) {
+                        const maxMMs = cloudMaster.reduce((mx, p) => Math.max(mx, new Date(p.updated_at || 0).getTime() || 0), 0);
+                        if (maxMMs > 0) await dbLokal.metadata.put({ key: "last_sync_master", value: new Date(maxMMs).toISOString() });
+                    }
+                }
+            };
+
+            if (__isFastDeltaModal) {
+                _hmrSetSyncStage("tarik-delta-paralel");
+                await Promise.all([
+                    jalankanTarikOrders(),
+                    jalankanTarikPembukuan(),
+                    jalankanTarikSetoran(),
+                    jalankanTarikMaster()
+                ]);
+            } else {
+                await jalankanTarikOrders();
+                await jalankanTarikPembukuan();
+                await jalankanTarikSetoran();
+                await jalankanTarikMaster();
             }
 
             // === DORONG DATA LAMA LOKAL (PEMBUKUAN & SETORAN) YANG BELUM ADA DI AWAN ===
