@@ -293,6 +293,9 @@
         const origGetAll = window.DatabaseAPI.getAllData.bind(window.DatabaseAPI);
 
         const wrappedGetAll = async function (onSuccess, onFailure) {
+            if (window.__hmrSkipLocalRenderInGetAllData || window.__hmrManualSyncPopupActive) {
+                return await origGetAll(onSuccess, onFailure);
+            }
             let isAwalKosong = false;
             estMaster = 0; estOrders = 0; estBuku = 0;
             gotMaster = 0; gotOrders = 0; gotBuku = 0;

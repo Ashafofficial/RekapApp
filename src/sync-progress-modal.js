@@ -354,9 +354,55 @@
         });
       }
 
-      naikPct(12, "Mengirim data lokal yang tertunda...");
-      await yieldPaint();
-      if (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === "function") {
+      async function adaAntreanPendingLokalCepat() {
+        try {
+          var vRaw = localStorage.getItem("hmr_pending_orders_vault_v1");
+          if (vRaw && vRaw !== "{}") {
+            var vObj = JSON.parse(vRaw);
+            if (vObj && typeof vObj === "object" && Object.keys(vObj).length > 0) return true;
+          }
+        } catch (eV) {}
+        try {
+          var fpRaw = localStorage.getItem("hmr_pending_field_patches_v1");
+          if (fpRaw && fpRaw !== "{}") {
+            var fpObj = JSON.parse(fpRaw);
+            if (fpObj && typeof fpObj === "object" && Object.keys(fpObj).length > 0) return true;
+          }
+        } catch (eFp) {}
+        try {
+          var pmRaw = localStorage.getItem("hmr_pending_master_ids_v1");
+          if (pmRaw && pmRaw !== "[]") {
+            var pmArr = JSON.parse(pmRaw);
+            if (Array.isArray(pmArr) && pmArr.length > 0) return true;
+          }
+        } catch (ePm) {}
+        if (typeof dbLokal !== "undefined" && dbLokal) {
+          try {
+            var cekDb = (async function () {
+              if (!dbLokal.isOpen()) await dbLokal.open();
+              var cOrd = dbLokal.orders ? await dbLokal.orders.where("syncstatus").anyOf([0, "0", -1, "-1"]).count().catch(function () { return 0; }) : 0;
+              if (cOrd > 0) return true;
+              var cSet = dbLokal.setoran_pusat ? await dbLokal.setoran_pusat.where("syncstatus").anyOf([0, "0"]).count().catch(function () { return 0; }) : 0;
+              return cSet > 0;
+            })();
+            return await Promise.race([
+              cekDb,
+              new Promise(function (resolve) { setTimeout(function () { resolve(true); }, 1200); })
+            ]);
+          } catch (eDbCek) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      var adaPendingPush = (window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === "function")
+        ? await adaAntreanPendingLokalCepat()
+        : false;
+
+      if (adaPendingPush && window.DatabaseAPI && typeof window.DatabaseAPI.syncOfflineData === "function") {
+        naikPct(12, "Mengirim data lokal yang tertunda...");
+        await yieldPaint();
         var pushDone = false;
         var pushResolve;
         var pushRace = new Promise(function (resolve) { pushResolve = resolve; });
@@ -372,14 +418,14 @@
             };
             if (hintEl) hintEl.textContent = "Dorong lokal agak lama — bisa klik Lewati.";
           }
-        }, 4000);
+        }, 2000);
         var pushTimeoutTimer = setTimeout(function () {
           if (!pushDone) {
             pushDone = true;
             finishState.pushTimedOut = true;
             pushResolve("timeout");
           }
-        }, 12000);
+        }, 4000);
         try {
           Promise.resolve(window.DatabaseAPI.syncOfflineData())
             .then(function () { if (!pushDone) { pushDone = true; pushResolve("ok"); } })
@@ -403,11 +449,10 @@
           } else if (mode === "range") {
             var nHari = Math.max(1, hari || 1);
             var nowMs = Date.now();
-            var isoOv = new Date(nowMs - (nHari - 1) * 86400000).toISOString();
             var isoEx = new Date(nowMs - nHari * 86400000).toISOString();
             await denganTimeout(dbLokal.metadata.bulkPut([
-              { key: "last_sync_order", value: isoOv },
-              { key: "last_sync_setoran", value: isoOv },
+              { key: "last_sync_order", value: isoEx },
+              { key: "last_sync_setoran", value: isoEx },
               { key: "last_sync_pembukuan", value: isoEx },
               { key: "last_sync_master", value: isoEx }
             ]), 5000);
@@ -426,6 +471,7 @@
       window.__hmrForceCloudSyncNow = true;
       window.__hmrForceDeltaMaxDays = (mode === "range") ? Math.max(1, hari || 1) : batasHariNotif;
       window.__hmrSkipPushInGetAllDataUntil = Date.now() + 90000;
+      window.__hmrSkipLocalRenderInGetAllData = true;
       if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === "function") {
         await new Promise(function (resolve, reject) {
           var done = false;
@@ -656,6 +702,7 @@
       window.__hmrForceCloudSyncNow = false;
       window.__hmrSkipPushInGetAllDataUntil = 0;
       window.__hmrForceDeltaMaxDays = 0;
+      window.__hmrSkipLocalRenderInGetAllData = false;
       document.removeEventListener("visibilitychange", onVisChange);
       if (wrappedFetch && window.fetch === wrappedFetch) window.fetch = origFetch;
       if (typeof dbLokal !== "undefined" && dbLokal) {
