@@ -48,7 +48,7 @@
     <!-- Pondasi Database Lokal & Cloud -->
     <script src="dexie.js"></script>
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-    <script src="database.js?v=58"></script>
+    <script src="database.js?v=59"></script>
 
     <style>
         body { 
@@ -950,11 +950,32 @@
         }
         window.addEventListener('load', bootDashboardAman);
 
-        async function fetchDataFromBackend() {
+        let __hmrDashRefreshTimer = null;
+        function segarkanDashboardSenyap() {
+            if (document.hidden) return;
+            clearTimeout(__hmrDashRefreshTimer);
+            __hmrDashRefreshTimer = setTimeout(() => {
+                const ae = document.activeElement;
+                if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+                fetchDataFromBackend({ senyap: true });
+            }, 400);
+        }
+        window.hmrSegarkanDashboardSenyap = segarkanDashboardSenyap;
+        window.addEventListener('hmr-local-data-changed', segarkanDashboardSenyap);
+        const _origSegarkanDash = window.segarkanTampilanSemuaHalaman;
+        window.segarkanTampilanSemuaHalaman = function (res) {
+            if (typeof _origSegarkanDash === 'function') {
+                try { _origSegarkanDash(res); } catch (e) {}
+            }
+            segarkanDashboardSenyap();
+        };
+
+        async function fetchDataFromBackend(opsi) {
+            const senyap = Boolean(opsi && opsi.senyap) || Boolean(window.__HMR_SILENT_SYNC__);
             const myCallId = ++__hmrDashCallId;
             const dbInstance = typeof dbLokal !== 'undefined' ? dbLokal : (typeof db !== 'undefined' ? db : null);
-            setOverlayDashboard(true);
-            const watchdog = setTimeout(() => {
+            if (!senyap) setOverlayDashboard(true);
+            const watchdog = senyap ? null : setTimeout(() => {
                 if (myCallId === __hmrDashCallId) {
                     console.warn('Dashboard watchdog: menutup overlay otomatis.');
                     setOverlayDashboard(false);
@@ -1159,8 +1180,8 @@
             } catch (err) {
                 console.error("Gagal mapping data lokal:", err);
             } finally {
-                clearTimeout(watchdog);
-                if (myCallId === __hmrDashCallId) {
+                if (watchdog) clearTimeout(watchdog);
+                if (!senyap && myCallId === __hmrDashCallId) {
                     setOverlayDashboard(false);
                 }
                 for (const [label, fn] of [
