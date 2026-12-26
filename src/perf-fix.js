@@ -7,10 +7,11 @@
     const isLite = pref === "1" ? true : (pref === "0" ? false : (isMobile || lowCpu || lowRam || window.innerWidth < 1024));
 
     const css = [
-        "body { background-attachment: scroll !important; animation-duration: 0.16s !important; }",
-        "body.fade-keluar { animation: none !important; opacity: 0.65; transition: opacity 0.08s ease; }",
-        ".page.active { animation-duration: 0.14s !important; }",
+        "body { background-attachment: scroll !important; animation-duration: 0.12s !important; }",
+        "body.fade-keluar { animation: none !important; opacity: 1; }",
+        ".page.active { animation-duration: 0.10s !important; }",
         "body > div.backdrop-blur-3xl { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background-color: rgba(255,255,255,0.45) !important; }",
+        "aside#main-sidebar, main .backdrop-blur-xl, main .backdrop-blur-2xl, main .backdrop-blur-3xl { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }",
         "#tbody-slip > tr, #tbody-master > tr, #tbody-rekap > tr { content-visibility: auto; contain-intrinsic-size: 96px; }",
         "body.perf-lite .glass, body.perf-lite .ios-glass, body.perf-lite .glass-header, body.perf-lite th, body.perf-lite aside#main-sidebar, body.perf-lite .backdrop-blur-md, body.perf-lite .backdrop-blur-xl, body.perf-lite .backdrop-blur-2xl { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }",
         "body.perf-lite .glass, body.perf-lite .ios-glass { background: rgba(255,255,255,0.92) !important; }",
@@ -72,7 +73,7 @@
         pasangDebounce("search-customer", "renderSlip", 180);
         pasangDebounce("search-master", "renderMaster", 180);
 
-        // Percepat pindah halaman (70ms) & tutup koneksi IndexedDB dengan rapi sebelum keluar
+        // Pindah halaman instan 0ms (tanpa setTimeout / fade-keluar) & langsung pakai shell SPA jika aktif
         const origPindah = window.pindahHalaman;
         if (typeof origPindah === "function" && !origPindah.__fastWrapped) {
             const fastPindah = function (url) {
@@ -83,8 +84,17 @@
                     return;
                 }
                 if (typeof simpanMemoriTampilanKeSesi === "function") simpanMemoriTampilanKeSesi();
-                if (document.body) document.body.classList.add("fade-keluar");
-                setTimeout(function () { window.location.href = url; }, 70);
+                try {
+                    if (window.self !== window.top && window.parent && typeof window.parent.bukaSubpageHmr === "function") {
+                        window.parent.bukaSubpageHmr(url);
+                        return;
+                    }
+                    if (window.self === window.top && window.__hmrSpaHost && typeof window.bukaSubpageHmr === "function") {
+                        window.bukaSubpageHmr(url);
+                        return;
+                    }
+                } catch (e) {}
+                window.location.href = url;
             };
             fastPindah.__fastWrapped = true;
             window.pindahHalaman = fastPindah;
