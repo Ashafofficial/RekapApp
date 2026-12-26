@@ -238,12 +238,22 @@
 
         const semuaOrder = (typeof orderData !== 'undefined' && Array.isArray(orderData)) ? orderData : [];
         const mapIdAmanKeCust = new Map();
-        semuaOrder.forEach(o => {
+        const mapOrderByCust = new Map();
+        for (let i = 0; i < semuaOrder.length; i++) {
+            const o = semuaOrder[i];
+            if (!o) continue;
             const idRaw = o.idcustomer || o.idCustomer;
-            if (!idRaw) return;
-            const idAman = btoa(encodeURIComponent(idRaw)).replace(/[^a-zA-Z0-9]/g, '');
-            if (!mapIdAmanKeCust.has(idAman)) mapIdAmanKeCust.set(idAman, idRaw);
-        });
+            if (!idRaw) continue;
+            const idStr = String(idRaw);
+            if (!mapOrderByCust.has(idStr)) {
+                const idAman = btoa(encodeURIComponent(idRaw)).replace(/[^a-zA-Z0-9]/g, '');
+                if (!mapIdAmanKeCust.has(idAman)) mapIdAmanKeCust.set(idAman, idRaw);
+                mapOrderByCust.set(idStr, []);
+            }
+            if (o.syncstatus !== -1 && String(o.syncstatus) !== '-1' && o.isarchived !== true && o.isArchived !== true) {
+                mapOrderByCust.get(idStr).push(o);
+            }
+        }
 
         const rows = Array.from(tbody.querySelectorAll('tr[id^="slip-row-"]'));
         if (rows.length === 0) {
@@ -272,8 +282,8 @@
             const idCust = mapIdAmanKeCust.get(idAman);
             if (!idCust) return;
 
-            const items = semuaOrder.filter(o => o && o.syncstatus !== -1 && String(o.syncstatus) !== '-1' && o.isarchived !== true && o.isArchived !== true && String(o.idcustomer || o.idCustomer) === String(idCust));
-            if (items.length === 0) return;
+            const items = mapOrderByCust.get(String(idCust));
+            if (!items || items.length === 0) return;
 
             const head = items[0];
             const namaCust = (head.customer || 'TANPA NAMA').toUpperCase();
@@ -317,7 +327,7 @@
             const alertHtml = alertDesktop ? alertDesktop.innerHTML : '';
 
             htmlCards += `
-            <div class="bg-white/95 backdrop-blur-md rounded-[1.5rem] border border-white shadow-[0_4px_18px_rgba(15,23,42,0.05)] overflow-hidden w-full relative">
+            <div class="bg-white/95 rounded-[1.5rem] border border-white/95 shadow-[0_4px_16px_rgba(15,23,42,0.05)] overflow-hidden w-full relative">
                 <div class="flex items-start justify-between gap-2 pr-3.5 pb-1">
                     <div class="flex items-center gap-1.5 min-w-0">
                         <div class="bg-indigo-50 border-b border-r border-indigo-200/80 px-3 py-1 rounded-br-2xl shadow-sm shrink-0">

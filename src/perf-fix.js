@@ -126,8 +126,8 @@
     "  background-color: rgba(17, 24, 39, 0.94) !important;",
     "}",
     "body.perf-lite .animate-bounce, body.perf-lite .animate-pulse { animation: none !important; }",
-    /* Pastikan blur Pusat Notifikasi tetap aktif */
-    "html body #hmr-notif-panel::before { backdrop-filter: blur(14px) saturate(135%) !important; -webkit-backdrop-filter: blur(14px) saturate(135%) !important; }"
+    /* Pastikan panel notifikasi hemat GPU tanpa blur + mask berat */
+    "html body #hmr-notif-panel::before { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }"
   ].join("\n");
 
   var st = document.createElement("style");

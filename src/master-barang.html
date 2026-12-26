@@ -29,9 +29,9 @@
   <script defer src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=60"></script>
+  <script src="database.js?v=61"></script>
   <script src="app-routes.js?v=7"></script>
-  <script src="app-shared.js?v=7"></script>
+  <script src="app-shared.js?v=8"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -44,14 +44,14 @@
             radial-gradient(at 100% 0%, hsla(220, 100%, 90%, 0.8) 0px, transparent 50%),
             radial-gradient(at 100% 100%, hsla(240, 100%, 94%, 1) 0px, transparent 50%),
             radial-gradient(at 0% 100%, hsla(200, 100%, 92%, 0.8) 0px, transparent 50%);
-        background-attachment: fixed;
+        background-attachment: scroll;
         -webkit-tap-highlight-color: transparent; 
         color: #1e293b;
         animation: fadeMasukWeb 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
-    body.fade-keluar { animation: fadeKeluarWeb 1s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+    body.fade-keluar { animation: fadeKeluarWeb 0.18s ease forwards; }
     @keyframes fadeMasukWeb { 0% { opacity: 0; transform: translateY(15px); } 100% { opacity: 1; transform: translateY(0); } }
-    @keyframes fadeKeluarWeb { 0% { opacity: 1; transform: scale(1); filter: blur(0); } 100% { opacity: 0; transform: scale(0.95); filter: blur(8px); } }
+    @keyframes fadeKeluarWeb { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.98); } }
     .animate-fade-in-up { animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
     @keyframes fadeInUp { 0% { opacity: 0; transform: translateY(30px) scale(0.98); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 
@@ -124,8 +124,8 @@
     .page.active { display: block; animation: slideKiriCepat 0.5s ease-out forwards; }
     @keyframes slideKiriCepat { 0% { opacity: 0; transform: translateX(20px); } 100% { opacity: 1; transform: none; } }
 
-    th { background: rgba(248, 250, 252, 0.8); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10; border-bottom: 2px solid #e2e8f0; }
-    tbody tr { transition: all 0.2s ease; }
+    th { background: rgba(248, 250, 252, 0.94); position: sticky; top: 0; z-index: 10; border-bottom: 2px solid #e2e8f0; }
+    tbody tr { transition: background-color 0.15s ease; }
     tbody tr:hover { background-color: rgba(241, 245, 249, 0.6) !important; }
 
     /* ========================================== */
@@ -409,10 +409,10 @@
 </style>
   
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=56">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=57">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
-  <link rel="stylesheet" href="cool-mode.css?v=1">
+  <link rel="stylesheet" href="cool-mode.css?v=2">
 <style id="hmr-fix-filter-apk">
 html body [id^="drop-"] {
   background: #ffffff !important;
@@ -427,7 +427,7 @@ html.theme-dark body [id^="drop-"] {
 }
 </style>
 
-  <script src="mobile-spa-keepalive.js?v=15"></script>
+  <script src="mobile-spa-keepalive.js?v=16"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -435,7 +435,7 @@ html.theme-dark body [id^="drop-"] {
     <div id="wadah-notif-produksi" class="fixed bottom-8 right-4 md:right-auto md:left-6 z-[120] flex flex-col justify-end gap-1 w-32 md:w-36 pointer-events-none"></div>
     
      <!-- INDIKATOR SINYAL PERMANEN ANTI HANCUR (Pojok Kanan Atas di HP, Sebelah Logo di Laptop) -->
-     <div id="connection-banner" class="fixed top-3.5 right-4 md:top-3 md:right-auto md:left-[170px]" style="z-index: 9999; padding: 5px 10px; border-radius: 20px; font-size: 8px; font-weight: 900; font-family: sans-serif; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 5px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); border: 1px solid #bfdbfe; background-color: rgba(239, 246, 255, 0.9); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #1d4ed8; transition: all 0.3s ease;">
+     <div id="connection-banner" class="fixed top-3.5 right-4 md:top-3 md:right-auto md:left-[170px]" style="z-index: 9999; padding: 5px 10px; border-radius: 20px; font-size: 8px; font-weight: 900; font-family: sans-serif; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 5px; box-shadow: 0 4px 10px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9); border: 1px solid #bfdbfe; background-color: rgba(239, 246, 255, 0.94); color: #1d4ed8; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;">
         <span id="connection-dot" style="width: 6px; height: 6px; border-radius: 50%; background-color: #3b82f6; box-shadow: 0 0 6px rgba(59,130,246,0.8); transition: all 0.3s ease;"></span>
         <span id="connection-text">MEMERIKSA...</span>
     </div>
@@ -1757,15 +1757,15 @@ html.theme-dark body [id^="drop-"] {
 </script>
   <script src="universal-download.js?v=4"></script>
   <script src="akses-dual-slot.js?v=43"></script>
-  <script src="perf-fix.js?v=4"></script>
+  <script src="perf-fix.js?v=5"></script>
   <script defer src="cloud-storage-modal.js?v=1"></script>
   <script src="ota-updater.js?v=45"></script>
   <script defer src="pdf-stat-master.js"></script>
-  <script src="ux-upgrade-v2.js?v=49"></script>
+  <script src="ux-upgrade-v2.js?v=50"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=2"></script>
   <script src="sync-progress-modal.js?v=4"></script>
   <script src="quick-search-fix.js?v=1"></script>
-  <script src="windows-dock.js?v=15"></script>
+  <script src="windows-dock.js?v=16"></script>
 </body>
 </html>

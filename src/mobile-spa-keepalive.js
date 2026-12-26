@@ -26,7 +26,16 @@
   const PRIORITY_PRELOAD_KEYS = ["master", "rekap", "slip", "pembukuan"];
   const PRIORITY_KEEP_SET = new Set(PRIORITY_PRELOAD_KEYS);
   const _preloadReadyHooks = new Map();
-  function maxCachedFrames() { return window.innerWidth < 768 ? 6 : 9; }
+  function isMobileDeviceNow() {
+    try {
+      if (window.innerWidth < 768) return true;
+      if (typeof window.__hmrIsMobileHp === "function" && window.__hmrIsMobileHp()) return true;
+      return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+    } catch (e) {
+      return window.innerWidth < 768;
+    }
+  }
+  function maxCachedFrames() { return isMobileDeviceNow() ? 2 : 4; }
   const MENU_LABELS = { order:"Input Order", master:"Master Barang", rekap:"Rekap Barang", slip:"Rincian Customer", dashboardsumber:"Sumber Order", notif:"Log Aktivitas", pengaturan:"Pengaturan", kelolaakses:"Kelola Akses", dashboard:"Dashboard", logistik:"Logistik", "resi-marketplace":"Resi Marketplace", pembukuan:"Pembukuan", datadouble:"Audit Data Ganda", stoksacha:"Stok Sacha" };
   let _ldrT = null, _ldrP = 0, _ldrKey = "", _ldrStartAt = 0, _ldrDataHooked = false, _ldrFallbackT = null, _ldrMaxT = null;
   function _getLdr() {
@@ -768,6 +777,13 @@
       }
       window.__hmrPriorityPreloadStarted = true;
 
+      // Optimasi Tahap 1: Di HP/Android, JANGAN preload 4 iframe sekaligus saat boot (hemat RAM & CPU WebView).
+      // Biarkan iframe dimuat on-demand saat tab/menu diklik, sambil tetap menyelesaikan gerbang boot dengan rapi.
+      if (isMobileDeviceNow()) {
+        selesaikanGerbangBootPreload();
+        return;
+      }
+
       (async () => {
         // Pastikan modal login tetap tersembunyi selama 5 menu disiapkan
         const mLoginAwal = document.getElementById("modalNamaPerangkat");
@@ -860,9 +876,11 @@
                 }
                 setTimeout(sinkronAksesDanDataKeSemuaFrame, 150);
                 setTimeout(sinkronAksesDanDataKeSemuaFrame, 900);
-                for (const k of PRIORITY_PRELOAD_KEYS) {
-                  if (!frameCache.has(k) && bolehPreloadMenu(k, false)) {
-                    await preloadSatuFrameSiap(k, false);
+                if (!isMobileDeviceNow()) {
+                  for (const k of PRIORITY_PRELOAD_KEYS) {
+                    if (!frameCache.has(k) && bolehPreloadMenu(k, false)) {
+                      await preloadSatuFrameSiap(k, false);
+                    }
                   }
                 }
               })();

@@ -194,8 +194,12 @@ if (window.self === window.top && !window.__hmrSignalHeartbeatInstalled) {
     if (typeof window.periksaSinyal === 'function') window.periksaSinyal(true);
   });
   setInterval(function () {
-    if (!document.hidden && typeof window.periksaSinyal === 'function') window.periksaSinyal(false);
-  }, 4000);
+    if (document.hidden) return;
+    try {
+      if (window.self !== window.top && window.frameElement && (window.frameElement.style.display === 'none' || window.frameElement.style.visibility === 'hidden')) return;
+    } catch (e) {}
+    if (typeof window.periksaSinyal === 'function') window.periksaSinyal(false);
+  }, 30000);
 }
 
 // === DOWNLOAD UNIVERSAL (TAURI & ANDROID) ===
@@ -550,6 +554,8 @@ function bikinStylingExcel(ws) {
             // Penyaring Anti-Duplikat sambil tetap menjaga nilai asli dari <option>
             const nilaiTerpakai = new Set();
             const opsiUnik = [];
+            let optSig = valAktifKunci + '|' + modeWarna + '|' + opsiUnik.length;
+            const sigParts = [valAktifKunci, modeWarna];
             Array.from(sel.options).forEach((opt, idx) => {
                 const rawVal = String(opt.value || '');
                 const kunciUnik = normFilterTeks(rawVal);
@@ -558,30 +564,36 @@ function bikinStylingExcel(ws) {
                 nilaiTerpakai.add(kunciUnik);
                 const teksBersih = String(opt.text || '').replace(/^--\s*|\s*--$/g, '').replace(/\s+/g, ' ').trim();
                 opsiUnik.push({ rawValue: rawVal, trimKey: kunciUnik, text: teksBersih });
+                sigParts.push(kunciUnik + ':' + teksBersih);
             });
+            optSig = sigParts.join('\x1f');
 
-            list.innerHTML = opsiUnik.map(opt => {
-                const kunci = opt.trimKey;
-                const isDef = (kunci === '' || kunci === 'semua' || kunci === 'none');
-                const teks = isDef ? teksDefault : opt.text;
-                const aktif = kunci === valAktifKunci;
-                const encodedNilai = encodeURIComponent(opt.rawValue).replace(/'/g, "%27");
-                const ikon = isDef ? ikonDefault : ikonItem;
-                
-                const warnaBarisAktif = (modeWarna === 'merah' && kunci === 'aktif')
-                    ? 'bg-gradient-to-r from-rose-500 to-red-500 text-white shadow-md shadow-rose-500/25'
-                    : 'bg-gradient-to-r from-emerald-700 to-emerald-900 text-white shadow-md shadow-emerald-900/25';
+            if (list.dataset.hmrOptSig !== optSig || list.childElementCount === 0) {
+                list.dataset.hmrOptSig = optSig;
+                list.innerHTML = opsiUnik.map(opt => {
+                    const kunci = opt.trimKey;
+                    const isDef = (kunci === '' || kunci === 'semua' || kunci === 'none');
+                    const teks = isDef ? teksDefault : opt.text;
+                    const aktif = kunci === valAktifKunci;
+                    const encodedNilai = encodeURIComponent(opt.rawValue).replace(/'/g, "%27");
+                    const ikon = isDef ? ikonDefault : ikonItem;
+                    
+                    const warnaBarisAktif = (modeWarna === 'merah' && kunci === 'aktif')
+                        ? 'bg-gradient-to-r from-rose-500 to-red-500 text-white shadow-md shadow-rose-500/25'
+                        : 'bg-gradient-to-r from-emerald-700 to-emerald-900 text-white shadow-md shadow-emerald-900/25';
 
-                return `
-                <button type="button" onclick="pilihCustomFilterSlip('${tipe}', '${encodedNilai}')" class="flex items-center justify-between w-full text-left px-3 py-2.5 rounded-2xl transition-all text-[11px] font-black group ${aktif ? warnaBarisAktif : 'hover:bg-white/90 text-slate-700 hover:text-emerald-800'}">
-                    <span class="flex items-center gap-2.5 truncate"><i class="fa-solid ${ikon} text-[10px] ${aktif ? 'text-white' : 'text-emerald-700'}"></i> <span class="truncate">${escapeHTML(teks)}</span></span>
-                    ${aktif ? '<i class="fa-solid fa-check text-[10px] shrink-0 ml-1"></i>' : ''}
-                </button>`;
-            }).join('');
+                    return `
+                    <button type="button" onclick="pilihCustomFilterSlip('${tipe}', '${encodedNilai}')" class="flex items-center justify-between w-full text-left px-3 py-2.5 rounded-2xl transition-colors text-[11px] font-black group ${aktif ? warnaBarisAktif : 'hover:bg-white/90 text-slate-700 hover:text-emerald-800'}">
+                        <span class="flex items-center gap-2.5 truncate"><i class="fa-solid ${ikon} text-[10px] ${aktif ? 'text-white' : 'text-emerald-700'}"></i> <span class="truncate">${escapeHTML(teks)}</span></span>
+                        ${aktif ? '<i class="fa-solid fa-check text-[10px] shrink-0 ml-1"></i>' : ''}
+                    </button>`;
+                }).join('');
+            }
 
             const opsiTerpilih = opsiUnik.find(o => o.trimKey === valAktifKunci);
             const isDefault = (valAktifKunci === '' || valAktifKunci === 'semua' || valAktifKunci === 'none');
-            if (lbl) lbl.innerText = isDefault ? teksDefault.replace(/^Semua\s+/i, '') : (opsiTerpilih ? opsiTerpilih.text : String(sel.value || '').trim());
+            const labelBaru = isDefault ? teksDefault.replace(/^Semua\s+/i, '') : (opsiTerpilih ? opsiTerpilih.text : String(sel.value || '').trim());
+            if (lbl && lbl.innerText !== labelBaru) lbl.innerText = labelBaru;
             aturWarnaTombol(btn, chev, !isDefault, modeWarna);
 
             const FILTER_BISA_HAPUS = new Set([

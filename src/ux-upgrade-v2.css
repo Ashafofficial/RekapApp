@@ -13,10 +13,8 @@
   padding: 0 14px;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   color: #334155;
   display: inline-flex;
   align-items: center;
@@ -85,11 +83,11 @@ html.theme-dark #hmr-quick-search-btn {
     height: 48px;
     padding: 4px 5px;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(22px) saturate(180%);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.95);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.13);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
     display: flex;
     align-items: center;
     gap: 3px;
@@ -233,11 +231,11 @@ html.theme-dark #hmr-quick-search-btn {
   height: 50px !important;
   border-radius: 9999px !important;
   padding: 0 8px 0 8px !important;
-  background: rgba(255, 255, 255, 0.84) !important;
-  backdrop-filter: blur(22px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.9) !important;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14) !important;
+  background: rgba(255, 255, 255, 0.90) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
 }
 #modal-quick-search-global > div > div:first-child input {
   height: 40px !important;
@@ -248,11 +246,11 @@ html.theme-dark #hmr-quick-search-btn {
 }
 #modal-quick-search-global #hasil-quick-search-global {
   border-radius: 24px !important;
-  background: rgba(255, 255, 255, 0.88) !important;
-  backdrop-filter: blur(22px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.9) !important;
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16) !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
 }
 #modal-quick-search-global #hasil-quick-search-global.hidden {
   display: none !important;
@@ -279,44 +277,44 @@ html.theme-dark #modal-quick-search-global #hasil-quick-search-global .bg-slate-
   background: rgba(255, 255, 255, 0.07) !important;
   border-color: rgba(255, 255, 255, 0.10) !important;
 }
-/* 5. SIDEBAR KHUSUS HP ABU-ABU BLUR GRADIENT */
+/* 5. SIDEBAR KHUSUS HP ABU-ABU FROSTED GLASS RINGAN */
 @media (max-width: 767px) {
   #hmr-mobile-bottom-bar {
-    background: linear-gradient(135deg, rgba(228, 228, 231, 0.56) 0%, rgba(161, 161, 170, 0.36) 100%) !important;
-    backdrop-filter: blur(22px) saturate(160%) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.72) !important;
-    box-shadow: 0 8px 24px rgba(24, 24, 27, 0.12) !important;
+    background: linear-gradient(135deg, rgba(244, 244, 246, 0.90) 0%, rgba(228, 228, 234, 0.86) 100%) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.88) !important;
+    box-shadow: 0 6px 20px rgba(24, 24, 27, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
   }
   #hmr-mobile-bottom-bar .hmr-bb-item:not(.active) {
     color: #3f3f46 !important;
   }
   #hmr-mobile-bottom-bar .hmr-bb-item.active {
-    background: linear-gradient(135deg, rgba(128, 128, 138, 0.88) 0%, rgba(72, 72, 80, 0.94) 100%) !important;
-    backdrop-filter: blur(14px) saturate(160%) !important;
-    -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.32) !important;
+    background: linear-gradient(135deg, rgba(120, 124, 134, 0.94) 0%, rgba(72, 74, 84, 0.96) 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid rgba(255, 255, 255, 0.34) !important;
     color: #ffffff !important;
-    box-shadow: 0 4px 14px rgba(39, 39, 42, 0.28) !important;
+    box-shadow: 0 3px 10px rgba(39, 39, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
   }
 
   html.theme-dark #hmr-mobile-bottom-bar {
-    background: linear-gradient(135deg, rgba(72, 72, 80, 0.52) 0%, rgba(36, 36, 40, 0.64) 100%) !important;
-    backdrop-filter: blur(22px) saturate(160%) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.15) !important;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.62) !important;
+    background: linear-gradient(135deg, rgba(36, 36, 42, 0.92) 0%, rgba(22, 22, 26, 0.94) 100%) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
   }
   html.theme-dark #hmr-mobile-bottom-bar .hmr-bb-item:not(.active) {
     color: #e4e4e7 !important;
   }
   html.theme-dark #hmr-mobile-bottom-bar .hmr-bb-item.active {
-    background: linear-gradient(135deg, rgba(152, 152, 162, 0.84) 0%, rgba(88, 88, 98, 0.92) 100%) !important;
-    backdrop-filter: blur(14px) saturate(160%) !important;
-    -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+    background: linear-gradient(135deg, rgba(128, 132, 144, 0.92) 0%, rgba(82, 86, 98, 0.95) 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
     color: #ffffff !important;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42) !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38) !important;
   }
 }
 /* 6. ANIMASI CEPAT & RINGAN (60FPS, TANPA JEDA SAAT KURSOR DIJAUHKAN) */
@@ -365,12 +363,12 @@ html.theme-dark #modal-quick-search-global {
   transform: translate3d(0, 0, 0) scaleX(1) scaleY(1);
 }
 #modal-quick-search-global > div > div:first-child {
-  backdrop-filter: blur(16px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
 }
 #modal-quick-search-global #hasil-quick-search-global {
-  backdrop-filter: blur(16px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
   animation: hmrQsDrop 0.16s cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 @keyframes hmrQsDrop {
@@ -615,11 +613,11 @@ html.hmr-android-device [data-hmr-mobile-title="1"] {
     height: 34px;
     padding: 0 11px !important;
     border-radius: 9999px !important;
-    background: rgba(255, 255, 255, 0.88) !important;
-    backdrop-filter: blur(18px) saturate(180%) !important;
-    -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     border: 1px solid rgba(255, 255, 255, 0.92) !important;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10) !important;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
     color: #2563eb !important;
     font-size: 11px !important;
     font-weight: 800 !important;
@@ -661,11 +659,11 @@ html.hmr-android-device #hmr-mobile-stat-btn.hmr-stat-visible {
   height: 34px;
   padding: 0 11px !important;
   border-radius: 9999px !important;
-  background: rgba(255, 255, 255, 0.88) !important;
-  backdrop-filter: blur(18px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid rgba(255, 255, 255, 0.92) !important;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10) !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
   color: #2563eb !important;
   font-size: 11px !important;
   font-weight: 800 !important;
@@ -703,29 +701,29 @@ html.hmr-android-device.theme-dark #hmr-mobile-stat-btn.hmr-stat-visible {
     border-color: rgba(255, 255, 255, 0.10) !important;
   }
 
-  /* C. Samakan gaya frosted glass pada laci menu "Lainnya" & pop-up modal */
+  /* C. Gaya frosted glass statis ringan pada laci menu & blur tipis pada modal terbuka */
   #main-sidebar {
-    background: rgba(255, 255, 255, 0.78) !important;
-    backdrop-filter: blur(24px) saturate(180%) !important;
-    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.72) !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.9) !important;
     border-top-right-radius: 26px !important;
     border-bottom-right-radius: 26px !important;
-    box-shadow: 12px 0 36px rgba(15, 23, 42, 0.16) !important;
+    box-shadow: 8px 0 24px rgba(15, 23, 42, 0.14), inset -1px 0 0 rgba(255, 255, 255, 0.85) !important;
   }
   html.theme-dark #main-sidebar {
-    background: rgba(24, 24, 28, 0.82) !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
-    box-shadow: 12px 0 40px rgba(0, 0, 0, 0.72) !important;
+    background: rgba(22, 22, 26, 0.96) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.10) !important;
+    box-shadow: 8px 0 28px rgba(0, 0, 0, 0.65) !important;
   }
 
   [id*="modal"]:not(#modal-quick-search-global) > div:first-child,
   [id*="Modal"] > div:first-child {
-    background: rgba(255, 255, 255, 0.90) !important;
-    backdrop-filter: blur(22px) saturate(170%) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
     border-radius: 24px !important;
-    border: 1px solid rgba(255, 255, 255, 0.85) !important;
+    border: 1px solid rgba(255, 255, 255, 0.9) !important;
   }
   html.theme-dark [id*="modal"]:not(#modal-quick-search-global) > div:first-child,
   html.theme-dark [id*="Modal"] > div:first-child {
@@ -783,10 +781,10 @@ html.theme-dark .hmr-skel-card::after {
 @keyframes hmrSkelShimmer {
   100% { transform: translateX(100%); }
 }
-/* 15. SIDEBAR LACI BLUR MEMUDAR DARI KIRI KE KANAN (KHUSUS HP, MODE TERANG & MALAM) */
+/* 15. SIDEBAR LACI FROSTED GLASS STATIS TANPA MASK/BLUR BERAT (KHUSUS HP) */
 @media (max-width: 767px) {
   #sidebar-overlay {
-    background: transparent !important;
+    background: rgba(15, 23, 42, 0.24) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     border: none !important;
@@ -797,46 +795,23 @@ html.theme-dark .hmr-skel-card::after {
 
   #main-sidebar,
   html.theme-dark #main-sidebar {
-    border: none !important;
-    border-right: none !important;
     outline: none !important;
-    box-shadow: none !important;
-    backdrop-filter: blur(22px) saturate(165%) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
-    mask-image: linear-gradient(
-      to right,
-      #000 0%,
-      #000 58%,
-      rgba(0, 0, 0, 0.55) 78%,
-      transparent 100%
-    ) !important;
-    -webkit-mask-image: linear-gradient(
-      to right,
-      #000 0%,
-      #000 58%,
-      rgba(0, 0, 0, 0.55) 78%,
-      transparent 100%
-    ) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    mask-image: none !important;
+    -webkit-mask-image: none !important;
   }
 
   #main-sidebar {
-    background: linear-gradient(
-      to right,
-      rgba(255, 255, 255, 0.96) 0%,
-      rgba(255, 255, 255, 0.88) 62%,
-      rgba(255, 255, 255, 0.35) 84%,
-      rgba(255, 255, 255, 0) 100%
-    ) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.94) 100%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.92) !important;
+    box-shadow: 8px 0 24px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
   }
 
   html.theme-dark #main-sidebar {
-    background: linear-gradient(
-      to right,
-      rgba(16, 16, 20, 0.97) 0%,
-      rgba(16, 16, 20, 0.88) 62%,
-      rgba(16, 16, 20, 0.35) 84%,
-      rgba(16, 16, 20, 0) 100%
-    ) !important;
+    background: linear-gradient(180deg, rgba(22, 22, 26, 0.97) 0%, rgba(16, 16, 20, 0.96) 100%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.10) !important;
+    box-shadow: 8px 0 28px rgba(0, 0, 0, 0.65) !important;
   }
 }
 /* 16. LOGO MEREK ASLI DAFTAR SUMBER & KONTRAS PILIHAN MODE MALAM */
@@ -1219,7 +1194,7 @@ html body #hmr-mobile-bottom-bar #hmr-mobile-bar-slider {
   background: linear-gradient(180deg, rgba(114, 120, 132, 0.88) 0%, rgba(74, 80, 92, 0.94) 100%) !important;
   border: 1px solid rgba(255, 255, 255, 0.28) !important;
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
-  will-change: transform, width, height !important;
+  will-change: transform !important;
   opacity: 0;
   transition: transform 0.38s cubic-bezier(0.28, 1.18, 0.42, 1), width 0.34s cubic-bezier(0.28, 1.12, 0.42, 1), height 0.3s ease, opacity 0.22s ease !important;
 }
@@ -1329,14 +1304,11 @@ html body #wadah-notif-produksi {
   height: 34px;
   padding: 0 11px;
   border-radius: 9999px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.18) 55%, rgba(241, 245, 249, 0.30) 100%);
-  backdrop-filter: blur(24px) saturate(210%) brightness(1.03);
-  -webkit-backdrop-filter: blur(24px) saturate(210%) brightness(1.03);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.35),
-    0 0 0 0.5px rgba(148, 163, 184, 0.26);
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   color: #334155;
   cursor: pointer;
   transition: transform 0.2s cubic-bezier(0.28, 1.25, 0.42, 1), background 0.2s ease, border-color 0.2s ease;
@@ -1360,7 +1332,6 @@ html body #wadah-notif-produksi {
 
 #hmr-notif-center.has-alert #hmr-notif-trigger .hmr-nc-bell {
   color: #2563eb;
-  animation: hmrBellSwing 3.4s ease-in-out infinite;
 }
 
 #hmr-notif-center.is-peeking #hmr-notif-trigger {
@@ -1407,11 +1378,10 @@ html body #wadah-notif-produksi {
 #hmr-notif-center.has-alert .hmr-nc-pulse::after {
   content: "";
   position: absolute;
-  inset: -3px;
+  inset: -2px;
   border-radius: 9999px;
-  border: 2px solid #f43f5e;
-  opacity: 0;
-  animation: hmrPulseRing 1.9s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+  border: 1.5px solid rgba(244, 63, 94, 0.5);
+  opacity: 0.7;
 }
 
 /* Wadah luar 100% bersih tanpa background maupun bayangan */
@@ -1452,15 +1422,11 @@ html body #wadah-notif-produksi {
   margin: 1px 2px 7px;
   padding: 6px 12px;
   border-radius: 9999px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.16) 55%, rgba(241, 245, 249, 0.28) 100%);
-  backdrop-filter: blur(26px) saturate(210%) brightness(1.03);
-  -webkit-backdrop-filter: blur(26px) saturate(210%) brightness(1.03);
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.35),
-    inset 1px 0 1px rgba(255, 255, 255, 0.50),
-    0 0 0 0.5px rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .hmr-nc-head-title {
@@ -1546,17 +1512,14 @@ html body #wadah-notif-produksi {
   font-weight: 700;
   color: #475569;
   border-radius: 18px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.16) 55%, rgba(241, 245, 249, 0.26) 100%);
-  backdrop-filter: blur(26px) saturate(210%) brightness(1.03);
-  -webkit-backdrop-filter: blur(26px) saturate(210%) brightness(1.03);
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.35),
-    0 0 0 0.5px rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
-/* Setiap kapsul notifikasi bergaya Liquid Glass iOS bening & tajam tanpa bayangan gelap */
+/* Setiap kapsul notifikasi bergaya Frosted Glass statis hemat GPU */
 .hmr-nc-item {
   position: relative;
   display: flex;
@@ -1565,16 +1528,11 @@ html body #wadah-notif-produksi {
   width: 100%;
   padding: 8px 11px;
   border-radius: 20px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.15) 52%, rgba(241, 245, 249, 0.26) 100%);
-  backdrop-filter: blur(26px) saturate(215%) brightness(1.04);
-  -webkit-backdrop-filter: blur(26px) saturate(215%) brightness(1.04);
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.32),
-    inset 1px 0 1px rgba(255, 255, 255, 0.48),
-    inset -1px 0 1px rgba(255, 255, 255, 0.22),
-    0 0 0 0.5px rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   cursor: pointer;
   text-align: left;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease;
@@ -1733,14 +1691,11 @@ html.theme-dark .hmr-nc-clear-btn:hover {
 }
 html.theme-dark .hmr-nc-item,
 html.theme-dark .hmr-nc-empty {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(15, 23, 42, 0.38) 55%, rgba(255, 255, 255, 0.06) 100%);
-  backdrop-filter: blur(26px) saturate(190%);
-  -webkit-backdrop-filter: blur(26px) saturate(190%);
-  border-color: rgba(255, 255, 255, 0.20);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.22),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.06),
-    0 0 0 0.5px rgba(15, 23, 42, 0.35);
+  background: rgba(24, 28, 38, 0.94);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 html.theme-dark .hmr-nc-item:hover {
   background: linear-gradient(155deg, rgba(255, 255, 255, 0.20) 0%, rgba(30, 41, 59, 0.48) 55%, rgba(255, 255, 255, 0.10) 100%);
@@ -1879,11 +1834,11 @@ html body #hmr-notif-center.has-alert {
     width: 100%;
     padding: 6px;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.78);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    background: rgba(255, 255, 255, 0.90);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border: 1px solid rgba(255, 255, 255, 0.92);
-    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   }
   .hmr-ka-dtab-btn {
     display: inline-flex;
@@ -1942,41 +1897,31 @@ html body #hmr-notif-panel {
 html body #hmr-notif-panel::before {
   content: "";
   position: absolute;
-  inset: -30px -36px -42px -36px;
+  inset: -8px -10px -12px -10px;
   z-index: -1;
   pointer-events: none !important;
   border: none !important;
   outline: none !important;
-  border-radius: 0 !important;
-  background: rgba(15, 23, 42, 0.07);
-  backdrop-filter: blur(14px) saturate(135%);
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0px, #000 30px, #000 calc(100% - 42px), transparent 100%),
-    linear-gradient(to right, transparent 0px, #000 36px, #000 calc(100% - 36px), transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, transparent 0px, #000 30px, #000 calc(100% - 42px), transparent 100%),
-    linear-gradient(to right, transparent 0px, #000 36px, #000 calc(100% - 36px), transparent 100%);
-  mask-composite: intersect;
+  border-radius: 26px !important;
+  background: rgba(15, 23, 42, 0.05);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.10);
   opacity: 0;
-  transition: opacity 0.24s ease;
+  transition: opacity 0.2s ease;
 }
 html body #hmr-notif-center.is-open #hmr-notif-panel::before {
   opacity: 1;
 }
 html.theme-dark body #hmr-notif-panel::before {
-  background: rgba(0, 0, 0, 0.18);
+  background: rgba(0, 0, 0, 0.24);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
 }
 @media (max-width: 767px) {
   html body #hmr-notif-panel::before {
-    inset: -24px -16px -34px -16px;
-    -webkit-mask-image:
-      linear-gradient(to bottom, transparent 0px, #000 24px, #000 calc(100% - 34px), transparent 100%),
-      linear-gradient(to right, transparent 0px, #000 16px, #000 calc(100% - 16px), transparent 100%);
-    mask-image:
-      linear-gradient(to bottom, transparent 0px, #000 24px, #000 calc(100% - 34px), transparent 100%),
-      linear-gradient(to right, transparent 0px, #000 16px, #000 calc(100% - 16px), transparent 100%);
+    inset: -6px -6px -10px -6px;
   }
 }
 /* NC_SOFT_SHADOW_BACKDROP_END */

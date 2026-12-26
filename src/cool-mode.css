@@ -1,42 +1,94 @@
-/* OPTIMASI HEMAT GPU & ANTI-PANAS LAPTOP (MACBOOK / WINDOWS / TAURI) */
+/* OPTIMASI HEMAT GPU & ANTI-PANAS LAPTOP / ANDROID WEBVIEW (TAHAP 1) */
 body {
   background-attachment: scroll !important;
 }
+body.fade-keluar {
+  animation: none !important;
+  opacity: 0.72;
+  transition: opacity 0.1s ease;
+}
 
-/* Ganti blur berat pada wadah besar & tabel dengan latar kaca halus (beban GPU turun >75%) */
+/* Hapus blur berat pada wadah besar, kartu berulang, th sticky, tombol fixed kecil, & mask */
 .glass,
 .ios-glass,
 .glass-header,
 .glass-notif,
+.glass-panel,
+.glass-card,
+.capsule-kpi,
 th,
-[class*="backdrop-blur-"] {
+thead,
+#connection-banner,
+#hmr-quick-search-btn,
+#hmr-mobile-stat-btn,
+#hmr-notif-trigger,
+.hmr-nc-head,
+.hmr-nc-item,
+.hmr-nc-empty,
+#hmr-notif-panel::before,
+#pagination-pembukuan,
+#hmr-owner-ka-desktop-tabs,
+.tooltip-kaca::before,
+.tooltip-kaca::after,
+#hmr-mobile-bottom-bar .hmr-bb-item.active,
+[class*="backdrop-blur-"]:not([data-hmr-light-blur="1"]) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-.glass {
-  background: rgba(255, 255, 255, 0.92) !important;
+/* Estetika Frosted Glass Statis (ringan di GPU, tetap bersih & elegan) */
+.glass,
+.glass-panel,
+.glass-card,
+.capsule-kpi {
+  background: rgba(255, 255, 255, 0.90) !important;
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
 }
 .ios-glass {
-  background: rgba(255, 255, 255, 0.95) !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
 }
 .glass-header {
-  background: rgba(255, 255, 255, 0.96) !important;
-}
-body.theme-dark .glass,
-body.theme-dark .ios-glass,
-body.theme-dark .glass-header {
-  background: rgba(17, 24, 39, 0.96) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
 }
 
-/* Matikan animasi 60fps nonstop pada elemen diam (tetap izinkan spinner loading .fa-spin) */
+/* Pertahankan blur ringan (8px) HANYA pada overlay modal utama saat terbuka */
+.modal-ios-glass,
+[id^="modal"]:not(#modal-quick-search-global):not(.hidden) > div:first-child {
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+html.theme-dark .glass,
+html.theme-dark .ios-glass,
+html.theme-dark .glass-header,
+html.theme-dark .glass-panel,
+html.theme-dark .glass-card,
+html.theme-dark .capsule-kpi,
+body.theme-dark .glass,
+body.theme-dark .ios-glass,
+body.theme-dark .glass-header,
+body.theme-dark .glass-panel,
+body.theme-dark .glass-card,
+body.theme-dark .capsule-kpi {
+  background: rgba(23, 23, 26, 0.95) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+/* Matikan animasi infinite nonstop pada elemen diam (tetap izinkan spinner loading .fa-spin) */
 .animate-ping,
 .animate-pulse,
-.animate-bounce {
+.animate-bounce,
+[class*="animate-[pulse"],
+#hmr-notif-center.has-alert .hmr-nc-bell,
+#hmr-notif-center.has-alert .hmr-nc-pulse::after {
   animation: none !important;
 }
 
-/* Kurangi repaint berlebih pada ratusan baris tabel */
+/* Ringankan transisi pada ratusan baris tabel */
 tbody tr {
-  transition: none !important;
+  transition: background-color 0.15s ease !important;
 }
