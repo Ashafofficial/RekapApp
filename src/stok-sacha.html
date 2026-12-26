@@ -207,7 +207,7 @@
                     </div>
                     <div id="scannerMultiInfo" class="text-[10.5px] font-bold text-emerald-700 truncate">Siap memindai banyak barang sekaligus...</div>
                 </div>
-                <label class="w-full h-11 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition-all">
+                <label onclick="lepasFokusKeyboardSacha(targetScanInputId, true)" class="w-full h-11 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition-all">
                     <i class="fa-solid fa-camera"></i>
                     <span>Foto / Pilih Gambar Barcode</span>
                     <input type="file" id="scanFileInput" accept="image/*" capture="environment" onchange="scanDariFileGambar(this)" class="hidden">
@@ -453,9 +453,196 @@
 
         
 
+        /* HMR_SACHA_MOBILE_KBD_GUARD_V1 */
+        const SACHA_SKU_INPUT_IDS = ['kodeBarang', 'r_kode', 'm_kode', 'searchInv', 'searchRetur'];
+
+        function isMobileTouchSacha() {
+            try {
+                const ua = navigator.userAgent || '';
+                if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|wv\b/i.test(ua)) return true;
+                if (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1) return true;
+                const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+                const noHover = Boolean(window.matchMedia && window.matchMedia('(hover: none)').matches);
+                if (coarse && noHover) return true;
+                if ((navigator.maxTouchPoints || 0) > 0 && window.innerWidth <= 1024 && coarse) return true;
+            } catch (e) {}
+            return false;
+        }
+
+        function resolveInputSkuSacha(target) {
+            if (!target) return null;
+            if (typeof target === 'string') return document.getElementById(target);
+            return target;
+        }
+
+        function kunciInputSkuSacha(target) {
+            const el = resolveInputSkuSacha(target);
+            if (!el) return;
+            if (el.__sachaRelockTimer) {
+                clearTimeout(el.__sachaRelockTimer);
+                el.__sachaRelockTimer = null;
+            }
+            el.__sachaJustUnlocked = false;
+            if (!isMobileTouchSacha()) {
+                el.dataset.sachaKbdLocked = '0';
+                if (el.dataset.sachaEditLocked !== '1') {
+                    el.readOnly = false;
+                    el.removeAttribute('readonly');
+                }
+                if (el.getAttribute('inputmode') === 'none') el.removeAttribute('inputmode');
+                return;
+            }
+            el.dataset.sachaKbdLocked = '1';
+            el.setAttribute('inputmode', 'none');
+            el.readOnly = true;
+            el.setAttribute('readonly', 'readonly');
+        }
+
+        function bukaKunciInputSkuSacha(target) {
+            const el = resolveInputSkuSacha(target);
+            if (!el) return false;
+            if (el.dataset.sachaEditLocked === '1') return false;
+            if (el.__sachaRelockTimer) {
+                clearTimeout(el.__sachaRelockTimer);
+                el.__sachaRelockTimer = null;
+            }
+            const wasLocked = el.dataset.sachaKbdLocked === '1' || el.readOnly || el.getAttribute('inputmode') === 'none';
+            el.dataset.sachaKbdLocked = '0';
+            el.readOnly = false;
+            el.removeAttribute('readonly');
+            el.setAttribute('inputmode', 'text');
+            if (wasLocked) el.__sachaJustUnlocked = true;
+            return true;
+        }
+
+        function lepasFokusKeyboardSacha(target, lockMobile = true) {
+            const el = resolveInputSkuSacha(target);
+            if (el) {
+                if (lockMobile) kunciInputSkuSacha(el);
+                try { el.blur(); } catch (e) {}
+            }
+            try {
+                const active = document.activeElement;
+                if (active && active !== document.body && active !== document.documentElement && typeof active.blur === 'function') {
+                    active.blur();
+                }
+            } catch (e) {}
+        }
+
+        function kunciSemuaInputSkuSacha(containerEl) {
+            const root = containerEl || document;
+            SACHA_SKU_INPUT_IDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && (root === document || root.contains(el))) {
+                    kunciInputSkuSacha(el);
+                }
+            });
+        }
+
+        function tahanKeyboardPascaScanSacha(target) {
+            const el = resolveInputSkuSacha(target);
+            lepasFokusKeyboardSacha(el, true);
+            if (!isMobileTouchSacha()) return;
+            [60, 180].forEach(ms => {
+                setTimeout(() => {
+                    const cur = resolveInputSkuSacha(target);
+                    if (cur && cur.dataset.sachaKbdLocked === '0') return;
+                    if (cur) {
+                        kunciInputSkuSacha(cur);
+                        try { cur.blur(); } catch (e) {}
+                    }
+                    try {
+                        const active = document.activeElement;
+                        if (active && active !== document.body && active !== document.documentElement) {
+                            if (active.dataset && active.dataset.sachaKbdLocked === '0') return;
+                            if (typeof active.blur === 'function') active.blur();
+                        }
+                    } catch (e) {}
+                }, ms);
+            });
+        }
+
+        function pasangPengamanKeyboardSkuSacha(target) {
+            const el = resolveInputSkuSacha(target);
+            if (!el) return;
+            kunciInputSkuSacha(el);
+            if (el.dataset.sachaKbdGuardBound === '1') return;
+            el.dataset.sachaKbdGuardBound = '1';
+
+            const handleUserTapStart = (ev) => {
+                if (!isMobileTouchSacha()) return;
+                if (!ev || ev.isTrusted === false) return;
+                if (el.dataset.sachaEditLocked === '1') return;
+                if (!bukaKunciInputSkuSacha(el)) return;
+                el.__sachaRelockTimer = setTimeout(() => {
+                    el.__sachaRelockTimer = null;
+                    if (document.activeElement !== el) {
+                        kunciInputSkuSacha(el);
+                    }
+                }, 500);
+            };
+
+            if ('PointerEvent' in window) {
+                el.addEventListener('pointerdown', handleUserTapStart);
+                el.addEventListener('pointercancel', () => {
+                    if (isMobileTouchSacha() && document.activeElement !== el) kunciInputSkuSacha(el);
+                });
+            } else {
+                el.addEventListener('touchstart', handleUserTapStart, { passive: true });
+            }
+
+            el.addEventListener('click', (ev) => {
+                if (!isMobileTouchSacha()) return;
+                if (!ev || ev.isTrusted === false) return;
+                if (el.dataset.sachaEditLocked === '1') return;
+                const baruDibuka = Boolean(el.__sachaJustUnlocked || el.dataset.sachaKbdLocked === '1');
+                if (!bukaKunciInputSkuSacha(el)) return;
+                el.__sachaJustUnlocked = false;
+                if (document.activeElement !== el || baruDibuka) {
+                    try { el.focus(); } catch (e) {}
+                }
+            });
+
+            el.addEventListener('focus', () => {
+                if (!isMobileTouchSacha()) return;
+                if (el.dataset.sachaEditLocked === '1' || el.dataset.sachaKbdLocked === '1') {
+                    kunciInputSkuSacha(el);
+                    try { el.blur(); } catch (e) {}
+                }
+            });
+
+            el.addEventListener('blur', () => {
+                if (!isMobileTouchSacha()) return;
+                kunciInputSkuSacha(el);
+            });
+        }
+
+        function initPengamanKeyboardSkuSacha() {
+            SACHA_SKU_INPUT_IDS.forEach(id => pasangPengamanKeyboardSkuSacha(id));
+        }
+
         function kembaliKeIndex() { try { if (window.self !== window.top && window.parent && typeof window.parent.bukaSubpageHmr === 'function') { window.parent.bukaSubpageHmr('order'); return; } } catch (e) {} window.location.href = 'index.html'; }
-        function bukaModalSacha(id) { document.getElementById(id)?.classList.remove('hidden'); }
-        function tutupModalSacha(id) { document.getElementById(id)?.classList.add('hidden'); }
+        function bukaModalSacha(id) {
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            if (isMobileTouchSacha()) {
+                kunciSemuaInputSkuSacha(modal);
+                lepasFokusKeyboardSacha(null, false);
+            }
+            modal.classList.remove('hidden');
+            if (isMobileTouchSacha()) {
+                lepasFokusKeyboardSacha(null, false);
+            }
+        }
+        function tutupModalSacha(id) {
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            if (isMobileTouchSacha()) {
+                kunciSemuaInputSkuSacha(modal);
+            }
+            lepasFokusKeyboardSacha(null, false);
+            modal.classList.add('hidden');
+        }
 
         function toYmdSacha(val) {
             if (!val) return "";
@@ -767,6 +954,7 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            initPengamanKeyboardSkuSacha();
             const tTab = sessionStorage.getItem('sacha_target_tab') || 'dashboard';
             window.__sachaCariTarget = sessionStorage.getItem('sacha_target_cari') || '';
             sessionStorage.removeItem('sacha_target_tab');
@@ -1163,6 +1351,7 @@
                 </div>
             `;
             updateInventoryDataView();
+            pasangPengamanKeyboardSkuSacha('searchInv');
         };
 
         function updateInventoryDataView() {
@@ -1343,7 +1532,9 @@
             document.getElementById('statusCari').innerHTML = '';
             keranjangTransaksi = [];
             renderKeranjangTransaksi();
+            pasangPengamanKeyboardSkuSacha('kodeBarang');
             bukaModalSacha('formModal');
+            lepasFokusKeyboardSacha('kodeBarang', true);
         }
 
         function cariBarangManual() {
@@ -1372,22 +1563,31 @@
             }
         }
 
-        function tambahKeKeranjang() {
+        function tambahKeKeranjang(opts) {
             clearTimeout(__sachaAutoAddTimer);
+            const fromCamera = Boolean(opts && opts.fromCamera);
+            const isMobile = isMobileTouchSacha();
             const normKode = (v) => String(v || '').toUpperCase().trim();
             const kodeInput = document.getElementById('kodeBarang');
             const kode = normKode(kodeInput.value);
             const qty = parseInt(document.getElementById('jumlah_input').value) || 0;
-            if (!kode || qty <= 0) return showToast("Kode atau Qty tidak valid!", "danger");
+            if (!kode || qty <= 0) {
+                if (isMobile || fromCamera) lepasFokusKeyboardSacha(kodeInput, true);
+                return showToast("Kode atau Qty tidak valid!", "danger");
+            }
 
             const barang = masterBarang.find(b => normKode(b.kode) === kode);
-            if (!barang) return showToast("Barang tidak ditemukan di Master Stok!", "danger");
+            if (!barang) {
+                if (isMobile || fromCamera) lepasFokusKeyboardSacha(kodeInput, true);
+                return showToast("Barang tidak ditemukan di Master Stok!", "danger");
+            }
 
             const jenis = document.getElementById('jenisTransaksi').value;
             const idx = keranjangTransaksi.findIndex(item => normKode(item.kode) === kode);
             const totalQty = qty + (idx > -1 ? keranjangTransaksi[idx].jumlah : 0);
 
             if (jenis === 'barangKeluar' && totalQty > barang.stok) {
+                if (isMobile || fromCamera) lepasFokusKeyboardSacha(kodeInput, true);
                 return showToast(`Stok tidak cukup! Sisa stok: ${barang.stok} Pcs`, "danger");
             }
 
@@ -1400,7 +1600,11 @@
             document.getElementById('statusCari').innerHTML = '';
             renderKeranjangTransaksi();
             showToast(idx > -1 ? `${barang.nama} ditambah (total ${formatTitik(totalQty)} Pcs)` : `${barang.nama} masuk keranjang`, "success");
-            setTimeout(() => { try { kodeInput.focus(); } catch (e) {} }, 20);
+            if (isMobile || fromCamera) {
+                tahanKeyboardPascaScanSacha(kodeInput);
+            } else {
+                setTimeout(() => { try { kodeInput.focus(); } catch (e) {} }, 20);
+            }
         }
 
         function renderKeranjangTransaksi() {
@@ -1432,6 +1636,7 @@
 
         let sedangSimpanKeranjang = false;
         async function prosesSimpanSemua() {
+            lepasFokusKeyboardSacha('kodeBarang', true);
             if (sedangSimpanKeranjang || keranjangTransaksi.length === 0) return;
             sedangSimpanKeranjang = true;
             const btnSimpan = document.getElementById('btnSimpanSemua');
@@ -1490,10 +1695,13 @@
             document.getElementById('r_tanggal').value = new Date().toISOString().split('T')[0];
             document.getElementById('btnSimpanRetur').disabled = true;
             document.getElementById('statusProduk').classList.add('hidden');
+            pasangPengamanKeyboardSkuSacha('r_kode');
             bukaModalSacha('modalRetur');
+            lepasFokusKeyboardSacha('r_kode', true);
         }
 
         async function simpanRetur() {
+            lepasFokusKeyboardSacha('r_kode', true);
             const data = {
                 tanggal: document.getElementById('r_tanggal').value,
                 kode: document.getElementById('r_kode').value.toUpperCase().trim(),
@@ -1604,6 +1812,7 @@
                 </div>
             `;
             updateViewRetur();
+            pasangPengamanKeyboardSkuSacha('searchRetur');
         };
 
         function updateViewRetur() {
@@ -1726,30 +1935,42 @@
             const selKat = document.getElementById('m_kategori');
             selKat.innerHTML = '<option value="" disabled selected>-- Kategori --</option>' + daftarKategoriSistem.map(k => `<option value="${escHtml(k)}">${escHtml(k)}</option>`).join('');
 
+            const mKode = document.getElementById('m_kode');
             if (mode === 'edit') {
                 const b = masterBarang.find(x => x.kode === kode);
                 if (!b) return;
-                document.getElementById('m_kode').value = b.kode;
-                document.getElementById('m_kode').readOnly = true;
+                mKode.value = b.kode;
+                mKode.dataset.sachaEditLocked = '1';
+                mKode.readOnly = true;
+                mKode.setAttribute('readonly', 'readonly');
                 document.getElementById('m_nama').value = b.nama;
                 selKat.value = b.kategori || '';
                 document.getElementById('m_stok').value = b.stok;
                 document.getElementById('m_stok_mask').value = formatTitik(b.stok);
                 document.getElementById('masterModalTitle').innerHTML = '<i class="fa-solid fa-pen text-indigo-600"></i> Edit Barang';
             } else {
-                document.getElementById('m_kode').readOnly = false;
+                mKode.dataset.sachaEditLocked = '0';
+                mKode.readOnly = false;
+                mKode.removeAttribute('readonly');
                 document.getElementById('masterModalTitle').innerHTML = '<i class="fa-solid fa-box text-indigo-600"></i> Barang Baru';
             }
+            pasangPengamanKeyboardSkuSacha(mKode);
             bukaModalSacha('masterModal');
+            lepasFokusKeyboardSacha(mKode, true);
         }
 
         async function simpanMaster() {
+            lepasFokusKeyboardSacha('m_kode', true);
             const data = {
                 kode: document.getElementById('m_kode').value.toUpperCase().trim(),
                 nama: document.getElementById('m_nama').value.trim(),
                 kategori: document.getElementById('m_kategori').value,
                 stok: parseInt(document.getElementById('m_stok').value) || 0
             };
+            if (!data.kode) {
+                showToast("Kode SKU / Barcode wajib diisi!", "danger");
+                return;
+            }
             showLoader("Menyimpan Barang...");
             try {
                 await window.simpanMasterGS(data);
@@ -1911,20 +2132,29 @@
             lastScanAt = now;
             bunyiBeepScan();
 
-            const inputField = document.getElementById(targetScanInputId);
+            const targetIdSnapshot = targetScanInputId;
+            const inputField = document.getElementById(targetIdSnapshot);
+            lepasFokusKeyboardSacha(inputField, true);
             if (inputField) inputField.value = k;
 
-            if (targetScanInputId === "searchInv") {
+            const tutupDanLepasFokus = () => {
+                Promise.resolve(tutupScannerModal()).finally(() => {
+                    tahanKeyboardPascaScanSacha(targetIdSnapshot);
+                });
+            };
+
+            if (targetIdSnapshot === "searchInv") {
                 filterInv();
-                tutupScannerModal();
-            } else if (targetScanInputId === "kodeBarang") {
+                tutupDanLepasFokus();
+            } else if (targetIdSnapshot === "kodeBarang") {
                 const isBeruntun = Boolean(document.getElementById("chkScanBeruntun")?.checked);
                 const b = masterBarang.find(x => x.kode.toUpperCase() === k);
                 if (b) {
                     document.getElementById("jumlah_input").value = 1;
-                    tambahKeKeranjang();
+                    tambahKeKeranjang({ fromCamera: true });
                     if (isBeruntun) {
                         perbaruiPanelMultiScan("Masuk: " + b.nama + " (" + k + ")");
+                        tahanKeyboardPascaScanSacha(targetIdSnapshot);
                         return;
                     }
                 } else {
@@ -1932,18 +2162,19 @@
                     showToast("Kode " + k + " tidak ditemukan!", "danger");
                     if (isBeruntun) {
                         perbaruiPanelMultiScan("Tidak ditemukan: " + k);
+                        tahanKeyboardPascaScanSacha(targetIdSnapshot);
                         return;
                     }
                 }
-                tutupScannerModal();
-            } else if (targetScanInputId === "searchRetur") {
+                tutupDanLepasFokus();
+            } else if (targetIdSnapshot === "searchRetur") {
                 filterDataRetur();
-                tutupScannerModal();
-            } else if (targetScanInputId === "r_kode") {
+                tutupDanLepasFokus();
+            } else if (targetIdSnapshot === "r_kode") {
                 cariBarangRetur();
-                tutupScannerModal();
+                tutupDanLepasFokus();
             } else {
-                tutupScannerModal();
+                tutupDanLepasFokus();
             }
         }
 
@@ -2063,6 +2294,7 @@
         }
 
         async function openScanner(targetId) {
+            lepasFokusKeyboardSacha(targetId, true);
             targetScanInputId = targetId;
             lastScanCode = "";
             lastScanAt = 0;
@@ -2102,7 +2334,11 @@
 
                 async function scanDariFileGambar(inputEl) {
             const file = inputEl.files && inputEl.files[0];
-            if (!file || !window.Html5Qrcode) return;
+            if (!file || !window.Html5Qrcode) {
+                tahanKeyboardPascaScanSacha(targetScanInputId);
+                return;
+            }
+            lepasFokusKeyboardSacha(targetScanInputId, true);
             showLoader("Membaca Barcode...");
             try {
                 await stopScanner();
@@ -2117,10 +2353,13 @@
                 const hasil = await qrTemp.scanFile(file, false);
                 hideLoader();
                 inputEl.value = "";
-                handleScannedCode(hasil);
+                lepasFokusKeyboardSacha(targetScanInputId, true);
+                await handleScannedCode(hasil);
+                tahanKeyboardPascaScanSacha(targetScanInputId);
             } catch (err) {
                 hideLoader();
                 inputEl.value = "";
+                tahanKeyboardPascaScanSacha(targetScanInputId);
                 showToast("Barcode tidak terbaca pada gambar. Coba foto lebih jelas.", "danger");
             }
         }
@@ -2136,12 +2375,15 @@
         }
 
         async function tutupScannerModal() {
+            const activeTargetId = targetScanInputId;
+            lepasFokusKeyboardSacha(activeTargetId, true);
             await stopScanner();
             tutupModalSacha("scannerModal");
             if (parentModalId) {
                 bukaModalSacha(parentModalId);
                 parentModalId = "";
             }
+            tahanKeyboardPascaScanSacha(activeTargetId);
         }
 
         /* HMR_SACHA_SINGLE_SCAN_V1 */
@@ -2153,6 +2395,7 @@
         if (__hmrOrigOpenScanner) {
             openScanner = async function () {
                 window.__sachaSingleScanBusy = false;
+                lepasFokusKeyboardSacha(arguments[0], true);
                 return await __hmrOrigOpenScanner.apply(this, arguments);
             };
         }
@@ -2170,7 +2413,14 @@
 
         handleScannedCode = async function (decodedText) {
             if (targetScanInputId !== 'kodeBarang') {
-                if (__hmrOrigHandleScannedCode) return __hmrOrigHandleScannedCode(decodedText);
+                const tgtId = targetScanInputId;
+                lepasFokusKeyboardSacha(tgtId, true);
+                if (__hmrOrigHandleScannedCode) {
+                    const res = await __hmrOrigHandleScannedCode(decodedText);
+                    tahanKeyboardPascaScanSacha(tgtId);
+                    return res;
+                }
+                tahanKeyboardPascaScanSacha(tgtId);
                 return;
             }
             if (window.__sachaSingleScanBusy) return;
@@ -2183,6 +2433,7 @@
             lastScanCode = k;
             lastScanAt = Date.now();
             if (typeof __sachaAutoAddTimer !== 'undefined') clearTimeout(__sachaAutoAddTimer);
+            lepasFokusKeyboardSacha('kodeBarang', true);
             if (typeof bunyiBeepScan === 'function') {
                 try { bunyiBeepScan(); } catch (e) {}
             }
@@ -2196,6 +2447,7 @@
                 ]);
                 tutupModalSacha('scannerModal');
                 bukaModalSacha('formModal');
+                lepasFokusKeyboardSacha('kodeBarang', true);
 
                 const kodeEl = document.getElementById('kodeBarang');
                 const namaEl = document.getElementById('namaBarang');
@@ -2208,7 +2460,7 @@
                 const barang = (Array.isArray(masterBarang) ? masterBarang : []).find(b => normKode(b.kode) === k);
                 if (barang) {
                     if (namaEl) namaEl.value = barang.nama;
-                    tambahKeKeranjang();
+                    tambahKeKeranjang({ fromCamera: true });
                 } else {
                     if (namaEl) namaEl.value = '';
                     const kAman = typeof escHtml === 'function' ? escHtml(k) : k.replace(/[&<>"']/g, '');
@@ -2218,6 +2470,7 @@
                     if (typeof showToast === 'function') showToast('Barang tidak ditemukan di Master Stok: ' + k, 'danger');
                 }
             } finally {
+                tahanKeyboardPascaScanSacha('kodeBarang');
                 setTimeout(() => { window.__sachaSingleScanBusy = false; }, 250);
             }
         };
@@ -2405,6 +2658,10 @@
             });
             simpanPdfSacha(doc, "Analisis_ABC_Stok_Sacha.pdf"); catatLogSacha("DOWNLOAD", "Mengunduh PDF Analisis ABC Stok Sacha [KEY: dashboard||]");
             
+        }
+
+        if (document.readyState !== 'loading') {
+            initPengamanKeyboardSkuSacha();
         }
     </script>
 <script src="universal-download.js?v=4"></script>
