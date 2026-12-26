@@ -63,12 +63,18 @@
     try {
       if (typeof window.simpanMemoriTampilanKeSesi === 'function') window.simpanMemoriTampilanKeSesi();
     } catch (e) {}
-    if (isMobileFast()) {
-      window.location.href = url;
-      return;
-    }
-    document.body && document.body.classList.add('fade-keluar');
-    setTimeout(function () { window.location.href = url; }, 90);
+    // Pindah instan 0ms tanpa jeda buatan fade-keluar di Desktop maupun HP
+    try {
+      if (window.self !== window.top && window.parent && typeof window.parent.bukaSubpageHmr === 'function') {
+        window.parent.bukaSubpageHmr(url);
+        return;
+      }
+      if (window.self === window.top && window.__hmrSpaHost && typeof window.bukaSubpageHmr === 'function') {
+        window.bukaSubpageHmr(url);
+        return;
+      }
+    } catch (e) {}
+    window.location.href = url;
   }
 
   window.hmrNavigasiMenu = function (menuKey, queryStr) {

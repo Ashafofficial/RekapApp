@@ -65,12 +65,17 @@ if (typeof window.toggleSidebar !== 'function') {
 if (typeof window.pindahHalaman !== 'function') {
   window.pindahHalaman = function (url) {
     if (!url) return;
-    if (window.innerWidth < 768 || (window.__hmrIsMobileHp && window.__hmrIsMobileHp())) {
-      window.location.href = url;
-      return;
-    }
-    document.body && document.body.classList.add('fade-keluar');
-    setTimeout(function () { window.location.href = url; }, 90);
+    try {
+      if (window.self !== window.top && window.parent && typeof window.parent.bukaSubpageHmr === 'function') {
+        window.parent.bukaSubpageHmr(url);
+        return;
+      }
+      if (window.self === window.top && window.__hmrSpaHost && typeof window.bukaSubpageHmr === 'function') {
+        window.bukaSubpageHmr(url);
+        return;
+      }
+    } catch (e) {}
+    window.location.href = url;
   };
 }
 if (typeof window.periksaSinyal !== 'function') {

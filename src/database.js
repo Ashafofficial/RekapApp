@@ -180,24 +180,38 @@ function generateNumericID() {
     return __hmrLastNumericId;
 }
 
-// Sensor Pintar Pengecek Internet Nyata
-async function cekInternetAktif() {
+// Sensor Pintar Pengecek Internet Nyata (dengan apikey agar 200 OK tanpa log 401 + deduplikasi lintas-iframe)
+async function cekInternetAktif(paksaBaru) {
+    const topWin = (function () { try { return window.top || window; } catch (e) { return window; } })();
     if (!navigator.onLine) {
-        try { (window.top || window).__hmrRealOnline = false; } catch (e) {}
+        try { topWin.__hmrRealOnline = false; } catch (e) {}
         return false;
     }
     try {
         const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
         if (conn && conn.type === 'none') {
-            try { (window.top || window).__hmrRealOnline = false; } catch (e) {}
+            try { topWin.__hmrRealOnline = false; } catch (e) {}
             return false;
         }
     } catch (e) {}
+
+    if (!topWin.__hmrNetCheckState) {
+        topWin.__hmrNetCheckState = { inflight: null, lastOk: true, lastAt: 0 };
+    }
+    const st = topWin.__hmrNetCheckState;
+    const now = Date.now();
+    // Deduplikasi: bila sudah ada request health-check berjalan, pakai promise yang sama
+    if (st.inflight) return st.inflight;
+    // Cache singkat 10 detik lintas-iframe agar pindah menu tidak menembak health-check berulang
+    if (!paksaBaru && st.lastAt > 0 && (now - st.lastAt) < 10000) {
+        return st.lastOk;
+    }
+
     const fetchNyata = (typeof window !== 'undefined' && typeof window.__hmrRawFetch === 'function')
         ? window.__hmrRawFetch
         : fetch.bind(window);
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const pingUrl = `${SUPABASE_URL}/auth/v1/health?_t=${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const pingUrl = `${SUPABASE_URL}/auth/v1/health?_t=${now}`;
     let timerId = null;
     const timeoutPr = new Promise((resolve) => {
         timerId = setTimeout(() => {
@@ -205,27 +219,39 @@ async function cekInternetAktif() {
             resolve(null);
         }, 3000);
     });
-    try {
-        const res = await Promise.race([
-            fetchNyata(pingUrl, {
-                method: 'GET',
-                mode: 'no-cors',
-                cache: 'no-store',
-                credentials: 'omit',
-                signal: ctrl ? ctrl.signal : undefined
-            }).catch(() => null),
-            timeoutPr
-        ]);
-        if (timerId) clearTimeout(timerId);
-        const dariCacheOffline = Boolean(res && res.headers && res.headers.get('X-Offline-Cache') === '1');
-        const ok = Boolean(res && (res.ok || res.type === 'opaque') && !dariCacheOffline);
-        try { (window.top || window).__hmrRealOnline = ok; } catch (e) {}
-        return ok;
-    } catch (e) {
-        if (timerId) clearTimeout(timerId);
-        try { (window.top || window).__hmrRealOnline = false; } catch (e2) {}
-        return false;
-    }
+
+    st.inflight = (async () => {
+        try {
+            const res = await Promise.race([
+                fetchNyata(pingUrl, {
+                    method: 'GET',
+                    mode: 'cors',
+                    cache: 'no-store',
+                    credentials: 'omit',
+                    headers: { 'apikey': SUPABASE_KEY },
+                    signal: ctrl ? ctrl.signal : undefined
+                }).catch(() => null),
+                timeoutPr
+            ]);
+            if (timerId) clearTimeout(timerId);
+            const dariCacheOffline = Boolean(res && res.headers && res.headers.get('X-Offline-Cache') === '1');
+            const ok = Boolean(res && (res.ok || res.type === 'opaque') && !dariCacheOffline);
+            st.lastOk = ok;
+            st.lastAt = Date.now();
+            try { topWin.__hmrRealOnline = ok; } catch (e) {}
+            return ok;
+        } catch (e) {
+            if (timerId) clearTimeout(timerId);
+            st.lastOk = false;
+            st.lastAt = Date.now();
+            try { topWin.__hmrRealOnline = false; } catch (e2) {}
+            return false;
+        } finally {
+            st.inflight = null;
+        }
+    })();
+
+    return st.inflight;
 }
 
 

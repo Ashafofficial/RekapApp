@@ -33,7 +33,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=62"></script>
+ <script src="database.js?v=63"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -2168,12 +2168,16 @@ function tutupModalTagihan() {
     document.getElementById('modalInfoTagihan').classList.add('hidden');
 }
 
-// FUNGSI TRANSISI PINDAH FILE HTML
+// FUNGSI TRANSISI PINDAH FILE HTML (INSTAN 0ms)
 function pindahHalaman(url) {
-    document.body.classList.add('fade-keluar');
-    setTimeout(() => {
-        window.location.href = url;
-    }, 450);
+    if (!url) return;
+    try {
+        if (window.self !== window.top && window.parent && typeof window.parent.bukaSubpageHmr === 'function') {
+            window.parent.bukaSubpageHmr(url);
+            return;
+        }
+    } catch (e) {}
+    window.location.href = url;
 }
 
 // LOGIKA TAB & SIDEBAR
@@ -5047,7 +5051,7 @@ function unduhPdfSumber(tipe) {
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
   <script src="ota-updater.js?v=45"></script>
-  <script src="mobile-spa-keepalive.js?v=16"></script>
+  <script src="mobile-spa-keepalive.js?v=17"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>
 </body>

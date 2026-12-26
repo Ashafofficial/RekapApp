@@ -187,14 +187,18 @@
     if (visible) {
       host.classList.remove("hmr-hosting-iframe");
       if (host.dataset && Object.prototype.hasOwnProperty.call(host.dataset, "hmrPrevZoom")) {
-        host.style.zoom = host.dataset.hmrPrevZoom;
+        const prevZ = host.dataset.hmrPrevZoom || "";
+        if (prevZ && prevZ !== "1" && host.style.zoom !== prevZ) host.style.zoom = prevZ;
         delete host.dataset.hmrPrevZoom;
       }
     } else {
-      if (!host.dataset || !Object.prototype.hasOwnProperty.call(host.dataset, "hmrPrevZoom")) {
-        host.dataset.hmrPrevZoom = host.style.zoom || "";
+      const curZ = host.style.zoom || "";
+      if (curZ && curZ !== "1") {
+        if (!host.dataset || !Object.prototype.hasOwnProperty.call(host.dataset, "hmrPrevZoom")) {
+          host.dataset.hmrPrevZoom = curZ;
+        }
+        host.style.zoom = "";
       }
-      host.style.zoom = "";
       host.classList.add("hmr-hosting-iframe");
     }
     const pageOrderEl = document.getElementById("page-order");
@@ -255,7 +259,9 @@
     const targetNav = document.getElementById("nav-" + kAktif) || (kAktif === "resi-marketplace" ? document.getElementById("nav-resimarketplace") : null);
     if (targetNav) {
       targetNav.classList.add("active-link");
-      try { targetNav.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+      requestAnimationFrame(() => {
+        try { targetNav.scrollIntoView({ block: "nearest", behavior: "auto" }); } catch (e) {}
+      });
     }
     const bar = document.getElementById("hmr-mobile-bottom-bar");
     if (bar) {
@@ -312,73 +318,104 @@
     let rec = frameCache.get(key);
     if (rec && rec.url === fullUrl) {
       rec.lastUsed = Date.now();
-      rec.iframe.style.cssText = "width:100%;height:100%;min-height:100%;border:0;display:block;background:transparent;";
-      syncThemeToFrame(rec.iframe);
-      try {
-        const cwA = rec.iframe.contentWindow;
-        if (cwA) {
-          cwA.__hmrFrameActivated = true;
-          if (window.aksesAktif) {
-            cwA.aksesAktif = window.aksesAktif;
-            if (typeof cwA.terapkanHakAksesKeUI === "function") cwA.terapkanHakAksesKeUI();
-          }
-        }
-      } catch (eAk) {}
+      // Pastikan frame langsung tampil 0ms — hindari reset cssText penuh bila sudah normal
+      if (rec.iframe.dataset.hmrPreload === "1" || rec.iframe.style.position === "fixed") {
+        rec.iframe.style.cssText = "width:100%;height:100%;min-height:100%;border:0;display:block;background:transparent;";
+        delete rec.iframe.dataset.hmrPreload;
+      } else if (rec.iframe.style.display !== "block") {
+        rec.iframe.style.display = "block";
+      }
       activeFrameKey = key;
       if (rec.loaded === false) {
         startShellLoader(key);
       } else {
         finishShellLoader();
-        // Sinkron instan dari RAM induk saat dirty, ordersTs lebih baru, atau iframe kosong
-        try {
-          const scTop = window.__hmrSharedCache || {};
-          const cw = rec.iframe.contentWindow;
-          const cd = rec.iframe.contentDocument;
-          const topOrdersTs = Number((scTop && (scTop.ordersTs || (scTop.ts && scTop.ts.orders))) || 0);
-          const frameOrdersTs = Number(rec.iframe.dataset.hmrRenderedOrdersTs || 0);
-          const isDirtyNow = rec.iframe.dataset.hmrDirty === "1";
-          const ordersLebihBaru = topOrdersTs > 0 && topOrdersTs > frameOrdersTs;
-          if (cw && cd && (key === "slip" || key === "rekap" || key === "master" || key === "pembukuan")) {
-            const indukAdaOrder = Array.isArray(scTop.orders) && scTop.orders.length > 0;
-            const orderIframeKosong = (key === "slip" || key === "rekap") && (!Array.isArray(cw.orderData) || cw.orderData.length === 0);
-            const teksKosong = (key === "slip" || key === "rekap") && cd.body && /TOTAL:\s*0\s*(INVOICE|BARIS)|Data(?: filter)? tidak ditemukan/i.test(cd.body.innerText || "");
-            if (isDirtyNow || ordersLebihBaru || (indukAdaOrder && (orderIframeKosong || teksKosong))) {
-              if (key === "pembukuan" && typeof cw.muatDataPembukuan === "function") {
-                cw.muatDataPembukuan();
-                rec.iframe.dataset.hmrRenderedOrdersTs = String(topOrdersTs || Date.now());
-                delete rec.iframe.dataset.hmrDirty;
-              } else if (indukAdaOrder && typeof cw.segarkanTampilanSemuaHalaman === "function") {
-                cw.segarkanTampilanSemuaHalaman({
-                  master: Array.isArray(scTop.master) ? scTop.master : [],
-                  orders: scTop.orders,
-                  pembukuan: Array.isArray(scTop.pembukuan) ? scTop.pembukuan : []
-                });
-                rec.iframe.dataset.hmrRenderedOrdersTs = String(topOrdersTs || Date.now());
-                delete rec.iframe.dataset.hmrDirty;
-              } else {
-                rec.iframe.dataset.hmrDirty = "1";
-              }
-              try { cw.postMessage({ type: "HMR_SILENT_SYNC_WAKE", instant: true, ts: Date.now() }, "*"); } catch (eW) {}
+      }
+
+      // Tunda seluruh sinkronisasi tema, hak akses, dan refresh data SETELAH frame tampil agar klik menu 0ms instan!
+      const frameRef = rec;
+      const keyRef = key;
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          if (activeFrameKey !== keyRef) return;
+          try {
+            const isDarkNow = document.documentElement.classList.contains("theme-dark") || document.documentElement.classList.contains("dark") || (document.body && document.body.classList.contains("theme-dark"));
+            if (frameRef.lastThemeDark !== isDarkNow) {
+              frameRef.lastThemeDark = isDarkNow;
+              syncThemeToFrame(frameRef.iframe);
             }
+          } catch (eTh) {}
+
+          try {
+            const cwA = frameRef.iframe.contentWindow;
+            if (cwA) {
+              cwA.__hmrFrameActivated = true;
+              const aksesSig = window.aksesAktif ? (String(window.aksesAktif.kode || "") + "|" + String(window.aksesAktif.role || "")) : "";
+              if (window.aksesAktif && frameRef.lastAksesSig !== aksesSig) {
+                frameRef.lastAksesSig = aksesSig;
+                cwA.aksesAktif = window.aksesAktif;
+                if (typeof cwA.terapkanHakAksesKeUI === "function") cwA.terapkanHakAksesKeUI();
+              }
+            }
+          } catch (eAk) {}
+
+          if (frameRef.loaded !== false) {
+            try {
+              const scTop = window.__hmrSharedCache || {};
+              const cw = frameRef.iframe.contentWindow;
+              const cd = frameRef.iframe.contentDocument;
+              const topOrdersTs = Number((scTop && (scTop.ordersTs || (scTop.ts && scTop.ts.orders))) || 0);
+              const frameOrdersTs = Number(frameRef.iframe.dataset.hmrRenderedOrdersTs || 0);
+              const isDirtyNow = frameRef.iframe.dataset.hmrDirty === "1";
+              const ordersLebihBaru = topOrdersTs > 0 && topOrdersTs > frameOrdersTs;
+              if (cw && cd && (keyRef === "slip" || keyRef === "rekap" || keyRef === "master" || keyRef === "pembukuan")) {
+                const indukAdaOrder = Array.isArray(scTop.orders) && scTop.orders.length > 0;
+                const orderIframeKosong = (keyRef === "slip" || keyRef === "rekap") && (!Array.isArray(cw.orderData) || cw.orderData.length === 0);
+                // Cek O(1) lewat tbody tanpa membaca cd.body.innerText yang memicu layout thrashing!
+                const tbId = keyRef === "slip" ? "tbody-slip" : (keyRef === "rekap" ? "tbody-rekap" : "");
+                const tbEl = tbId ? cd.getElementById(tbId) : null;
+                const domKosong = Boolean(tbEl && tbEl.children.length === 0 && (!cd.getElementById("wadah-slip-android") || cd.getElementById("wadah-slip-android").children.length === 0));
+                if (isDirtyNow || ordersLebihBaru || (indukAdaOrder && (orderIframeKosong || domKosong))) {
+                  if (keyRef === "pembukuan" && typeof cw.muatDataPembukuan === "function") {
+                    cw.muatDataPembukuan();
+                    frameRef.iframe.dataset.hmrRenderedOrdersTs = String(topOrdersTs || Date.now());
+                    delete frameRef.iframe.dataset.hmrDirty;
+                  } else if (indukAdaOrder && typeof cw.segarkanTampilanSemuaHalaman === "function") {
+                    cw.segarkanTampilanSemuaHalaman({
+                      master: Array.isArray(scTop.master) ? scTop.master : [],
+                      orders: scTop.orders,
+                      pembukuan: Array.isArray(scTop.pembukuan) ? scTop.pembukuan : []
+                    });
+                    frameRef.iframe.dataset.hmrRenderedOrdersTs = String(topOrdersTs || Date.now());
+                    delete frameRef.iframe.dataset.hmrDirty;
+                  } else {
+                    frameRef.iframe.dataset.hmrDirty = "1";
+                  }
+                  try { cw.postMessage({ type: "HMR_SILENT_SYNC_WAKE", instant: true, ts: Date.now() }, "*"); } catch (eW) {}
+                }
+              }
+            } catch (eGuard) {}
           }
-        } catch (eGuard) {}
-      }
-      if (rec.iframe.dataset.hmrDirty === "1") {
-        delete rec.iframe.dataset.hmrDirty;
-        const listeningKeys = { slip: 1, rekap: 1, master: 1, pembukuan: 1, sumber: 1, dashboardsumber: 1, notif: 1 };
-        try {
-          if (listeningKeys[key] && rec.iframe.contentWindow) {
-            rec.iframe.contentWindow.dispatchEvent(new CustomEvent("hmr-local-data-changed", { detail: { tabel: "all", instant: true, ts: Date.now() } }));
-          } else if (rec.iframe.contentWindow) {
-            rec.iframe.contentWindow.location.reload();
+
+          if (frameRef.iframe.dataset.hmrDirty === "1") {
+            delete frameRef.iframe.dataset.hmrDirty;
+            const listeningKeys = { slip: 1, rekap: 1, master: 1, pembukuan: 1, sumber: 1, dashboardsumber: 1, notif: 1 };
+            try {
+              if (listeningKeys[keyRef] && frameRef.iframe.contentWindow) {
+                frameRef.iframe.contentWindow.dispatchEvent(new CustomEvent("hmr-local-data-changed", { detail: { tabel: "all", instant: true, ts: Date.now() } }));
+              } else if (frameRef.iframe.contentWindow) {
+                frameRef.iframe.contentWindow.location.reload();
+              }
+            } catch (e) {}
           }
-        } catch (e) {}
-      }
-      try {
-        if (typeof window.__hmrPicuDeltaRinganHp === "function") {
-          window.__hmrPicuDeltaRinganHp("tab-" + key);
-        }
-      } catch (eHp) {}
+
+          try {
+            if (typeof window.__hmrPicuDeltaRinganHp === "function") {
+              window.__hmrPicuDeltaRinganHp("tab-" + keyRef);
+            }
+          } catch (eHp) {}
+        }, 0);
+      });
       return;
     }
 
@@ -777,77 +814,41 @@
       }
       window.__hmrPriorityPreloadStarted = true;
 
-      // Optimasi Tahap 1: Di HP/Android, JANGAN preload 4 iframe sekaligus saat boot (hemat RAM & CPU WebView).
-      // Biarkan iframe dimuat on-demand saat tab/menu diklik, sambil tetap menyelesaikan gerbang boot dengan rapi.
-      if (isMobileDeviceNow()) {
-        selesaikanGerbangBootPreload();
-        return;
-      }
+      // Selesaikan gerbang boot segera (tanpa overlay pemblokir layar di HP maupun Desktop)
+      selesaikanGerbangBootPreload();
 
-      (async () => {
-        // Pastikan modal login tetap tersembunyi selama 5 menu disiapkan
-        const mLoginAwal = document.getElementById("modalNamaPerangkat");
-        if (mLoginAwal && !localStorage.getItem("sarimbit_akses_kode")) {
-          mLoginAwal.classList.add("hidden");
-        }
+      // Di HP/Android: on-demand penuh (hemat RAM WebView)
+      if (isMobileDeviceNow()) return;
 
-        const overlay = buatOverlayBootPreload();
-        overlay.style.display = "flex";
-        setBootPreloadUI(12, "Memuat data lokal ke memori...");
-        const tFailSafe = setTimeout(() => selesaikanGerbangBootPreload(), 14000);
+      // Di Laptop Windows / Desktop: preload ringan 2 menu terpopuler ("slip", "rekap") satu per satu saat IDLE
+      // setelah halaman utama selesai dimuat agar perpindahan pertama terasa instan tanpa memblokir boot!
+      const jadwalkanIdle = (fn, delayMs) => {
+        setTimeout(() => {
+          if (typeof window.requestIdleCallback === "function") {
+            window.requestIdleCallback(() => fn(), { timeout: 2500 });
+          } else {
+            fn();
+          }
+        }, delayMs);
+      };
 
+      jadwalkanIdle(async () => {
         try {
-          // Jika modal unduh awal data (instalasi baru) terbuka, tunggu selesai dulu
-          for (let w = 0; w < 40; w++) {
-            const mInit = document.getElementById("modal-unduh-awal-data");
-            const sedangUnduhAwal = mInit && !mInit.classList.contains("hidden");
-            if (!sedangUnduhAwal) break;
-            overlay.style.display = "none";
-            await new Promise(r => setTimeout(r, 500));
-          }
-          if (!window.__hmrBootPreloadDoneEmitted) overlay.style.display = "flex";
-
+          if (document.hidden) return;
+          const mInit = document.getElementById("modal-unduh-awal-data");
+          if (mInit && !mInit.classList.contains("hidden")) return;
           const praLogin = !String(localStorage.getItem("sarimbit_akses_kode") || "").trim();
-          const targetKeys = PRIORITY_PRELOAD_KEYS.filter(k => !frameCache.has(k) && bolehPreloadMenu(k, praLogin));
+          if (praLogin) return; // Tunggu sampai user login ID akses agar tidak preload sebelum izin jelas
 
-          let statCache = { orders: 0, master: 0, pembukuan: 0 };
-          if (window.DatabaseAPI && typeof window.DatabaseAPI.panaskanCacheLokal === "function") {
-            statCache = await window.DatabaseAPI.panaskanCacheLokal();
+          const DESKTOP_IDLE_KEYS = ["slip", "rekap"];
+          for (const k of DESKTOP_IDLE_KEYS) {
+            if (document.hidden) break;
+            if (frameCache.has(k) || !bolehPreloadMenu(k, false)) continue;
+            await preloadSatuFrameSiap(k, false);
+            await new Promise(r => setTimeout(r, 450));
           }
-          if ((!statCache || statCache.orders === 0) && navigator.onLine) {
-            if (!window.__hmrCloudSyncPromise && window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === "function") {
-              try { window.DatabaseAPI.getAllData(() => {}); } catch (e) {}
-            }
-            if (window.__hmrCloudSyncPromise) {
-              setBootPreloadUI(24, "Menarik data awal dari server...");
-              await Promise.race([window.__hmrCloudSyncPromise.catch(() => {}), new Promise(r => setTimeout(r, 4500))]);
-              if (window.DatabaseAPI && typeof window.DatabaseAPI.panaskanCacheLokal === "function") {
-                await window.DatabaseAPI.panaskanCacheLokal();
-              }
-            }
-          }
-
-          const batch1 = targetKeys.slice(0, 2);
-          if (batch1.length > 0) {
-            setBootPreloadUI(42, "Menyiapkan Input Order, Master & Rekap...");
-            await Promise.all(batch1.map(k => preloadSatuFrameSiap(k, praLogin)));
-          }
-
-          const batch2 = targetKeys.slice(2);
-          if (batch2.length > 0) {
-            setBootPreloadUI(72, "Menyiapkan Rincian Customer & Pembukuan...");
-            await Promise.all(batch2.map(k => preloadSatuFrameSiap(k, praLogin)));
-          }
-
-          setBootPreloadUI(94, "Menyelaraskan tampilan data 5 menu...");
-          sinkronAksesDanDataKeSemuaFrame();
-          finishShellLoader();
-          setBootPreloadUI(100, "Semua 5 menu utama siap digunakan!");
-        } catch (e) {} finally {
-          clearTimeout(tFailSafe);
-          setTimeout(() => selesaikanGerbangBootPreload(), 260);
-        }
-      })();
+        } catch (e) {}
+      }, 1500);
     }
 
     // Hook pasca-login ID: sinkronkan hak akses ke semua iframe & buang menu yang tidak diizinkan ID
@@ -877,7 +878,7 @@
                 setTimeout(sinkronAksesDanDataKeSemuaFrame, 150);
                 setTimeout(sinkronAksesDanDataKeSemuaFrame, 900);
                 if (!isMobileDeviceNow()) {
-                  for (const k of PRIORITY_PRELOAD_KEYS) {
+                  for (const k of ["slip", "rekap"]) {
                     if (!frameCache.has(k) && bolehPreloadMenu(k, false)) {
                       await preloadSatuFrameSiap(k, false);
                     }

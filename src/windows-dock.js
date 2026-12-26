@@ -143,7 +143,7 @@
       '#hmr-win-dock { display: none; }',
       'html.hmr-win-dock-on #hmr-win-dock { display: flex; align-items: stretch; position: fixed; top: 0; right: 0; height: 44px; width: max-content; z-index: 98; background: transparent; border-left: 1px solid rgba(255,255,255,0.68); border-bottom: 1px solid rgba(255,255,255,0.68); border-radius: 0 0 0 22px; box-shadow: inset 0 1px 1.5px rgba(255,255,255,0.75), -5px 8px 20px rgba(15,23,42,0.14); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", system-ui, sans-serif; color: #fff; user-select: none; }',
       'html.hmr-win-dock-on #hmr-win-dock.hmr-dock-ctrl-open, html.hmr-win-dock-on #hmr-win-dock.hmr-dock-notif-open, html.hmr-win-dock-on #hmr-win-dock.hmr-dock-empty-open { z-index: 108; }',
-      '#hmr-dock-notif-slot { position: relative; display: flex; align-items: center; padding: 0 7px 0 10px; border-right: 1px solid rgba(255,255,255,0.32); border-radius: 0 0 0 22px; background: linear-gradient(135deg, rgba(146,152,164,0.86) 0%, rgba(122,128,142,0.88) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }',
+      '#hmr-dock-notif-slot { position: relative; display: flex; align-items: center; padding: 0 7px 0 10px; border-right: 1px solid rgba(255,255,255,0.32); border-radius: 0 0 0 22px; background: linear-gradient(135deg, rgba(138,144,158,0.93) 0%, rgba(112,118,132,0.95) 100%); }',
       '#hmr-dock-notif-fallback { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 34px; border-radius: 999px; border: none; background: transparent; color: #fff; cursor: pointer; font-size: 15px; }',
       '#hmr-dock-notif-fallback:hover { background: rgba(255,255,255,0.22); }',
       '#hmr-win-dock #hmr-notif-center { position: static !important; inset: auto !important; transform: none !important; margin: 0 !important; padding: 0 !important; width: auto !important; height: 100% !important; display: flex !important; align-items: center !important; justify-content: center !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: auto !important; }',
@@ -157,7 +157,7 @@
       '#hmr-dock-notif-empty { display: none; position: absolute; top: 100%; right: 0; width: 290px; padding: 10px 6px 12px 12px; }',
       '#hmr-win-dock.hmr-dock-empty-open #hmr-dock-notif-empty { display: block; }',
       '.hmr-lg-empty-card { padding: 16px 18px; border-radius: 26px; background: linear-gradient(145deg, rgba(134,140,154,0.92) 0%, rgba(102,108,122,0.94) 100%); border: 1px solid rgba(255,255,255,0.68); box-shadow: inset 0 1px 0 rgba(255,255,255,0.72), 0 10px 24px rgba(15,23,42,0.16); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.16); }',
-      '#hmr-dock-ctrl-zone { display: flex; align-items: center; gap: 4px; padding: 0 10px 0 7px; background: linear-gradient(135deg, rgba(126,132,146,0.88) 0%, rgba(110,116,130,0.90) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }',
+      '#hmr-dock-ctrl-zone { display: flex; align-items: center; gap: 4px; padding: 0 10px 0 7px; background: linear-gradient(135deg, rgba(122,128,142,0.94) 0%, rgba(102,108,122,0.96) 100%); }',
       '.hmr-dock-icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: #fff; font-size: 13.5px; cursor: pointer; transition: background-color 0.12s ease, border-color 0.12s ease; }',
       '.hmr-dock-icon-btn:hover, #hmr-win-dock.hmr-dock-ctrl-open #hmr-dock-gear-btn { background: rgba(255,255,255,0.24); border-color: rgba(255,255,255,0.52); color: #fff; }',
       '.hmr-dock-dot { display: none; }',
@@ -256,12 +256,18 @@
     document.head.appendChild(st);
   }
 
+  var _metricsRaf = 0;
   function applyMetrics() {
     if (!dockEl || !isDesktopNow()) return;
-    var r = dockEl.getBoundingClientRect();
-    if (r && r.width > 40) {
-      document.documentElement.style.setProperty('--hmr-dock-w', Math.ceil(r.width) + 'px');
-    }
+    if (_metricsRaf) return;
+    _metricsRaf = requestAnimationFrame(function () {
+      _metricsRaf = 0;
+      if (!dockEl || !isDesktopNow()) return;
+      var r = dockEl.getBoundingClientRect();
+      if (r && r.width > 40) {
+        document.documentElement.style.setProperty('--hmr-dock-w', Math.ceil(r.width) + 'px');
+      }
+    });
   }
 
   function getPendingCount() {
@@ -300,12 +306,15 @@
       return;
     }
     if (mainEl) {
-      mainEl.style.zoom = safe === 100 ? '' : String(safe / 100);
-      if (document.body) document.body.style.zoom = '';
-      if (dockEl) dockEl.style.zoom = '';
+      var targetZ = safe === 100 ? '' : String(safe / 100);
+      if (mainEl.style.zoom !== targetZ) mainEl.style.zoom = targetZ;
+      if (document.body && document.body.style.zoom) document.body.style.zoom = '';
+      if (dockEl && dockEl.style.zoom) dockEl.style.zoom = '';
     } else if (document.body) {
-      document.body.style.zoom = safe === 100 ? '' : String(safe / 100);
-      if (dockEl) dockEl.style.zoom = safe === 100 ? '' : String(100 / safe);
+      var bodyZ = safe === 100 ? '' : String(safe / 100);
+      var dockZ = safe === 100 ? '' : String(100 / safe);
+      if (document.body.style.zoom !== bodyZ) document.body.style.zoom = bodyZ;
+      if (dockEl && dockEl.style.zoom !== dockZ) dockEl.style.zoom = dockZ;
     }
   }
 
@@ -611,6 +620,7 @@
     document.getElementById('hmr-act-sync').addEventListener('click', triggerQuickSync);
     document.getElementById('hmr-act-reload').addEventListener('click', function () { location.reload(); });
     document.addEventListener('click', function (ev) {
+      if (!activeZone && !emptyPinned) return;
       if (!dockEl || dockEl.contains(ev.target)) return;
       emptyPinned = false;
       if (!pinnedCtrl) setActiveZone('');
@@ -865,8 +875,17 @@
     }
     var pageOrder = document.getElementById('page-order');
     if (pageOrder && typeof MutationObserver !== 'undefined') {
+      var _roSwitchTimer = null;
       new MutationObserver(function () {
-        if (pageOrder.classList.contains('active')) renderRecentOrders(false);
+        if (!pageOrder.classList.contains('active')) return;
+        if (_roSwitchTimer) clearTimeout(_roSwitchTimer);
+        // Tunda render widget 5 Order Terakhir setelah frame tampil agar kembali ke Input Order 0ms instan
+        requestAnimationFrame(function () {
+          _roSwitchTimer = setTimeout(function () {
+            _roSwitchTimer = null;
+            if (pageOrder.classList.contains('active')) renderRecentOrders(false);
+          }, 60);
+        });
       }).observe(pageOrder, { attributes: true, attributeFilter: ['class'] });
     }
     setInterval(function () { if (!document.hidden && isDesktopNow()) renderRecentOrders(false); }, 15000);
