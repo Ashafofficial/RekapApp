@@ -252,9 +252,11 @@
     return div;
   }
 
+  var observer = null;
   function cobaSuntikKartuStatistik() {
     if (document.getElementById("hmr-monitor-egress-card")) {
       perbaruiKartuMonitor();
+      if (observer) { try { observer.disconnect(); } catch (e) {} }
       return;
     }
     var semua = document.querySelectorAll("div, span, h3, h4, p");
@@ -265,6 +267,7 @@
         if (parentRow && parentRow.parentElement) {
           parentRow.parentElement.insertBefore(buatElemenKartu(), parentRow);
           perbaruiKartuMonitor();
+          if (observer) { try { observer.disconnect(); } catch (e) {} }
           return;
         }
       }
@@ -272,10 +275,21 @@
   }
 
   var obsTimer = null;
-  var observer = new MutationObserver(function () {
-    if (document.hidden || document.getElementById("hmr-monitor-egress-card")) return;
+  observer = new MutationObserver(function (muts) {
+    if (document.hidden || document.getElementById("hmr-monitor-egress-card")) {
+      if (document.getElementById("hmr-monitor-egress-card")) { try { observer.disconnect(); } catch (e) {} }
+      return;
+    }
+    var relevan = false;
+    for (var i = 0; i < muts.length; i++) {
+      var t = muts[i].target;
+      if (t && t.closest && t.closest("tbody, table, #wadah-slip-android, #hasilPencarianBesar")) continue;
+      relevan = true;
+      break;
+    }
+    if (!relevan) return;
     clearTimeout(obsTimer);
-    obsTimer = setTimeout(cobaSuntikKartuStatistik, 250);
+    obsTimer = setTimeout(cobaSuntikKartuStatistik, 300);
   });
 
   document.addEventListener("DOMContentLoaded", function () {

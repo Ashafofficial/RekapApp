@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
   
   <!-- KEMBALIKAN KE CDN INTERNET (AKAN DI-CACHE OLEH SERVICE WORKER) -->
-  <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
+  <link rel="stylesheet" href="tailwind-built.min.css?v=1">
   <script src="vendor/unpkg-com-docx-7-1-0-build-index-js-2826594e.js"></script>
   <script src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
   <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
@@ -40,7 +40,7 @@
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
   <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-  <script src="database.js?v=61"></script>
+  <script src="database.js?v=62"></script>
 
  <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -1586,7 +1586,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
             const beriBlink = (el) => {
                 const parent = el.closest('div') || el.closest('td');
-                parent.classList.add('bg-blue-100', 'transition-all', 'duration-500');
+                parent.classList.add('bg-blue-100', 'transition-colors', 'duration-500');
                 setTimeout(() => parent.classList.remove('bg-blue-100'), 1500);
             };
 
@@ -1741,7 +1741,7 @@ window.addEventListener('DOMContentLoaded', () => {
                     <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 flex items-center justify-around mt-3">
                         <label class="flex items-center gap-2.5 cursor-pointer group">
                             <div class="relative flex items-center justify-center">
-                                <input type="checkbox" id="print-${idAman}-mobile" ${item.isPrinted ? 'checked' : ''} onchange="updateKirimHp('${idAman}', 'print', this.checked, '${safeSarimbitJS}')" class="peer appearance-none w-5 h-5 border-2 border-slate-300 rounded focus:ring-0 focus:outline-none outline-none cursor-pointer checked:bg-blue-500 checked:border-blue-500 transition-all shadow-none">
+                                <input type="checkbox" id="print-${idAman}-mobile" ${item.isPrinted ? 'checked' : ''} onchange="updateKirimHp('${idAman}', 'print', this.checked, '${safeSarimbitJS}')" class="peer appearance-none w-5 h-5 border-2 border-slate-300 rounded focus:ring-0 focus:outline-none outline-none cursor-pointer checked:bg-blue-500 checked:border-blue-500 transition-colors shadow-none">
                                 <i class="fa-solid fa-check absolute text-white text-[10px] opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity"></i>
                             </div>
                             <span class="text-[11px] font-bold text-slate-600 group-hover:text-blue-600 transition-colors">Sudah Print</span>
@@ -1749,7 +1749,7 @@ window.addEventListener('DOMContentLoaded', () => {
                         <div class="w-px h-8 bg-slate-200"></div>
                         <label class="flex items-center gap-2.5 cursor-pointer group">
                             <div class="relative flex items-center justify-center">
-                                <input type="checkbox" id="info-${idAman}-mobile" ${item.isInformed ? 'checked' : ''} onchange="updateKirimHp('${idAman}', 'info', this.checked, '${safeSarimbitJS}')" class="peer appearance-none w-5 h-5 border-2 border-slate-300 rounded focus:ring-0 focus:outline-none outline-none cursor-pointer checked:bg-emerald-500 checked:border-emerald-500 transition-all shadow-none">
+                                <input type="checkbox" id="info-${idAman}-mobile" ${item.isInformed ? 'checked' : ''} onchange="updateKirimHp('${idAman}', 'info', this.checked, '${safeSarimbitJS}')" class="peer appearance-none w-5 h-5 border-2 border-slate-300 rounded focus:ring-0 focus:outline-none outline-none cursor-pointer checked:bg-emerald-500 checked:border-emerald-500 transition-colors shadow-none">
                                 <i class="fa-solid fa-check absolute text-white text-[10px] opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity"></i>
                             </div>
                             <span class="text-[11px] font-bold text-slate-600 group-hover:text-emerald-600 transition-colors">Sudah Info</span>
@@ -1782,11 +1782,11 @@ window.addEventListener('DOMContentLoaded', () => {
                 
                 <td class="p-3 align-middle">
                   <div class="flex flex-col gap-1.5 w-full">
-                      <div class="flex items-center bg-slate-50 hover:bg-white focus-within:bg-white rounded-full border border-slate-200 hover:border-blue-300 focus-within:border-blue-500 transition-all shadow-sm overflow-hidden group/input">
+                      <div class="flex items-center bg-slate-50 hover:bg-white focus-within:bg-white rounded-full border border-slate-200 hover:border-blue-300 focus-within:border-blue-500 transition-colors shadow-sm overflow-hidden group/input">
                           <span class="w-[52px] pl-3 pr-1.5 py-1.5 text-[8px] font-black text-slate-500 uppercase tracking-wider border-r border-slate-200 text-center bg-slate-100/50 group-hover/input:bg-blue-50/50 transition-colors">Close</span>
                           <input type="date" id="close-${idAman}" value="${item.close || ''}" ${autoSave} class="flex-1 w-full bg-transparent px-2.5 text-[9px] font-bold text-slate-700 outline-none cursor-pointer">
                       </div>
-                      <div class="flex items-center bg-slate-50 hover:bg-white focus-within:bg-white rounded-full border border-slate-200 hover:border-emerald-300 focus-within:border-emerald-500 transition-all shadow-sm overflow-hidden group/input">
+                      <div class="flex items-center bg-slate-50 hover:bg-white focus-within:bg-white rounded-full border border-slate-200 hover:border-emerald-300 focus-within:border-emerald-500 transition-colors shadow-sm overflow-hidden group/input">
                           <span class="w-[52px] pl-3 pr-1.5 py-1.5 text-[8px] font-black text-slate-500 uppercase tracking-wider border-r border-slate-200 text-center bg-slate-100/50 group-hover/input:bg-emerald-50/50 transition-colors">Ready</span>
                           <input type="date" id="ready-${idAman}" value="${item.ready || ''}" ${autoSave} class="flex-1 w-full bg-transparent px-2.5 text-[9px] font-bold text-slate-700 outline-none cursor-pointer">
                       </div>
@@ -1795,15 +1795,15 @@ window.addEventListener('DOMContentLoaded', () => {
                 
                 <td class="p-3 align-middle">
                   <div class="flex flex-col gap-1.5 w-full">
-                      <div class="flex items-center bg-slate-50 hover:bg-white focus-within:bg-white rounded-full border border-slate-200 hover:border-indigo-300 focus-within:border-indigo-500 transition-all shadow-sm overflow-hidden group/input">
+                      <div class="flex items-center bg-slate-50 hover:bg-white focus-within:bg-white rounded-full border border-slate-200 hover:border-indigo-300 focus-within:border-indigo-500 transition-colors shadow-sm overflow-hidden group/input">
                           <span class="w-10 pl-3 pr-1.5 py-1.5 text-[8px] font-black text-slate-500 border-r border-slate-200 text-center bg-slate-100/50 group-hover/input:bg-indigo-50/50 transition-colors">C1</span>
                           <input type="text" id="c1-${idAman}" value="${amanTgl(item.c1)}" data-id="${idAman}" data-sarimbit="${safeSarimbitAttr}" placeholder="Pilih..." class="date-range-picker w-full bg-transparent pl-2.5 pr-2 text-[9px] font-bold text-slate-700 cursor-pointer outline-none" readonly>
                       </div>
-                      <div class="flex items-center bg-slate-50 hover:bg-white focus-within:bg-white rounded-full border border-slate-200 hover:border-indigo-300 focus-within:border-indigo-500 transition-all shadow-sm overflow-hidden group/input">
+                      <div class="flex items-center bg-slate-50 hover:bg-white focus-within:bg-white rounded-full border border-slate-200 hover:border-indigo-300 focus-within:border-indigo-500 transition-colors shadow-sm overflow-hidden group/input">
                           <span class="w-10 pl-3 pr-1.5 py-1.5 text-[8px] font-black text-slate-500 border-r border-slate-200 text-center bg-slate-100/50 group-hover/input:bg-indigo-50/50 transition-colors">C2</span>
                           <input type="text" id="c2-${idAman}" value="${amanTgl(item.c2)}" data-id="${idAman}" data-sarimbit="${safeSarimbitAttr}" placeholder="Pilih..." class="date-range-picker w-full bg-transparent pl-2.5 pr-2 text-[9px] font-bold text-slate-700 cursor-pointer outline-none" readonly>
                       </div>
-                      <div class="flex items-center bg-emerald-50/40 hover:bg-white focus-within:bg-white rounded-full border border-emerald-200 hover:border-emerald-400 focus-within:border-emerald-500 transition-all shadow-sm overflow-hidden group/input">
+                      <div class="flex items-center bg-emerald-50/40 hover:bg-white focus-within:bg-white rounded-full border border-emerald-200 hover:border-emerald-400 focus-within:border-emerald-500 transition-colors shadow-sm overflow-hidden group/input">
                           <div class="w-10 pl-3 pr-1.5 py-1.5 border-r border-emerald-200 text-center bg-emerald-100/40 group-hover/input:bg-emerald-100/60 transition-colors flex justify-center items-center"><i class="fa-solid fa-check text-emerald-600 text-[8px]"></i></div>
                           <input type="text" id="lunas-${idAman}" value="${amanTgl(item.Lunas || item.lunas)}" data-id="${idAman}" data-sarimbit="${safeSarimbitAttr}" placeholder="Pelunasan..." class="date-range-picker w-full bg-transparent pl-2.5 pr-2 text-[9px] font-bold text-emerald-700 cursor-pointer outline-none" readonly>
                       </div>
@@ -1812,12 +1812,12 @@ window.addEventListener('DOMContentLoaded', () => {
                 
                 <td class="p-3 align-middle">
                   <div class="flex flex-col gap-1.5 w-full">
-                      <div class="flex items-center bg-blue-50/30 hover:bg-white focus-within:bg-white rounded-full border border-blue-200 hover:border-blue-400 focus-within:border-blue-500 transition-all shadow-sm overflow-hidden group/input">
+                      <div class="flex items-center bg-blue-50/30 hover:bg-white focus-within:bg-white rounded-full border border-blue-200 hover:border-blue-400 focus-within:border-blue-500 transition-colors shadow-sm overflow-hidden group/input">
                           <span class="pl-3 pr-2 py-1.5 bg-blue-100/60 group-hover/input:bg-blue-100 text-[8px] font-black text-blue-700 border-r border-blue-200 transition-colors">DP</span>
                           <span class="pl-2 text-[8px] font-bold text-slate-400">Rp</span>
                           <input type="number" id="dp-${idAman}" value="${item.dp || ''}" ${autoSave} class="input-dp w-full pr-3 pl-1 py-1.5 text-[10px] font-black text-blue-700 bg-transparent outline-none">
                       </div>
-                      <div class="flex items-center bg-emerald-50/30 hover:bg-white focus-within:bg-white rounded-full border border-emerald-200 hover:border-emerald-400 focus-within:border-emerald-500 transition-all shadow-sm overflow-hidden group/input">
+                      <div class="flex items-center bg-emerald-50/30 hover:bg-white focus-within:bg-white rounded-full border border-emerald-200 hover:border-emerald-400 focus-within:border-emerald-500 transition-colors shadow-sm overflow-hidden group/input">
                           <span class="pl-3 pr-2 py-1.5 bg-emerald-100/60 group-hover/input:bg-emerald-100 text-[8px] font-black text-emerald-700 border-r border-emerald-200 transition-colors">LUNAS</span>
                           <span class="pl-2 text-[8px] font-bold text-slate-400">Rp</span>
                           <input type="number" id="bayar-${idAman}" value="${item.bayar || ''}" ${autoSave} class="input-bayar w-full pr-3 pl-1 py-1.5 text-[10px] font-black text-emerald-700 bg-transparent outline-none">
@@ -1827,14 +1827,14 @@ window.addEventListener('DOMContentLoaded', () => {
                 
                 <td class="p-3 align-middle">
                     <div class="flex flex-col gap-1.5 w-full">
-                        <div class="relative bg-slate-50 hover:bg-white rounded-full border border-slate-200 hover:border-slate-300 transition-all shadow-sm overflow-hidden">
+                        <div class="relative bg-slate-50 hover:bg-white rounded-full border border-slate-200 hover:border-slate-300 transition-colors shadow-sm overflow-hidden">
                             <select id="kirim-${idAman}" ${autoSave} class="w-full pl-3 pr-7 py-1.5 text-[9px] font-bold rounded-full text-slate-700 cursor-pointer bg-transparent outline-none appearance-none">
                                 <option value="Langsung" ${item.statusKirim === 'Langsung' ? 'selected' : ''}>🚀 Langsung</option>
                                 <option value="DS" ${item.statusKirim === 'DS' ? 'selected' : ''}>📦 Drop Ship</option>
                             </select>
                             <div class="absolute inset-y-0 right-0 w-7 flex items-center justify-center pointer-events-none bg-gradient-to-l from-slate-50/80 via-slate-50/50 to-transparent"><i class="fa-solid fa-chevron-down text-[7px] text-slate-400 pr-1"></i></div>
                         </div>
-                        <div class="relative bg-slate-50 hover:bg-white rounded-full border border-slate-200 hover:border-slate-300 transition-all shadow-sm overflow-hidden">
+                        <div class="relative bg-slate-50 hover:bg-white rounded-full border border-slate-200 hover:border-slate-300 transition-colors shadow-sm overflow-hidden">
                             <select id="alamat-${idAman}" ${autoSave} class="w-full pl-3 pr-7 py-1.5 text-[9px] font-bold rounded-full ${item.statusAlamat === 'Sudah Lengkap' ? 'text-emerald-600' : 'text-rose-500'} cursor-pointer bg-transparent outline-none appearance-none">
                                 <option value="Belum Lengkap" ${item.statusAlamat === 'Belum Lengkap' ? 'selected' : ''}>❌ Alamat Kurang</option>
                                 <option value="Sudah Lengkap" ${item.statusAlamat === 'Sudah Lengkap' ? 'selected' : ''}>✅ Alamat Fix</option>
@@ -1847,11 +1847,11 @@ window.addEventListener('DOMContentLoaded', () => {
                 <td class="p-3 align-middle">
                   <div class="flex flex-col gap-2.5">
                       <label class="flex items-center gap-2 cursor-pointer group w-fit">
-                          <input type="checkbox" id="print-${idAman}" ${item.isPrinted ? 'checked' : ''} ${autoSave} class="w-4 h-4 rounded text-blue-500 border-slate-300 focus:ring-blue-500 cursor-pointer transition-all">
+                          <input type="checkbox" id="print-${idAman}" ${item.isPrinted ? 'checked' : ''} ${autoSave} class="w-4 h-4 rounded text-blue-500 border-slate-300 focus:ring-blue-500 cursor-pointer transition-colors">
                           <span class="text-[9px] font-bold text-slate-500 group-hover:text-blue-600 transition-colors">Di-Print</span>
                       </label>
                       <label class="flex items-center gap-2 cursor-pointer group w-fit">
-                          <input type="checkbox" id="info-${idAman}" ${item.isInformed ? 'checked' : ''} ${autoSave} class="w-4 h-4 rounded text-emerald-500 border-slate-300 focus:ring-emerald-500 cursor-pointer transition-all">
+                          <input type="checkbox" id="info-${idAman}" ${item.isInformed ? 'checked' : ''} ${autoSave} class="w-4 h-4 rounded text-emerald-500 border-slate-300 focus:ring-emerald-500 cursor-pointer transition-colors">
                           <span class="text-[9px] font-bold text-slate-500 group-hover:text-emerald-600 transition-colors">Di-Info</span>
                       </label>
                   </div>
@@ -1894,7 +1894,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 </td>
                 
                 <td class="p-2 pt-3 text-center align-top w-10">
-                    <button onclick="bukaModalDetailMobile('${safeSarimbitJS}', '${String(item.brand || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;')}', '${htmlBentukInput}')" class="w-7 h-7 mx-auto rounded-full bg-slate-100 border border-slate-200 text-slate-400 flex items-center justify-center hover:bg-blue-100 hover:text-blue-600 hover:border-blue-200 transition-all shadow-sm active:scale-90">
+                    <button onclick="bukaModalDetailMobile('${safeSarimbitJS}', '${String(item.brand || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;')}', '${htmlBentukInput}')" class="w-7 h-7 mx-auto rounded-full bg-slate-100 border border-slate-200 text-slate-400 flex items-center justify-center hover:bg-blue-100 hover:text-blue-600 hover:border-blue-200 transition-colors shadow-sm active:scale-90">
                         <i class="fa-solid fa-eye text-[10px]"></i>
                     </button>
                 </td>
@@ -3002,7 +3002,7 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
   });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=50"></script>
+  <script src="ux-upgrade-v2.js?v=51"></script>
   <script src="mobile-spa-keepalive.js?v=16"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>

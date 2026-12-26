@@ -58,6 +58,7 @@ const ASSETS = [
   "./supabase-monitor.js",
   "./swipe-back.js",
   "./sync-progress-modal.js",
+  "./tailwind-built.min.css",
   "./unified-theme.css",
   "./universal-download.js",
   "./ux-upgrade-v2.css",

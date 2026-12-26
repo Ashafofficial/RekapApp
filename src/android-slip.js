@@ -120,6 +120,7 @@
 
     let _lastAndroidMode = null;
     let _pendingAndroidRenderAfterBlur = false;
+    let _lastDirectGroups = null;
     const _ongkirDebounceMap = new Map();
 
     function sedangFokusInputAndroid() {
@@ -130,7 +131,7 @@
         } catch (e) { return false; }
     }
 
-    function sinkronModeAndroid(dariResize) {
+    function sinkronModeAndroid(dariResize, skipRender) {
         const aktif = window.isApkAndroid();
         document.body.classList.toggle('is-android-apk', aktif);
         const el = pastikanWadahKartu();
@@ -141,11 +142,19 @@
         }
         const modeBerubah = _lastAndroidMode !== aktif;
         _lastAndroidMode = aktif;
+        if (skipRender) return;
         if (aktif) {
             if (dariResize && !modeBerubah && el && el.wadah && el.wadah.children.length > 0) {
                 return;
             }
-            window.renderSlipAndroidCards();
+            if (_lastDirectGroups !== null) {
+                window.renderSlipAndroidCardsFromData(_lastDirectGroups);
+            } else {
+                window.renderSlipAndroidCards();
+            }
+        } else if (dariResize && modeBerubah && typeof window.renderSlip === 'function') {
+            window.__hmrAndroidDirectRenderActive = false;
+            window.renderSlip();
         }
     }
 
@@ -227,47 +236,13 @@
         }, 120);
     };
 
-    window.renderSlipAndroidCards = function () {
-        if (sedangFokusInputAndroid()) {
-            _pendingAndroidRenderAfterBlur = true;
-            return;
-        }
-        const el = pastikanWadahKartu();
-        const tbody = document.getElementById('tbody-slip');
-        if (!el || !el.wadah || !tbody) return;
-
-        const semuaOrder = (typeof orderData !== 'undefined' && Array.isArray(orderData)) ? orderData : [];
-        const mapIdAmanKeCust = new Map();
-        const mapOrderByCust = new Map();
-        for (let i = 0; i < semuaOrder.length; i++) {
-            const o = semuaOrder[i];
-            if (!o) continue;
-            const idRaw = o.idcustomer || o.idCustomer;
-            if (!idRaw) continue;
-            const idStr = String(idRaw);
-            if (!mapOrderByCust.has(idStr)) {
-                const idAman = btoa(encodeURIComponent(idRaw)).replace(/[^a-zA-Z0-9]/g, '');
-                if (!mapIdAmanKeCust.has(idAman)) mapIdAmanKeCust.set(idAman, idRaw);
-                mapOrderByCust.set(idStr, []);
-            }
-            if (o.syncstatus !== -1 && String(o.syncstatus) !== '-1' && o.isarchived !== true && o.isArchived !== true) {
-                mapOrderByCust.get(idStr).push(o);
-            }
-        }
-
-        const rows = Array.from(tbody.querySelectorAll('tr[id^="slip-row-"]'));
-        if (rows.length === 0) {
-            el.wadah.innerHTML = '<div class="py-14 text-center text-xs font-bold text-slate-400">Tidak ada data customer yang cocok.</div>';
-            return;
-        }
-
+    function _bangunHtmlKartuAndroid(idCust, idAman, items, alertHtmlOverride) {
         const esc = typeof escapeHTML === 'function'
             ? escapeHTML
             : (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
         const fmtRp = typeof formatRp === 'function'
             ? formatRp
             : (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
-
         const escJsAttr = (s) => String(s || '')
             .replace(/\\/g, '\\\\')
             .replace(/'/g, "\\'")
@@ -276,57 +251,47 @@
             .replace(/>/g, '&gt;')
             .replace(/\r|\n/g, ' ');
 
-        let htmlCards = '';
-        rows.forEach(tr => {
-            const idAman = tr.id.replace('slip-row-', '');
-            const idCust = mapIdAmanKeCust.get(idAman);
-            if (!idCust) return;
+        const head = items[0];
+        const namaCust = (head.customer || 'TANPA NAMA').toUpperCase();
+        const namaAmanJs = escJsAttr(namaCust);
+        const idCustJs = escJsAttr(idCust);
+        const telpCust = head.telepon || head.telp || '-';
+        const telpAmanJs = String(telpCust).replace(/['"\r\n]/g, '').trim();
+        const tokoCust = (head.toko || 'TIDAK ADA TOKO').toUpperCase();
+        const ongkir = items.reduce((mx, it) => Math.max(mx, Number(it.ongkir) || 0), 0);
 
-            const items = mapOrderByCust.get(String(idCust));
-            if (!items || items.length === 0) return;
+        const mapSarimbit = new Map();
+        let totalPcs = 0;
+        let totalBelanja = 0;
+        for (let j = 0; j < items.length; j++) {
+            const it = items[j];
+            const srm = String(it.sarimbit || '-').replace(/\s+/g, ' ').trim();
+            const qty = Number(it.jumlah) || 0;
+            const hrg = Number(it.harga) || 0;
+            totalPcs += qty;
+            totalBelanja += qty * hrg;
+            const k = srm.toLowerCase();
+            if (!mapSarimbit.has(k)) mapSarimbit.set(k, { nama: srm, qty: 0 });
+            mapSarimbit.get(k).qty += qty;
+        }
 
-            const head = items[0];
-            const namaCust = (head.customer || 'TANPA NAMA').toUpperCase();
-            const namaAmanJs = escJsAttr(namaCust);
-            const idCustJs = escJsAttr(idCust);
-            const telpCust = head.telepon || head.telp || '-';
-            const telpAmanJs = String(telpCust).replace(/['"\r\n]/g, '').trim();
-            const tokoCust = (head.toko || 'TIDAK ADA TOKO').toUpperCase();
-            const ongkir = items.reduce((mx, it) => Math.max(mx, Number(it.ongkir) || 0), 0);
-
-            const mapSarimbit = new Map();
-            let totalPcs = 0;
-            let totalBelanja = 0;
-            items.forEach(it => {
-                const srm = String(it.sarimbit || '-').replace(/\s+/g, ' ').trim();
-                const qty = Number(it.jumlah) || 0;
-                const hrg = Number(it.harga) || 0;
-                totalPcs += qty;
-                totalBelanja += qty * hrg;
-                const k = srm.toLowerCase();
-                if (!mapSarimbit.has(k)) mapSarimbit.set(k, { nama: srm, qty: 0 });
-                mapSarimbit.get(k).qty += qty;
-            });
-
-            const listSarimbitHTML = Array.from(mapSarimbit.values()).map(s => `
+        const listSarimbitHTML = Array.from(mapSarimbit.values()).map(s => `
                 <div class="flex items-center justify-between gap-2 text-[11px]">
                     <span class="font-bold text-slate-700 truncate">${esc(s.nama)}</span>
                     <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-black shrink-0 tabular-nums">${s.qty} Pcs</span>
                 </div>`).join('');
 
-            const dTipe = head.diskonTipe || 'none';
-            const dNilai = Number(head.diskonNilai) || 0;
-            const totalDiskon = dTipe === 'persen' ? (totalBelanja * dNilai) / 100 : (dTipe === 'angka' ? dNilai : 0);
-            const grandTotal = Math.max(0, totalBelanja - totalDiskon) + ongkir;
-            const riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(head) : [];
-            const totalBayar = riwayat.reduce((s, b) => s + (Number(b.nominal) || 0), 0);
-            const sisaTagihan = grandTotal - totalBayar;
-            const isLunas = sisaTagihan <= 0 && grandTotal > 0;
+        const dTipe = head.diskonTipe || 'none';
+        const dNilai = Number(head.diskonNilai) || 0;
+        const totalDiskon = dTipe === 'persen' ? (totalBelanja * dNilai) / 100 : (dTipe === 'angka' ? dNilai : 0);
+        const grandTotal = Math.max(0, totalBelanja - totalDiskon) + ongkir;
+        const riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(head) : [];
+        const totalBayar = riwayat.reduce((s, b) => s + (Number(b.nominal) || 0), 0);
+        const sisaTagihan = grandTotal - totalBayar;
+        const isLunas = sisaTagihan <= 0 && grandTotal > 0;
+        const alertHtml = alertHtmlOverride || '';
 
-            const alertDesktop = tr.querySelector('#slip-alert-' + idAman);
-            const alertHtml = alertDesktop ? alertDesktop.innerHTML : '';
-
-            htmlCards += `
+        return `
             <div class="bg-white/95 rounded-[1.5rem] border border-white/95 shadow-[0_4px_16px_rgba(15,23,42,0.05)] overflow-hidden w-full relative">
                 <div class="flex items-start justify-between gap-2 pr-3.5 pb-1">
                     <div class="flex items-center gap-1.5 min-w-0">
@@ -335,14 +300,14 @@
                         </div>
                         ${alertHtml ? `<div class="inline-flex shrink-0 mt-1">${alertHtml}</div>` : ''}
                     </div>
-                    <button type="button" onclick="bukaModalDetailAndroidSlip('${idCustJs}')" class="mt-2.5 px-3 h-7 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-[10px] font-black tracking-wide shadow-sm active:scale-95 transition-all flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="bukaModalDetailAndroidSlip('${idCustJs}')" class="mt-2.5 px-3 h-7 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-[10px] font-black tracking-wide shadow-sm active:scale-95 transition-colors flex items-center gap-1.5 shrink-0">
                         <i class="fa-solid fa-up-right-from-square text-[9px]"></i> Lihat Orderan
                     </button>
                 </div>
 
                 <div class="px-3.5 pt-2.5 pb-2 space-y-1">
                     <div class="font-black text-[13.5px] text-slate-800 leading-snug break-words">${esc(namaCust)}</div>
-                    <button type="button" onclick="event.stopPropagation(); hubungiWA('${telpAmanJs}')" class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full active:scale-95 transition-all">
+                    <button type="button" onclick="event.stopPropagation(); hubungiWA('${telpAmanJs}')" class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full active:scale-95 transition-colors">
                         <i class="fa-brands fa-whatsapp text-emerald-500 text-xs"></i>
                         <span>${esc(telpCust)}</span>
                     </button>
@@ -374,12 +339,109 @@
                         <div class="text-[10px] font-black ${isLunas ? 'text-emerald-700' : 'text-slate-700'} tabular-nums truncate leading-none">
                             ${totalBayar > 0 ? fmtRp(totalBayar) : 'Rp 0'}
                         </div>
-                        <button type="button" onclick="bukaModalRiwayatSlip('${idAman}', '${idCustJs}', '${namaAmanJs}')" class="btn-and-bayar w-full h-7 rounded-full bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-[9.5px] font-black uppercase tracking-wider shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1">
+                        <button type="button" onclick="bukaModalRiwayatSlip('${idAman}', '${idCustJs}', '${namaAmanJs}')" class="btn-and-bayar w-full h-7 rounded-full bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-[9.5px] font-black uppercase tracking-wider shadow-sm active:scale-95 transition-colors flex items-center justify-center gap-1">
                             <i class="fa-solid fa-wallet text-[9px]"></i> Pembayaran
                         </button>
                     </div>
                 </div>
             </div>`;
+    }
+
+    // RENDER LANGSUNG DARI DATA PAGINASI renderSlip() — TANPA BANGUN TABEL DESKTOP GANDA
+    window.renderSlipAndroidCardsFromData = function (paginatedGroups) {
+        _lastDirectGroups = Array.isArray(paginatedGroups) ? paginatedGroups : [];
+        window.__hmrAndroidDirectRenderActive = true;
+        sinkronModeAndroid(false, true);
+        if (sedangFokusInputAndroid()) {
+            _pendingAndroidRenderAfterBlur = true;
+            return;
+        }
+        const el = pastikanWadahKartu();
+        if (!el || !el.wadah) return;
+
+        if (_lastDirectGroups.length === 0) {
+            el.wadah.innerHTML = '<div class="py-14 text-center text-xs font-bold text-slate-400">Tidak ada data customer yang cocok.</div>';
+            return;
+        }
+
+        const escJsAttr = (s) => String(s || '')
+            .replace(/\\/g, '\\\\')
+            .replace(/'/g, "\\'")
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/\r|\n/g, ' ');
+
+        let htmlCards = '';
+        for (let i = 0; i < _lastDirectGroups.length; i++) {
+            const c = _lastDirectGroups[i];
+            if (!c || !Array.isArray(c.items) || c.items.length === 0) continue;
+            const idCust = c.idCustomer;
+            const idAman = btoa(encodeURIComponent(idCust)).replace(/[^a-zA-Z0-9]/g, '');
+            const idCustJs = escJsAttr(idCust);
+            const alertHtml = c.adaTagihanMendesak
+                ? `<button onclick="bukaModalTagihan('${idCustJs}')" title="Cek Jadwal Penagihan" class="w-6 h-6 flex-shrink-0 inline-flex items-center justify-center rounded-full font-black text-xs bg-rose-500 text-white shadow-[0_0_12px_4px_rgba(244,63,94,0.5)] border-none">!</button>`
+                : '';
+            htmlCards += _bangunHtmlKartuAndroid(idCust, idAman, c.items, alertHtml);
+        }
+
+        el.wadah.innerHTML = htmlCards || '<div class="py-14 text-center text-xs font-bold text-slate-400">Tidak ada data customer yang cocok.</div>';
+        if (window.currentAndroidSlipId) {
+            window.renderIsiModalDetailAndroidSlip(window.currentAndroidSlipId);
+        }
+    };
+
+    window.renderSlipAndroidCards = function () {
+        if (sedangFokusInputAndroid()) {
+            _pendingAndroidRenderAfterBlur = true;
+            return;
+        }
+        const el = pastikanWadahKartu();
+        const tbody = document.getElementById('tbody-slip');
+        if (!el || !el.wadah || !tbody) return;
+
+        // Jika mode render langsung aktif & tbody desktop dikosongkan, langsung render dari data grup terakhir
+        const rows = Array.from(tbody.querySelectorAll('tr[id^="slip-row-"]'));
+        if (rows.length === 0) {
+            if (window.__hmrAndroidDirectRenderActive && Array.isArray(_lastDirectGroups)) {
+                window.renderSlipAndroidCardsFromData(_lastDirectGroups);
+                return;
+            }
+            el.wadah.innerHTML = '<div class="py-14 text-center text-xs font-bold text-slate-400">Tidak ada data customer yang cocok.</div>';
+            return;
+        }
+
+        const semuaOrder = (typeof orderData !== 'undefined' && Array.isArray(orderData)) ? orderData : [];
+        const mapIdAmanKeCust = new Map();
+        const mapOrderByCust = new Map();
+        for (let i = 0; i < semuaOrder.length; i++) {
+            const o = semuaOrder[i];
+            if (!o) continue;
+            const idRaw = o.idcustomer || o.idCustomer;
+            if (!idRaw) continue;
+            const idStr = String(idRaw);
+            if (!mapOrderByCust.has(idStr)) {
+                const idAman = btoa(encodeURIComponent(idRaw)).replace(/[^a-zA-Z0-9]/g, '');
+                if (!mapIdAmanKeCust.has(idAman)) mapIdAmanKeCust.set(idAman, idRaw);
+                mapOrderByCust.set(idStr, []);
+            }
+            if (o.syncstatus !== -1 && String(o.syncstatus) !== '-1' && o.isarchived !== true && o.isArchived !== true) {
+                mapOrderByCust.get(idStr).push(o);
+            }
+        }
+
+        let htmlCards = '';
+        rows.forEach(tr => {
+            const idAman = tr.id.replace('slip-row-', '');
+            const idCust = mapIdAmanKeCust.get(idAman);
+            if (!idCust) return;
+
+            const items = mapOrderByCust.get(String(idCust));
+            if (!items || items.length === 0) return;
+
+            const alertDesktop = tr.querySelector('#slip-alert-' + idAman);
+            const alertHtml = alertDesktop ? alertDesktop.innerHTML : '';
+            htmlCards += _bangunHtmlKartuAndroid(idCust, idAman, items, alertHtml);
         });
 
         el.wadah.innerHTML = htmlCards || '<div class="py-14 text-center text-xs font-bold text-slate-400">Tidak ada data customer yang cocok.</div>';
@@ -597,14 +659,15 @@
     };
 
     function kaitkanKeRenderSlip() {
-        sinkronModeAndroid();
+        sinkronModeAndroid(false, true);
 
         const tbody = document.getElementById('tbody-slip');
         if (tbody && typeof MutationObserver !== 'undefined' && !tbody.__andObserved) {
             tbody.__andObserved = true;
             let tmr = null;
             const obs = new MutationObserver(() => {
-                if (!window.isApkAndroid()) return;
+                if (!window.isApkAndroid() || window.__hmrAndroidDirectRenderActive) return;
+                if (!tbody.querySelector('tr[id^="slip-row-"]')) return;
                 clearTimeout(tmr);
                 tmr = setTimeout(() => {
                     window.renderSlipAndroidCards();
@@ -613,14 +676,15 @@
                     }
                 }, 40);
             });
-            obs.observe(tbody, { childList: true, subtree: true, attributes: true });
+            obs.observe(tbody, { childList: true });
         }
 
         const asliRenderSlip = window.renderSlip;
         if (typeof asliRenderSlip === 'function' && !asliRenderSlip.__andModular) {
             const baruRenderSlip = function (...args) {
                 const res = asliRenderSlip.apply(this, args);
-                sinkronModeAndroid();
+                if (!window.__hmrAndroidDirectRenderActive) sinkronModeAndroid();
+                else sinkronModeAndroid(false, true);
                 return res;
             };
             baruRenderSlip.__andModular = true;
@@ -633,6 +697,10 @@
     } else {
         kaitkanKeRenderSlip();
     }
-    window.addEventListener('resize', () => sinkronModeAndroid(true));
+    let _resizeTimerAnd = null;
+    window.addEventListener('resize', () => {
+        clearTimeout(_resizeTimerAnd);
+        _resizeTimerAnd = setTimeout(() => sinkronModeAndroid(true), 150);
+    });
     setTimeout(kaitkanKeRenderSlip, 400);
 })();

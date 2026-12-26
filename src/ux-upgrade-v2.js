@@ -1203,20 +1203,40 @@
       document.documentElement.classList.toggle("hmr-mobile-overlay-open", adaOverlay);
     }
 
+    let debTimer = null;
     function jadwalkanSinkron() {
-      if (rafId) return;
-      rafId = requestAnimationFrame(sinkronPosisiAksiHp);
+      if (document.hidden || window.innerWidth > 900) return;
+      if (debTimer) clearTimeout(debTimer);
+      debTimer = setTimeout(function () {
+        debTimer = null;
+        if (rafId) return;
+        rafId = requestAnimationFrame(sinkronPosisiAksiHp);
+      }, 150);
+    }
+
+    function _abaikanMutasiTabel(muts) {
+      if (!muts || !muts.length) return false;
+      for (let i = 0; i < muts.length; i++) {
+        const t = muts[i].target;
+        if (!t || !t.closest) return false;
+        if (!t.closest("tbody, table, #wadah-slip-android, #hasilPencarianBesar")) return false;
+      }
+      return true;
     }
 
     function mulaiPantau() {
       jadwalkanSinkron();
       if (document.body) {
         try {
-          new MutationObserver(jadwalkanSinkron).observe(document.body, {
+          new MutationObserver(function (muts) {
+            if (document.hidden || window.innerWidth > 900) return;
+            if (_abaikanMutasiTabel(muts)) return;
+            jadwalkanSinkron();
+          }).observe(document.body, {
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ["class", "style", "hidden"]
+            attributeFilter: ["class", "hidden"]
           });
         } catch (e) {}
       }
@@ -1230,8 +1250,8 @@
     window.addEventListener("load", jadwalkanSinkron);
     window.addEventListener("resize", jadwalkanSinkron, { passive: true });
     document.addEventListener("click", function () {
+      if (window.innerWidth > 900) return;
       jadwalkanSinkron();
-      setTimeout(jadwalkanSinkron, 120);
     }, true);
   })();
   /* FIX_SLIP_MOBILE_SIDEBAR_END */
@@ -1416,18 +1436,25 @@
       jadwalkanSinkronStat();
       if (document.body) {
         try {
+          let statObsTimer = null;
           new MutationObserver(function (muts) {
+            if (document.hidden || window.innerWidth > 900) return;
+            let relevan = false;
             for (let i = 0; i < muts.length; i++) {
               const t = muts[i].target;
-              if (t && t.id === "hmr-mobile-stat-btn") continue;
-              jadwalkanSinkronStat();
-              return;
+              if (!t || t.id === "hmr-mobile-stat-btn") continue;
+              if (t.closest && t.closest("tbody, table, #wadah-slip-android, #hasilPencarianBesar")) continue;
+              relevan = true;
+              break;
             }
+            if (!relevan) return;
+            clearTimeout(statObsTimer);
+            statObsTimer = setTimeout(jadwalkanSinkronStat, 160);
           }).observe(document.body, {
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ["class", "style"]
+            attributeFilter: ["class"]
           });
         } catch (e) {}
       }
@@ -1515,12 +1542,18 @@
     }
 
     let rafId = null;
+    let debSumberId = null;
     function jadwalkan() {
-      if (rafId) return;
-      rafId = requestAnimationFrame(function () {
-        rafId = null;
-        rapikanDaftarSumber();
-      });
+      if (document.hidden) return;
+      if (debSumberId) clearTimeout(debSumberId);
+      debSumberId = setTimeout(function () {
+        debSumberId = null;
+        if (rafId) return;
+        rafId = requestAnimationFrame(function () {
+          rafId = null;
+          rapikanDaftarSumber();
+        });
+      }, 180);
     }
 
     if (document.readyState === "loading") {
@@ -1530,10 +1563,22 @@
     }
     if (document.body) {
       try {
-        new MutationObserver(jadwalkan).observe(document.body, { childList: true, subtree: true });
+        new MutationObserver(function (muts) {
+          if (document.hidden) return;
+          for (let i = 0; i < muts.length; i++) {
+            const t = muts[i].target;
+            if (t && t.closest && t.closest("tbody, table, #wadah-slip-android, #hasilPencarianBesar")) continue;
+            jadwalkan();
+            return;
+          }
+        }).observe(document.body, { childList: true, subtree: true });
       } catch (e) {}
     }
-    document.addEventListener("click", jadwalkan, true);
+    document.addEventListener("click", function (ev) {
+      const t = ev && ev.target;
+      if (t && t.closest && t.closest("tbody, table, #wadah-slip-android")) return;
+      jadwalkan();
+    }, true);
   })();
   /* SUMBER_BRAND_LOGO_END */
 
@@ -2583,18 +2628,29 @@
       }, 600);
       if (document.body) {
         try {
+          let kaObsTimer = null;
+          const onKaMut = function () {
+            if (document.hidden || sedangSinkronKa || Date.now() < abaikanMutasiSampai) return;
+            clearTimeout(kaObsTimer);
+            kaObsTimer = setTimeout(jadwalkanSinkronKa, 150);
+          };
           new MutationObserver(function (muts) {
-            if (sedangSinkronKa || Date.now() < abaikanMutasiSampai) return;
+            if (document.hidden || sedangSinkronKa || Date.now() < abaikanMutasiSampai) return;
             var relevan = muts.some(function (m) {
-              return m.target && (m.target.id === "page-kelolaakses" || m.target === document.body || m.target.id === "hmr-mobile-bottom-bar");
+              return m.target && (m.target === document.body || m.target.id === "hmr-mobile-bottom-bar" || m.target.id === "page-kelolaakses");
             });
-            if (relevan) jadwalkanSinkronKa();
+            if (relevan) onKaMut();
           }).observe(document.body, {
             childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ["class"]
+            subtree: false
           });
+          var pgKa = document.getElementById("page-kelolaakses");
+          if (pgKa) {
+            new MutationObserver(onKaMut).observe(pgKa, {
+              attributes: true,
+              attributeFilter: ["class"]
+            });
+          }
         } catch (e) {}
       }
     }

@@ -19,10 +19,10 @@
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
-  <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
+  <link rel="stylesheet" href="tailwind-built.min.css?v=1">
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=61"></script>
+  <script src="database.js?v=62"></script>
   <script src="app-routes.js?v=7"></script>
   <script src="app-shared.js?v=8"></script>
 <style>
@@ -2524,10 +2524,43 @@ function cariProdukBesar() {
     renderProdukModal(finalList);
 }
 
+const __hmrRowMetaWeakMap = new WeakMap();
+window.hmrSetRowMeta = function(inputEl, metaObj) {
+    if (!inputEl) return;
+    if (!metaObj) {
+        __hmrRowMetaWeakMap.delete(inputEl);
+        if (inputEl.dataset) inputEl.dataset.meta = '';
+        return;
+    }
+    const jsonStr = typeof metaObj === 'string' ? metaObj : JSON.stringify(metaObj);
+    const obj = typeof metaObj === 'string' ? JSON.parse(metaObj) : metaObj;
+    __hmrRowMetaWeakMap.set(inputEl, { raw: jsonStr, obj: obj });
+    if (inputEl.dataset) inputEl.dataset.meta = jsonStr;
+};
+window.hmrGetRowMeta = function(inputEl) {
+    if (!inputEl || !inputEl.dataset || !inputEl.dataset.meta) return null;
+    const raw = inputEl.dataset.meta;
+    const cached = __hmrRowMetaWeakMap.get(inputEl);
+    if (cached && cached.raw === raw) return cached.obj;
+    try {
+        const obj = JSON.parse(raw);
+        __hmrRowMetaWeakMap.set(inputEl, { raw: raw, obj: obj });
+        return obj;
+    } catch (e) { return null; }
+};
+window.__hmrModalProdukList = [];
+window.pilihProdukModalIdx = function(idx) {
+    const obj = window.__hmrModalProdukList && window.__hmrModalProdukList[idx];
+    if (obj && typeof window.pilihProdukModal === 'function') {
+        window.pilihProdukModal(obj);
+    }
+};
+
 function renderProdukModal(hasil) {
     const boxHasil = document.getElementById('hasilPencarianBesar');
     // Memaksa tampilan list menjadi grid kartu 2 kolom
     boxHasil.className = "grid grid-cols-1 md:grid-cols-2 gap-3 pb-6";
+    window.__hmrModalProdukList = [];
     
     if (!masterData || masterData.length === 0) {
         boxHasil.innerHTML = `<div class="col-span-full py-10 text-center text-slate-400 font-bold">Data Master Barang kosong.</div>`;
@@ -2536,13 +2569,13 @@ function renderProdukModal(hasil) {
 
     if (hasil && hasil.length > 0) {
         let html = '';
-        hasil.forEach(m => {
-            const metaAsli = { pusat: m.pusat, sarimbit: m.sarimbit, barang: m.barang, varian: m.varian, size: m.size, harga: m.harga, berat: m.berat };
-            const metaString = encodeURIComponent(JSON.stringify(metaAsli)).replace(/'/g, "%27");
+        for (let idx = 0; idx < hasil.length; idx++) {
+            const m = hasil[idx];
+            window.__hmrModalProdukList.push({ pusat: m.pusat, sarimbit: m.sarimbit, barang: m.barang, varian: m.varian, size: m.size, harga: m.harga, berat: m.berat });
 
-            // Desain Kartu (Klik Dimana Saja, Tanpa Plus Minus)
+            // Desain Kartu (Klik Dimana Saja, Tanpa JSON.stringify/encodeURIComponent berulang)
             html += `
-                <div onclick="pilihProdukModal('${metaString}')" class="bg-white p-4 rounded-[1.2rem] border border-slate-200 shadow-sm cursor-pointer hover:border-blue-500 hover:shadow-md transition-all flex flex-col relative overflow-hidden group">
+                <div onclick="pilihProdukModalIdx(${idx})" class="bg-white p-4 rounded-[1.2rem] border border-slate-200 shadow-sm cursor-pointer hover:border-blue-500 hover:shadow-md transition-colors flex flex-col relative overflow-hidden group">
                     <div class="absolute top-0 right-0 bg-blue-50 text-blue-600 text-[11px] font-black px-3 py-1.5 rounded-bl-[1rem] border-b border-l border-blue-100 group-hover:bg-blue-500 group-hover:text-white transition-colors">${formatRp(m.harga)}</div>
                     <div class="flex flex-col pr-20">
                         <span class="font-black text-slate-800 text-[13px] leading-snug mb-2">${escapeHTML(m.sarimbit)} - ${escapeHTML(m.barang)}</span>
@@ -2553,34 +2586,34 @@ function renderProdukModal(hasil) {
                     </div>
                 </div>
             `;
-        });
+        }
         boxHasil.innerHTML = html;
     } else {
         boxHasil.innerHTML = `<div class="col-span-full py-16 flex flex-col items-center justify-center"><i class="fa-solid fa-box-open text-5xl text-slate-300 mb-4"></i><h4 class="text-sm font-bold text-slate-400">Produk tidak ditemukan</h4></div>`;
     }
 }
 
-function pilihProdukModal(metaString) {
+function pilihProdukModal(metaOrString) {
     if (!window.rowAktifPencarian) return;
     
-    const metaData = JSON.parse(decodeURIComponent(metaString));
+    const metaData = (metaOrString && typeof metaOrString === 'object')
+        ? Object.assign({}, metaOrString)
+        : JSON.parse(decodeURIComponent(metaOrString));
     const textDisplay = window.rowAktifPencarian.querySelector('.teks-produk-terpilih');
     const inputHidden = window.rowAktifPencarian.querySelector('.row-input');
     const qtyInput = window.rowAktifPencarian.querySelector('.row-qty');
 
     let prevOrigId = null;
     try {
-        if (inputHidden && inputHidden.dataset && inputHidden.dataset.meta) {
-            const prevMeta = JSON.parse(inputHidden.dataset.meta);
-            if (prevMeta && prevMeta.origId !== undefined && prevMeta.origId !== null && String(prevMeta.origId).trim() !== '') {
-                prevOrigId = prevMeta.origId;
-            }
+        const prevMeta = window.hmrGetRowMeta(inputHidden);
+        if (prevMeta && prevMeta.origId !== undefined && prevMeta.origId !== null && String(prevMeta.origId).trim() !== '') {
+            prevOrigId = prevMeta.origId;
         }
     } catch (ePrev) {}
     if (prevOrigId !== null && !metaData.origId) metaData.origId = prevOrigId;
     
     inputHidden.value = `${metaData.pusat} - ${metaData.sarimbit} - ${metaData.barang} (${metaData.varian}/${metaData.size})`;
-    inputHidden.dataset.meta = JSON.stringify(metaData);
+    window.hmrSetRowMeta(inputHidden, metaData);
     
     if (textDisplay) {
         textDisplay.textContent = `${metaData.sarimbit} - ${metaData.barang} (${metaData.varian}/${metaData.size})`;
@@ -2688,18 +2721,18 @@ function pilihProdukModal(metaString) {
         };
     
         // 3. OVERRIDE: Memilih Barang di Pop-up (Otomatis Gabung Qty Jika Barang Sama Persis)
-        window.pilihProdukModal = function(metaString) {
+        window.pilihProdukModal = function(metaOrString) {
             if (!window.rowAktifPencarian) return;
             
-            const metaData = JSON.parse(decodeURIComponent(metaString));
+            const metaData = (metaOrString && typeof metaOrString === 'object')
+                ? Object.assign({}, metaOrString)
+                : JSON.parse(decodeURIComponent(metaOrString));
             const inputHiddenAktif = window.rowAktifPencarian.querySelector('.row-input');
             let prevOrigId = null;
             try {
-                if (inputHiddenAktif && inputHiddenAktif.dataset && inputHiddenAktif.dataset.meta) {
-                    const prevMeta = JSON.parse(inputHiddenAktif.dataset.meta);
-                    if (prevMeta && prevMeta.origId !== undefined && prevMeta.origId !== null && String(prevMeta.origId).trim() !== '') {
-                        prevOrigId = prevMeta.origId;
-                    }
+                const prevMeta = window.hmrGetRowMeta ? window.hmrGetRowMeta(inputHiddenAktif) : (inputHiddenAktif && inputHiddenAktif.dataset && inputHiddenAktif.dataset.meta ? JSON.parse(inputHiddenAktif.dataset.meta) : null);
+                if (prevMeta && prevMeta.origId !== undefined && prevMeta.origId !== null && String(prevMeta.origId).trim() !== '') {
+                    prevOrigId = prevMeta.origId;
                 }
             } catch (ePrev) {}
             const formatRupiah = (n) => "Rp " + Number(n || 0).toLocaleString('id-ID');
@@ -2711,12 +2744,10 @@ function pilihProdukModal(metaString) {
             document.querySelectorAll('#order-items-list .order-row').forEach(row => {
                 if (row === window.rowAktifPencarian) return;
                 const inp = row.querySelector('.row-input');
-                if (inp && inp.dataset.meta) {
-                    try {
-                        const mAda = JSON.parse(inp.dataset.meta);
-                        const kunciAda = `${normK(mAda.pusat)}|${normK(mAda.sarimbit)}|${normK(mAda.barang)}|${normK(mAda.varian)}|${normK(mAda.size)}|${Number(mAda.harga) || 0}`;
-                        if (kunciAda === kunciBaru) barisKembar = row;
-                    } catch(e) {}
+                const mAda = window.hmrGetRowMeta ? window.hmrGetRowMeta(inp) : null;
+                if (mAda) {
+                    const kunciAda = `${normK(mAda.pusat)}|${normK(mAda.sarimbit)}|${normK(mAda.barang)}|${normK(mAda.varian)}|${normK(mAda.size)}|${Number(mAda.harga) || 0}`;
+                    if (kunciAda === kunciBaru) barisKembar = row;
                 }
             });
 
@@ -2724,12 +2755,10 @@ function pilihProdukModal(metaString) {
                 if (prevOrigId !== null) {
                     try {
                         const inpKembar = barisKembar.querySelector('.row-input');
-                        if (inpKembar && inpKembar.dataset && inpKembar.dataset.meta) {
-                            const mKembar = JSON.parse(inpKembar.dataset.meta);
-                            if (!mKembar.origId) {
-                                mKembar.origId = prevOrigId;
-                                inpKembar.dataset.meta = JSON.stringify(mKembar);
-                            }
+                        const mKembar = window.hmrGetRowMeta ? window.hmrGetRowMeta(inpKembar) : null;
+                        if (mKembar && !mKembar.origId) {
+                            mKembar.origId = prevOrigId;
+                            window.hmrSetRowMeta(inpKembar, mKembar);
                         }
                     } catch (eKm) {}
                 }
@@ -2760,7 +2789,7 @@ function pilihProdukModal(metaString) {
             if (prevOrigId !== null && !metaData.origId) metaData.origId = prevOrigId;
             
             inputHidden.value = `${metaData.pusat} - ${metaData.sarimbit} - ${metaData.barang} (${metaData.varian}/${metaData.size})`;
-            inputHidden.dataset.meta = JSON.stringify(metaData);
+            window.hmrSetRowMeta(inputHidden, metaData);
             
             if (textDisplay) {
                 textDisplay.textContent = `${metaData.sarimbit} - ${metaData.barang} (${metaData.varian}/${metaData.size})`;
@@ -2806,12 +2835,10 @@ function pilihProdukModal(metaString) {
                 : (v => Number(String(v || '').replace(/[^\d]/g, '')) || 0);
             const hargaBaru = parseRp(inputEl.value);
             const inputHidden = row.querySelector('.row-input');
-            if (inputHidden && inputHidden.dataset.meta) {
-                try {
-                    const meta = JSON.parse(inputHidden.dataset.meta);
-                    meta.harga = hargaBaru;
-                    inputHidden.dataset.meta = JSON.stringify(meta);
-                } catch (e) {}
+            const meta = window.hmrGetRowMeta ? window.hmrGetRowMeta(inputHidden) : null;
+            if (meta) {
+                meta.harga = hargaBaru;
+                window.hmrSetRowMeta(inputHidden, meta);
             }
             if (typeof window.updateLiveStruk === 'function') window.updateLiveStruk();
         };
@@ -2833,11 +2860,11 @@ function pilihProdukModal(metaString) {
             document.querySelectorAll('.order-row').forEach(row => {
                 const inputHidden = row.querySelector('.row-input');
                 const qtyInput = row.querySelector('.row-qty');
-                if (inputHidden && inputHidden.dataset.meta && qtyInput) {
+                if (inputHidden && qtyInput) {
                     const qty = parseInt(qtyInput.value) || 0;
                     if (qty > 0) {
-                        try {
-                            const meta = JSON.parse(inputHidden.dataset.meta);
+                        const meta = window.hmrGetRowMeta ? window.hmrGetRowMeta(inputHidden) : (inputHidden.dataset.meta ? JSON.parse(inputHidden.dataset.meta) : null);
+                        if (meta) {
                             const subItem = meta.harga * qty;
                             subtotal += subItem;
                             totalPcs += qty;
@@ -2855,7 +2882,7 @@ function pilihProdukModal(metaString) {
     
                             if (!trackerWarna[meta.sarimbit]) trackerWarna[meta.sarimbit] = new Set();
                             trackerWarna[meta.sarimbit].add(meta.varian);
-                        } catch(e) {}
+                        }
                     }
                 }
             });
@@ -3626,9 +3653,11 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
         // B. Simpan otomatis sarimbit & warna saat item produk dipilih dari katalog
         var fnPilihProdukAsli = window.pilihProdukModal;
         if (typeof fnPilihProdukAsli === 'function') {
-            window.pilihProdukModal = function(metaString) {
+            window.pilihProdukModal = function(metaOrString) {
                 try {
-                    var metaData = JSON.parse(decodeURIComponent(metaString));
+                    var metaData = (metaOrString && typeof metaOrString === 'object')
+                        ? metaOrString
+                        : JSON.parse(decodeURIComponent(metaOrString));
                     if (metaData) {
                         simpanMemoriKatalog(metaData.sarimbit || '', metaData.varian || '');
                     }
@@ -3744,9 +3773,9 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
   <script defer src="onboarding-tour.js?v=7"></script>
   <script defer src="cloud-storage-modal.js?v=1"></script>
   <script src="ota-updater.js?v=45"></script>
-  <script src="ux-upgrade-v2.js?v=50"></script>
+  <script src="ux-upgrade-v2.js?v=51"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
-  <script src="supabase-monitor.js?v=2"></script>
+  <script src="supabase-monitor.js?v=3"></script>
   <script src="sync-progress-modal.js?v=4"></script>
   <script src="quick-search-fix.js?v=1"></script>
   <script src="windows-dock.js?v=16"></script>
