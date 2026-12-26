@@ -1248,9 +1248,9 @@ window.DatabaseAPI = {
                 if (localPembukuanRaw.length > 0) { _sc.pembukuan = localPembukuanRaw; _sc.ts.pembukuan = nowTs; }
             }
 
-            let localMaster = [...localMasterRaw];
+            let localMaster = localMasterRaw;
             let localOrders = terapkanAntreanFieldPatchKeArray(localOrdersRaw.filter(o => !isOrderDihapusMemori(o)));
-            let localPembukuan = [...localPembukuanRaw];
+            let localPembukuan = localPembukuanRaw;
 
             const butuhOrders = !__pt || __pt.orders !== false;
             const butuhMaster = !__pt || __pt.master !== false;
@@ -5154,12 +5154,22 @@ if (!window.__hmrMobileOnlinePushWired) {
 window.DatabaseAPI && (window.DatabaseAPI.bacaLokalSelektif = async function(opsi) {
   const cfg = opsi || {};
   const out = { master: [], orders: [], pembukuan: [], logs: [] };
-  if (cfg.master) out.master = await bacaDbLokalAman(() => dbLokal.master.toArray());
+  const topWin = (function () { try { return window.top || window; } catch (e) { return window; } })();
+  const sc = topWin && topWin.__hmrSharedCache ? topWin.__hmrSharedCache : null;
+  const isFresh = (k, ttl) => sc && Array.isArray(sc[k]) && sc[k].length > 0 && (Date.now() - ((sc.ts && sc.ts[k]) || 0) < ttl);
+  if (cfg.master) {
+    out.master = isFresh('master', 3600000) ? sc.master : await bacaDbLokalAman(() => dbLokal.master.toArray());
+    if (sc && Array.isArray(out.master) && out.master.length > 0 && sc.master !== out.master) {
+      sc.master = out.master; if (!sc.ts) sc.ts = {}; sc.ts.master = Date.now();
+    }
+  }
   if (cfg.orders) {
-    const raw = await bacaDbLokalAman(() => dbLokal.orders.toArray());
+    const raw = isFresh('orders', 300000) ? sc.orders : await bacaDbLokalAman(() => dbLokal.orders.toArray());
     out.orders = raw.filter(o => !isOrderDihapusMemori(o));
   }
-  if (cfg.pembukuan) out.pembukuan = await bacaDbLokalAman(() => dbLokal.pembukuan.toArray());
+  if (cfg.pembukuan) {
+    out.pembukuan = isFresh('pembukuan', 300000) ? sc.pembukuan : await bacaDbLokalAman(() => dbLokal.pembukuan.toArray());
+  }
   if (cfg.logs) out.logs = await bacaDbLokalAman(() => dbLokal.logs.toArray());
   return out;
 });
@@ -5170,7 +5180,10 @@ window.DatabaseAPI && (window.DatabaseAPI.panaskanCacheLokal = async function ()
   if (!topWin.__hmrSharedCache) topWin.__hmrSharedCache = { master: null, orders: null, pembukuan: null, ts: {} };
   if (!topWin.__hmrSharedReads) topWin.__hmrSharedReads = {};
   const sc = topWin.__hmrSharedCache;
-  const fresh = (k) => Array.isArray(sc[k]) && sc[k].length > 0 && (Date.now() - ((sc.ts && sc.ts[k]) || 0) < 300000);
+  const fresh = (k) => {
+    const ttl = k === 'master' ? 3600000 : 300000;
+    return Array.isArray(sc[k]) && sc[k].length > 0 && (Date.now() - ((sc.ts && sc.ts[k]) || 0) < ttl);
+  };
   const bacaBersamaPanas = (k, fn) => {
     if (fresh(k)) return Promise.resolve(sc[k]);
     if (topWin.__hmrSharedReads[k]) return topWin.__hmrSharedReads[k];

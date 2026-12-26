@@ -22,14 +22,14 @@
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
-  <script src="vendor/cdn-tailwindcss-com-3fa48481.js"></script>
+  <link rel="stylesheet" href="tailwind-built.min.css?v=1">
   <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
   <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
   <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
   <script defer src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=61"></script>
+  <script src="database.js?v=62"></script>
   <script src="app-routes.js?v=7"></script>
   <script src="app-shared.js?v=8"></script>
 <style>
@@ -1439,6 +1439,7 @@ html.theme-dark body [id^="drop-"] {
                 (pesan) => { // onSuccess
                     // Langsung kurangi data di memori agar Statistik Master otomatis ikut berkurang seketika
                     masterData = masterData.filter(m => !cocokFilterTeks(m.sarimbit, sarimbit));
+                    window.__hmrMasterDataVersion = (window.__hmrMasterDataVersion || 0) + 1;
                     if (typeof window.segarkanStatistikMasterJikaTerbuka === 'function') window.segarkanStatistikMasterJikaTerbuka();
 
                     showToast("✅ " + pesan);
@@ -1478,37 +1479,66 @@ html.theme-dark body [id^="drop-"] {
         showToast("✍️ Mode Edit Aktif. Silakan revisi data.");
     }
 
+    window.__hmrMasterDataVersion = window.__hmrMasterDataVersion || 0;
+    window.__hmrMasterFilterCache = window.__hmrMasterFilterCache || {
+        dataRef: null,
+        baseKey: '',
+        finalKey: '',
+        baseFiltered: [],
+        sarimbitList: [],
+        finalFiltered: []
+    };
+
     function renderMaster() {
         const tbody = document.getElementById('tbody-master');
         const search = document.getElementById('search-master').value.toLowerCase();
         const filterBerat = document.getElementById('filter-berat-master') ? document.getElementById('filter-berat-master').value : "";
         const filterSarimbitEl = document.getElementById('filter-sarimbit-master');
         let filterSarimbit = filterSarimbitEl ? filterSarimbitEl.value : "";
-        
-        // 1. Filter awal berdasarkan Pencarian dan Status Gramasi
-        let dataTersaring = masterData.filter(m => {
-            if (m._lcBrg === undefined) { m._lcBrg = String(m.barang || '').toLowerCase(); m._lcSar = String(m.sarimbit || '').toLowerCase(); }
-            const cocokSearch = m._lcBrg.includes(search) || m._lcSar.includes(search);
-            if (search && !cocokSearch) return false;
-            
-            const berat = Number(m.berat || m.Berat || 0);
-            if (filterBerat === 'nol' && berat > 0) return false;
-            if (filterBerat === 'ada' && berat === 0) return false;
-            
-            return true;
-        });
 
-        // 2. Kumpulkan Sarimbit yang masih tersisa untuk memperbarui Dropdown secara dinamis
-        let sarimbitTersedia = new Set();
-        dataTersaring.forEach(m => sarimbitTersedia.add(m.sarimbit));
-        
-        if (filterSarimbitEl) {
-            filterSarimbit = isiOpsiSelectAman(filterSarimbitEl, [...sarimbitTersedia], "Sarimbit", filterSarimbitEl.value);
+        const cache = window.__hmrMasterFilterCache;
+        const baseKey = `${masterData.length}|${window.__hmrMasterDataVersion}|${search}|${filterBerat}`;
+
+        // 1 & 2. Hanya filter ulang 155rb baris + bangun dropdown sarimbit jika filter/data berubah (BUKAN saat klik Next/Prev!)
+        if (cache.dataRef !== masterData || cache.baseKey !== baseKey) {
+            const baseFiltered = [];
+            const sarimbitTersedia = new Set();
+            for (let i = 0; i < masterData.length; i++) {
+                const m = masterData[i];
+                if (!m) continue;
+                if (m._lcBrg === undefined) {
+                    m._lcBrg = String(m.barang || '').toLowerCase();
+                    m._lcSar = String(m.sarimbit || '').toLowerCase();
+                }
+                if (search && !m._lcBrg.includes(search) && !m._lcSar.includes(search)) continue;
+                const berat = Number(m.berat || m.Berat || 0);
+                if (filterBerat === 'nol' && berat > 0) continue;
+                if (filterBerat === 'ada' && berat === 0) continue;
+                baseFiltered.push(m);
+                if (m.sarimbit) sarimbitTersedia.add(m.sarimbit);
+            }
+            cache.dataRef = masterData;
+            cache.baseKey = baseKey;
+            cache.baseFiltered = baseFiltered;
+            cache.sarimbitList = [...sarimbitTersedia];
+            cache.finalKey = '';
+
+            if (filterSarimbitEl) {
+                filterSarimbit = isiOpsiSelectAman(filterSarimbitEl, cache.sarimbitList, "Sarimbit", filterSarimbitEl.value);
+            }
         }
 
-        // 3. Terapkan filter Sarimbit untuk tampilan tabel
-        if (filterSarimbit) {
-            dataTersaring = dataTersaring.filter(m => cocokFilterTeks(m.sarimbit, filterSarimbit));
+        // 3. Terapkan filter Sarimbit (di-cache per kunci filter aktif agar Next/Prev langsung slice O(1))
+        const finalKey = `${baseKey}|${filterSarimbit}`;
+        let dataTersaring;
+        if (cache.finalKey === finalKey) {
+            dataTersaring = cache.finalFiltered;
+        } else {
+            dataTersaring = filterSarimbit
+                ? cache.baseFiltered.filter(m => cocokFilterTeks(m.sarimbit, filterSarimbit))
+                : cache.baseFiltered;
+            cache.finalKey = finalKey;
+            cache.finalFiltered = dataTersaring;
         }
         
        // --- LOGIKA MUNCUL/HILANG TOMBOL HAPUS MASSAL ---
@@ -1572,7 +1602,7 @@ html.theme-dark body [id^="drop-"] {
                     <div class="text-[9px] md:text-[10.5px] font-light text-slate-500 flex justify-end tabular-nums">${gramBadge}</div>
                 </td>
                 <td class="px-2 py-2.5 md:px-5 md:py-3.5 border-b border-slate-100 text-center align-middle">
-                    <button onclick="editMaster('${escapeHTML(m.pusat)}', '${escapeHTML(m.sarimbit)}', '${escapeHTML(m.barang)}', '${escapeHTML(m.varian)}', '${escapeHTML(m.size)}', ${m.harga}, ${m.berat})" class="w-7 h-7 md:w-8 md:h-8 bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600 rounded-full hover:from-orange-500 hover:to-orange-600 hover:text-white transition-all border border-white shadow-[0_4px_10px_rgba(249,115,22,0.15)] hover:shadow-[0_4px_12px_rgba(234,88,12,0.4)] active:scale-95 flex items-center justify-center mx-auto group">
+                    <button onclick="editMaster('${escapeHTML(m.pusat)}', '${escapeHTML(m.sarimbit)}', '${escapeHTML(m.barang)}', '${escapeHTML(m.varian)}', '${escapeHTML(m.size)}', ${m.harga}, ${m.berat})" class="w-7 h-7 md:w-8 md:h-8 bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600 rounded-full hover:from-orange-500 hover:to-orange-600 hover:text-white transition-colors border border-white shadow-[0_4px_10px_rgba(249,115,22,0.15)] hover:shadow-[0_4px_12px_rgba(234,88,12,0.4)] active:scale-95 flex items-center justify-center mx-auto group">
                         <i class="fa-solid fa-pen text-[9.5px] md:text-[11px] group-hover:scale-110 transition-transform"></i>
                     </button>
                 </td>`;
@@ -1646,17 +1676,21 @@ html.theme-dark body [id^="drop-"] {
         const search = document.getElementById('search-master').value.toLowerCase();
         const filterBerat = document.getElementById('filter-berat-master') ? document.getElementById('filter-berat-master').value : "";
         
-        let filtered = masterData.filter(m => {
-            const cocokSearch = m.barang.toLowerCase().includes(search) || m.sarimbit.toLowerCase().includes(search);
-            if (search && !cocokSearch) return false;
-            if (filter && !cocokFilterTeks(m.sarimbit, filter)) return false;
-            
-            const berat = Number(m.berat || m.Berat || 0);
-            if (filterBerat === 'nol' && berat > 0) return false;
-            if (filterBerat === 'ada' && berat === 0) return false;
-            
-            return true;
-        });
+        const cache = window.__hmrMasterFilterCache;
+        const expectedFinalKey = `${masterData.length}|${window.__hmrMasterDataVersion || 0}|${search}|${filterBerat}|${filter}`;
+        let filtered = (cache && cache.dataRef === masterData && cache.finalKey === expectedFinalKey)
+            ? cache.finalFiltered
+            : masterData.filter(m => {
+                const cocokSearch = m.barang.toLowerCase().includes(search) || m.sarimbit.toLowerCase().includes(search);
+                if (search && !cocokSearch) return false;
+                if (filter && !cocokFilterTeks(m.sarimbit, filter)) return false;
+                
+                const berat = Number(m.berat || m.Berat || 0);
+                if (filterBerat === 'nol' && berat > 0) return false;
+                if (filterBerat === 'ada' && berat === 0) return false;
+                
+                return true;
+            });
 
         if(filtered.length === 0) return showToast("⚠️ Tidak ada data!");
         
@@ -1723,7 +1757,7 @@ html.theme-dark body [id^="drop-"] {
     if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
       window.DatabaseAPI.getAllData(function (res) {
         if (!res) return;
-        if (Array.isArray(res.master)) masterData = res.master;
+        if (Array.isArray(res.master)) { masterData = res.master; window.__hmrMasterDataVersion = (window.__hmrMasterDataVersion || 0) + 1; }
         if (Array.isArray(res.pembukuan)) pembukuanData = res.pembukuan;
         window.cacheBeratMaster = null;
         updateGlobalFilters();
@@ -1736,7 +1770,7 @@ html.theme-dark body [id^="drop-"] {
 
   const _origSegarkanMaster = window.segarkanTampilanSemuaHalaman;
   window.segarkanTampilanSemuaHalaman = function (res) {
-    if (res && Array.isArray(res.master)) masterData = res.master;
+    if (res && Array.isArray(res.master)) { masterData = res.master; window.__hmrMasterDataVersion = (window.__hmrMasterDataVersion || 0) + 1; }
     if (res && Array.isArray(res.pembukuan)) pembukuanData = res.pembukuan;
     if (typeof _origSegarkanMaster === 'function') {
       try { _origSegarkanMaster(res); } catch (e) {}
@@ -1761,9 +1795,9 @@ html.theme-dark body [id^="drop-"] {
   <script defer src="cloud-storage-modal.js?v=1"></script>
   <script src="ota-updater.js?v=45"></script>
   <script defer src="pdf-stat-master.js"></script>
-  <script src="ux-upgrade-v2.js?v=50"></script>
+  <script src="ux-upgrade-v2.js?v=51"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
-  <script src="supabase-monitor.js?v=2"></script>
+  <script src="supabase-monitor.js?v=3"></script>
   <script src="sync-progress-modal.js?v=4"></script>
   <script src="quick-search-fix.js?v=1"></script>
   <script src="windows-dock.js?v=16"></script>
