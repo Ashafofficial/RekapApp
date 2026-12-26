@@ -133,8 +133,10 @@ function _hmrSetSyncStage(stage) {
 function _hmrIframeTersembunyi() {
     try {
         if (window.self === window.top) return false;
-        if (window.frameElement) {
-            const r = window.frameElement.getBoundingClientRect();
+        const fe = window.frameElement;
+        if (fe) {
+            if (fe.style && (fe.style.display === 'none' || fe.style.visibility === 'hidden')) return true;
+            const r = fe.getBoundingClientRect();
             if (r.width < 20 || r.height < 20) return true;
         }
     } catch (e) {}
@@ -3289,6 +3291,7 @@ if (typeof window !== "undefined" && !window.__autoLoadSachaDone) {
 // Auto-kirim ulang data lokal yang tertahan (syncstatus === 0) setiap 25 detik
 window.__autoRetryPendingSync = setInterval(async () => {
     try {
+        if (_hmrIframeTersembunyi()) return;
         if (window.__hmrIsMobileHp && window.__hmrIsMobileHp()) return;
         if (document.hidden || !navigator.onLine || typeof window.DatabaseAPI === 'undefined') return;
         if (typeof window.DatabaseAPI.syncOfflineData === 'function') {

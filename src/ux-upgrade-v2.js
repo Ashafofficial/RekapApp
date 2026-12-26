@@ -816,11 +816,32 @@
     const listCust = Array.from(grupCust.values()).slice(0, 8);
 
     const srmSetAll = new Set();
-    qsCacheOrders.forEach(o => { if (o && o.sarimbit && String(o.sarimbit).toLowerCase().includes(q)) srmSetAll.add(String(o.sarimbit).trim()); });
-    qsCacheMaster.forEach(m => { if (m && m.sarimbit && String(m.sarimbit).toLowerCase().includes(q)) srmSetAll.add(String(m.sarimbit).trim()); });
-    const listSrm = Array.from(srmSetAll).sort().slice(0, 6);
+    for (let i = 0; i < qsCacheOrders.length; i++) {
+      const o = qsCacheOrders[i];
+      if (o && o.sarimbit && String(o.sarimbit).toLowerCase().indexOf(q) !== -1) {
+        srmSetAll.add(String(o.sarimbit).trim());
+        if (srmSetAll.size >= 6) break;
+      }
+    }
 
-    const listMaster = qsCacheMaster.filter(m => m && [m.sarimbit, m.barang, m.warna, m.size, m.pusat].join(' ').toLowerCase().includes(q)).slice(0, 8);
+    const listMaster = [];
+    for (let i = 0; i < qsCacheMaster.length; i++) {
+      const m = qsCacheMaster[i];
+      if (!m) continue;
+      if (srmSetAll.size < 6 && m.sarimbit && String(m.sarimbit).toLowerCase().indexOf(q) !== -1) {
+        srmSetAll.add(String(m.sarimbit).trim());
+      }
+      if (listMaster.length < 8) {
+        if (m._lcQs === undefined) {
+          m._lcQs = ((m.sarimbit || '') + ' ' + (m.barang || '') + ' ' + (m.warna || m.varian || '') + ' ' + (m.size || '') + ' ' + (m.pusat || '')).toLowerCase();
+        }
+        if (m._lcQs.indexOf(q) !== -1) {
+          listMaster.push(m);
+        }
+      }
+      if (listMaster.length >= 8 && srmSetAll.size >= 6) break;
+    }
+    const listSrm = Array.from(srmSetAll).sort().slice(0, 6);
 
     let html = '';
     if (listCust.length) {
@@ -956,8 +977,9 @@
 
     if (typeof window.jalankanQuickSearchGlobal === "function" && !window.jalankanQuickSearchGlobal.__kbdWrapped) {
       const origQs = window.jalankanQuickSearchGlobal;
-      const wrappedQs = function () {
-        const res = origQs.apply(this, arguments);
+      let qsDebounceTimer = null;
+      const runQsAndHighlight = function (ctx, args) {
+        const res = origQs.apply(ctx, args);
         const items = ambilDaftarTombolQs();
         items.forEach((btn, i) => {
           const target = ambilTargetVisualQs(btn);
@@ -969,7 +991,22 @@
         sorotItemQs(items.length ? 0 : -1, false);
         return res;
       };
+      const wrappedQs = function () {
+        const ctx = this;
+        const args = arguments;
+        const inp = document.getElementById("input-quick-search-global");
+        if (inp && inp.value.trim().length < 2) {
+          if (qsDebounceTimer) { clearTimeout(qsDebounceTimer); qsDebounceTimer = null; }
+          return runQsAndHighlight(ctx, args);
+        }
+        if (qsDebounceTimer) clearTimeout(qsDebounceTimer);
+        qsDebounceTimer = setTimeout(function () {
+          qsDebounceTimer = null;
+          runQsAndHighlight(ctx, args);
+        }, 180);
+      };
       wrappedQs.__kbdWrapped = true;
+      wrappedQs.__debouncedV3 = true;
       window.jalankanQuickSearchGlobal = wrappedQs;
     }
 
@@ -1502,279 +1539,8 @@
 
 
   /* UNIVERSAL_CONTRAST_GUARD_START */
-  (function () {
-    const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-quick-search-btn, #hmr-mobile-stat-btn, #modal-quick-search-global, .hmr-sumber-logo, #wadah-notif-produksi, #btn-save-order';
-    const ACCENT_BG_RX = /\b(bg-slate-[789]00|bg-gray-[789]00|bg-zinc-[789]00|bg-black|bg-blue-[56789]00|bg-indigo-[56789]00|bg-violet-[56789]00|bg-purple-[56789]00|bg-emerald-[56789]00|bg-green-[56789]00|bg-teal-[56789]00|bg-red-[56789]00|bg-rose-[56789]00|bg-amber-[56789]00|bg-orange-[56789]00|bg-cyan-[56789]00|bg-sky-[56789]00)\b/;
-
-    let rafContrast = null;
-
-    function parseRgba(str) {
-      if (!str || str === "transparent" || str === "none") return null;
-      const m = str.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,\/]\s*([\d.]+%?))?\s*\)/i);
-      if (!m) return null;
-      let a = 1;
-      if (m[4] !== undefined) {
-        a = m[4].endsWith("%") ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
-      }
-      return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: isNaN(a) ? 1 : a };
-    }
-
-    function luminance(c) {
-      const ch = [c.r, c.g, c.b].map(function (v) {
-        const s = v / 255;
-        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-      });
-      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
-    }
-
-    function contrastRatio(c1, c2) {
-      const l1 = luminance(c1);
-      const l2 = luminance(c2);
-      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-    }
-
-    function getEffectiveBg(el, isDark) {
-      const layers = [];
-      let cur = el;
-      let depth = 0;
-      while (cur && cur.nodeType === 1 && depth < 12) {
-        const bg = parseRgba(getComputedStyle(cur).backgroundColor);
-        if (bg && bg.a > 0.02) {
-          layers.push(bg);
-          if (bg.a >= 0.95) break;
-        }
-        cur = cur.parentElement;
-        depth++;
-      }
-      let res = isDark ? { r: 15, g: 23, b: 42, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
-      for (let i = layers.length - 1; i >= 0; i--) {
-        const fg = layers[i];
-        const a = Math.max(0, Math.min(1, fg.a));
-        res = {
-          r: Math.round(fg.r * a + res.r * (1 - a)),
-          g: Math.round(fg.g * a + res.g * (1 - a)),
-          b: Math.round(fg.b * a + res.b * (1 - a)),
-          a: 1
-        };
-      }
-      return res;
-    }
-
-    function setAttrIfDiff(el, k, v) {
-      if (!el) return;
-      if (v === null) {
-        if (el.hasAttribute(k)) el.removeAttribute(k);
-      } else if (el.getAttribute(k) !== v) {
-        el.setAttribute(k, v);
-      }
-    }
-
-    function isTombolAksiTegas(el) {
-      const cls = String(el.className || "");
-      const id = String(el.id || "").toLowerCase();
-      const txt = String(el.textContent || "").trim().toLowerCase();
-      if (ACCENT_BG_RX.test(cls)) return true;
-      if (/(unduh|export|download|simpan|hapus|delete)/.test(id)) return true;
-      if (/^(unduh|simpan|hapus|tutup|batal)$/.test(txt)) return true;
-      return false;
-    }
-
-    function isInputDalamKapsul(el) {
-      const cls = String(el.className || "");
-      if (/\b(bg-transparent|border-0|border-none)\b/.test(cls)) return true;
-
-      let cur = el.parentElement;
-      for (let lvl = 0; lvl < 3 && cur && cur.nodeType === 1; lvl++) {
-        if (/^(BODY|MAIN|FORM|SECTION|ARTICLE|TABLE|TBODY|TR|TD)$/.test(cur.tagName)) break;
-        const rW = cur.getBoundingClientRect();
-        if (rW.height > 0 && rW.height <= 96) {
-          const csW = getComputedStyle(cur);
-          const bw = parseFloat(csW.borderTopWidth) || parseFloat(csW.borderBottomWidth) || 0;
-          const brW = parseFloat(csW.borderTopLeftRadius) || 0;
-          const bgW = parseRgba(csW.backgroundColor);
-          const wadahBerbingkai = (bw > 0 && brW >= 8) || (bgW && bgW.a > 0.05 && brW >= 12);
-          const bukanKapsul = !!cur.querySelector("label, h1, h2, h3, h4, textarea, table");
-
-          if (wadahBerbingkai && !bukanKapsul) {
-            return true;
-          }
-        }
-        cur = cur.parentElement;
-      }
-      return false;
-    }
-
-    function tandaiInnerInputs() {
-      document.querySelectorAll('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"])').forEach(function (inp) {
-        if (inp.closest(EXCLUDE_SEL)) return;
-        if (inp.offsetWidth === 0 && inp.offsetHeight === 0) return;
-        if (isInputDalamKapsul(inp)) {
-          setAttrIfDiff(inp, "data-hmr-inner-input", "1");
-          setAttrIfDiff(inp, "data-hmr-cfix", null);
-          inp.style.setProperty("background", "transparent", "important");
-          inp.style.setProperty("background-color", "transparent", "important");
-          inp.style.setProperty("border", "0px solid transparent", "important");
-          inp.style.setProperty("outline", "none", "important");
-          inp.style.setProperty("box-shadow", "none", "important");
-        }
-      });
-    }
-
-    function tandaiFilterDanDropdown() {
-      document.querySelectorAll('[id^="chevron-"], .fa-chevron-down, .fa-chevron-up').forEach(function (chev) {
-        if (chev.closest(EXCLUDE_SEL)) return;
-        const insideBtn = chev.closest("button");
-        if (insideBtn) {
-          if (!isTombolAksiTegas(insideBtn)) {
-            setAttrIfDiff(insideBtn, "data-hmr-filter-ctrl", "1");
-            setAttrIfDiff(chev, "data-hmr-filter-chev", "1");
-          }
-          return;
-        }
-        const wrap = chev.parentElement;
-        if (!wrap) return;
-        const ctrl = wrap.querySelector("button, select, input");
-        if (ctrl && !ctrl.closest(EXCLUDE_SEL) && !isTombolAksiTegas(ctrl)) {
-          if (ctrl.tagName === "INPUT" && ctrl.getAttribute("data-hmr-inner-input") === "1") return;
-          setAttrIfDiff(ctrl, "data-hmr-filter-ctrl", "1");
-          setAttrIfDiff(chev, "data-hmr-filter-chev", "1");
-        }
-      });
-
-      document.querySelectorAll('[id*="dropdown"], [id*="Dropdown"], [id*="opsi-"], [id*="list-filter"], [role="listbox"], [role="menu"]').forEach(function (panel) {
-        if (panel.closest(EXCLUDE_SEL)) return;
-        if (panel.tagName === "BUTTON" || panel.tagName === "I" || panel.tagName === "INPUT") return;
-        const cs = getComputedStyle(panel);
-        if (cs.position !== "absolute" && cs.position !== "fixed" && panel.getAttribute("role") !== "listbox") return;
-        setAttrIfDiff(panel, "data-hmr-dropdown-panel", "1");
-        panel.querySelectorAll('button, li, a, div[onclick], [role="option"]').forEach(function (opt) {
-          if (opt.closest(EXCLUDE_SEL)) return;
-          if (!isTombolAksiTegas(opt)) {
-            setAttrIfDiff(opt, "data-hmr-dropdown-opt", "1");
-          }
-        });
-      });
-    }
-
-    function periksaKontrasOtomatis() {
-      rafContrast = null;
-      if (!document.body) return;
-
-      const isDark = document.documentElement.classList.contains("theme-dark");
-      tandaiInnerInputs();
-      tandaiFilterDanDropdown();
-
-      const targetSel = [
-        "button",
-        "select",
-        "input",
-        "textarea",
-        '[role="button"]',
-        '[role="option"]',
-        '[id*="modal"] span',
-        '[id*="modal"] label',
-        '[id*="Modal"] span',
-        '[id*="Modal"] label'
-      ].join(",");
-
-      const els = document.querySelectorAll(targetSel);
-      for (let i = 0; i < els.length; i++) {
-        const el = els[i];
-        if (el.closest(EXCLUDE_SEL)) continue;
-        if (el.offsetWidth === 0 && el.offsetHeight === 0) continue;
-        if (el.getAttribute("data-hmr-inner-input") === "1") continue;
-
-        const txt = (el.tagName === "INPUT" || el.tagName === "TEXTAREA")
-          ? (el.value || el.placeholder || "x")
-          : String(el.textContent || "").trim();
-        if (!txt) continue;
-
-        const cs = getComputedStyle(el);
-        const fg = parseRgba(cs.color);
-        if (!fg || fg.a < 0.2) continue;
-
-        const bg = getEffectiveBg(el, isDark);
-        const ratio = contrastRatio(fg, bg);
-        if (ratio >= 3.4) continue;
-
-        const lumBg = luminance(bg);
-        const lumFg = luminance(fg);
-        const parentBtn = el.closest('button, [role="button"], select');
-
-        if (isDark) {
-          if (lumBg > 0.45 && lumFg > 0.45) {
-            if (parentBtn && !isTombolAksiTegas(parentBtn)) {
-              setAttrIfDiff(parentBtn, "data-hmr-cfix", "dark-ctrl");
-            } else if (el.matches("button, select, input, textarea")) {
-              setAttrIfDiff(el, "data-hmr-cfix", "dark-ctrl");
-            } else {
-              setAttrIfDiff(el, "data-hmr-cfix", "light-text-only");
-            }
-          } else if (lumBg <= 0.45 && lumFg < 0.35) {
-            setAttrIfDiff(el, "data-hmr-cfix", "dark-text-only");
-          }
-        } else {
-          if (lumBg > 0.45 && lumFg > 0.45) {
-            if (parentBtn && !isTombolAksiTegas(parentBtn)) {
-              setAttrIfDiff(parentBtn, "data-hmr-cfix", "light-ctrl");
-            } else {
-              setAttrIfDiff(el, "data-hmr-cfix", "light-text-only");
-            }
-          } else if (lumBg <= 0.25 && lumFg <= 0.25) {
-            setAttrIfDiff(el, "data-hmr-cfix", "light-on-dark");
-          }
-        }
-      }
-    }
-
-    function jadwalkanCekKontras(resetLama) {
-      if (resetLama) {
-        document.querySelectorAll("[data-hmr-cfix]").forEach(function (el) {
-          el.removeAttribute("data-hmr-cfix");
-        });
-      }
-      if (rafContrast) return;
-      rafContrast = requestAnimationFrame(periksaKontrasOtomatis);
-    }
-
-    function mulai() {
-      jadwalkanCekKontras(false);
-      if (document.body) {
-        try {
-          new MutationObserver(function (muts) {
-            for (let i = 0; i < muts.length; i++) {
-              const m = muts[i];
-              if (m.type === "attributes" && m.attributeName && m.attributeName.indexOf("data-hmr-") === 0) continue;
-              jadwalkanCekKontras(false);
-              return;
-            }
-          }).observe(document.body, { childList: true, subtree: true });
-        } catch (e) {}
-      }
-      try {
-        new MutationObserver(function () {
-          jadwalkanCekKontras(true);
-        }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-      } catch (e) {}
-    }
-
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", mulai);
-    } else {
-      mulai();
-    }
-    window.addEventListener("load", function () {
-      jadwalkanCekKontras(false);
-      setTimeout(function () { jadwalkanCekKontras(false); }, 500);
-    });
-    document.addEventListener("click", function () {
-      jadwalkanCekKontras(false);
-      setTimeout(function () { jadwalkanCekKontras(false); }, 100);
-    }, true);
-    document.addEventListener("focusin", function () {
-      jadwalkanCekKontras(false);
-    }, true);
-  })();
+  /* Dinonaktifkan pada Optimasi Tahap 1: pemindaian getComputedStyle() 12-level ancestor per klik/mutasi
+     digantikan oleh aturan CSS statis di samsung-dark.css & ux-upgrade-v2.css agar klik/modal bebas lag. */
   /* UNIVERSAL_CONTRAST_GUARD_END */
 
 
@@ -2015,9 +1781,32 @@
       });
     }
 
+    let dateDebounceTimer = null;
+    function isTargetTerkaitTanggal(el) {
+      if (!el || el.nodeType !== 1) return false;
+      if (el.closest && el.closest(".flatpickr-calendar")) return true;
+      if (el.tagName === "INPUT") {
+        if (isNonFilterDate(el)) return false;
+        if (el._flatpickr || el.type === "date") return true;
+        const meta = String(el.id || "") + " " + String(el.name || "") + " " + String(el.placeholder || "");
+        return FILTER_HINT_RX.test(meta) || hasDateValue(el.value);
+      }
+      if (el.closest) {
+        const calWrap = el.closest("button, div[onclick], label");
+        if (calWrap && !isNonFilterDate(calWrap) && calWrap.querySelector(".fa-calendar, .fa-calendar-days, .fa-calendar-alt, .fa-calendar-week")) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     function jadwalkanSinkronDateReset() {
-      if (rafDate) return;
-      rafDate = requestAnimationFrame(sinkronTombolResetTanggal);
+      if (dateDebounceTimer) clearTimeout(dateDebounceTimer);
+      dateDebounceTimer = setTimeout(function () {
+        dateDebounceTimer = null;
+        if (rafDate) return;
+        rafDate = requestAnimationFrame(sinkronTombolResetTanggal);
+      }, 160);
     }
 
     function mulai() {
@@ -2027,12 +1816,16 @@
           new MutationObserver(function (muts) {
             for (let i = 0; i < muts.length; i++) {
               const t = muts[i].target;
-              if (t && t.nodeType === 1 && (t.classList.contains("hmr-date-reset-btn") || t.classList.contains("hmr-fp-reset-footer"))) continue;
+              if (!t || t.nodeType !== 1) continue;
+              if (t.classList.contains("hmr-date-reset-btn") || t.classList.contains("hmr-fp-reset-footer")) continue;
               if (muts[i].type === "attributes" && muts[i].attributeName === "data-hmr-date-padded") continue;
-              jadwalkanSinkronDateReset();
-              return;
+              if (t.closest && t.closest("table, tbody, #page-order")) continue;
+              if (t.classList.contains("flatpickr-calendar") || isTargetTerkaitTanggal(t)) {
+                jadwalkanSinkronDateReset();
+                return;
+              }
             }
-          }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+          }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
         } catch (e) {}
       }
     }
@@ -2046,11 +1839,16 @@
       jadwalkanSinkronDateReset();
       setTimeout(jadwalkanSinkronDateReset, 500);
     });
-    document.addEventListener("change", jadwalkanSinkronDateReset, true);
-    document.addEventListener("input", jadwalkanSinkronDateReset, true);
-    document.addEventListener("click", function () {
-      jadwalkanSinkronDateReset();
-      setTimeout(jadwalkanSinkronDateReset, 120);
+    document.addEventListener("change", function (ev) {
+      if (isTargetTerkaitTanggal(ev && ev.target)) jadwalkanSinkronDateReset();
+    }, true);
+    document.addEventListener("input", function (ev) {
+      if (isTargetTerkaitTanggal(ev && ev.target)) jadwalkanSinkronDateReset();
+    }, true);
+    document.addEventListener("click", function (ev) {
+      if (isTargetTerkaitTanggal(ev && ev.target)) {
+        jadwalkanSinkronDateReset();
+      }
     }, true);
   })();
   /* MOBILE_DATE_RESET_END */
@@ -3694,6 +3492,8 @@
 
     function periksaMasterLokal(list) {
       if (!Array.isArray(list) || !list.length) return;
+      // Pengaman Optimasi Tahap 1: tolak full-scan array besar (>500 baris); hanya diff delta kecil (mis. cloud realtime <=30 baris)
+      if (list.length > 500) return;
       if (!baselineReady) {
         list.forEach(function (r) {
           if (r && r.id !== undefined && r.id !== null) {
@@ -3997,22 +3797,25 @@
         };
       }
 
+      var lastMasterMetaSig = "";
       function cekMaster() {
+        // Optimasi Tahap 1: hindari full-scan 155rb baris & dbLokal.master.toArray() periodik.
+        // Cukup pantau metadata ringan (panjang + sample head/tail) dan andalkan event hmr-master-baru/ubah + cekMasterCloudRealtime (limit 30).
         try {
           if (typeof masterData !== "undefined" && Array.isArray(masterData) && masterData.length) {
-            periksaMasterLokal(masterData);
-            return;
-          }
-        } catch (e) {}
-        try {
-          if (typeof dbLokal !== "undefined" && dbLokal && dbLokal.master) {
-            dbLokal.master.toArray().then(periksaMasterLokal).catch(function () {});
+            var n = masterData.length;
+            var first = masterData[0];
+            var last = masterData[n - 1];
+            var metaSig = n + "|" + (first ? (first.id + ":" + (first.updated_at || "")) : "") + "|" + (last ? (last.id + ":" + (last.updated_at || "")) : "");
+            if (metaSig === lastMasterMetaSig) return;
+            lastMasterMetaSig = metaSig;
+            baselineReady = true;
           }
         } catch (e) {}
       }
 
       setTimeout(function () { bacaNotifProduksi(); sesuaikanPosisi(); cekMaster(); cekStatusLoginUlang(); }, 900);
-      setInterval(function () { if (document.hidden || (window.__hmrIsMobileHp && window.__hmrIsMobileHp())) return; cekMaster(); bacaNotifProduksi(); sesuaikanPosisi(); }, 18000);
+      setInterval(function () { if (document.hidden || (window.__hmrIsMobileHp && window.__hmrIsMobileHp())) return; bacaNotifProduksi(); }, 30000);
       setInterval(function () { if (!document.hidden) cekStatusLoginUlang(); }, 300000);
       setTimeout(function () { prodInitDone = true; }, 3500);
 
@@ -4092,7 +3895,11 @@
         setTimeout(cekOtaLatarBelakang, 1500);
       });
 
-      window.addEventListener("resize", sesuaikanPosisi);
+      var _ncResizeTimer = null;
+      window.addEventListener("resize", function () {
+        if (_ncResizeTimer) clearTimeout(_ncResizeTimer);
+        _ncResizeTimer = setTimeout(sesuaikanPosisi, 150);
+      }, { passive: true });
       document.addEventListener("click", function (ev) {
         if (window.innerWidth >= 768) return;
         if (ev.target && ev.target.closest("#hmr-mobile-bottom-bar, #main-sidebar")) setTimeout(sesuaikanPosisi, 150);

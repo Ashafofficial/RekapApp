@@ -38,7 +38,7 @@
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
     <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-    <script src="database.js?v=60"></script>
+    <script src="database.js?v=61"></script>
     
     <!-- 4. PANGGIL SCANNER -->
     <script src="vendor/unpkg-com-zxing-library-latest-c2b935b4.js"></script>
@@ -67,9 +67,10 @@
     </style>
   <link rel="stylesheet" href="logistik-desktop.css?v=12">
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=56">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=57">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
+  <link rel="stylesheet" href="cool-mode.css?v=2">
 
   <!-- HIDE_CARI_CEPAT_LOGISTIK --><style>html body #hmr-quick-search-btn { display: none !important; }</style><!-- /HIDE_CARI_CEPAT_LOGISTIK -->
 <style id="logistik-soft-dark-css">
@@ -587,7 +588,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                 else if(ekspedisi.includes("POS")) warnaEks = "from-orange-500 to-orange-600";
 
                 const card = document.createElement('div');
-                card.className = "bg-white/95 backdrop-blur-md rounded-[1.2rem] shadow-[0_4px_15px_rgba(0,0,0,0.04)] border border-white overflow-hidden relative mb-3 transition-all"; 
+                card.className = "bg-white/95 rounded-[1.2rem] shadow-[0_4px_15px_rgba(0,0,0,0.04)] border border-white overflow-hidden relative mb-3 transition-colors"; 
                 card.innerHTML = `
                     <div class="absolute top-0 right-0 bg-gradient-to-r ${warnaEks} text-white text-[8px] font-black px-2.5 py-1 rounded-bl-xl uppercase tracking-widest shadow-sm z-10">${ekspedisi}</div>
                     
@@ -1004,7 +1005,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                 badge.classList.remove('hidden');
             } else {
                 badge.classList.add('hidden');
-                container.innerHTML = `<div class="text-center py-16 bg-white/20 backdrop-blur-md rounded-[2.5rem] border border-white/40 shadow-sm mt-4 mx-2"><i class="fa-solid fa-box-open text-5xl mb-4 text-slate-600/30 drop-shadow-sm"></i><p class="text-sm font-black text-slate-600">Keranjang resi kosong.</p></div>`;
+                container.innerHTML = `<div class="text-center py-16 bg-white/85 rounded-[2.5rem] border border-white/80 shadow-sm mt-4 mx-2"><i class="fa-solid fa-box-open text-5xl mb-4 text-slate-600/30 drop-shadow-sm"></i><p class="text-sm font-black text-slate-600">Keranjang resi kosong.</p></div>`;
                 return;
             }
 
@@ -1012,7 +1013,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                 const resiTampil = item.noResi ? item.noResi : 'Tanpa Nomor Resi';
                 const custTampil = item.namaCust ? `Customer: ${item.namaCust}` : 'Customer: -';
                 container.innerHTML += `
-                    <div class="bg-white/80 backdrop-blur-lg p-2.5 rounded-3xl border border-white/80 flex gap-2.5 items-center shadow-[0_4px_15px_rgba(0,0,0,0.04)] transition-all">
+                    <div class="bg-white/92 p-2.5 rounded-3xl border border-white/90 flex gap-2.5 items-center shadow-[0_4px_12px_rgba(0,0,0,0.04)] transition-colors">
                         <img src="${item.previewUrl}" class="w-12 h-12 object-cover rounded-2xl border-2 border-white shadow-sm shrink-0">
                         <div class="flex-1 min-w-0 pl-0.5">
                             <p class="text-[8px] text-indigo-500 font-black uppercase tracking-widest">No. Resi:</p>
@@ -1183,7 +1184,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                 const namaBrg = (item.sarimbit || "-") + " - " + (item.barang || "-");
                 const varn = item.varian || item.warna || "-";
                 const sz = item.size || item.ukuran || "-";
-                return '<div class="flex justify-between items-center gap-2 p-2.5 rounded-2xl bg-white/65 backdrop-blur-md border border-white/85 shadow-sm">' +
+                return '<div class="flex justify-between items-center gap-2 p-2.5 rounded-2xl bg-white/92 border border-white/90 shadow-sm">' +
                     '<div class="flex-1 min-w-0 leading-tight">' +
                         '<div class="flex items-start gap-1.5">' +
                             '<span class="font-black text-indigo-700 text-[10px] bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded shrink-0">' + qty + 'x</span>' +
@@ -1271,17 +1272,27 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
     try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
     setTimeout(function () { updateScrollBtn(null); }, 450);
   };
+  var scrollRaf = 0;
+  var pendingScrollTarget = null;
+  function scheduleScrollBtn(t) {
+    if (t) pendingScrollTarget = t;
+    if (scrollRaf) return;
+    scrollRaf = requestAnimationFrame(function () {
+      scrollRaf = 0;
+      updateScrollBtn(pendingScrollTarget);
+    });
+  }
   document.addEventListener('scroll', function (e) {
     var t = e.target;
     if (t && (t === document || t === document.documentElement || t === document.body || t.matches && t.matches('main, .page, [data-scroll-top]'))) {
-      updateScrollBtn(t);
+      scheduleScrollBtn(t);
     }
-  }, true);
-  window.addEventListener('scroll', function () { updateScrollBtn(window); }, { passive: true });
+  }, { capture: true, passive: true });
+  window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=49"></script>
-  <script src="mobile-spa-keepalive.js?v=15"></script>
+  <script src="ux-upgrade-v2.js?v=50"></script>
+  <script src="mobile-spa-keepalive.js?v=16"></script>
 
 <!-- HIDE_LOGISTIK_BATCH_BTN_START -->
 <script>
@@ -1313,6 +1324,6 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
 <!-- HIDE_LOGISTIK_BATCH_BTN_END -->
 
   <script src="silent-sync-bridge.js?v=2"></script>
-<script src="windows-dock.js?v=15"></script>
+<script src="windows-dock.js?v=16"></script>
 </body>
 </html>

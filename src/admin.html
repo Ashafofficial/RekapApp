@@ -31,7 +31,7 @@
     <!-- PONDASI DATABASE LOKAL & AWAN (Pastikan file ini ada di folder yang sama) -->
     <script src="dexie.js"></script>
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-    <script src="database.js?v=60"></script>
+    <script src="database.js?v=61"></script>
 
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f0f4f8; -webkit-tap-highlight-color: transparent; }
@@ -40,9 +40,10 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 10px; }
     </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=56">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=57">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
+  <link rel="stylesheet" href="cool-mode.css?v=2">
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800 relative">
 
@@ -705,19 +706,29 @@
     try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
     setTimeout(function () { updateScrollBtn(null); }, 450);
   };
+  var scrollRaf = 0;
+  var pendingScrollTarget = null;
+  function scheduleScrollBtn(t) {
+    if (t) pendingScrollTarget = t;
+    if (scrollRaf) return;
+    scrollRaf = requestAnimationFrame(function () {
+      scrollRaf = 0;
+      updateScrollBtn(pendingScrollTarget);
+    });
+  }
   document.addEventListener('scroll', function (e) {
     var t = e.target;
     if (t && (t === document || t === document.documentElement || t === document.body || t.matches && t.matches('main, .page, [data-scroll-top]'))) {
-      updateScrollBtn(t);
+      scheduleScrollBtn(t);
     }
-  }, true);
-  window.addEventListener('scroll', function () { updateScrollBtn(window); }, { passive: true });
+  }, { capture: true, passive: true });
+  window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=49"></script>
-  <script src="mobile-spa-keepalive.js?v=15"></script>
+  <script src="ux-upgrade-v2.js?v=50"></script>
+  <script src="mobile-spa-keepalive.js?v=16"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>
-<script src="windows-dock.js?v=15"></script>
+<script src="windows-dock.js?v=16"></script>
 </body>
 </html>

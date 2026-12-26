@@ -24,11 +24,9 @@
             -webkit-tap-highlight-color: transparent;
         }
         .ios-glass {
-            background: rgba(255, 255, 255, 0.84);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border: 1px solid rgba(255, 255, 255, 0.9);
-            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.04);
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95);
         }
         .scrollbar-none::-webkit-scrollbar { display: none; }
         .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
@@ -40,17 +38,18 @@
             to { opacity: 1; transform: translateY(0); }
         }
             .modal-ios-glass {
-            background: rgba(255, 255, 255, 0.52) !important;
-            backdrop-filter: blur(24px) saturate(180%);
-            -webkit-backdrop-filter: blur(24px) saturate(180%);
-            border: 1px solid rgba(255, 255, 255, 0.82) !important;
-            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18), inset 0 1px 2px rgba(255, 255, 255, 0.85) !important;
+            background: rgba(255, 255, 255, 0.90) !important;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.90) !important;
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
         }
     </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=56">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=57">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
+  <link rel="stylesheet" href="cool-mode.css?v=2">
 <style id="hmr-formmodal-top-fix">
   #formModal,
   #modalRetur,
@@ -1335,7 +1334,7 @@
                 <div id="view-table-container" class="hidden md:block ios-glass rounded-3xl overflow-hidden">
                     <div class="overflow-x-auto max-h-[65vh] custom-scrollbar">
                         <table class="w-full text-left border-collapse">
-                            <thead class="sticky top-0 bg-slate-50/95 backdrop-blur-md border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                            <thead class="sticky top-0 bg-slate-50/95 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase tracking-wider">
                                 <tr>
                                     <th class="py-3.5 px-4">SKU</th>
                                     <th class="py-3.5 px-4">Produk</th>
@@ -2668,8 +2667,8 @@
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
   <script src="ota-updater.js?v=45"></script>
-  <script src="ux-upgrade-v2.js?v=49"></script>
-  <script src="mobile-spa-keepalive.js?v=15"></script>
+  <script src="ux-upgrade-v2.js?v=50"></script>
+  <script src="mobile-spa-keepalive.js?v=16"></script>
 
 <!-- LIFT_FAB_STOK_KELUAR_START -->
 <style>
@@ -2832,6 +2831,6 @@
   });
 })();
 </script>
-<script src="windows-dock.js?v=15"></script>
+<script src="windows-dock.js?v=16"></script>
 </body>
 </html>

@@ -143,7 +143,7 @@
       '#hmr-win-dock { display: none; }',
       'html.hmr-win-dock-on #hmr-win-dock { display: flex; align-items: stretch; position: fixed; top: 0; right: 0; height: 44px; width: max-content; z-index: 98; background: transparent; border-left: 1px solid rgba(255,255,255,0.68); border-bottom: 1px solid rgba(255,255,255,0.68); border-radius: 0 0 0 22px; box-shadow: inset 0 1px 1.5px rgba(255,255,255,0.75), -5px 8px 20px rgba(15,23,42,0.14); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", system-ui, sans-serif; color: #fff; user-select: none; }',
       'html.hmr-win-dock-on #hmr-win-dock.hmr-dock-ctrl-open, html.hmr-win-dock-on #hmr-win-dock.hmr-dock-notif-open, html.hmr-win-dock-on #hmr-win-dock.hmr-dock-empty-open { z-index: 108; }',
-      '#hmr-dock-notif-slot { position: relative; display: flex; align-items: center; padding: 0 7px 0 10px; border-right: 1px solid rgba(255,255,255,0.32); border-radius: 0 0 0 22px; background: linear-gradient(135deg, rgba(162,167,178,0.58) 0%, rgba(138,144,156,0.60) 100%); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%); }',
+      '#hmr-dock-notif-slot { position: relative; display: flex; align-items: center; padding: 0 7px 0 10px; border-right: 1px solid rgba(255,255,255,0.32); border-radius: 0 0 0 22px; background: linear-gradient(135deg, rgba(146,152,164,0.86) 0%, rgba(122,128,142,0.88) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }',
       '#hmr-dock-notif-fallback { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 34px; border-radius: 999px; border: none; background: transparent; color: #fff; cursor: pointer; font-size: 15px; }',
       '#hmr-dock-notif-fallback:hover { background: rgba(255,255,255,0.22); }',
       '#hmr-win-dock #hmr-notif-center { position: static !important; inset: auto !important; transform: none !important; margin: 0 !important; padding: 0 !important; width: auto !important; height: 100% !important; display: flex !important; align-items: center !important; justify-content: center !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: auto !important; }',
@@ -156,8 +156,8 @@
       '#hmr-win-dock.hmr-dock-ctrl-open #hmr-notif-panel { display: none !important; }',
       '#hmr-dock-notif-empty { display: none; position: absolute; top: 100%; right: 0; width: 290px; padding: 10px 6px 12px 12px; }',
       '#hmr-win-dock.hmr-dock-empty-open #hmr-dock-notif-empty { display: block; }',
-      '.hmr-lg-empty-card { padding: 16px 18px; border-radius: 26px; background: linear-gradient(145deg, rgba(160,165,176,0.58) 0%, rgba(118,124,136,0.64) 100%); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.68); box-shadow: inset 0 1.5px 2px rgba(255,255,255,0.8), 0 10px 24px rgba(15,23,42,0.16); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.16); }',
-      '#hmr-dock-ctrl-zone { display: flex; align-items: center; gap: 4px; padding: 0 10px 0 7px; background: linear-gradient(135deg, rgba(138,144,156,0.60) 0%, rgba(122,128,140,0.64) 100%); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%); }',
+      '.hmr-lg-empty-card { padding: 16px 18px; border-radius: 26px; background: linear-gradient(145deg, rgba(134,140,154,0.92) 0%, rgba(102,108,122,0.94) 100%); border: 1px solid rgba(255,255,255,0.68); box-shadow: inset 0 1px 0 rgba(255,255,255,0.72), 0 10px 24px rgba(15,23,42,0.16); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.16); }',
+      '#hmr-dock-ctrl-zone { display: flex; align-items: center; gap: 4px; padding: 0 10px 0 7px; background: linear-gradient(135deg, rgba(126,132,146,0.88) 0%, rgba(110,116,130,0.90) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }',
       '.hmr-dock-icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: #fff; font-size: 13.5px; cursor: pointer; transition: background-color 0.12s ease, border-color 0.12s ease; }',
       '.hmr-dock-icon-btn:hover, #hmr-win-dock.hmr-dock-ctrl-open #hmr-dock-gear-btn { background: rgba(255,255,255,0.24); border-color: rgba(255,255,255,0.52); color: #fff; }',
       '.hmr-dock-dot { display: none; }',
@@ -168,8 +168,8 @@
       '#hmr-dock-ctrl-panel { display: none; position: absolute; top: 100%; right: 0; width: 396px; max-width: calc(100vw - 16px); padding: 12px 12px 14px; background: transparent; border: none; transform-origin: top right; }',
       '#hmr-dock-ctrl-panel * { box-sizing: border-box; }',
       '#hmr-win-dock.hmr-dock-ctrl-open #hmr-dock-ctrl-panel { display: block; }',
-      '.hmr-lg-glass { background: linear-gradient(145deg, rgba(162,167,178,0.58) 0%, rgba(120,126,138,0.64) 100%); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%); border: 1.1px solid rgba(255,255,255,0.68); box-shadow: inset 0 1.5px 2px rgba(255,255,255,0.82), inset 0 -1px 1.5px rgba(255,255,255,0.34), 0 8px 20px rgba(15,23,42,0.14); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.16); transition: transform 0.1s ease, background-color 0.12s ease, border-color 0.12s ease; }',
-      '.hmr-lg-glass:hover { background: linear-gradient(145deg, rgba(172,177,188,0.62) 0%, rgba(130,136,148,0.65) 100%); }',
+      '.hmr-lg-glass { background: linear-gradient(145deg, rgba(138,144,158,0.92) 0%, rgba(106,112,126,0.94) 100%); border: 1px solid rgba(255,255,255,0.68); box-shadow: inset 0 1px 0 rgba(255,255,255,0.75), 0 8px 18px rgba(15,23,42,0.14); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.16); transition: transform 0.1s ease, background-color 0.12s ease, border-color 0.12s ease; }',
+      '.hmr-lg-glass:hover { background: linear-gradient(145deg, rgba(148,154,168,0.95) 0%, rgba(116,122,136,0.96) 100%); }',
       '.hmr-lg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }',
       '.hmr-lg-pill { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; height: 58px; padding: 0 12px 0 9px; border-radius: 999px; cursor: pointer; text-align: left; }',
       '.hmr-lg-pill:active, .hmr-lg-pin:active { transform: scale(0.96); }',
@@ -791,7 +791,7 @@
     if (!listEl) return;
     var now = Date.now();
     var cheap = getCheapOrdersSig();
-    if (!paksa && cheap === lastCheapSig && (now - lastRecentRenderAt) < 15000) return;
+    if (!paksa && cheap === lastCheapSig && listEl.children.length > 0) return;
     lastCheapSig = cheap;
     lastRecentRenderAt = now;
     var top5 = hitungTop5Orders();
