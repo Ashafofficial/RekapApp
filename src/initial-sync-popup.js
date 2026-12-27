@@ -12,6 +12,7 @@
     let punyaDataLokal = false;
     let pulseTimer = null;
     let watchdogTimer = null;
+    let hidePopupTimer = null;
 
     window.__resetCekBootPopupSync = function () {
         sudahCekBoot = false;
@@ -41,7 +42,7 @@
 
         const wrap = document.createElement("div");
         wrap.id = "modal-unduh-awal-data";
-        wrap.className = "fixed inset-0 z-[195] bg-slate-900/50 backdrop-blur-md hidden items-center justify-center p-5 transition-opacity duration-300 opacity-0";
+        wrap.className = "fixed inset-0 z-[195] bg-slate-900/50 backdrop-blur-md hidden items-center justify-center p-5 transition-opacity duration-300 opacity-0 pointer-events-none";
         wrap.innerHTML =
             '<div class="w-full max-w-sm rounded-[2rem] bg-white/95 backdrop-blur-2xl border border-white shadow-[0_24px_60px_rgba(15,23,42,0.3)] p-6 text-center space-y-4">' +
                 '<div id="sync-pop-icon" class="mx-auto w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center shadow-[0_8px_22px_rgba(79,70,229,0.35)]">' +
@@ -112,9 +113,10 @@
             ic.innerHTML = '<i class="fa-solid fa-cloud-arrow-down text-xl animate-bounce"></i>';
         }
         setProgress(5, stage || "Menghubungkan ke server cloud...", subInfo || "Memeriksa data terbaru...");
+        if (hidePopupTimer) { clearTimeout(hidePopupTimer); hidePopupTimer = null; }
         if (m) {
-            m.classList.remove("hidden");
-            m.classList.add("flex");
+            m.classList.remove("hidden", "pointer-events-none");
+            m.classList.add("flex", "pointer-events-auto");
             requestAnimationFrame(function () { m.classList.remove("opacity-0"); });
         }
         clearInterval(pulseTimer);
@@ -181,12 +183,18 @@
     function hidePopup() {
         clearInterval(pulseTimer);
         clearTimeout(watchdogTimer);
+        if (hidePopupTimer) { clearTimeout(hidePopupTimer); hidePopupTimer = null; }
         trackingMode = "none";
         window.__hmrInitialDownloadActive = false;
         const m = document.getElementById("modal-unduh-awal-data");
         if (!m) return;
-        m.classList.add("opacity-0");
-        setTimeout(function () { m.classList.add("hidden"); m.classList.remove("flex"); }, 250);
+        m.classList.remove("pointer-events-auto");
+        m.classList.add("opacity-0", "pointer-events-none");
+        hidePopupTimer = setTimeout(function () {
+            hidePopupTimer = null;
+            m.classList.add("hidden");
+            m.classList.remove("flex");
+        }, 250);
     }
 
     const origFetch = window.fetch.bind(window);

@@ -529,19 +529,31 @@
   // =========================================================================
   let qsCacheOrders = [];
   let qsCacheMaster = [];
-  let qsLoadedFromDb = false;
+  let qsLoadedOrdersFromDb = false;
+  let qsLoadedMasterFromDb = false;
 
-  async function siapkanDataQuickSearch() {
+  async function siapkanDataQuickSearch(perluMasterDb) {
+    try {
+      const topSc = (window.top && window.top.__hmrSharedCache) ? window.top.__hmrSharedCache : null;
+      if (topSc && Array.isArray(topSc.orders) && topSc.orders.length) qsCacheOrders = topSc.orders;
+      if (topSc && Array.isArray(topSc.master) && topSc.master.length) qsCacheMaster = topSc.master;
+    } catch (e) {}
     if (typeof orderData !== 'undefined' && Array.isArray(orderData) && orderData.length) qsCacheOrders = orderData;
     if (typeof masterData !== 'undefined' && Array.isArray(masterData) && masterData.length) qsCacheMaster = masterData;
-    if ((!qsCacheOrders.length || !qsCacheMaster.length) && !qsLoadedFromDb && typeof dbLokal !== 'undefined') {
-      qsLoadedFromDb = true;
-      try {
+    if (typeof dbLokal === 'undefined') return;
+    try {
+      if (!qsCacheOrders.length && !qsLoadedOrdersFromDb && dbLokal.orders) {
+        qsLoadedOrdersFromDb = true;
         if (!dbLokal.isOpen()) await dbLokal.open();
-        if (!qsCacheOrders.length && dbLokal.orders) qsCacheOrders = await dbLokal.orders.toArray();
-        if (!qsCacheMaster.length && dbLokal.master) qsCacheMaster = await dbLokal.master.toArray();
-      } catch (e) {}
-    }
+        qsCacheOrders = await dbLokal.orders.toArray();
+      }
+      // Jangan baca 155rb baris master saat sekadar hover tombol Cari Cepat — hanya bila user benar-benar mengetik cari
+      if (perluMasterDb && !qsCacheMaster.length && !qsLoadedMasterFromDb && dbLokal.master) {
+        qsLoadedMasterFromDb = true;
+        if (!dbLokal.isOpen()) await dbLokal.open();
+        qsCacheMaster = await dbLokal.master.toArray();
+      }
+    } catch (e) {}
   }
 
   function buatModalQuickSearch() {
@@ -574,8 +586,16 @@
 
   let qsCloseTimer = null;
   let qsBtnShowTimer = null;
+  let qsOpenRaf1 = 0;
+  let qsOpenRaf2 = 0;
+  let qsOpenSeq = 0;
   let qsHoverCooldownUntil = 0;
   let qsOpenedByHover = false;
+
+  function _batalOpenRafQs() {
+    if (qsOpenRaf1) { cancelAnimationFrame(qsOpenRaf1); qsOpenRaf1 = 0; }
+    if (qsOpenRaf2) { cancelAnimationFrame(qsOpenRaf2); qsOpenRaf2 = 0; }
+  }
 
   function onDocPointerMoveHoverQs(ev) {
     if (!qsOpenedByHover) return;
@@ -596,6 +616,11 @@
       window.tutupQuickSearch();
     }
   }
+
+  // Jika fokus/kursor masuk ke iframe di bawahnya, tutup mode hover agar tidak pernah nyangkut di layar
+  window.addEventListener("blur", function () {
+    if (qsOpenedByHover) window.tutupQuickSearch();
+  });
 
   function pasangTombolQuickSearch() {
     if (document.getElementById("hmr-quick-search-btn") || !document.body) return;
@@ -632,6 +657,9 @@
     const inp = document.getElementById("input-quick-search-global");
     const btn = document.getElementById("hmr-quick-search-btn");
 
+    qsOpenSeq++;
+    const seqIni = qsOpenSeq;
+    _batalOpenRafQs();
     qsOpenedByHover = dariHover === true;
     if (qsCloseTimer) { clearTimeout(qsCloseTimer); qsCloseTimer = null; }
     if (qsBtnShowTimer) { clearTimeout(qsBtnShowTimer); qsBtnShowTimer = null; }
@@ -644,16 +672,25 @@
 
     if (btn) btn.classList.add("hmr-qs-btn-hidden");
     if (m) {
+      m.classList.toggle("hmr-qs-hover-mode", qsOpenedByHover);
       m.classList.remove("hidden");
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => m.classList.add("hmr-qs-open"));
+      qsOpenRaf1 = requestAnimationFrame(() => {
+        qsOpenRaf1 = 0;
+        if (seqIni !== qsOpenSeq) return;
+        qsOpenRaf2 = requestAnimationFrame(() => {
+          qsOpenRaf2 = 0;
+          if (seqIni !== qsOpenSeq) return;
+          m.classList.add("hmr-qs-open");
+        });
       });
     }
 
-    siapkanDataQuickSearch();
+    siapkanDataQuickSearch(!qsOpenedByHover);
     if (inp) {
-      inp.focus({ preventScroll: true });
-      if (!qsOpenedByHover) inp.select();
+      if (!qsOpenedByHover) {
+        inp.focus({ preventScroll: true });
+        inp.select();
+      }
     }
     if (inp && inp.value.trim().length >= 2) window.jalankanQuickSearchGlobal();
   };
@@ -663,17 +700,20 @@
     const btn = document.getElementById("hmr-quick-search-btn");
     const inp = document.getElementById("input-quick-search-global");
 
+    qsOpenSeq++;
+    _batalOpenRafQs();
     qsOpenedByHover = false;
     qsHoverCooldownUntil = Date.now() + 260;
     document.removeEventListener("pointermove", onDocPointerMoveHoverQs);
 
     if (inp && document.activeElement === inp) inp.blur();
     if (!m || m.classList.contains("hidden")) {
+      if (m) m.classList.remove("hmr-qs-open", "hmr-qs-hover-mode");
       if (btn) btn.classList.remove("hmr-qs-btn-hidden");
       return;
     }
 
-    m.classList.remove("hmr-qs-open");
+    m.classList.remove("hmr-qs-open", "hmr-qs-hover-mode");
     if (qsBtnShowTimer) clearTimeout(qsBtnShowTimer);
     qsBtnShowTimer = setTimeout(() => {
       if (btn) btn.classList.remove("hmr-qs-btn-hidden");
@@ -797,6 +837,15 @@
       wadah.innerHTML = "";
       wadah.classList.add("hidden");
       return;
+    }
+
+    if (!qsCacheMaster.length && !qsLoadedMasterFromDb) {
+      siapkanDataQuickSearch(true).then(() => {
+        const curQ = (document.getElementById('input-quick-search-global')?.value || '').trim();
+        if (curQ.length >= 2 && typeof window.jalankanQuickSearchGlobal === 'function') {
+          window.jalankanQuickSearchGlobal();
+        }
+      });
     }
 
     const grupCust = new Map();
@@ -1141,7 +1190,7 @@
 
   /* FIX_SLIP_MOBILE_SIDEBAR_START */
   (function () {
-    const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-quick-search-btn, #hmr-subpage-host, #main-sidebar, #sidebar-overlay, #modal-quick-search-global, #btn-scroll-top, #wadah-notif-produksi, #hmr-subpage-more-sheet';
+    const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-quick-search-btn, #hmr-subpage-host, #main-sidebar, #sidebar-overlay, #modal-quick-search-global, #btn-scroll-top, #wadah-notif-produksi, #hmr-subpage-more-sheet, #hmr-shell-progress-overlay, #hmr-boot-preload-overlay, #modal-unduh-awal-data';
     const RX_AKSI = /\b(unduh|download|edit|ubah|hapus|delete|nota|invoice|simpan)\b/i;
     let rafId = null;
 
@@ -3904,18 +3953,35 @@
             } catch (e) {}
             try {
               if (typeof masterData !== "undefined" && Array.isArray(masterData)) {
-                const mapM = new Map(masterData.map(function (m) { return [String(m.id), m]; }));
+                // Update in-place tanpa membangun new Map(155rb baris) yang memblokir main-thread!
+                const cleanById = new Map();
+                for (let ci = 0; ci < cleanRows.length; ci++) {
+                  cleanById.set(String(cleanRows[ci].id), cleanRows[ci]);
+                }
+                const matchedIds = new Set();
                 let adaUbahMemori = false;
-                cleanRows.forEach(function (cr) {
-                  const prev = mapM.get(String(cr.id));
-                  if (!prev || String(prev.updated_at || "") !== String(cr.updated_at || "") || Number(prev.harga) !== Number(cr.harga) || Number(prev.berat) !== Number(cr.berat)) {
-                    mapM.set(String(cr.id), Object.assign({}, prev || {}, cr));
+                for (let mi = 0; mi < masterData.length; mi++) {
+                  const prev = masterData[mi];
+                  if (!prev) continue;
+                  const sid = String(prev.id);
+                  const cr = cleanById.get(sid);
+                  if (cr) {
+                    matchedIds.add(sid);
+                    if (String(prev.updated_at || "") !== String(cr.updated_at || "") || Number(prev.harga) !== Number(cr.harga) || Number(prev.berat) !== Number(cr.berat)) {
+                      masterData[mi] = Object.assign({}, prev, cr);
+                      adaUbahMemori = true;
+                    }
+                  }
+                }
+                cleanById.forEach(function (cr, sid) {
+                  if (!matchedIds.has(sid)) {
+                    masterData.push(cr);
                     adaUbahMemori = true;
                   }
                 });
                 if (adaUbahMemori) {
-                  masterData = Array.from(mapM.values());
                   window.cacheBeratMaster = null;
+                  if (typeof window.__hmrMasterDataVersion === "number") window.__hmrMasterDataVersion++;
                   if (typeof updateGlobalFilters === "function") updateGlobalFilters();
                   if (document.getElementById("page-master") && document.getElementById("page-master").classList.contains("active") && typeof renderMaster === "function") {
                     renderMaster();

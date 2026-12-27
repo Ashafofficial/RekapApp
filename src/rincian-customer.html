@@ -415,7 +415,7 @@
 </style>
   
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=57">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=58">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -516,7 +516,7 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
 })();
 </script>
 
-  <script src="mobile-spa-keepalive.js?v=17"></script>
+  <script src="mobile-spa-keepalive.js?v=18"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -2492,11 +2492,18 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
         return false;
     }
 
-    function deteksiApakahLuarNegeri(teksAlamat, noTelp = "") {
+    function deteksiApakahLuarNegeri(teksAlamat, noTelp = "", sudahCekIndo) {
         // 1. Jika alamat jelas di Indonesia, mutlak BUKAN Luar Negeri
-        if (deteksiAlamatIndonesia(teksAlamat)) return false;
+        if (sudahCekIndo === undefined) {
+            if (deteksiAlamatIndonesia(teksAlamat)) return false;
+        } else if (sudahCekIndo) {
+            return false;
+        }
         // 2. Cek nama negara / kota luar negeri pada alamat
-        if (deteksiAlamatLuarNegeri(teksAlamat)) return true;
+        if (teksAlamat) {
+            const almt = String(teksAlamat).trim().toLowerCase();
+            if (almt && almt !== '-' && (REGEX_NEGARA_LUAR.test(almt) || REGEX_KOTA_LUAR.test(almt))) return true;
+        }
 
         const telpRaw = String(noTelp || "").trim();
         if (!telpRaw) return false;
@@ -2682,50 +2689,207 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
         return hasil || 0;
     }
 
-    // HELPER STATUS PRODUKSI & JATUH TEMPO (SAMA PERSIS DENGAN MESIN STATISTIK)
+    // =========================================================================
+    // CACHE INDEKS FILTER LANJUTAN O(N) — ANTI-FREEZE 10 DETIK (< 50ms!)
+    // =========================================================================
+    window.__hmrFilterExtraCache = {
+        key: '',
+        orderRef: null,
+        bukuRef: null,
+        bukuMap: new Map(),
+        custMap: new Map(),
+        todayMs: 0
+    };
+
+    function _normKunciSarimbitCepat(s) {
+        return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    function _parseTglBukuMs(tglString) {
+        if (!tglString) return 0;
+        let str = String(tglString).trim();
+        if (str.includes('/') || str.includes('.')) {
+            const pemisah = str.includes('/') ? '/' : '.';
+            const bagian = str.split(pemisah);
+            if (bagian.length >= 3 && bagian[0].length <= 2 && bagian[2].length === 4) {
+                str = `${bagian[2]}-${bagian[1]}-${bagian[0]}`;
+            }
+        }
+        const d = new Date(str);
+        if (isNaN(d.getTime())) return 0;
+        d.setHours(0, 0, 0, 0);
+        return d.getTime();
+    }
+
+    function _bangunIndeksFilterCustomer() {
+        const ordersArr = (typeof orderData !== 'undefined' && Array.isArray(orderData)) ? orderData : [];
+        const bukuArr = (typeof pembukuanData !== 'undefined' && Array.isArray(pembukuanData)) ? pembukuanData : [];
+        const nowDay = new Date();
+        nowDay.setHours(0, 0, 0, 0);
+        const todayMs = nowDay.getTime();
+        const cache = window.__hmrFilterExtraCache;
+        const ovVer = window.__hmrOverrideFilterVersion || 0;
+        const keyNow = `${ordersArr.length}|${bukuArr.length}|${window.__hmrSyncVersion || 0}|${ovVer}|${todayMs}`;
+
+        if (cache.key === keyNow && cache.orderRef === ordersArr && cache.bukuRef === bukuArr) {
+            return cache;
+        }
+
+        // 1. Pre-index pembukuanData 1x (O(P)) -> lookup O(1) tanpa pembukuanData.find() berulang
+        const bukuMap = new Map();
+        for (let i = 0; i < bukuArr.length; i++) {
+            const b = bukuArr[i];
+            if (!b || !b.sarimbit) continue;
+            const kSrm = _normKunciSarimbitCepat(b.sarimbit);
+            if (!kSrm || bukuMap.has(kSrm)) continue;
+            bukuMap.set(kSrm, {
+                closeMs: _parseTglBukuMs(b.close),
+                readyMs: _parseTglBukuMs(b.ready),
+                c1Ms: _parseTglBukuMs(b.c1 ? String(b.c1).split(/to|-/)[0] : null),
+                lunasMs: _parseTglBukuMs((b.Lunas || b.lunas) ? String(b.Lunas || b.lunas).split(/to|-/)[0] : null)
+            });
+        }
+
+        // 2. Kelompokkan orderData per customer 1x saja (O(N)) — hilangkan orderData.filter() O(N^2)!
+        const custMap = new Map();
+        for (let i = 0; i < ordersArr.length; i++) {
+            const it = ordersArr[i];
+            if (!it) continue;
+            const idCust = String(it.idcustomer || it.idCustomer || ('NOID-' + (it.id || i)));
+            let g = custMap.get(idCust);
+            const qty = Number(it.jumlah) || 0;
+            const hrg = Number(it.harga) || 0;
+            const ong = Number(it.ongkir) || 0;
+            if (!g) {
+                const eks = String(it.ekspedisi || '').trim().toUpperCase();
+                const isJne = eks.includes('JNE');
+                const isJnt = eks.includes('JNT') || eks.includes('J&T');
+                const isPos = eks.includes('POS');
+                const isLion = eks.includes('LION');
+                const isAmbil = eks.includes('AMBIL');
+                const riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(it) : [];
+                let totalBayar = 0;
+                for (let r = 0; r < riwayat.length; r++) totalBayar += (Number(riwayat[r] && riwayat[r].nominal) || 0);
+                g = {
+                    idCust,
+                    head: it,
+                    items: [it],
+                    sarimbitKeys: new Set(),
+                    ongkir: ong,
+                    totalBelanja: qty * hrg,
+                    totalBayar: totalBayar,
+                    diskonTipe: it.diskonTipe || 'none',
+                    diskonNilai: Number(it.diskonNilai) || 0,
+                    tagihanBarang: 0,
+                    grandTotal: 0,
+                    isJne, isJnt, isPos, isLion, isAmbil,
+                    isLain: !isJne && !isJnt && !isPos && !isLion && !isAmbil,
+                    prodComputed: false,
+                    statusProduksi: 'OPEN_PO',
+                    isC1Lewat: false,
+                    isLunasLewat: false,
+                    wilayahComputed: false,
+                    isNoAlamat: false,
+                    isLuarNegeri: false,
+                    isJawa: false,
+                    isLuarJawa: false
+                };
+                if (it.sarimbit) g.sarimbitKeys.add(_normKunciSarimbitCepat(it.sarimbit));
+                custMap.set(idCust, g);
+            } else {
+                g.items.push(it);
+                g.totalBelanja += qty * hrg;
+                if (ong > g.ongkir) g.ongkir = ong;
+                if (it.sarimbit) g.sarimbitKeys.add(_normKunciSarimbitCepat(it.sarimbit));
+            }
+        }
+
+        // Hitung tagihan final per customer 1x
+        custMap.forEach((g) => {
+            const diskon = (g.diskonTipe === 'persen') ? (g.totalBelanja * g.diskonNilai) / 100 : (g.diskonTipe === 'angka' ? g.diskonNilai : 0);
+            g.tagihanBarang = Math.max(0, g.totalBelanja - diskon);
+            g.grandTotal = g.tagihanBarang + g.ongkir;
+        });
+
+        cache.key = keyNow;
+        cache.orderRef = ordersArr;
+        cache.bukuRef = bukuArr;
+        cache.bukuMap = bukuMap;
+        cache.custMap = custMap;
+        cache.todayMs = todayMs;
+        return cache;
+    }
+
+    function _pastikanProdTempoCustomer(g, bukuMap, todayMs) {
+        if (g.prodComputed) return;
+        g.prodComputed = true;
+        let statusProduksi = 'OPEN_PO';
+        let isC1Lewat = false;
+        let isLunasLewat = false;
+        if (bukuMap.size > 0) {
+            g.sarimbitKeys.forEach((kSrm) => {
+                const b = bukuMap.get(kSrm);
+                if (!b) return;
+                if (b.readyMs && b.readyMs <= todayMs) statusProduksi = 'READY';
+                else if (b.closeMs && b.closeMs <= todayMs && statusProduksi !== 'READY') statusProduksi = 'CLOSE_PO';
+                if (b.c1Ms && b.c1Ms <= todayMs) isC1Lewat = true;
+                if (b.lunasMs && b.lunasMs <= todayMs) isLunasLewat = true;
+            });
+        }
+        g.statusProduksi = statusProduksi;
+        g.isC1Lewat = isC1Lewat;
+        g.isLunasLewat = isLunasLewat;
+    }
+
+    function _pastikanWilayahCustomer(g, ovFilter) {
+        if (g.wilayahComputed) return;
+        g.wilayahComputed = true;
+        const alamat = g.head.alamat;
+        const telp = g.head.telepon || g.head.telp;
+        const isIndo = deteksiAlamatIndonesia(alamat);
+        const almtLc = alamat ? String(alamat).trim().toLowerCase() : '';
+        const isAlamatLN = !isIndo && Boolean(almtLc && almtLc !== '-' && (REGEX_NEGARA_LUAR.test(almtLc) || REGEX_KOTA_LUAR.test(almtLc)));
+        let isNoAlamat = !isAlamatLN && cekApakahBelumAdaAlamat(alamat);
+        if (ovFilter.statusAlamat === 'LENGKAP') isNoAlamat = false;
+        else if (ovFilter.statusAlamat === 'KOSONG') isNoAlamat = true;
+
+        let isLuarNegeri = isAlamatLN || (!isIndo && deteksiApakahLuarNegeri(alamat, telp, isIndo));
+        let isJawa = (!isLuarNegeri && !isNoAlamat) ? deteksiApakahPulauJawa(alamat) : false;
+        let isLuarJawa = (!isLuarNegeri && !isNoAlamat && !isJawa);
+
+        if (ovFilter.wilayah === 'JAWA') { isJawa = true; isLuarJawa = false; isLuarNegeri = false; }
+        else if (ovFilter.wilayah === 'LUAR_JAWA') { isJawa = false; isLuarJawa = true; isLuarNegeri = false; }
+        else if (ovFilter.wilayah === 'LUAR_NEGERI') { isJawa = false; isLuarJawa = false; isLuarNegeri = true; }
+
+        g.isNoAlamat = isNoAlamat;
+        g.isLuarNegeri = isLuarNegeri;
+        g.isJawa = isJawa;
+        g.isLuarJawa = isLuarJawa;
+    }
+
+    // HELPER STATUS PRODUKSI & JATUH TEMPO (DIPERTAHANKAN UNTUK KOMPATIBILITAS, KINI PAKAI MAP O(1))
     function cekProduksiDanTempoCustomer(semuaItem) {
+        const cache = _bangunIndeksFilterCustomer();
         let statusProduksi = "OPEN_PO";
         let isC1Lewat = false;
         let isLunasLewat = false;
-
-        if (typeof pembukuanData === 'undefined' || !pembukuanData.length) {
+        if (!cache.bukuMap.size || !Array.isArray(semuaItem) || !semuaItem.length) {
             return { statusProduksi, isC1Lewat, isLunasLewat };
         }
-
-        const parsingTglAman = (tglString) => {
-            if (!tglString) return null;
-            let str = String(tglString).trim();
-            if (str.includes('/') || str.includes('.')) {
-                const pemisah = str.includes('/') ? '/' : '.';
-                const bagian = str.split(pemisah);
-                if (bagian[0].length <= 2 && bagian[2].length === 4) str = `${bagian[2]}-${bagian[1]}-${bagian[0]}`;
-            }
-            const hasilTgl = new Date(str);
-            if (isNaN(hasilTgl.getTime())) return null;
-            hasilTgl.setHours(0, 0, 0, 0);
-            return hasilTgl;
-        };
-
-        const sekarang = new Date();
-        sekarang.setHours(0, 0, 0, 0);
-        const sarimbitSet = new Set(semuaItem.map(it => it.sarimbit).filter(Boolean));
-
-        sarimbitSet.forEach(namaSrm => {
-            const buku = pembukuanData.find(b => cocokFilterTeks(b.sarimbit, namaSrm));
-            if (buku) {
-                const tglClose = parsingTglAman(buku.close);
-                const tglReady = parsingTglAman(buku.ready);
-                if (tglReady && tglReady.getTime() <= sekarang.getTime()) statusProduksi = "READY";
-                else if (tglClose && tglClose.getTime() <= sekarang.getTime() && statusProduksi !== "READY") statusProduksi = "CLOSE_PO";
-
-                const tglC1 = parsingTglAman(buku.c1 ? String(buku.c1).split(/to|-/)[0] : null);
-                const tglLunas = parsingTglAman((buku.Lunas || buku.lunas) ? String(buku.Lunas || buku.lunas).split(/to|-/)[0] : null);
-
-                if (tglC1 && tglC1.getTime() <= sekarang.getTime()) isC1Lewat = true;
-                if (tglLunas && tglLunas.getTime() <= sekarang.getTime()) isLunasLewat = true;
-            }
-        });
-
+        const seen = new Set();
+        for (let i = 0; i < semuaItem.length; i++) {
+            const srm = semuaItem[i] && semuaItem[i].sarimbit;
+            if (!srm) continue;
+            const kSrm = _normKunciSarimbitCepat(srm);
+            if (!kSrm || seen.has(kSrm)) continue;
+            seen.add(kSrm);
+            const b = cache.bukuMap.get(kSrm);
+            if (!b) continue;
+            if (b.readyMs && b.readyMs <= cache.todayMs) statusProduksi = "READY";
+            else if (b.closeMs && b.closeMs <= cache.todayMs && statusProduksi !== "READY") statusProduksi = "CLOSE_PO";
+            if (b.c1Ms && b.c1Ms <= cache.todayMs) isC1Lewat = true;
+            if (b.lunasMs && b.lunasMs <= cache.todayMs) isLunasLewat = true;
+        }
         return { statusProduksi, isC1Lewat, isLunasLewat };
     }
 
@@ -2737,123 +2901,99 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
             !f.jnt && !f.jne && !f.pos && !f.lion && !f.ambil && !f.eksLain &&
             !f.jawa && !f.luarJawa && !f.luarNegeri && !f.sdhAlamat && !f.noAlamat && !f.blmGram
         ) return true;
-        
-        const ongkir = Number(o.ongkir) || 0;
-        const eks = (o.ekspedisi || "").trim().toUpperCase();
 
-        const butuhDataCust = f.prodOpen || f.prodClose || f.prodReady || f.prodBlmReady ||
-            f.blmBayar || f.blmLunas || f.blmBayarLewat || f.blmLunasLewat ||
-            f.blmOngkir || f.sdhOngkir || f.lunasOngkir || f.lunasBlmOngkir;
+        const cache = _bangunIndeksFilterCustomer();
+        const idCust = String(o.idcustomer || o.idCustomer || ('NOID-' + (o.id || '')));
+        const g = cache.custMap.get(idCust);
+        const ovFilter = typeof window.getOverrideFilterExtra === 'function' ? window.getOverrideFilterExtra(idCust) : {};
 
-        let semuaItem = [o];
-        if (butuhDataCust) {
-            const idCust = o.idcustomer || o.idCustomer;
-            semuaItem = typeof orderData !== 'undefined' ? orderData.filter(x => (x.idcustomer || x.idCustomer) === idCust) : [o];
+        // 3. FILTER EKSPEDISI (Paling murah - cek paling awal untuk short-circuit cepat!)
+        if (f.jnt || f.jne || f.pos || f.lion || f.ambil || f.eksLain) {
+            let passEks = false;
+            if (g) {
+                if (f.jne && g.isJne) passEks = true;
+                else if (f.jnt && g.isJnt) passEks = true;
+                else if (f.pos && g.isPos) passEks = true;
+                else if (f.lion && g.isLion) passEks = true;
+                else if (f.ambil && g.isAmbil) passEks = true;
+                else if (f.eksLain && g.isLain) passEks = true;
+            } else {
+                const eks = String(o.ekspedisi || '').trim().toUpperCase();
+                const isJne = eks.includes('JNE');
+                const isJnt = eks.includes('JNT') || eks.includes('J&T');
+                const isPos = eks.includes('POS');
+                const isLion = eks.includes('LION');
+                const isAmbil = eks.includes('AMBIL');
+                const isLain = !isJne && !isJnt && !isPos && !isLion && !isAmbil;
+                if ((f.jne && isJne) || (f.jnt && isJnt) || (f.pos && isPos) || (f.lion && isLion) || (f.ambil && isAmbil) || (f.eksLain && isLain)) passEks = true;
+            }
+            if (!passEks) return false;
         }
 
-        let infoProdTempo = null;
-        if (f.prodOpen || f.prodClose || f.prodReady || f.prodBlmReady || f.blmBayarLewat || f.blmLunasLewat) {
-            infoProdTempo = cekProduksiDanTempoCustomer(semuaItem);
+        const butuhProdTempo = f.prodOpen || f.prodClose || f.prodReady || f.prodBlmReady || f.blmBayarLewat || f.blmLunasLewat;
+        if (butuhProdTempo && g) {
+            _pastikanProdTempoCustomer(g, cache.bukuMap, cache.todayMs);
         }
-
-        const idCustOv = o.idcustomer || o.idCustomer;
-        const ovFilter = typeof window.getOverrideFilterExtra === 'function' ? window.getOverrideFilterExtra(idCustOv) : {};
 
         // 1. FILTER STATUS PRODUKSI
-        let passProduksi = true;
         if (f.prodOpen || f.prodClose || f.prodReady || f.prodBlmReady) {
-            passProduksi = false;
-            const st = ovFilter.statusProduksi || infoProdTempo.statusProduksi;
-            if (f.prodOpen && st === "OPEN_PO") passProduksi = true;
-            if (f.prodClose && (st === "CLOSE_PO" || st === "READY")) passProduksi = true;
-            if (f.prodReady && st === "READY") passProduksi = true;
-            if (f.prodBlmReady && st !== "READY") passProduksi = true;
+            const st = ovFilter.statusProduksi || (g ? g.statusProduksi : 'OPEN_PO');
+            let passProduksi = false;
+            if (f.prodOpen && st === 'OPEN_PO') passProduksi = true;
+            else if (f.prodClose && (st === 'CLOSE_PO' || st === 'READY')) passProduksi = true;
+            else if (f.prodReady && st === 'READY') passProduksi = true;
+            else if (f.prodBlmReady && st !== 'READY') passProduksi = true;
+            if (!passProduksi) return false;
         }
 
-        // 2. FILTER STATUS KEUANGAN
-        let passKeuangan = true;
+        // 2. FILTER STATUS KEUANGAN (Baca langsung metrik pre-komputasi O(1)!)
         if (f.blmBayar || f.blmLunas || f.blmBayarLewat || f.blmLunasLewat || f.blmOngkir || f.sdhOngkir || f.lunasOngkir || f.lunasBlmOngkir) {
-            passKeuangan = false;
-            
-            let totalBayar = 0;
-            const riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(o) : [];
-            riwayat.forEach(b => totalBayar += (Number(b.nominal) || 0));
-            
-            let totalBelanja = 0;
-            semuaItem.forEach(it => totalBelanja += (Number(it.harga) || 0) * (Number(it.jumlah) || 0));
-            
-            const dTipe = o.diskonTipe || 'none';
-            const dNilai = Number(o.diskonNilai) || 0;
-            let diskon = (dTipe === 'persen') ? (totalBelanja * dNilai) / 100 : (dTipe === 'angka' ? dNilai : 0);
-            const tagihanBarang = Math.max(0, totalBelanja - diskon);
-            const grandTotal = tagihanBarang + ongkir;
+            const ongkir = g ? g.ongkir : (Number(o.ongkir) || 0);
+            const totalBayar = g ? g.totalBayar : 0;
+            const tagihanBarang = g ? g.tagihanBarang : 0;
+            const grandTotal = g ? g.grandTotal : ongkir;
+            const isC1Lewat = g ? g.isC1Lewat : false;
+            const isLunasLewat = g ? g.isLunasLewat : false;
 
+            let passKeuangan = false;
             if (f.blmBayar && totalBayar === 0) passKeuangan = true;
-            if (f.blmLunas && totalBayar < grandTotal) passKeuangan = true;
-            if (f.blmBayarLewat && totalBayar === 0 && infoProdTempo.isC1Lewat) passKeuangan = true;
-            if (f.blmLunasLewat && totalBayar < grandTotal && infoProdTempo.isLunasLewat) passKeuangan = true;
-            if (f.blmOngkir && ongkir === 0) passKeuangan = true;
-            if (f.sdhOngkir && ongkir > 0) passKeuangan = true;
-            if (f.lunasOngkir && tagihanBarang > 0 && ongkir > 0 && totalBayar >= grandTotal) passKeuangan = true;
-            if (f.lunasBlmOngkir && tagihanBarang > 0 && totalBayar >= tagihanBarang && (ongkir === 0 || totalBayar < grandTotal)) passKeuangan = true;
+            else if (f.blmLunas && totalBayar < grandTotal) passKeuangan = true;
+            else if (f.blmBayarLewat && totalBayar === 0 && isC1Lewat) passKeuangan = true;
+            else if (f.blmLunasLewat && totalBayar < grandTotal && isLunasLewat) passKeuangan = true;
+            else if (f.blmOngkir && ongkir === 0) passKeuangan = true;
+            else if (f.sdhOngkir && ongkir > 0) passKeuangan = true;
+            else if (f.lunasOngkir && tagihanBarang > 0 && ongkir > 0 && totalBayar >= grandTotal) passKeuangan = true;
+            else if (f.lunasBlmOngkir && tagihanBarang > 0 && totalBayar >= tagihanBarang && (ongkir === 0 || totalBayar < grandTotal)) passKeuangan = true;
+            if (!passKeuangan) return false;
         }
 
-        // 3. FILTER EKSPEDISI
-        let passEks = true;
-        if (f.jnt || f.jne || f.pos || f.lion || f.ambil || f.eksLain) {
-            passEks = false;
-            const isJne = eks.includes("JNE");
-            const isJnt = eks.includes("JNT") || eks.includes("J&T");
-            const isPos = eks.includes("POS");
-            const isLion = eks.includes("LION");
-            const isAmbil = eks.includes("AMBIL");
-            const isLain = !isJne && !isJnt && !isPos && !isLion && !isAmbil;
-
-            if (f.jne && isJne) passEks = true;
-            if (f.jnt && isJnt) passEks = true;
-            if (f.pos && isPos) passEks = true;
-            if (f.lion && isLion) passEks = true;
-            if (f.ambil && isAmbil) passEks = true;
-            if (f.eksLain && isLain) passEks = true;
-        }
-
-       // 4. FILTER WILAYAH & ALAMAT
-       let passAlamat = true;
+        // 4. FILTER WILAYAH & ALAMAT (Regex wilayah hanya jalan 1x per customer & hanya saat dicentang!)
         if (f.jawa || f.luarJawa || f.luarNegeri || f.sdhAlamat || f.noAlamat) {
-            passAlamat = false;
-            const isAlamatLN = deteksiAlamatLuarNegeri(o.alamat);
-            let isNoAlamat = !isAlamatLN && cekApakahBelumAdaAlamat(o.alamat);
-            if (ovFilter.statusAlamat === 'LENGKAP') isNoAlamat = false;
-            else if (ovFilter.statusAlamat === 'KOSONG') isNoAlamat = true;
-
-            let isLuarNegeri = deteksiApakahLuarNegeri(o.alamat, o.telepon || o.telp);
-            let isJawa = (!isLuarNegeri && !isNoAlamat) ? deteksiApakahPulauJawa(o.alamat) : false;
-            let isLuarJawa = (!isLuarNegeri && !isNoAlamat && !isJawa);
-
-            if (ovFilter.wilayah === 'JAWA') { isJawa = true; isLuarJawa = false; isLuarNegeri = false; }
-            else if (ovFilter.wilayah === 'LUAR_JAWA') { isJawa = false; isLuarJawa = true; isLuarNegeri = false; }
-            else if (ovFilter.wilayah === 'LUAR_NEGERI') { isJawa = false; isLuarJawa = false; isLuarNegeri = true; }
-
-            if (f.sdhAlamat && !isNoAlamat) passAlamat = true;
-            if (f.noAlamat && isNoAlamat) passAlamat = true;
-            if (f.luarNegeri && isLuarNegeri) passAlamat = true;
-            if (f.jawa && isJawa) passAlamat = true;
-            if (f.luarJawa && isLuarJawa) passAlamat = true;
+            if (g) {
+                _pastikanWilayahCustomer(g, ovFilter);
+                let passAlamat = false;
+                if (f.sdhAlamat && !g.isNoAlamat) passAlamat = true;
+                else if (f.noAlamat && g.isNoAlamat) passAlamat = true;
+                else if (f.luarNegeri && g.isLuarNegeri) passAlamat = true;
+                else if (f.jawa && g.isJawa) passAlamat = true;
+                else if (f.luarJawa && g.isLuarJawa) passAlamat = true;
+                if (!passAlamat) return false;
+            } else {
+                return false;
+            }
         }
 
-        // 5. FILTER GRAMASI 0
-        let passGram = true;
+        // 5. FILTER GRAMASI 0 (Hanya jalan bila fc-blmgram dicentang, pakai Map O(1)!)
         if (f.blmGram) {
-            passGram = false;
             let gramItem = Number(o.berat || o.Berat || 0);
             if (gramItem === 0) {
                 const liveWeight = dapatkanBeratLive(o.sarimbit, o.barang, o.varian, o.size);
                 if (liveWeight > 0) gramItem = liveWeight;
             }
-            if (gramItem === 0) passGram = true;
+            if (gramItem !== 0) return false;
         }
 
-        return passProduksi && passKeuangan && passEks && passAlamat && passGram;
+        return true;
     }
    // =======================================================
     
@@ -3048,6 +3188,7 @@ function tutupModalTagihan() {
   function updateDataDirect(idCustomer, field, nilai) {
         const idStr = String(idCustomer || '').trim();
         if (!idStr) return false;
+        if (window.__hmrFilterExtraCache) window.__hmrFilterExtraCache.key = '';
 
         let fieldLabel = field;
         let nilaiBersih = nilai;
@@ -4719,46 +4860,66 @@ async function prosesKirimResi(inputElement, idCustomer) {
     // =========================================================================
     document.addEventListener("DOMContentLoaded", () => {
         
-       // 1. FUNGSI TERAPKAN FILTER LANJUTAN (ANTI-LAG)
+       // 1. FUNGSI TERAPKAN FILTER LANJUTAN (ANTI-LAG & FAILSAFE TRY/FINALLY)
        window.terapkanFilterLanjutan = function() {
-            document.getElementById('modalFilterLanjutan').classList.add('hidden');
+            const modalFl = document.getElementById('modalFilterLanjutan');
+            if (modalFl) modalFl.classList.add('hidden');
             
             const f = typeof dapatkanKondisiFilterLanjutan === 'function' ? dapatkanKondisiFilterLanjutan() : {};
-            const isAktif = f.prodOpen || f.prodClose || f.prodReady || f.prodBlmReady || f.blmBayar || f.blmLunas || f.blmBayarLewat || f.blmLunasLewat || f.blmOngkir || f.sdhOngkir || f.lunasOngkir || f.lunasBlmOngkir || f.jnt || f.jne || f.pos || f.lion || f.ambil || f.eksLain || f.jawa || f.luarJawa || f.luarNegeri || f.sdhAlamat || f.noAlamat || f.blmGram;
+            const isAktif = Boolean(f.prodOpen || f.prodClose || f.prodReady || f.prodBlmReady || f.blmBayar || f.blmLunas || f.blmBayarLewat || f.blmLunasLewat || f.blmOngkir || f.sdhOngkir || f.lunasOngkir || f.lunasBlmOngkir || f.jnt || f.jne || f.pos || f.lion || f.ambil || f.eksLain || f.jawa || f.luarJawa || f.luarNegeri || f.sdhAlamat || f.noAlamat || f.blmGram);
             const btnFilter = document.querySelector('button[onclick*="modalFilterLanjutan"]');
             if (btnFilter) {
                 if (isAktif) {
-                    btnFilter.className = "h-9 px-3.5 rounded-full text-[10px] font-black text-white bg-rose-500 border border-rose-600 hover:bg-rose-600 active:scale-95 transition-all flex items-center gap-1.5 shadow-md shadow-rose-500/30";
+                    btnFilter.className = "h-9 px-3.5 rounded-full text-[10px] font-black text-white bg-rose-500 border border-rose-600 hover:bg-rose-600 active:scale-95 transition-colors flex items-center gap-1.5 shadow-md shadow-rose-500/30";
                     btnFilter.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyaring...`;
                 } else {
-                    btnFilter.className = "h-9 px-3.5 rounded-full text-[10px] font-black text-indigo-600 bg-gradient-to-br from-indigo-50 to-white border border-indigo-200/60 hover:bg-indigo-50 active:scale-95 transition-all flex items-center gap-1.5 shadow-md";
+                    btnFilter.className = "h-9 px-3.5 rounded-full text-[10px] font-black text-indigo-600 bg-gradient-to-br from-indigo-50 to-white border border-indigo-200/60 hover:bg-indigo-50 active:scale-95 transition-colors flex items-center gap-1.5 shadow-md";
                     btnFilter.innerHTML = `<i class="fa-solid fa-sliders"></i> Filter Extra`;
                 }
             }
             
-            setTimeout(() => {
-                if(typeof window.renderSlip === 'function') window.renderSlip();
-                if (btnFilter && isAktif) btnFilter.innerHTML = `<i class="fa-solid fa-filter"></i> Filter Aktif`;
-            }, 50); 
+            requestAnimationFrame(() => {
+                try {
+                    if (window.__hmrFilterExtraCache) window.__hmrFilterExtraCache.key = '';
+                    if (typeof currentPageSlip !== 'undefined') currentPageSlip = 1;
+                    if (typeof window.renderSlip === 'function') window.renderSlip();
+                } catch (errFl) {
+                    console.error('Gagal menerapkan Filter Extra:', errFl);
+                } finally {
+                    if (btnFilter) {
+                        btnFilter.innerHTML = isAktif
+                            ? `<i class="fa-solid fa-filter"></i> Filter Aktif`
+                            : `<i class="fa-solid fa-sliders"></i> Filter Extra`;
+                    }
+                }
+            });
         };
     
-        // 2. FUNGSI RESET FILTER LANJUTAN (ANTI-LAG)
+        // 2. FUNGSI RESET FILTER LANJUTAN (ANTI-LAG & FAILSAFE TRY/FINALLY)
         window.resetFilterLanjutan = function() {
-            document.getElementById('modalFilterLanjutan').classList.add('hidden');
+            const modalFl = document.getElementById('modalFilterLanjutan');
+            if (modalFl) modalFl.classList.add('hidden');
             ['fc-prod-open', 'fc-prod-close', 'fc-prod-ready', 'fc-prod-blmready', 'fc-blmbayar', 'fc-blmlunas', 'fc-blmbayar-lewat', 'fc-blmlunas-lewat', 'fc-blmongkir', 'fc-sdhongkir', 'fc-lunasongkir', 'fc-lunasblmongkir', 'fc-jnt', 'fc-jne', 'fc-pos', 'fc-lion', 'fc-ambil', 'fc-ekslain', 'fc-jawa', 'fc-luarjawa', 'fc-luarnegeri', 'fc-sdhalamat', 'fc-noalamat', 'fc-blmgram'].forEach(id => {
                 const el = document.getElementById(id); if (el) el.checked = false;
             });
             
             const btnFilter = document.querySelector('button[onclick*="modalFilterLanjutan"]');
             if (btnFilter) {
-                btnFilter.className = "h-9 px-3.5 rounded-full text-[10px] font-black text-indigo-600 bg-gradient-to-br from-indigo-50 to-white border border-indigo-200/60 hover:bg-indigo-50 active:scale-95 transition-all flex items-center gap-1.5 shadow-md";
+                btnFilter.className = "h-9 px-3.5 rounded-full text-[10px] font-black text-indigo-600 bg-gradient-to-br from-indigo-50 to-white border border-indigo-200/60 hover:bg-indigo-50 active:scale-95 transition-colors flex items-center gap-1.5 shadow-md";
                 btnFilter.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mereset...`;
             }
             
-            setTimeout(() => {
-                if(typeof window.renderSlip === 'function') window.renderSlip();
-                if (btnFilter) btnFilter.innerHTML = `<i class="fa-solid fa-sliders"></i> Filter Extra`;
-            }, 50);
+            requestAnimationFrame(() => {
+                try {
+                    if (window.__hmrFilterExtraCache) window.__hmrFilterExtraCache.key = '';
+                    if (typeof currentPageSlip !== 'undefined') currentPageSlip = 1;
+                    if (typeof window.renderSlip === 'function') window.renderSlip();
+                } catch (errReset) {
+                    console.error('Gagal mereset Filter Extra:', errReset);
+                } finally {
+                    if (btnFilter) btnFilter.innerHTML = `<i class="fa-solid fa-sliders"></i> Filter Extra`;
+                }
+            });
         };
 
         // 3. FUNGSI RENDER SLIP CERDAS (GAYA SAMSUNG & DROPDOWN BEBAS HAMBATAN)
@@ -5765,11 +5926,25 @@ async function prosesKirimResi(inputElement, idCustomer) {
     // =========================================================================
     // MESIN POP-UP DETAIL INVOICE (MINIMALIS, FONT TIPIS, BACA SAJA)
     // =========================================================================
+    // Cache OverrideFilterExtraCustomer di memori (bukan JSON.parse 15.600x di loop filter!)
+    window.__hmrOverrideFilterCache = null;
+    window.__hmrOverrideFilterVersion = window.__hmrOverrideFilterVersion || 0;
+    window.invalidateOverrideFilterExtraCache = function () {
+        window.__hmrOverrideFilterCache = null;
+        window.__hmrOverrideFilterVersion = (window.__hmrOverrideFilterVersion || 0) + 1;
+    };
+    window.addEventListener('storage', function (ev) {
+        if (!ev || !ev.key || ev.key === 'OverrideFilterExtraCustomer') {
+            window.invalidateOverrideFilterExtraCache();
+        }
+    });
     window.getOverrideFilterExtra = function(idCustomer) {
         if (!idCustomer) return {};
         try {
-            const all = JSON.parse(localStorage.getItem('OverrideFilterExtraCustomer')) || {};
-            return all[String(idCustomer)] || {};
+            if (!window.__hmrOverrideFilterCache) {
+                window.__hmrOverrideFilterCache = JSON.parse(localStorage.getItem('OverrideFilterExtraCustomer')) || {};
+            }
+            return window.__hmrOverrideFilterCache[String(idCustomer)] || {};
         } catch (e) { return {}; }
     };
 
@@ -6377,7 +6552,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
   <script defer src="cloud-storage-modal.js?v=1"></script>
   <script src="ota-updater.js?v=45"></script>
   <script defer src="wa-nota-png.js?v=2"></script>
-  <script src="ux-upgrade-v2.js?v=51"></script>
+  <script src="ux-upgrade-v2.js?v=52"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=3"></script>
   <script src="sync-progress-modal.js?v=4"></script>
