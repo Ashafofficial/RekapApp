@@ -33,9 +33,9 @@
   <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=63"></script>
+  <script src="database.js?v=64"></script>
   <script src="app-routes.js?v=8"></script>
-  <script src="app-shared.js?v=9"></script>
+  <script src="app-shared.js?v=10"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -1303,26 +1303,36 @@ html.theme-dark body [id^="drop-"] {
           window.__hmrCacheSetoran = null;
           window.__hmrCacheCeklis = null;
           window.getMemoriSetoranCached = function () {
-              if (!window.__hmrCacheSetoran) {
-                  try { window.__hmrCacheSetoran = JSON.parse(localStorage.getItem('DataSetoranPusat')) || {}; }
-                  catch (e) { window.__hmrCacheSetoran = {}; }
+              let raw = '';
+              try { raw = localStorage.getItem('DataSetoranPusat') || ''; } catch (e) { raw = ''; }
+              if (!window.__hmrCacheSetoran || window.__hmrCacheSetoran.raw !== raw) {
+                  let parsed = {};
+                  try { parsed = raw ? (JSON.parse(raw) || {}) : {}; } catch (e) { parsed = {}; }
+                  window.__hmrCacheSetoran = { raw, parsed };
               }
-              return window.__hmrCacheSetoran;
+              return window.__hmrCacheSetoran.parsed;
           };
           window.saveMemoriSetoranCached = function (obj) {
-              window.__hmrCacheSetoran = obj || {};
-              localStorage.setItem('DataSetoranPusat', JSON.stringify(window.__hmrCacheSetoran));
+              const parsed = obj || {};
+              const raw = JSON.stringify(parsed);
+              window.__hmrCacheSetoran = { raw, parsed };
+              localStorage.setItem('DataSetoranPusat', raw);
           };
           window.getMemoriCeklisCached = function () {
-              if (!window.__hmrCacheCeklis) {
-                  try { window.__hmrCacheCeklis = JSON.parse(localStorage.getItem('DataCeklisPabrik')) || {}; }
-                  catch (e) { window.__hmrCacheCeklis = {}; }
+              let raw = '';
+              try { raw = localStorage.getItem('DataCeklisPabrik') || ''; } catch (e) { raw = ''; }
+              if (!window.__hmrCacheCeklis || window.__hmrCacheCeklis.raw !== raw) {
+                  let parsed = {};
+                  try { parsed = raw ? (JSON.parse(raw) || {}) : {}; } catch (e) { parsed = {}; }
+                  window.__hmrCacheCeklis = { raw, parsed };
               }
-              return window.__hmrCacheCeklis;
+              return window.__hmrCacheCeklis.parsed;
           };
           window.saveMemoriCeklisCached = function (obj) {
-              window.__hmrCacheCeklis = obj || {};
-              localStorage.setItem('DataCeklisPabrik', JSON.stringify(window.__hmrCacheCeklis));
+              const parsed = obj || {};
+              const raw = JSON.stringify(parsed);
+              window.__hmrCacheCeklis = { raw, parsed };
+              localStorage.setItem('DataCeklisPabrik', raw);
           };
           window.addEventListener('storage', function (ev) {
               if (!ev || !ev.key || ev.key === 'DataSetoranPusat') window.__hmrCacheSetoran = null;
@@ -1742,9 +1752,15 @@ const tglCetak = new Date().toLocaleString('id-ID');
             }
 
             const inputDisetor = document.getElementById(`rekap-disetor-${idAman}`);
-            if(inputDisetor && inputDisetor.value !== String(data.disetorAsli) && document.activeElement !== inputDisetor) {
-                inputDisetor.value = data.disetorAsli;
-                beriBlink(inputDisetor);
+            if (inputDisetor) {
+                inputDisetor.max = String(data.total);
+                inputDisetor.dataset.total = String(data.total);
+                inputDisetor.dataset.key = key;
+                inputDisetor.dataset.laci = laciId;
+                if (inputDisetor.value !== String(data.disetorAsli) && document.activeElement !== inputDisetor) {
+                    inputDisetor.value = data.disetorAsli;
+                    beriBlink(inputDisetor);
+                }
             }
 
             const antreLabel = document.getElementById(`antre-label-${laciId}`);
@@ -1788,7 +1804,8 @@ const tglCetak = new Date().toLocaleString('id-ID');
                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-2">Sudah Disetor</span>
                             <div class="flex items-center gap-2">
                                 <input type="number" id="rekap-disetor-${idAman}" min="0" max="${data.total}" value="${data.disetorAsli}" 
-                                       onchange="simpanSetoranLokal('${key}', this.value, ${data.total}, '${laciId}')" 
+                                       data-key="${escapeHTML(key)}" data-total="${data.total}" data-laci="${escapeHTML(laciId)}"
+                                       onchange="simpanSetoranLokal(this.dataset.key, this.value, Number(this.dataset.total), this.dataset.laci)" 
                                        class="w-16 px-2 py-1 text-lg font-black text-emerald-600 border border-emerald-200 rounded-md focus:outline-none focus:border-emerald-500 text-center glass-input transition-colors">
                                 <span class="text-xs font-bold text-emerald-400">Pcs</span>
                             </div>
@@ -2275,7 +2292,7 @@ window.renderDataAuditKeModal = function() {
         const iconClass = isChecked ? "fa-solid fa-check" : "fa-regular fa-circle";
         
         htmlContent += `
-        <div id="card-modal-${idSafe}" onclick="toggleCeklisPabrikDalamModal('${key}', '${idSafe}')" class="p-3.5 rounded-[1.5rem] border flex items-center justify-between cursor-pointer transition-colors duration-200 group ${cardClass}">
+        <div id="card-modal-${idSafe}" data-key="${escapeHTML(key)}" data-idsafe="${escapeHTML(idSafe)}" onclick="toggleCeklisPabrikDalamModal(this.dataset.key, this.dataset.idsafe)" class="p-3.5 rounded-[1.5rem] border flex items-center justify-between cursor-pointer transition-colors duration-200 group ${cardClass}">
             <div class="flex-1 pr-3 leading-tight min-w-0">
                 <h4 id="title-modal-${idSafe}" class="text-[13px] font-black tracking-tight mb-1.5 truncate transition-colors duration-200 ${titleClass}">${prod}</h4>
                 <div class="flex items-center gap-1.5 flex-wrap">
@@ -2628,11 +2645,11 @@ window.setorSemuaFilter = function() {
 </script>
   <script src="universal-download.js?v=4"></script>
   <script src="akses-dual-slot.js?v=43"></script>
-  <script src="audit-ceklis.js?v=1"></script>
-  <script src="perf-fix.js?v=6"></script>
+  <script src="audit-ceklis.js?v=2"></script>
+  <script src="perf-fix.js?v=7"></script>
   <script defer src="cloud-storage-modal.js?v=1"></script>
   <script src="ota-updater.js?v=45"></script>
-  <script src="ux-upgrade-v2.js?v=52"></script>
+  <script src="ux-upgrade-v2.js?v=53"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=3"></script>
   <script src="sync-progress-modal.js?v=4"></script>

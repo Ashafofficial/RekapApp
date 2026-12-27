@@ -1,4 +1,4 @@
-const CACHE_NAME = "rekap-app-0.1.84-v71";
+const CACHE_NAME = "rekap-app-0.1.91-v72";
 const CACHE_PREFIX = "rekap-app-";
 const CHANNEL = "stable";
 const ASSETS = [
@@ -71,7 +71,6 @@ const ASSETS = [
   "./vendor/cdn-jsdelivr-net-npm-jsbarcode-3-11-5-dist-e20cf5ae.js",
   "./vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js",
   "./vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js",
-  "./vendor/cdn-tailwindcss-com-3fa48481.js",
   "./vendor/cdnjs-cloudflare-com-ajax-libs-Chart-js-4--a4da8a35.js",
   "./vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js",
   "./vendor/cdnjs-cloudflare-com-ajax-libs-flatpickr-4-606569e7.js",

@@ -40,6 +40,7 @@
 
         localStorage.setItem(KEY_QTY, JSON.stringify(mapQty));
         localStorage.setItem(KEY_BOOL, JSON.stringify(mapBool));
+        window.__hmrCacheCeklis = null;
         auditDirtyRekap = true;
         return cleanQty;
     }
@@ -501,7 +502,9 @@
             }
         });
 
-        const tglFile = new Date().toISOString().slice(0, 10);
+        const tglFile = typeof window.getTanggalLokalISO === "function"
+            ? window.getTanggalLokalISO()
+            : (function () { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
         const slugSrm = String(fSarimbit).replace(/[^a-zA-Z0-9]+/g, "_");
         const suffix = auditFilterStatus === "semua" ? "" : "_" + auditFilterStatus.toUpperCase();
         const fileName = "LAPORAN_CEKLIS_" + slugSrm + suffix + "_" + tglFile + ".pdf";

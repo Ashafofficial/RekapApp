@@ -31,7 +31,7 @@
     <!-- PONDASI DATABASE LOKAL & AWAN (Pastikan file ini ada di folder yang sama) -->
     <script src="dexie.js"></script>
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-    <script src="database.js?v=63"></script>
+    <script src="database.js?v=64"></script>
 
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f0f4f8; -webkit-tap-highlight-color: transparent; }
@@ -371,11 +371,11 @@
                 
                 <!-- TOMBOL GAYA KAPSUL SEJAJAR (LIHAT RINCIAN & UNDUH PDF) -->
                 <div class="flex gap-2.5 w-full mt-1">
-                    <button type="button" onclick="bukaModalDetailCustomerMobile('${c.idCustomer}')" class="flex-1 h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-[10.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all shadow-sm border border-slate-200">
+                    <button type="button" data-idcust="${String(c.idCustomer || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onclick="bukaModalDetailCustomerMobile(this.dataset.idcust)" class="flex-1 h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-[10.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all shadow-sm border border-slate-200">
                         <i class="fa-solid fa-list-check text-[13px] text-slate-500"></i> Rincian
                     </button>
                     
-                    <button type="button" onclick="window.currentMdcIdCustomer = '${c.idCustomer}'; mdcUnduhPdf();" class="flex-1 h-11 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-full text-[10.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_4px_12px_rgba(16,185,129,0.3)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.4)] hover:from-emerald-600 hover:to-teal-600 border border-emerald-400">
+                    <button type="button" data-idcust="${String(c.idCustomer || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onclick="window.currentMdcIdCustomer = this.dataset.idcust; mdcUnduhPdf();" class="flex-1 h-11 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-full text-[10.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_4px_12px_rgba(16,185,129,0.3)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.4)] hover:from-emerald-600 hover:to-teal-600 border border-emerald-400">
                         <i class="fa-solid fa-file-pdf text-[13px]"></i> Unduh Nota
                     </button>
                 </div>
@@ -725,7 +725,7 @@
   window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=52"></script>
+  <script src="ux-upgrade-v2.js?v=53"></script>
   <script src="mobile-spa-keepalive.js?v=18"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>

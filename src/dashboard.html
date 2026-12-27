@@ -34,7 +34,7 @@
     <!-- Pondasi Database Lokal & Cloud -->
     <script src="dexie.js"></script>
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-    <script src="database.js?v=63"></script>
+    <script src="database.js?v=64"></script>
 
     <style>
         body { 
@@ -2407,7 +2407,9 @@
         }
 
         function namaFilePdfAman(prefix) {
-            const tgl = new Date().toISOString().slice(0, 10);
+            const tgl = typeof window.getTanggalLokalISO === 'function'
+                ? window.getTanggalLokalISO()
+                : (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
             const tokoSlug = String(currentFilter || 'Semua').replace(/[^a-zA-Z0-9]+/g, '_');
             return `${prefix}_${tokoSlug}_${tgl}.pdf`;
         }
@@ -2626,7 +2628,7 @@
   window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=52"></script>
+  <script src="ux-upgrade-v2.js?v=53"></script>
   <script src="mobile-spa-keepalive.js?v=18"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>

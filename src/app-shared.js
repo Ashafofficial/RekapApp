@@ -26,6 +26,16 @@ if (typeof window.escapeHTML !== 'function') {
     });
   };
 }
+if (typeof window.getTanggalLokalISO !== 'function') {
+  window.getTanggalLokalISO = function (dateInput) {
+    const d = dateInput instanceof Date ? dateInput : (dateInput ? new Date(dateInput) : new Date());
+    if (isNaN(d.getTime())) {
+      const now = new Date();
+      return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    }
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+}
 if (typeof window.formatRp !== 'function') {
   window.formatRp = function (n) {
     return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
@@ -1116,11 +1126,16 @@ function bikinStylingExcel(ws) {
     // =========================================================================
     window.bukaModalTambahAkses = function() {
         if (!window.cekIzinMenu('kelolaakses')) return;
-        document.getElementById('tmb-kode-akses').value = '';
-        document.getElementById('tmb-nama-akses').value = '';
-        document.getElementById('tmb-jabatan-akses').value = '';
-        document.getElementById('tmb-preset-akses').value = 'baca';
-        document.getElementById('modalTambahAkses').classList.remove('hidden');
+        const elKode = document.getElementById('tmb-kode-akses');
+        const elNama = document.getElementById('tmb-nama-akses');
+        const elJab = document.getElementById('tmb-jabatan-akses');
+        const elPreset = document.getElementById('tmb-preset-akses');
+        const elModal = document.getElementById('modalTambahAkses');
+        if (elKode) elKode.value = '';
+        if (elNama) elNama.value = '';
+        if (elJab) elJab.value = '';
+        if (elPreset) elPreset.value = 'baca';
+        if (elModal) elModal.classList.remove('hidden');
         setTimeout(() => document.getElementById('tmb-kode-akses')?.focus(), 80);
     };
 
@@ -1132,10 +1147,10 @@ function bikinStylingExcel(ws) {
         e.preventDefault();
         if (!window.cekIzinMenu('kelolaakses')) return;
 
-        const kode = document.getElementById('tmb-kode-akses').value.trim().toUpperCase().replace(/\s+/g, '');
-        const nama = document.getElementById('tmb-nama-akses').value.trim();
-        const jabatan = document.getElementById('tmb-jabatan-akses').value.trim() || 'Staff';
-        const presetKey = document.getElementById('tmb-preset-akses').value;
+        const kode = (document.getElementById('tmb-kode-akses')?.value || '').trim().toUpperCase().replace(/\s+/g, '');
+        const nama = (document.getElementById('tmb-nama-akses')?.value || '').trim();
+        const jabatan = (document.getElementById('tmb-jabatan-akses')?.value || '').trim() || 'Staff';
+        const presetKey = document.getElementById('tmb-preset-akses')?.value || 'baca';
         const preset = PRESET_TAMBAH[presetKey] || PRESET_TAMBAH.baca;
 
         if (!kode || !nama) return showToast('⚠️ ID Akses dan Nama wajib diisi!');
@@ -1206,9 +1221,12 @@ function bikinStylingExcel(ws) {
                 return String(a.nama || '').localeCompare(String(b.nama || ''));
             });
 
-            document.getElementById('stat-aks-total').innerText = list.length;
-            document.getElementById('stat-aks-terikat').innerText = list.filter(x => !!x.device_uid).length;
-            document.getElementById('stat-aks-aktif').innerText = list.filter(x => x.aktif !== false).length;
+            const elStatTotal = document.getElementById('stat-aks-total');
+            const elStatTerikat = document.getElementById('stat-aks-terikat');
+            const elStatAktif = document.getElementById('stat-aks-aktif');
+            if (elStatTotal) elStatTotal.innerText = list.length;
+            if (elStatTerikat) elStatTerikat.innerText = list.filter(x => !!x.device_uid).length;
+            if (elStatAktif) elStatAktif.innerText = list.filter(x => x.aktif !== false).length;
             const tbodyMasuk = document.getElementById('tbody-pertama-masuk-akses');
             const badgeMasuk = document.getElementById('badge-sudah-masuk-akses');
             const jumlahSudahMasuk = list.filter(x => !!(x.first_login_at || x.last_seen)).length;
@@ -1302,7 +1320,7 @@ function bikinStylingExcel(ws) {
 
                         <div class="flex items-center gap-2 flex-wrap">
                             ${(!isOwn && u.device_uid) ? `
-                                <button type="button" onclick="lepasPerangkatAkses('${kodeEnc}', '${escapeHTML(u.nama)}')" class="h-8 px-3 rounded-full bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-200 hover:border-transparent text-[10px] font-black transition-all active:scale-95 flex items-center gap-1">
+                                <button type="button" data-kode="${escapeHTML(kodeEnc)}" data-nama="${escapeHTML(u.nama || '')}" onclick="lepasPerangkatAkses(this.dataset.kode, this.dataset.nama)" class="h-8 px-3 rounded-full bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-200 hover:border-transparent text-[10px] font-black transition-all active:scale-95 flex items-center gap-1">
                                     <i class="fa-solid fa-link-slash"></i> Lepas Perangkat
                                 </button>` : ''}
                             ${!isOwn ? `
@@ -1310,7 +1328,7 @@ function bikinStylingExcel(ws) {
                                     <input type="checkbox" data-aktif="1" ${u.aktif !== false ? 'checked' : ''} class="accent-emerald-600 w-3.5 h-3.5 cursor-pointer">
                                     <span class="text-[10px] font-black text-slate-600 uppercase">Aktif</span>
                                 </label>
-                                <button type="button" onclick="hapusIDAkses('${kodeEnc}', '${escapeHTML(u.nama)}')" title="Hapus ID" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-200 hover:border-transparent flex items-center justify-center text-xs transition-all active:scale-95">
+                                <button type="button" data-kode="${escapeHTML(kodeEnc)}" data-nama="${escapeHTML(u.nama || '')}" onclick="hapusIDAkses(this.dataset.kode, this.dataset.nama)" title="Hapus ID" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-200 hover:border-transparent flex items-center justify-center text-xs transition-all active:scale-95">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>` : ''}
                         </div>
