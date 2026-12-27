@@ -35,7 +35,7 @@
   var targetInfo = null, targetCh = 'stable', cekJalan = false;
 
   var isBetaPage = function () { return location.pathname.indexOf('/beta/') !== -1; };
-  var boleh = function () { return location.protocol === 'https:' && location.hostname !== '127.0.0.1' && location.hostname !== 'localhost'; };
+  var boleh = function () { return location.protocol === 'https:' && !/^(127\.0\.0\.1|localhost|\[::1\])$/i.test(location.hostname || ''); };
   var isStaticAsset = function (p) { return /(^\.?\/vendor\/|\.(png|jpe?g|webp|svg|ico|woff2?|ttf|eot)$)/i.test(p); };
 
   function formatUkuran(bytes) {
@@ -135,10 +135,13 @@
     } catch (eSw) {}
   }
 
-  // Guard anti-reload-loop: cegah refresh berulang pada sesi/versi yang sama (maks 2x per 5 menit)
+  // Guard anti-reload-loop: cegah refresh berulang (maks 1x per 15 detik, dan maks 2x per 5 menit)
   function bolehHardReloadSekali(verKey) {
     try {
+      if (!boleh()) return false;
       var now = Date.now();
+      var lastGlobal = Number(sessionStorage.getItem('hmr_auto_reload_guard_v1') || '0');
+      if (lastGlobal > 0 && (now - lastGlobal) < 15000) return false;
       var lastVer = sessionStorage.getItem(S_RELOAD_VER) || '';
       var lastTs = Number(sessionStorage.getItem(S_RELOAD_TS) || '0');
       var cnt = Number(sessionStorage.getItem(S_RELOAD_CNT) || '0');
@@ -148,7 +151,7 @@
       }
       if (cnt >= 2) return false;
       if (verKey && lastVer === verKey && (now - lastTs) < 120000) return false;
-      if (lastTs > 0 && (now - lastTs) < 12000) return false;
+      if (lastTs > 0 && (now - lastTs) < 15000) return false;
       return true;
     } catch (e) { return false; }
   }
@@ -158,6 +161,7 @@
       var now = Date.now();
       var lastTs = Number(sessionStorage.getItem(S_RELOAD_TS) || '0');
       var cnt = (now - lastTs > 300000) ? 0 : Number(sessionStorage.getItem(S_RELOAD_CNT) || '0');
+      sessionStorage.setItem('hmr_auto_reload_guard_v1', String(now));
       sessionStorage.setItem(S_RELOAD_VER, String(verKey || ''));
       sessionStorage.setItem(S_RELOAD_TS, String(now));
       sessionStorage.setItem(S_RELOAD_CNT, String(cnt + 1));
@@ -634,30 +638,32 @@
     } catch (e) {} finally { cekJalan = false; }
   };
 
-  if ('serviceWorker' in navigator && boleh()) {
-    if (!window.__hmrSwMsgListenerBound) {
-      window.__hmrSwMsgListenerBound = true;
-      navigator.serviceWorker.addEventListener('message', function (ev) {
-        try {
-          var data = ev && ev.data;
-          if (!data || data.type !== 'HMR_SW_UPDATED') return;
-          var activeCache = String(data.cacheName || '').trim();
-          if (activeCache) bersihkanSemuaCacheLama(activeCache);
-          if (window.__hmrLastSwToast !== activeCache) {
-            window.__hmrLastSwToast = activeCache;
-            if (typeof showToast === 'function') showToast('✨ Versi terbaru aktif — cache lama dibersihkan.');
-          }
-        } catch (eMsg) {}
+  if ('serviceWorker' in navigator) {
+    if (!boleh()) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.getRegistrations().then(function (regs) { regs.forEach(function (r) { r.unregister().catch(function () {}); }); }).catch(function () {});
+        if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k).catch(function () {}); }); }).catch(function () {});
+      });
+    } else {
+      if (!window.__hmrSwMsgListenerBound) {
+        window.__hmrSwMsgListenerBound = true;
+        navigator.serviceWorker.addEventListener('message', function (ev) {
+          try {
+            var data = ev && ev.data;
+            if (!data || data.type !== 'HMR_SW_UPDATED') return;
+            var activeCache = String(data.cacheName || '').trim();
+            if (activeCache) bersihkanSemuaCacheLama(activeCache);
+            if (window.__hmrLastSwToast !== activeCache) {
+              window.__hmrLastSwToast = activeCache;
+              if (typeof showToast === 'function') showToast('✨ Versi terbaru aktif — cache lama dibersihkan.');
+            }
+          } catch (eMsg) {}
+        });
+      }
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js?v=34').catch(function () {});
       });
     }
-    window.addEventListener('load', function () {
-      if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
-        navigator.serviceWorker.getRegistrations().then(function (regs) { regs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
-        if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }).catch(function () {});
-        return;
-      }
-      navigator.serviceWorker.register('./sw.js?v=34').catch(function () {});
-    });
   }
   window.addEventListener('load', function () { setTimeout(function () { window.cekUpdateAplikasi(false); }, 2500); });
   window.addEventListener('online', function () { setTimeout(function () { window.cekUpdateAplikasi(false); }, 1800); });

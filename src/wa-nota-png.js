@@ -131,7 +131,9 @@
     const daftarSarimbit = Array.from(sarimbitSet);
     let isReady = false;
     if (typeof pembukuanData !== 'undefined' && Array.isArray(pembukuanData)) {
-      const hariIni = new Date().toISOString().slice(0, 10);
+      const hariIni = typeof window.getTanggalLokalISO === 'function'
+        ? window.getTanggalLokalISO()
+        : (function () { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
       isReady = daftarSarimbit.some(srm => {
         const b = pembukuanData.find(x => String(x.sarimbit || '').trim().toLowerCase() === srm.toLowerCase());
         if (!b || !b.ready) return false;

@@ -12,8 +12,8 @@
   <link rel="icon" type="image/png" href="logo-toko.png">
   <link rel="manifest" href="manifest.json">
   <script>
-    if ("serviceWorker" in navigator) {
-      if (location.protocol !== "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    if ("serviceWorker" in navigator && window.self === window.top) {
+      if (location.protocol !== "https:" || /^(127\.0\.0\.1|localhost|\[::1\])$/i.test(location.hostname || "")) {
         navigator.serviceWorker.getRegistrations().then(r => r.forEach(x => x.unregister())).catch(() => {});
       } else {
         navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -29,9 +29,9 @@
   <script defer src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=63"></script>
+  <script src="database.js?v=65"></script>
   <script src="app-routes.js?v=8"></script>
-  <script src="app-shared.js?v=9"></script>
+  <script src="app-shared.js?v=11"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -427,7 +427,7 @@ html.theme-dark body [id^="drop-"] {
 }
 </style>
 
-  <script src="mobile-spa-keepalive.js?v=18"></script>
+  <script src="mobile-spa-keepalive.js?v=19"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -1497,7 +1497,10 @@ html.theme-dark body [id^="drop-"] {
         let filterSarimbit = filterSarimbitEl ? filterSarimbitEl.value : "";
 
         const cache = window.__hmrMasterFilterCache;
-        const baseKey = `${masterData.length}|${window.__hmrMasterDataVersion}|${search}|${filterBerat}`;
+        let topMasterVer = 0;
+        try { topMasterVer = Number((window.top && window.top.__hmrMasterDataVersion) || 0); } catch (e) {}
+        const masterVerCombined = `${window.__hmrMasterDataVersion || 0}:${topMasterVer}`;
+        const baseKey = `${masterData.length}|${masterVerCombined}|${search}|${filterBerat}`;
 
         // 1 & 2. Hanya filter ulang 155rb baris + bangun dropdown sarimbit jika filter/data berubah (BUKAN saat klik Next/Prev!)
         if (cache.dataRef !== masterData || cache.baseKey !== baseKey) {
@@ -1602,7 +1605,7 @@ html.theme-dark body [id^="drop-"] {
                     <div class="text-[9px] md:text-[10.5px] font-light text-slate-500 flex justify-end tabular-nums">${gramBadge}</div>
                 </td>
                 <td class="px-2 py-2.5 md:px-5 md:py-3.5 border-b border-slate-100 text-center align-middle">
-                    <button onclick="editMaster('${escapeHTML(m.pusat)}', '${escapeHTML(m.sarimbit)}', '${escapeHTML(m.barang)}', '${escapeHTML(m.varian)}', '${escapeHTML(m.size)}', ${m.harga}, ${m.berat})" class="w-7 h-7 md:w-8 md:h-8 bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600 rounded-full hover:from-orange-500 hover:to-orange-600 hover:text-white transition-colors border border-white shadow-[0_4px_10px_rgba(249,115,22,0.15)] hover:shadow-[0_4px_12px_rgba(234,88,12,0.4)] active:scale-95 flex items-center justify-center mx-auto group">
+                    <button type="button" data-pusat="${escapeHTML(m.pusat || '')}" data-sarimbit="${escapeHTML(m.sarimbit || '')}" data-barang="${escapeHTML(m.barang || '')}" data-varian="${escapeHTML(m.varian || '')}" data-size="${escapeHTML(m.size || '')}" data-harga="${Number(m.harga) || 0}" data-berat="${Number(m.berat) || 0}" onclick="editMaster(this.dataset.pusat, this.dataset.sarimbit, this.dataset.barang, this.dataset.varian, this.dataset.size, Number(this.dataset.harga), Number(this.dataset.berat))" class="w-7 h-7 md:w-8 md:h-8 bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600 rounded-full hover:from-orange-500 hover:to-orange-600 hover:text-white transition-colors border border-white shadow-[0_4px_10px_rgba(249,115,22,0.15)] hover:shadow-[0_4px_12px_rgba(234,88,12,0.4)] active:scale-95 flex items-center justify-center mx-auto group">
                         <i class="fa-solid fa-pen text-[9.5px] md:text-[11px] group-hover:scale-110 transition-transform"></i>
                     </button>
                 </td>`;
@@ -1677,7 +1680,9 @@ html.theme-dark body [id^="drop-"] {
         const filterBerat = document.getElementById('filter-berat-master') ? document.getElementById('filter-berat-master').value : "";
         
         const cache = window.__hmrMasterFilterCache;
-        const expectedFinalKey = `${masterData.length}|${window.__hmrMasterDataVersion || 0}|${search}|${filterBerat}|${filter}`;
+        let topMasterVerExp = 0;
+        try { topMasterVerExp = Number((window.top && window.top.__hmrMasterDataVersion) || 0); } catch (e) {}
+        const expectedFinalKey = `${masterData.length}|${window.__hmrMasterDataVersion || 0}:${topMasterVerExp}|${search}|${filterBerat}|${filter}`;
         let filtered = (cache && cache.dataRef === masterData && cache.finalKey === expectedFinalKey)
             ? cache.finalFiltered
             : masterData.filter(m => {
@@ -1791,11 +1796,11 @@ html.theme-dark body [id^="drop-"] {
 </script>
   <script src="universal-download.js?v=4"></script>
   <script src="akses-dual-slot.js?v=43"></script>
-  <script src="perf-fix.js?v=6"></script>
+  <script src="perf-fix.js?v=7"></script>
   <script defer src="cloud-storage-modal.js?v=1"></script>
-  <script src="ota-updater.js?v=45"></script>
+  <script src="ota-updater.js?v=46"></script>
   <script defer src="pdf-stat-master.js"></script>
-  <script src="ux-upgrade-v2.js?v=52"></script>
+  <script src="ux-upgrade-v2.js?v=54"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=3"></script>
   <script src="sync-progress-modal.js?v=4"></script>

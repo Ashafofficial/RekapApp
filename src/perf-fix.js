@@ -59,6 +59,9 @@
         const hasOrders = typeof orderData !== "undefined" && Array.isArray(orderData) && orderData.length > 0;
         const hasMaster = typeof masterData !== "undefined" && Array.isArray(masterData) && masterData.length > 0;
 
+        const hasAndroidSlipCards = tab === "slip" && (document.getElementById("wadah-slip-android")?.children.length || 0) > 0;
+        if (hasAndroidSlipCards) return;
+
         if (tb && tb.children.length === 0) {
             if ((tab === "master" && hasMaster) || ((tab === "slip" || tab === "rekap") && hasOrders)) {
                 if (typeof jalankanRenderTabParsial === "function") jalankanRenderTabParsial(tab, false, false);

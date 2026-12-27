@@ -12,8 +12,12 @@
     <link rel="apple-touch-icon" href="logo-toko.png">
     <link rel="manifest" href="manifest.json">
         <script>
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('sw.js').then(() => console.log("Mode Offline Nota Aktif!"));
+            if ('serviceWorker' in navigator && window.self === window.top) {
+                if (location.protocol !== 'https:' || /^(127\.0\.0\.1|localhost|\[::1\])$/i.test(location.hostname || '')) {
+                    navigator.serviceWorker.getRegistrations().then(r => r.forEach(x => x.unregister())).catch(() => {});
+                } else {
+                    navigator.serviceWorker.register('sw.js').then(() => console.log("Mode Offline Nota Aktif!")).catch(() => {});
+                }
             }
         </script>
         
@@ -31,7 +35,7 @@
     <!-- PONDASI DATABASE LOKAL & AWAN (Pastikan file ini ada di folder yang sama) -->
     <script src="dexie.js"></script>
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-    <script src="database.js?v=63"></script>
+    <script src="database.js?v=65"></script>
 
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f0f4f8; -webkit-tap-highlight-color: transparent; }
@@ -371,11 +375,11 @@
                 
                 <!-- TOMBOL GAYA KAPSUL SEJAJAR (LIHAT RINCIAN & UNDUH PDF) -->
                 <div class="flex gap-2.5 w-full mt-1">
-                    <button type="button" onclick="bukaModalDetailCustomerMobile('${c.idCustomer}')" class="flex-1 h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-[10.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all shadow-sm border border-slate-200">
+                    <button type="button" data-idcust="${String(c.idCustomer || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onclick="bukaModalDetailCustomerMobile(this.dataset.idcust)" class="flex-1 h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-[10.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all shadow-sm border border-slate-200">
                         <i class="fa-solid fa-list-check text-[13px] text-slate-500"></i> Rincian
                     </button>
                     
-                    <button type="button" onclick="window.currentMdcIdCustomer = '${c.idCustomer}'; mdcUnduhPdf();" class="flex-1 h-11 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-full text-[10.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_4px_12px_rgba(16,185,129,0.3)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.4)] hover:from-emerald-600 hover:to-teal-600 border border-emerald-400">
+                    <button type="button" data-idcust="${String(c.idCustomer || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onclick="window.currentMdcIdCustomer = this.dataset.idcust; mdcUnduhPdf();" class="flex-1 h-11 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-full text-[10.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_4px_12px_rgba(16,185,129,0.3)] hover:shadow-[0_6px_20px_rgba(16,185,129,0.4)] hover:from-emerald-600 hover:to-teal-600 border border-emerald-400">
                         <i class="fa-solid fa-file-pdf text-[13px]"></i> Unduh Nota
                     </button>
                 </div>
@@ -665,7 +669,7 @@
 </script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=45"></script>
+  <script src="ota-updater.js?v=46"></script>
 
 <!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH, MUNCUL SAAT SCROLL) -->
 <button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[150] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
@@ -725,8 +729,8 @@
   window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=52"></script>
-  <script src="mobile-spa-keepalive.js?v=18"></script>
+  <script src="ux-upgrade-v2.js?v=54"></script>
+  <script src="mobile-spa-keepalive.js?v=19"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>
 <script src="windows-dock.js?v=17"></script>

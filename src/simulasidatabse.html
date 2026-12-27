@@ -10,8 +10,12 @@
   
   <link rel="manifest" href="manifest.json">
   <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').then(() => console.log("Mode Offline Aktif!"));
+    if ('serviceWorker' in navigator && window.self === window.top) {
+      if (location.protocol !== 'https:' || /^(127\.0\.0\.1|localhost|\[::1\])$/i.test(location.hostname || '')) {
+        navigator.serviceWorker.getRegistrations().then(r => r.forEach(x => x.unregister())).catch(() => {});
+      } else {
+        navigator.serviceWorker.register('sw.js').then(() => console.log("Mode Offline Aktif!")).catch(() => {});
+      }
     }
   </script>
   
@@ -33,7 +37,7 @@
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=63"></script>
+ <script src="database.js?v=65"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -5050,8 +5054,8 @@ function unduhPdfSumber(tipe) {
 </script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=45"></script>
-  <script src="mobile-spa-keepalive.js?v=18"></script>
+  <script src="ota-updater.js?v=46"></script>
+  <script src="mobile-spa-keepalive.js?v=19"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>
 </body>

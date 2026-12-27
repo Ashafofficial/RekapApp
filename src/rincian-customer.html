@@ -13,8 +13,8 @@
   <link rel="icon" type="image/png" href="logo-toko.png">
   <link rel="manifest" href="manifest.json">
   <script>
-    if ("serviceWorker" in navigator) {
-      if (location.protocol !== "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost") {
+    if ("serviceWorker" in navigator && window.self === window.top) {
+      if (location.protocol !== "https:" || /^(127\.0\.0\.1|localhost|\[::1\])$/i.test(location.hostname || "")) {
         navigator.serviceWorker.getRegistrations().then(r => r.forEach(x => x.unregister())).catch(() => {});
       } else {
         navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -34,9 +34,9 @@
   <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=63"></script>
+  <script src="database.js?v=65"></script>
   <script src="app-routes.js?v=8"></script>
-  <script src="app-shared.js?v=9"></script>
+  <script src="app-shared.js?v=11"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -516,7 +516,7 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
 })();
 </script>
 
-  <script src="mobile-spa-keepalive.js?v=18"></script>
+  <script src="mobile-spa-keepalive.js?v=19"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -2613,11 +2613,16 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
         if (typeof dbLokal === 'undefined' || !dbLokal || !dbLokal.master) return;
         window.__hmrBeratLazyLoading = true;
         const topWin = _getTopWinAman();
+        const verNow = Number(topWin.__hmrMasterDataVersion || 0);
         if (topWin.__hmrBeratMapPromise) {
+            window.__hmrBeratMapPromise = topWin.__hmrBeratMapPromise;
             topWin.__hmrBeratMapPromise.then((mp) => {
                 window.__hmrBeratLazyLoading = false;
                 window.__hmrBeratLazyLoaded = true;
-                if (mp && mp.size > 0) window.cacheBeratMaster = mp;
+                if (mp && mp.size > 0) {
+                    window.cacheBeratMaster = mp;
+                    window.__hmrBeratVersionBuilt = Number(topWin.__hmrMasterDataVersion || 0);
+                }
             }).catch(() => { window.__hmrBeratLazyLoading = false; });
             return;
         }
@@ -2637,14 +2642,17 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
             if (mp.size > 0) {
                 topWin.__hmrBeratMapCache = mp;
                 window.cacheBeratMaster = mp;
+                window.__hmrBeratVersionBuilt = verNow;
             }
             return mp;
         }).catch(() => mp).finally(() => {
             window.__hmrBeratLazyLoading = false;
             window.__hmrBeratLazyLoaded = true;
             try { delete topWin.__hmrBeratMapPromise; } catch (e) {}
+            try { delete window.__hmrBeratMapPromise; } catch (e) {}
         });
         topWin.__hmrBeratMapPromise = prom;
+        window.__hmrBeratMapPromise = prom;
         prom.then((resMap) => {
             if (resMap && resMap.size > 0 && typeof window.renderSlip === 'function' && !document.hidden) {
                 window.renderSlip();
@@ -2653,11 +2661,21 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
     }
 
     function bangunCacheMaster() {
-        if (window.cacheBeratMaster && window.cacheBeratMaster.size > 0) return;
         const topWin = _getTopWinAman();
+        const verNow = Number(topWin.__hmrMasterDataVersion || 0);
+        if (topWin.__hmrBeratMapCache === null || (window.__hmrBeratVersionBuilt !== undefined && window.__hmrBeratVersionBuilt !== verNow)) {
+            window.cacheBeratMaster = null;
+            window.__hmrBeratLazyLoaded = false;
+            window.__hmrBeratVersionBuilt = verNow;
+            if (topWin.__hmrBeratMapCache === null) {
+                try { delete topWin.__hmrBeratMapCache; } catch (e) {}
+            }
+        }
+        if (window.cacheBeratMaster && window.cacheBeratMaster.size > 0) return;
         if (topWin.__hmrBeratMapCache && topWin.__hmrBeratMapCache.size > 0) {
             window.cacheBeratMaster = topWin.__hmrBeratMapCache;
             window.__hmrBeratLazyLoaded = true;
+            window.__hmrBeratVersionBuilt = verNow;
             return;
         }
         const sharedMaster = (topWin.__hmrSharedCache && Array.isArray(topWin.__hmrSharedCache.master) && topWin.__hmrSharedCache.master.length > 0)
@@ -2669,10 +2687,32 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
             topWin.__hmrBeratMapCache = mp;
             window.cacheBeratMaster = mp;
             window.__hmrBeratLazyLoaded = true;
+            window.__hmrBeratVersionBuilt = verNow;
             return;
         }
         muatCacheBeratMasterLazy();
     }
+
+    async function ensureBeratMasterReady(timeoutMs = 6000) {
+        try {
+            bangunCacheMaster();
+            if (window.cacheBeratMaster && window.cacheBeratMaster.size > 0) return window.cacheBeratMaster;
+            const topWin = _getTopWinAman();
+            const prom = topWin.__hmrBeratMapPromise || window.__hmrBeratMapPromise;
+            if (prom && typeof prom.then === 'function') {
+                const mp = await Promise.race([
+                    prom.catch(() => null),
+                    new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs))
+                ]);
+                if (mp && mp.size > 0) {
+                    window.cacheBeratMaster = mp;
+                    window.__hmrBeratVersionBuilt = Number(topWin.__hmrMasterDataVersion || 0);
+                }
+            }
+        } catch (e) {}
+        return window.cacheBeratMaster || null;
+    }
+    window.ensureBeratMasterReady = ensureBeratMasterReady;
 
     function dapatkanBeratLive(srm, brg, varn, sz) {
         bangunCacheMaster();
@@ -3624,8 +3664,12 @@ function tutupModalTagihan() {
 
         const buildSlipHtml = (idAman, c, itemHTML, btnAlertHtml, totalPcsCustomer, beratFormatted) => {
             idYangDibutuhkanSlip.add(`slip-row-${idAman}`);
-            const namaAmanStr = (c.nama || "").replace(/'/g, "\\'"); // escape nama
+            const escIdCust = escapeHTML(c.idCustomer || "");
+            const escIdAman = escapeHTML(idAman || "");
+            const escNamaCust = escapeHTML(c.nama || "");
+            const escIdWa = escapeHTML(c.idcustomer || c.id || "");
             const telpAmanStr = String(c.telp || "").replace(/['"\r\n]/g, "").trim();
+            const escTelpWa = escapeHTML(telpAmanStr);
             return `
            <tr id="slip-row-${idAman}" class="align-top border-b border-slate-200">
                 <td class="pt-8 pb-6 pl-6 pr-1.5 md:pr-2.5 relative">
@@ -3649,7 +3693,7 @@ function tutupModalTagihan() {
                                 <div class="font-black text-slate-800 text-[13px] leading-tight drop-shadow-sm tracking-wide text-center break-words max-w-full">${c.nama.toUpperCase()}</div>
                                 
                                 <!-- Nomor WA Terintegrasi di dalam kapsul -->
-                                <button type="button" onclick="event.stopPropagation(); hubungiWA('${telpAmanStr}', '${(c.idcustomer || c.id || '').replace(/'/g, "\\'")}')" title="Klik untuk buka chat WhatsApp" class="text-[12px] font-black text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 px-2 py-0.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition-colors leading-none active:scale-95 shrink-0 whitespace-nowrap">
+                                <button type="button" data-telp="${escTelpWa}" data-idcust="${escIdWa}" onclick="event.stopPropagation(); hubungiWA(this.dataset.telp, this.dataset.idcust)" title="Klik untuk buka chat WhatsApp" class="text-[12px] font-black text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 px-2 py-0.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition-colors leading-none active:scale-95 shrink-0 whitespace-nowrap">
                                     <i class="fa-brands fa-whatsapp text-emerald-500 text-sm"></i> <span class="underline decoration-emerald-300 underline-offset-2">${c.telp || '-'}</span>
                                 </button>
                             </div>
@@ -3667,7 +3711,7 @@ function tutupModalTagihan() {
                             <label class="text-[9px] font-black text-orange-600 uppercase tracking-widest block mb-1 relative z-10"><i class="fa-solid fa-truck-fast mr-1"></i> Biaya Ongkir</label>
                             <div class="flex items-center w-full relative z-10">
                                 <span class="text-[10px] font-black text-orange-400 mr-1.5 select-none">Rp</span>
-                                <input type="text" inputmode="numeric" enterkeyhint="done" id="slip-ongkir-${idAman}" data-last-saved="${Number(c.ongkir||0)}" value="${Number(c.ongkir||0)>0?Number(c.ongkir).toLocaleString('id-ID'):'0'}" onfocus="if(this.value==='0')this.value='';" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onblur="hmrCommitOngkirDesktop(this, '${c.idCustomer}')" oninput="hmrOnInputOngkirDesktop(this, '${c.idCustomer}')" onchange="hmrCommitOngkirDesktop(this, '${c.idCustomer}')" class="w-full bg-transparent border-none outline-none focus:ring-0 focus:border-none focus:outline-none text-[13px] font-black text-orange-700 p-0 m-0 appearance-none drop-shadow-sm">
+                                <input type="text" inputmode="numeric" enterkeyhint="done" id="slip-ongkir-${idAman}" data-last-saved="${Number(c.ongkir||0)}" data-idcust="${escIdCust}" value="${Number(c.ongkir||0)>0?Number(c.ongkir).toLocaleString('id-ID'):'0'}" onfocus="if(this.value==='0')this.value='';" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onblur="hmrCommitOngkirDesktop(this, this.dataset.idcust)" oninput="hmrOnInputOngkirDesktop(this, this.dataset.idcust)" onchange="hmrCommitOngkirDesktop(this, this.dataset.idcust)" class="w-full bg-transparent border-none outline-none focus:ring-0 focus:border-none focus:outline-none text-[13px] font-black text-orange-700 p-0 m-0 appearance-none drop-shadow-sm">
                             </div>
                         </div>
 
@@ -3675,7 +3719,7 @@ function tutupModalTagihan() {
                         <div class="bg-gradient-to-br from-blue-50 to-indigo-50 p-2.5 rounded-xl border border-blue-200/70 shadow-[0_2px_10px_rgba(59,130,246,0.06)] flex flex-col justify-center items-center h-full">
                              <label class="text-[9px] font-black text-blue-700 uppercase tracking-widest block mb-1.5 w-full text-left"><i class="fa-solid fa-wallet mr-1 text-blue-500"></i> Uang Masuk</label>
                              <div id="slip-ringkas-bayar-${idAman}" class="w-full mb-1.5"><!-- RINGKAS_BAYAR --></div>
-                             <button onclick="bukaModalRiwayatSlip('${idAman}', '${c.idCustomer}', '${namaAmanStr}')" class="w-full h-8 bg-white text-blue-700 rounded-lg font-bold hover:bg-gradient-to-r hover:from-blue-600 hover:to-indigo-600 hover:text-white border border-blue-200 hover:border-transparent hover:shadow-[0_4px_12px_rgba(37,99,235,0.3)] transition-colors active:scale-95 flex items-center justify-center gap-1.5 text-[9px] uppercase tracking-wide">
+                             <button data-idaman="${escIdAman}" data-idcust="${escIdCust}" data-nama="${escNamaCust}" onclick="bukaModalRiwayatSlip(this.dataset.idaman, this.dataset.idcust, this.dataset.nama)" class="w-full h-8 bg-white text-blue-700 rounded-lg font-bold hover:bg-gradient-to-r hover:from-blue-600 hover:to-indigo-600 hover:text-white border border-blue-200 hover:border-transparent hover:shadow-[0_4px_12px_rgba(37,99,235,0.3)] transition-colors active:scale-95 flex items-center justify-center gap-1.5 text-[9px] uppercase tracking-wide">
                                  <i class="fa-solid fa-list-check"></i> Cek Riwayat
                              </button>
                         </div>
@@ -3686,7 +3730,7 @@ function tutupModalTagihan() {
                         <div class="mb-4 pb-3 border-b border-slate-100 flex items-center justify-between">
                             <label class="text-[10px] font-bold text-blue-600 flex items-center gap-1.5 uppercase tracking-widest"><i class="fa-solid fa-truck-fast"></i> Kurir</label>
                             <div class="relative group">
-                                <select id="slip-eks-${idAman}" onchange="updateDataDirect('${c.idCustomer}', 'ekspedisi', this.value)" class="bg-white border border-slate-200 shadow-md hover:shadow-lg hover:border-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-colors duration-200 pl-3 pr-7 py-1.5 rounded-full text-[11px] font-bold text-slate-700 cursor-pointer outline-none appearance-none relative z-10">
+                                <select id="slip-eks-${idAman}" data-idcust="${escIdCust}" onchange="updateDataDirect(this.dataset.idcust, 'ekspedisi', this.value)" class="bg-white border border-slate-200 shadow-md hover:shadow-lg hover:border-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-colors duration-200 pl-3 pr-7 py-1.5 rounded-full text-[11px] font-bold text-slate-700 cursor-pointer outline-none appearance-none relative z-10">
                                     <option value="" ${!c.ekspedisi ? 'selected' : ''}>Pilih...</option>
                                     <option value="JNE" ${c.ekspedisi === 'JNE' ? 'selected' : ''}>JNE</option>
                                     <option value="JNT" ${c.ekspedisi === 'JNT' ? 'selected' : ''}>JNT</option>
@@ -3715,23 +3759,23 @@ function tutupModalTagihan() {
                 </td>
               <td class="p-4 text-center align-middle">
                     <div class="flex flex-col gap-2 max-w-[90px] mx-auto">
-                        <button onclick="printOneSlip('${c.idCustomer}')" title="Unduh Word" class="w-full py-1.5 px-2 bg-gradient-to-br from-blue-50 to-blue-100 text-blue-600 rounded-full hover:from-blue-500 hover:to-blue-600 hover:text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-600/40 hover:border-transparent transition-colors duration-200 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
+                        <button data-idcust="${escIdCust}" onclick="printOneSlip(this.dataset.idcust)" title="Unduh Word" class="w-full py-1.5 px-2 bg-gradient-to-br from-blue-50 to-blue-100 text-blue-600 rounded-full hover:from-blue-500 hover:to-blue-600 hover:text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-600/40 hover:border-transparent transition-colors duration-200 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
                             <i class="fa-solid fa-file-word text-[11px]"></i> <span class="text-[9px] font-black uppercase tracking-widest mt-0.5">Invoice</span>
                         </button>
                         
-                        <button onclick="printPdfNota('${c.idCustomer}')" title="Unduh Nota" class="w-full py-1.5 px-2 bg-gradient-to-br from-emerald-50 to-emerald-100 text-emerald-600 rounded-full hover:from-emerald-500 hover:to-emerald-600 hover:text-white shadow-md shadow-emerald-500/20 hover:shadow-lg hover:shadow-emerald-600/40 hover:border-transparent transition-colors duration-200 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
+                        <button data-idcust="${escIdCust}" onclick="printPdfNota(this.dataset.idcust)" title="Unduh Nota" class="w-full py-1.5 px-2 bg-gradient-to-br from-emerald-50 to-emerald-100 text-emerald-600 rounded-full hover:from-emerald-500 hover:to-emerald-600 hover:text-white shadow-md shadow-emerald-500/20 hover:shadow-lg hover:shadow-emerald-600/40 hover:border-transparent transition-colors duration-200 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
                             <i class="fa-solid fa-file-pdf text-[11px]"></i> <span class="text-[9px] font-black uppercase tracking-widest mt-0.5">Nota</span>
                         </button>
                         
-                        <button onclick="editOrderan('${c.idCustomer}')" title="Edit Order" class="w-full py-1.5 px-2 bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600 rounded-full hover:from-orange-500 hover:to-orange-600 hover:text-white shadow-md shadow-orange-500/20 hover:shadow-lg hover:shadow-orange-600/40 hover:border-transparent transition-colors duration-200 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
+                        <button data-idcust="${escIdCust}" onclick="editOrderan(this.dataset.idcust)" title="Edit Order" class="w-full py-1.5 px-2 bg-gradient-to-br from-orange-50 to-orange-100 text-orange-600 rounded-full hover:from-orange-500 hover:to-orange-600 hover:text-white shadow-md shadow-orange-500/20 hover:shadow-lg hover:shadow-orange-600/40 hover:border-transparent transition-colors duration-200 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
                             <i class="fa-solid fa-pen text-[11px]"></i> <span class="text-[9px] font-black uppercase tracking-widest mt-0.5">Edit</span>
                         </button>
                         
-                        <button onclick="hapusSatuCustomer('${c.idCustomer}')" title="Hapus Permanen" class="w-full py-1.5 px-2 bg-gradient-to-br from-rose-50 to-rose-100 text-rose-500 rounded-full hover:from-rose-500 hover:to-rose-600 hover:text-white shadow-md shadow-rose-500/20 hover:shadow-lg hover:shadow-rose-600/40 hover:border-transparent transition-colors duration-200 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
+                        <button data-idcust="${escIdCust}" onclick="hapusSatuCustomer(this.dataset.idcust)" title="Hapus Permanen" class="w-full py-1.5 px-2 bg-gradient-to-br from-rose-50 to-rose-100 text-rose-500 rounded-full hover:from-rose-500 hover:to-rose-600 hover:text-white shadow-md shadow-rose-500/20 hover:shadow-lg hover:shadow-rose-600/40 hover:border-transparent transition-colors duration-200 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
                             <i class="fa-solid fa-trash-can text-[11px]"></i> <span class="text-[9px] font-black uppercase tracking-widest mt-0.5">Hapus</span>
                         </button>
 
-                        <button type="button" onclick="bukaModalDetailInvoice('${c.idCustomer}')" title="Lihat Detail & Kategori Invoice" class="w-full py-1.5 px-2 bg-gradient-to-br from-indigo-50 to-violet-100 text-indigo-600 rounded-full hover:from-indigo-500 hover:to-violet-600 hover:text-white shadow-md shadow-indigo-500/20 hover:shadow-lg hover:shadow-indigo-600/40 hover:border-transparent transition-colors duration-200 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
+                        <button type="button" data-idcust="${escIdCust}" onclick="bukaModalDetailInvoice(this.dataset.idcust)" title="Lihat Detail & Kategori Invoice" class="w-full py-1.5 px-2 bg-gradient-to-br from-indigo-50 to-violet-100 text-indigo-600 rounded-full hover:from-indigo-500 hover:to-violet-600 hover:text-white shadow-md shadow-indigo-500/20 hover:shadow-lg hover:shadow-indigo-600/40 hover:border-transparent transition-colors duration-200 border border-white active:scale-95 flex items-center justify-center gap-1.5 group">
                             <i class="fa-solid fa-eye text-[11px]"></i> <span class="text-[9px] font-black uppercase tracking-widest mt-0.5">Detail</span>
                         </button>
                     </div>
@@ -3742,6 +3786,7 @@ function tutupModalTagihan() {
         paginatedCustomers.forEach(name => {
             const c = groups[name];
             const idAman = btoa(encodeURIComponent(c.idCustomer)).replace(/[^a-zA-Z0-9]/g, '');
+            const escIdCustRow = escapeHTML(c.idCustomer || '');
 
           // PERHITUNGAN TOTAL BERAT DENGAN CACHE LIVE LOOKUP (SANGAT RINGAN & INSTAN)
           const totalBeratGram = c.items.reduce((sum, it) => {
@@ -3762,21 +3807,16 @@ function tutupModalTagihan() {
 
             // Tanda Seru Hanya Muncul Jika Ada Jadwal Mendesak (Merah)
             const btnAlertHtml = adaTagihanMendesak ? `
-                <button onclick="bukaModalTagihan('${c.idCustomer}')" title="Cek Jadwal Penagihan" class="w-6 h-6 flex-shrink-0 inline-flex items-center justify-center rounded-full font-black text-xs transition-colors duration-200 bg-rose-500 text-white shadow-[0_0_12px_4px_rgba(244,63,94,0.5)] border-none">
+                <button data-idcust="${escIdCustRow}" onclick="bukaModalTagihan(this.dataset.idcust)" title="Cek Jadwal Penagihan" class="w-6 h-6 flex-shrink-0 inline-flex items-center justify-center rounded-full font-black text-xs transition-colors duration-200 bg-rose-500 text-white shadow-[0_0_12px_4px_rgba(244,63,94,0.5)] border-none">
                     !
                 </button>
             ` : '';
 
             const itemHTML = c.items.map(it => {
-                const safeSarimbit = (it.sarimbit || '').replace(/'/g, "\\'");
-                const safeBarang = (it.barang || '').replace(/'/g, "\\'");
-                const safeVarian = (it.varian || '').replace(/'/g, "\\'");
-                const safeSize = (it.size || '').replace(/'/g, "\\'");
-
                 return `
                 <div class="text-xs py-2 border-b border-slate-100 last:border-0 flex justify-between items-center group/item text-slate-700 font-medium">
                     <span><span class="font-black text-blue-600 bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded shadow-sm mr-1">${it.jumlah}x</span> ${it.sarimbit} -${it.barang} <span class="text-[10px] text-slate-400">(${it.varian}/${it.size})</span></span>
-                    <button onclick="hapusSatuItem('${c.idCustomer}', '${safeSarimbit}', '${safeBarang}', '${safeVarian}', '${safeSize}')" class="hidden group-hover/item:block text-rose-400 hover:text-rose-600 ml-2 p-1.5 hover:bg-rose-50 rounded transition-colors" title="Hapus Item">
+                    <button data-idcust="${escIdCustRow}" data-sarimbit="${escapeHTML(it.sarimbit || '')}" data-barang="${escapeHTML(it.barang || '')}" data-varian="${escapeHTML(it.varian || '')}" data-size="${escapeHTML(it.size || '')}" onclick="hapusSatuItem(this.dataset.idcust, this.dataset.sarimbit, this.dataset.barang, this.dataset.varian, this.dataset.size)" class="hidden group-hover/item:block text-rose-400 hover:text-rose-600 ml-2 p-1.5 hover:bg-rose-50 rounded transition-colors" title="Hapus Item">
                         <i class="fa-solid fa-trash-can"></i>
                     </button>
                 </div>
@@ -3876,6 +3916,7 @@ function tutupModalTagihan() {
         }
     }
     async function generateWord(data, filename) {
+        if (typeof ensureBeratMasterReady === 'function') await ensureBeratMasterReady();
         const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, AlignmentType, TabStopType, VerticalAlign } = docx;
         const groups = {};
         
@@ -4311,7 +4352,8 @@ function tutupModalTagihan() {
         return `${namaHari[d.getDay()]}, ${d.getDate()} ${namaBulan[d.getMonth()]} ${d.getFullYear()}`;
     }
 
-    function downloadCustomerExcel() {
+    async function downloadCustomerExcel() {
+        if (typeof ensureBeratMasterReady === 'function') await ensureBeratMasterReady();
         const search = document.getElementById('search-customer').value.toLowerCase();
         const filter = document.getElementById('filter-sarimbit-slip').value;
         const elemenFilterToko = document.getElementById('filter-toko-slip');
@@ -4330,7 +4372,7 @@ function tutupModalTagihan() {
             if (advFilter && !evaluasiFilterLanjutan(o, advFilter)) return;
             
             const rawId = (o.idcustomer || o.idCustomer || "").toString().trim(); 
-            const cleanName = o.customer.toString().toLowerCase().replace(/\s+/g, ' ').trim(); 
+            const cleanName = (o.customer || "Tanpa Nama").toString().toLowerCase().replace(/\s+/g, ' ').trim(); 
             const idUnik = rawId !== "" ? rawId : "ID_LAMA_" + cleanName;
             
             if (!groups[idUnik]) { 
@@ -4385,7 +4427,7 @@ function tutupModalTagihan() {
                     const liveWeight = typeof dapatkanBeratLive === 'function' ? dapatkanBeratLive(it.sarimbit, it.barang, it.varian, it.size) : 0;
                     if (liveWeight > 0) gramItem = liveWeight;
                 }
-                return sum + (gramItem * (Number(it.jumlah) || 1));
+                return sum + (gramItem * (Number(it.jumlah) || 0));
             }, 0);
             const infoOngkirBerat = `${formatRp(c.ongkir)} \n(${(totalBeratGram/1000).toFixed(2)} kg)`;
 
@@ -4555,6 +4597,7 @@ const ws = XLSX.utils.aoa_to_sheet(excelData);
         }
     }
     async function downloadCustomerPDF() {
+        if (typeof ensureBeratMasterReady === 'function') await ensureBeratMasterReady();
         const { jsPDF } = window.jspdf; const doc = new jsPDF('l', 'mm', 'a4'); 
         const search = document.getElementById('search-customer').value.toLowerCase(); const filter = document.getElementById('filter-sarimbit-slip').value;
         const elemenFilterToko = document.getElementById('filter-toko-slip'); const filterToko = elemenFilterToko ? elemenFilterToko.value : "";
@@ -4568,7 +4611,7 @@ const ws = XLSX.utils.aoa_to_sheet(excelData);
             if (filterToko && o.toko !== filterToko) return; 
             if (filter && !cocokFilterTeks(o.sarimbit, filter)) return;
             if (advFilter && !evaluasiFilterLanjutan(o, advFilter)) return;
-            const rawId = (o.idcustomer || o.idCustomer || "").toString().trim(); const cleanName = o.customer.toString().toLowerCase().replace(/\s+/g, ' ').trim(); const idUnik = rawId !== "" ? rawId : "ID_LAMA_" + cleanName;
+            const rawId = (o.idcustomer || o.idCustomer || "").toString().trim(); const cleanName = (o.customer || "Tanpa Nama").toString().toLowerCase().replace(/\s+/g, ' ').trim(); const idUnik = rawId !== "" ? rawId : "ID_LAMA_" + cleanName;
             if (!groups[idUnik]) {
                 groups[idUnik] = {
                     idCustomer: idUnik,
@@ -4621,7 +4664,7 @@ const ws = XLSX.utils.aoa_to_sheet(excelData);
                     const liveWeight = typeof dapatkanBeratLive === 'function' ? dapatkanBeratLive(it.sarimbit, it.barang, it.varian, it.size) : 0;
                     if (liveWeight > 0) gramItem = liveWeight;
                 }
-                return sum + (gramItem * (Number(it.jumlah) || 1));
+                return sum + (gramItem * (Number(it.jumlah) || 0));
             }, 0);
             
             const eks = c.items[0].ekspedisi || "-";
@@ -4878,8 +4921,11 @@ async function prosesKirimResi(inputElement, idCustomer) {
                 }
             }
             
-            requestAnimationFrame(() => {
+            requestAnimationFrame(async () => {
                 try {
+                    if (f.blmGram && typeof ensureBeratMasterReady === 'function') {
+                        await ensureBeratMasterReady();
+                    }
                     if (window.__hmrFilterExtraCache) window.__hmrFilterExtraCache.key = '';
                     if (typeof currentPageSlip !== 'undefined') currentPageSlip = 1;
                     if (typeof window.renderSlip === 'function') window.renderSlip();
@@ -5175,10 +5221,14 @@ async function prosesKirimResi(inputElement, idCustomer) {
 </script>
 <script>
 
+              const _tglLokalSlip = () => (typeof window.getTanggalLokalISO === 'function'
+                  ? window.getTanggalLokalISO()
+                  : (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })());
+
               window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
                     const wadah = document.getElementById('wadah-pembayaran-form');
                     if (!wadah) return;
-                    const tglDefault = tanggal || new Date().toISOString().split('T')[0];
+                    const tglDefault = tanggal || _tglLokalSlip();
                     const punyaIsi = (nominal !== '' && nominal !== null && nominal !== undefined) || (tanggal !== '' && tanggal !== null && tanggal !== undefined);
                     const rowHtml = `
                         <div class="flex items-center gap-2 pembayaran-row bg-white p-1 rounded-full border border-slate-200 hover:border-slate-300 shadow-sm focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-100 transition-all">
@@ -5473,7 +5523,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     if(!wadah) return;
                     if(wadah.innerHTML.includes("Belum ada uang masuk")) wadah.innerHTML = "";
                     
-                    const tglDefault = new Date().toISOString().split('T')[0];
+                    const tglDefault = _tglLokalSlip();
                     const rowsCount = wadah.querySelectorAll('.pembayaran-row').length + 1;
                     const labelTeks = rowsCount === 1 ? "DP Awal (Rp)" : `Bayar ${rowsCount} (Rp)`;
                     
@@ -5540,7 +5590,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
 
                     try {
                     const cocokBayarCust = (o) => o && String(o.idcustomer || o.idCustomer || "").trim() === idCustStr;
-                    const tglFallback = new Date().toISOString().split("T")[0];
+                    const tglFallback = _tglLokalSlip();
 
                     const rows = wadah.querySelectorAll(".pembayaran-row");
                     const riwayat = [];
@@ -6199,7 +6249,10 @@ async function prosesKirimResi(inputElement, idCustomer) {
         `;
     };
 
-    window.bukaModalDetailInvoice = function(idCustomer) {
+    window.bukaModalDetailInvoice = async function(idCustomer) {
+        if (typeof ensureBeratMasterReady === 'function') {
+            await ensureBeratMasterReady();
+        }
         window.renderIsiModalDetailInvoice(idCustomer);
 
         const modal = document.getElementById('modalDetailInvoice');
@@ -6548,11 +6601,11 @@ async function prosesKirimResi(inputElement, idCustomer) {
   <script src="android-slip.js?v=11"></script>
   <script src="universal-download.js?v=4"></script>
   <script src="akses-dual-slot.js?v=43"></script>
-  <script src="perf-fix.js?v=6"></script>
+  <script src="perf-fix.js?v=7"></script>
   <script defer src="cloud-storage-modal.js?v=1"></script>
-  <script src="ota-updater.js?v=45"></script>
-  <script defer src="wa-nota-png.js?v=2"></script>
-  <script src="ux-upgrade-v2.js?v=52"></script>
+  <script src="ota-updater.js?v=46"></script>
+  <script defer src="wa-nota-png.js?v=3"></script>
+  <script src="ux-upgrade-v2.js?v=54"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=3"></script>
   <script src="sync-progress-modal.js?v=4"></script>

@@ -1535,12 +1535,18 @@
             `;
         };
 
+        function _getTanggalLokalSacha() {
+            if (typeof window.getTanggalLokalISO === 'function') return window.getTanggalLokalISO();
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
         /* HMR_SACHA_AUTO_ADD_V1 */
         let __sachaAutoAddTimer = null;
         function bukaTransaksi(type) {
             clearTimeout(__sachaAutoAddTimer);
             document.getElementById('jenisTransaksi').value = type;
-            document.getElementById('tanggalTransaksi').value = new Date().toISOString().split('T')[0];
+            document.getElementById('tanggalTransaksi').value = _getTanggalLokalSacha();
             document.getElementById('titleTransaksi').innerHTML = type === 'barangMasuk'
                 ? '<i class="fa-solid fa-arrow-down-left text-emerald-600"></i> Multi Scan Barang Masuk'
                 : '<i class="fa-solid fa-arrow-up-right text-rose-600"></i> Multi Scan Barang Keluar';
@@ -1708,9 +1714,10 @@
             }
         }
 
+        let isSavingRetur = false;
         function bukaModalRetur() {
             document.getElementById('returForm').reset();
-            document.getElementById('r_tanggal').value = new Date().toISOString().split('T')[0];
+            document.getElementById('r_tanggal').value = _getTanggalLokalSacha();
             document.getElementById('btnSimpanRetur').disabled = true;
             document.getElementById('statusProduk').classList.add('hidden');
             pasangPengamanKeyboardSkuSacha('r_kode');
@@ -1719,6 +1726,10 @@
         }
 
         async function simpanRetur() {
+            if (isSavingRetur) return;
+            isSavingRetur = true;
+            const btnRetur = document.getElementById('btnSimpanRetur');
+            if (btnRetur) btnRetur.disabled = true;
             lepasFokusKeyboardSacha('r_kode', true);
             const data = {
                 tanggal: document.getElementById('r_tanggal').value,
@@ -1740,6 +1751,12 @@
             } catch (err) {
                 hideLoader();
                 showToast("Gagal: " + err.message, "danger");
+            } finally {
+                isSavingRetur = false;
+                if (btnRetur) {
+                    const modalTerbuka = !document.getElementById('modalRetur')?.classList.contains('hidden');
+                    btnRetur.disabled = !modalTerbuka || !String(document.getElementById('r_nama')?.value || '').trim();
+                }
             }
         }
 
@@ -2698,9 +2715,9 @@
 <script src="universal-download.js?v=4"></script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=45"></script>
-  <script src="ux-upgrade-v2.js?v=52"></script>
-  <script src="mobile-spa-keepalive.js?v=18"></script>
+  <script src="ota-updater.js?v=46"></script>
+  <script src="ux-upgrade-v2.js?v=54"></script>
+  <script src="mobile-spa-keepalive.js?v=19"></script>
 
 <!-- LIFT_FAB_STOK_KELUAR_START -->
 <style>
@@ -2710,6 +2727,9 @@
 </style>
 <script>
 (function () {
+  var _sachaFabObs = null;
+  var _sachaFabTimer = null;
+  var _sachaFabRaf = null;
   function geserTombolStokKeluar() {
     var isMobile = window.innerWidth < 768;
     var bar = document.getElementById("hmr-mobile-bottom-bar");
@@ -2719,6 +2739,7 @@
       if (br.height > 0) tinggi = Math.max(96, Math.ceil(window.innerHeight - br.top + 14));
     }
     var targetBottom = "calc(" + tinggi + "px + env(safe-area-inset-bottom, 0px))";
+    var ditemukan = false;
     document.querySelectorAll("button, a, div").forEach(function (el) {
       if (el.id === "hmr-mobile-bottom-bar" || el.id === "toastContainer") return;
       if (el.closest("header, nav, #hmr-mobile-bottom-bar, #main-sidebar")) return;
@@ -2729,6 +2750,7 @@
       var teks = (el.textContent || "") + " " + (el.id || "") + " " + (el.getAttribute("title") || "") + " " + (el.getAttribute("onclick") || "");
       var diBawah = (window.innerHeight - r.bottom) < 110 || el.dataset.hmrLiftedKeluar === "1";
       if (diBawah && /keluar/i.test(teks)) {
+        ditemukan = true;
         if (isMobile) {
           el.dataset.hmrLiftedKeluar = "1";
           if (el.style.getPropertyValue("bottom") !== targetBottom) {
@@ -2741,17 +2763,34 @@
         }
       }
     });
+    if (ditemukan && _sachaFabObs) {
+      try { _sachaFabObs.disconnect(); } catch (e) {}
+      _sachaFabObs = null;
+    }
+  }
+  function jadwalkanGeserTombol() {
+    clearTimeout(_sachaFabTimer);
+    _sachaFabTimer = setTimeout(function () {
+      if (_sachaFabRaf) cancelAnimationFrame(_sachaFabRaf);
+      _sachaFabRaf = requestAnimationFrame(function () {
+        _sachaFabRaf = null;
+        geserTombolStokKeluar();
+      });
+    }, 120);
   }
   function mulaiPantau() {
     geserTombolStokKeluar();
-    if (document.body) {
-      try { new MutationObserver(geserTombolStokKeluar).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    if (document.body && !document.querySelector('[data-hmr-lifted-keluar="1"]')) {
+      try {
+        _sachaFabObs = new MutationObserver(jadwalkanGeserTombol);
+        _sachaFabObs.observe(document.body, { childList: true, subtree: true });
+      } catch (e) {}
     }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mulaiPantau);
   else mulaiPantau();
-  window.addEventListener("load", geserTombolStokKeluar);
-  window.addEventListener("resize", geserTombolStokKeluar);
+  window.addEventListener("load", jadwalkanGeserTombol);
+  window.addEventListener("resize", jadwalkanGeserTombol, { passive: true });
   setTimeout(geserTombolStokKeluar, 400);
 })();
 </script>

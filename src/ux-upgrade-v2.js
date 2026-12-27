@@ -444,85 +444,7 @@
     };
   }
 
-  function terapkanKartuRingkasSlip() { /* DISABLED_SLIP_LACI */ return;
-    const tbody = document.getElementById('slip-table-body') || document.querySelector('#page-slip tbody');
-    if (!tbody) return;
-    const rows = tbody.querySelectorAll('tr[id^="slip-row-"]');
-    if (!rows.length) return;
-
-    const peta = bangunPetaRingkasanCustomer();
-
-    rows.forEach(tr => {
-      const td1 = tr.querySelector('td');
-      if (!td1) return;
-
-      const info = cariInfoBarisSlip(tr, peta);
-      const isExpanded = expandedSlipRows.has(tr.id);
-      tr.classList.toggle('hmr-slip-expanded', isExpanded);
-      tr.classList.toggle('hmr-slip-collapsed', !isExpanded);
-
-      let head = td1.querySelector(':scope > .hmr-slip-compact-head');
-      if (!head) {
-        head = document.createElement('div');
-        head.className = 'hmr-slip-compact-head';
-        head.onclick = function (ev) {
-          if (ev.target && ev.target.closest('button, a, input, select')) return;
-          const buka = !expandedSlipRows.has(tr.id);
-          if (buka) expandedSlipRows.add(tr.id);
-          else expandedSlipRows.delete(tr.id);
-          tr.classList.toggle('hmr-slip-expanded', buka);
-          tr.classList.toggle('hmr-slip-collapsed', !buka);
-        };
-        td1.insertBefore(head, td1.firstChild);
-      }
-
-      let statusHtml = '';
-      if (info.sisa === 0 && info.total > 0) {
-        statusHtml = '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-100 text-emerald-700 border border-emerald-200">LUNAS</span>';
-      } else if (info.sisa > 0) {
-        const bgCls = info.masuk === 0 ? 'bg-rose-100 text-rose-700 border-rose-200' : 'bg-amber-100 text-amber-700 border-amber-200';
-        statusHtml = '<span class="px-2 py-0.5 rounded-full text-[9px] font-black border ' + bgCls + '">Sisa ' + rp(info.sisa) + '</span>';
-      }
-
-      head.innerHTML = `
-        <div class="min-w-0 flex-1 text-left">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="font-black text-[13px] text-slate-800 truncate max-w-[190px]">${esc(info.nama)}</span>
-            ${info.pcs > 0 ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-blue-50 text-blue-700 border border-blue-200 shrink-0">${info.pcs} Pcs</span>` : ''}
-          </div>
-          <div class="text-[10.5px] font-bold text-slate-500 truncate mt-0.5">${esc(info.sarimbit)}${info.toko ? (' • ' + esc(info.toko)) : ''}</div>
-          <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">${statusHtml}</div>
-        </div>
-        <div class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
-          <i class="fa-solid fa-chevron-down text-[11px] hmr-slip-chev transition-transform duration-200"></i>
-        </div>
-      `;
-    });
-  }
-
-  function jadwalkanRingkasSlip() {
-    clearTimeout(slipRebuildTimer);
-    slipRebuildTimer = setTimeout(terapkanKartuRingkasSlip, 60);
-  }
-
-  function pasangObserverSlip() {
-    if (!isIndexPage) return;
-    const tbody = document.getElementById('slip-table-body') || document.querySelector('#page-slip tbody');
-    if (tbody && !slipObserver) {
-      slipObserver = new MutationObserver(jadwalkanRingkasSlip);
-      slipObserver.observe(tbody, { childList: true });
-    }
-    if (typeof window.renderSlip === 'function' && !window.renderSlip.__compactHooked) {
-      const orig = window.renderSlip;
-      window.renderSlip = function () {
-        const res = orig.apply(this, arguments);
-        jadwalkanRingkasSlip();
-        return res;
-      };
-      window.renderSlip.__compactHooked = true;
-    }
-    jadwalkanRingkasSlip();
-  }
+  /* DISABLED_SLIP_LACI: blok pasangObserverSlip/terapkanKartuRingkasSlip dihapus agar tidak memicu MutationObserver kosong */
 
   // =========================================================================
   // 3. PENCARIAN CEPAT LINTAS MENU (QUICK SEARCH GLOBAL)
@@ -790,8 +712,26 @@
             expandedSlipRows.add(firstRow.id);
             firstRow.classList.add('hmr-slip-expanded');
             firstRow.classList.remove('hmr-slip-collapsed');
+            return;
           }
-        }, 120);
+          const wadahMob = targetDoc.getElementById('wadah-slip-android');
+          if (!wadahMob) return;
+          const cards = Array.from(wadahMob.children || []).filter(el => el && el.nodeType === 1);
+          if (!cards.length) return;
+          const qNorm = String(nilai || '').trim().toLowerCase();
+          const targetCard = (qNorm && cards.find(c => (c.textContent || '').toLowerCase().includes(qNorm))) || cards[0];
+          if (targetCard) {
+            try { targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+            const prevOutline = targetCard.style.outline;
+            const prevOutlineOffset = targetCard.style.outlineOffset;
+            targetCard.style.outline = '2.5px solid #2563eb';
+            targetCard.style.outlineOffset = '2px';
+            setTimeout(() => {
+              targetCard.style.outline = prevOutline || '';
+              targetCard.style.outlineOffset = prevOutlineOffset || '';
+            }, 1800);
+          }
+        }, 140);
       } else if (tipe === 'master') {
         const inp = targetDoc.getElementById('search-master');
         if (!inp) {
@@ -975,7 +915,6 @@
   function initAll() {
     pasangBottomBarMobile();
     pasangTombolQuickSearch();
-    pasangObserverSlip();
     cekLompatanDariHalamanLain();
   }
 
@@ -986,7 +925,6 @@
   }
   window.addEventListener('load', () => {
     initAll();
-    setTimeout(terapkanKartuRingkasSlip, 900);
   });
 
   /* QS_KEYBOARD_NAV_START */
