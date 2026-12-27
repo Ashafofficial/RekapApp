@@ -195,10 +195,9 @@
     .fade-update { animation: fadeInScale 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
     @keyframes fadeInScale { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
-/* Animasi Keluar Halaman */
+/* Animasi Keluar Halaman (tanpa pointer-events:none agar halaman tidak pernah terkunci) */
 .fade-keluar { 
-animation: fadeOutZoom 0.18s ease forwards; 
-pointer-events: none; 
+animation: fadeOutZoom 0.14s ease forwards; 
 }
 
 @keyframes fadeOutZoom { 
@@ -293,7 +292,7 @@ to { opacity: 0; transform: scale(0.98); }
     }
 </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=57">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=58">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
 <style id="pbk-soft-dark-css">
@@ -3003,8 +3002,8 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
   });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=51"></script>
-  <script src="mobile-spa-keepalive.js?v=17"></script>
+  <script src="ux-upgrade-v2.js?v=52"></script>
+  <script src="mobile-spa-keepalive.js?v=18"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>
 <script id="pbk-pagination-script">
