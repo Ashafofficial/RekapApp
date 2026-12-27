@@ -925,7 +925,6 @@
   }
   window.addEventListener('load', () => {
     initAll();
-    setTimeout(terapkanKartuRingkasSlip, 900);
   });
 
   /* QS_KEYBOARD_NAV_START */

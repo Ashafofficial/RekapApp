@@ -36,6 +36,32 @@ if (typeof window.getTanggalLokalISO !== 'function') {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   };
 }
+if (typeof window.hmrBolehAutoReload !== 'function') {
+  window.hmrBolehAutoReload = function (alasan, windowMs) {
+    try {
+      if (window.self !== window.top) return false;
+      const now = Date.now();
+      const batas = Number(windowMs) > 0 ? Number(windowMs) : 15000;
+      const lastTs = Number(sessionStorage.getItem('hmr_auto_reload_guard_v1') || '0');
+      if (lastTs > 0 && (now - lastTs) < batas) {
+        console.warn('[AntiReloadLoop] Reload ditahan (' + String(alasan || 'auto') + ', <' + Math.round(batas / 1000) + ' dtk).');
+        return false;
+      }
+      sessionStorage.setItem('hmr_auto_reload_guard_v1', String(now));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+}
+if (typeof window.hmrSafeAutoReload !== 'function') {
+  window.hmrSafeAutoReload = function (alasan, targetUrl) {
+    if (!window.hmrBolehAutoReload(alasan, 15000)) return false;
+    if (targetUrl) window.location.replace(targetUrl);
+    else window.location.reload();
+    return true;
+  };
+}
 if (typeof window.formatRp !== 'function') {
   window.formatRp = function (n) {
     return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
@@ -1561,18 +1587,24 @@ function bikinStylingExcel(ws) {
     });
 
     // Listener global saat Service Worker baru aktif: bersihkan sisa cache lama & beri notifikasi singkat
+    // Pengaman: JANGAN pernah memicu location.reload() dari controllerchange/HMR_SW_UPDATED (terutama di iframe & localhost)
     if ('serviceWorker' in navigator && !window.__hmrSwMsgListenerBound) {
         window.__hmrSwMsgListenerBound = true;
+        const _isLocalSw = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname || '');
+        const _dalamIframeSw = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+        if (!_dalamIframeSw && _isLocalSw) {
+            navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister().catch(() => {}))).catch(() => {});
+        }
         navigator.serviceWorker.addEventListener('message', (ev) => {
             try {
+                if (_dalamIframeSw) return;
                 const data = ev && ev.data;
                 if (!data || data.type !== 'HMR_SW_UPDATED') return;
                 const activeCache = String(data.cacheName || '').trim();
                 if (activeCache && typeof caches !== 'undefined' && typeof caches.keys === 'function') {
                     caches.keys().then((ks) => Promise.all(ks.map((k) => (k !== activeCache ? caches.delete(k).catch(() => {}) : null)))).catch(() => {});
                 }
-                const dalamIframe = (() => { try { return window.self !== window.top; } catch (e) { return false; } })();
-                if (!dalamIframe && window.__hmrLastSwToast !== activeCache) {
+                if (!_isLocalSw && window.__hmrLastSwToast !== activeCache) {
                     window.__hmrLastSwToast = activeCache;
                     if (typeof showToast === 'function') showToast('✨ Versi terbaru aktif — cache lama dibersihkan.');
                 }

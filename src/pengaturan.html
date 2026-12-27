@@ -13,8 +13,8 @@
   <link rel="icon" type="image/png" href="logo-toko.png">
   <link rel="manifest" href="manifest.json">
   <script>
-    if ("serviceWorker" in navigator) {
-      if (location.protocol !== 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+    if ("serviceWorker" in navigator && window.self === window.top) {
+      if (location.protocol !== "https:" || /^(127\.0\.0\.1|localhost|\[::1\])$/i.test(location.hostname || "")) {
         navigator.serviceWorker.getRegistrations().then(r => r.forEach(x => x.unregister())).catch(() => {});
       } else {
         navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -26,9 +26,9 @@
   <link rel="stylesheet" href="tailwind-built.min.css?v=1">
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=64"></script>
+  <script src="database.js?v=65"></script>
   <script src="app-routes.js?v=8"></script>
-  <script src="app-shared.js?v=10"></script>
+  <script src="app-shared.js?v=11"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -424,7 +424,7 @@ html.theme-dark body [id^="drop-"] {
 }
 </style>
 
-  <script src="mobile-spa-keepalive.js?v=18"></script>
+  <script src="mobile-spa-keepalive.js?v=19"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -840,8 +840,8 @@ html.theme-dark body [id^="drop-"] {
 </script>
   <script src="akses-dual-slot.js?v=43"></script>
   <script defer src="cloud-storage-modal.js?v=1"></script>
-  <script src="ota-updater.js?v=45"></script>
-  <script src="ux-upgrade-v2.js?v=53"></script>
+  <script src="ota-updater.js?v=46"></script>
+  <script src="ux-upgrade-v2.js?v=54"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=3"></script>
   <script src="sync-progress-modal.js?v=4"></script>

@@ -349,11 +349,36 @@
     }
   }
 
+  function bolehAutoNavigasi(kunciGuard, windowMs) {
+    try {
+      const now = Date.now();
+      const batas = Number(windowMs) > 0 ? Number(windowMs) : 15000;
+      const lastKey = Number(sessionStorage.getItem(kunciGuard) || "0");
+      const lastGlobal = Number(sessionStorage.getItem("hmr_auto_reload_guard_v1") || "0");
+      if ((lastKey > 0 && (now - lastKey) < batas) || (lastGlobal > 0 && (now - lastGlobal) < batas)) {
+        return false;
+      }
+      sessionStorage.setItem(kunciGuard, String(now));
+      sessionStorage.setItem("hmr_auto_reload_guard_v1", String(now));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function showCachedOrCreateFrame(key, fullUrl) {
     bersihkanPengunciLayarNavigasi();
     const host = findContentHost();
     if (!host) {
-      window.location.href = fullUrl;
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", function () {
+          showCachedOrCreateFrame(key, fullUrl);
+        }, { once: true });
+        return;
+      }
+      if (bolehAutoNavigasi("hmr_shell_nohost_nav_ts", 15000)) {
+        window.location.href = fullUrl;
+      }
       return;
     }
     setNativeContentVisible(host, false);
@@ -452,7 +477,12 @@
               if (listeningKeys[keyRef] && frameRef.iframe.contentWindow) {
                 frameRef.iframe.contentWindow.dispatchEvent(new CustomEvent("hmr-local-data-changed", { detail: { tabel: "all", instant: true, ts: Date.now() } }));
               } else if (frameRef.iframe.contentWindow) {
-                frameRef.iframe.contentWindow.location.reload();
+                const nowR = Date.now();
+                const lastR = Number(frameRef.lastDirtyReloadTs || 0);
+                if (nowR - lastR >= 15000) {
+                  frameRef.lastDirtyReloadTs = nowR;
+                  frameRef.iframe.contentWindow.location.reload();
+                }
               }
             } catch (e) {}
           }
@@ -736,9 +766,7 @@
     const _curTopKey = normalizeShellKey(urlToKey(location.pathname));
     if (_curTopKey && _curTopKey !== "order") {
       try {
-        const lastBounce = Number(sessionStorage.getItem("hmr_shell_entry_redirect_ts") || 0);
-        if (Date.now() - lastBounce > 4000) {
-          sessionStorage.setItem("hmr_shell_entry_redirect_ts", String(Date.now()));
+        if (bolehAutoNavigasi("hmr_shell_entry_redirect_ts", 15000)) {
           location.replace("index.html" + (location.search || "") + "#" + encodeURIComponent(_curTopKey));
           return;
         }

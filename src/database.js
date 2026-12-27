@@ -69,7 +69,20 @@ dbLokal.on("versionchange", function () { try { dbLokal.close(); } catch (e) {} 
 
 dbLokal.open().catch("UpgradeError", function (e) {
     console.warn("Bentrok struktur data terdeteksi. Melakukan reset otomatis...");
-    Dexie.delete("SarimbitPro_DB").then(() => location.reload());
+    const dalamIframeDb = (() => { try { return window.self !== window.top; } catch (err) { return true; } })();
+    Dexie.delete("SarimbitPro_DB").then(() => {
+        if (dalamIframeDb) return;
+        try {
+            const now = Date.now();
+            const lastTs = Number(sessionStorage.getItem("hmr_auto_reload_guard_v1") || "0");
+            if (lastTs > 0 && (now - lastTs) < 15000) {
+                console.warn("[AntiReloadLoop] Auto-reload Dexie ditahan (<15 dtk).");
+                return;
+            }
+            sessionStorage.setItem("hmr_auto_reload_guard_v1", String(now));
+        } catch (errGuard) { return; }
+        location.reload();
+    });
 }).catch(e => console.error("Gagal membuka database:", e.message));
 
 /* HMR_SYNC_OPTIMIZED_V52 */
