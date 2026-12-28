@@ -3416,40 +3416,52 @@
         wrap.style.top = topT + "px";
         if (banner) banner.style.removeProperty("left");
       } else {
-        var vw = window.innerWidth || 360, leftHp = 62, topHp = 12, maxR = 0, minL = vw - 80;
+        var vw = window.innerWidth || 360, leftHp = 12, topHp = 8, maxR = 0, minL = vw - 80;
+        var triggerEl = document.getElementById("hmr-notif-trigger") || wrap;
+        var triggerRect = triggerEl.getBoundingClientRect();
+        var th = (triggerRect && triggerRect.height > 18) ? triggerRect.height : 30;
+        var tw = (triggerRect && triggerRect.width > 20) ? triggerRect.width : 52;
+        var qsBtn = document.getElementById("hmr-quick-search-btn");
+        if (qsBtn) {
+          var qsCs = getComputedStyle(qsBtn);
+          var qsR = qsBtn.getBoundingClientRect();
+          if (qsCs.display !== "none" && qsCs.visibility !== "hidden" && qsR.height > 12 && qsR.top >= 0 && qsR.top <= 64) {
+            topHp = Math.max(8, Math.round(qsR.top + (qsR.height - th) / 2));
+            if (qsR.left > vw * 0.25) minL = Math.min(minL, qsR.left);
+          }
+        }
         if (banner) {
           banner.style.removeProperty("left");
           var bRect = banner.getBoundingClientRect();
-          if (bRect.height > 8 && bRect.top >= 4 && bRect.top <= 90) {
-            topHp = Math.max(8, Math.round(bRect.top + (bRect.height - 34) / 2));
+          if (topHp === 8 && (!qsBtn || getComputedStyle(qsBtn).display === "none") && bRect.height > 8 && bRect.top >= 4 && bRect.top <= 64) {
+            topHp = Math.max(8, Math.round(bRect.top + (bRect.height - th) / 2));
           }
         }
         var btns = document.querySelectorAll("button, a, [role='button'], [onclick]");
         for (var i = 0; i < btns.length; i++) {
           var bt = btns[i];
-          if (bt.closest("#hmr-notif-center, #main-sidebar, #hmr-mobile-bottom-bar, #connection-banner, #wadah-notif-produksi")) continue;
+          if (bt.closest("#hmr-notif-center, #main-sidebar, #hmr-mobile-bottom-bar, #connection-banner, #wadah-notif-produksi, #hmr-quick-search-btn, #btn-header-menu, #fab-menu-android")) continue;
           var cs = getComputedStyle(bt);
           if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") < 0.1) continue;
           var r = bt.getBoundingClientRect();
-          if (r.width < 22 || r.height < 20 || r.top < 0 || r.top > topHp + 46) continue;
-          if (r.left >= 0 && r.left <= 84 && r.right <= vw * 0.45) {
+          if (r.width < 22 || r.height < 20 || r.bottom <= topHp || r.top >= topHp + th + 6) continue;
+          if (r.left >= 0 && r.left <= 72 && r.right <= vw * 0.42) {
             if (r.right > maxR) {
               maxR = r.right;
-              topHp = Math.max(8, Math.round(r.top + (r.height - 34) / 2));
+              topHp = Math.max(8, Math.round(r.top + (r.height - th) / 2));
             }
-          } else if (r.left > vw * 0.35 && r.right < vw * 0.72) {
+          } else if (r.left > vw * 0.30 && r.right < vw * 0.76) {
             if (r.left < minL) minL = r.left;
           }
         }
-        if (maxR > 0) leftHp = Math.max(58, Math.round(maxR + 8));
-        var tw = (document.getElementById("hmr-notif-trigger") || wrap).getBoundingClientRect().width || 56;
+        if (maxR > 0) leftHp = Math.max(12, Math.round(maxR + 6));
         var lim = Math.round(minL - tw - 6);
-        if (lim >= 56 && leftHp > lim) leftHp = lim;
-        leftHp = Math.max(12, Math.min(leftHp, Math.max(12, vw - 130)));
+        if (lim >= 12 && leftHp > lim) leftHp = lim;
+        leftHp = Math.max(12, Math.min(leftHp, Math.max(12, vw - tw - 12)));
         wrap.style.left = leftHp + "px";
         wrap.style.top = topHp + "px";
         var pnlMob = document.getElementById("hmr-notif-panel");
-        if (pnlMob) pnlMob.style.top = (topHp + 42) + "px";
+        if (pnlMob) pnlMob.style.top = (topHp + Math.round(th) + 8) + "px";
       }
     }
 
