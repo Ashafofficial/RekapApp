@@ -136,7 +136,7 @@
         input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=59">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=60">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -845,13 +845,14 @@
             const overlay = document.getElementById('loadingOverlay');
             if (!overlay) return;
             if (tampil) {
-                overlay.classList.remove('hidden');
+                overlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
                 overlay.style.display = 'flex';
                 overlay.style.pointerEvents = 'auto';
                 overlay.style.opacity = '1';
             } else {
                 overlay.style.opacity = '0';
                 overlay.style.pointerEvents = 'none';
+                overlay.classList.add('opacity-0', 'pointer-events-none');
                 const snapId = __hmrDashCallId;
                 setTimeout(() => {
                     if (snapId === __hmrDashCallId) {
@@ -2632,8 +2633,8 @@
   window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=55"></script>
-  <script src="mobile-spa-keepalive.js?v=20"></script>
+  <script src="ux-upgrade-v2.js?v=56"></script>
+  <script src="mobile-spa-keepalive.js?v=21"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>
 <script src="windows-dock.js?v=18"></script>

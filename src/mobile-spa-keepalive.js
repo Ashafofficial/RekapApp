@@ -278,16 +278,43 @@
   let __navSwitching = false;
   let __navSwitchSafetyTimer = null;
 
+  function pulihkanBottomBarHp(docRef) {
+    try {
+      if (!docRef) return;
+      if (docRef.documentElement) docRef.documentElement.classList.remove("hmr-mobile-overlay-open");
+      if (docRef.body) docRef.body.classList.remove("hmr-qs-active");
+      const bb = docRef.getElementById("hmr-mobile-bottom-bar");
+      if (bb) {
+        bb.removeAttribute("data-hmr-qs-suppressed");
+        bb.removeAttribute("data-hmr-hidden-by-modal");
+        bb.removeAttribute("data-hmr-prev-display");
+        if (bb.style.display === "none") bb.style.removeProperty("display");
+        if (bb.style.opacity === "0") bb.style.removeProperty("opacity");
+        if (bb.style.visibility === "hidden") bb.style.removeProperty("visibility");
+        if (bb.style.pointerEvents === "none") bb.style.removeProperty("pointer-events");
+      }
+      docRef.querySelectorAll("[data-hmr-qs-suppressed='1']").forEach((el) => {
+        el.removeAttribute("data-hmr-qs-suppressed");
+      });
+    } catch (e) {}
+  }
+
   function bersihkanPengunciLayarNavigasi() {
     try {
       if (document.body) {
-        document.body.classList.remove("fade-keluar");
+        document.body.classList.remove("fade-keluar", "hmr-qs-active");
         if (document.body.style.pointerEvents === "none") document.body.style.pointerEvents = "";
       }
       if (document.documentElement) {
         document.documentElement.classList.remove("hmr-mobile-overlay-open");
         if (document.documentElement.style.pointerEvents === "none") document.documentElement.style.pointerEvents = "";
       }
+      pulihkanBottomBarHp(document);
+      try {
+        if (window.top && window.top !== window && window.top.document) {
+          pulihkanBottomBarHp(window.top.document);
+        }
+      } catch (eTop) {}
       const host = findContentHost();
       if (host && host.style.pointerEvents === "none") host.style.pointerEvents = "";
 
@@ -423,6 +450,9 @@
             const cwA = frameRef.iframe.contentWindow;
             if (cwA) {
               cwA.__hmrFrameActivated = true;
+              if (typeof cwA.__hmrSinkronOverlayHp === "function") {
+                try { cwA.__hmrSinkronOverlayHp(); } catch (eOv) {}
+              }
               const aksesSig = window.aksesAktif ? (String(window.aksesAktif.kode || "") + "|" + String(window.aksesAktif.role || "")) : "";
               if (window.aksesAktif && frameRef.lastAksesSig !== aksesSig) {
                 frameRef.lastAksesSig = aksesSig;

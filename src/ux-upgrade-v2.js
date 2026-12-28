@@ -1128,46 +1128,96 @@
 
   /* FIX_SLIP_MOBILE_SIDEBAR_START */
   (function () {
-    const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-quick-search-btn, #hmr-subpage-host, #main-sidebar, #sidebar-overlay, #modal-quick-search-global, #btn-scroll-top, #wadah-notif-produksi, #hmr-subpage-more-sheet, #hmr-shell-progress-overlay, #hmr-boot-preload-overlay, #modal-unduh-awal-data';
+    const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-quick-search-btn, #hmr-subpage-host, #main-sidebar, #sidebar-overlay, #modal-quick-search-global, #btn-scroll-top, #wadah-notif-produksi, #hmr-subpage-more-sheet, #hmr-shell-progress-overlay, #hmr-boot-preload-overlay, #modal-unduh-awal-data, #loadingOverlay, #loader, #toast, #toastContainer, #toast-container, #hmr-notif-center, #hmr-notif-panel, #connection-banner, #hmr-mobile-stat-btn, #hmr-ota-visible-banner, #hmr-top-notif-id-absen, #hmr-win-dock, #wadah-simpan-pesanan, header, nav';
     const RX_AKSI = /\b(unduh|download|edit|ubah|hapus|delete|nota|invoice|simpan)\b/i;
+    const RX_MODAL_IDENT = /(modal|dialog|sheet|popup|swal2)/i;
     let rafId = null;
+    let settleTimer = null;
+    let lastAdaOverlay = false;
+
+    function adalahIframeAktif() {
+      try {
+        if (window.self === window.top) return true;
+        const fe = window.frameElement;
+        if (!fe || !fe.isConnected) return false;
+        const fcs = window.parent && window.parent.getComputedStyle ? window.parent.getComputedStyle(fe) : null;
+        if (fcs && (fcs.display === "none" || fcs.visibility === "hidden" || parseFloat(fcs.opacity || "1") < 0.1)) return false;
+        const fr = fe.getBoundingClientRect();
+        return fr.width > 120 && fr.height > 120;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function ancestorTersembunyi(el) {
+      let cur = el ? el.parentElement : null;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        if (cur.hidden || cur.classList.contains("hidden")) return true;
+        const pcs = getComputedStyle(cur);
+        if (pcs.display === "none" || pcs.visibility === "hidden" || parseFloat(pcs.opacity || "1") <= 0.05) return true;
+        cur = cur.parentElement;
+      }
+      return false;
+    }
 
     function sinkronPosisiAksiHp() {
       rafId = null;
-      if (window.innerWidth >= 768) {
+      const inIframe = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+      if (inIframe && !adalahIframeAktif()) return;
+
+      const vh = window.innerHeight || 0;
+      const vw = window.innerWidth || 0;
+      if (vw < 150 || vh < 200) return;
+
+      if (vw >= 768) {
         document.documentElement.classList.remove("hmr-mobile-overlay-open");
         document.querySelectorAll("[data-hmr-above-bar]").forEach(function (el) {
           el.removeAttribute("data-hmr-above-bar");
         });
+        lastAdaOverlay = false;
         return;
       }
 
-      const vh = window.innerHeight || 0;
-      const vw = window.innerWidth || 0;
       let adaOverlay = false;
 
       document.querySelectorAll("[data-hmr-above-bar]").forEach(function (el) {
+        const hasInteractiveChild = Boolean(el && el.querySelector && el.querySelector(".pointer-events-auto"));
+        const isPeNone = el.classList.contains("pointer-events-none") && !hasInteractiveChild;
+        if (!el.isConnected || el.hidden || el.classList.contains("hidden") || el.classList.contains("opacity-0") || isPeNone) {
+          el.removeAttribute("data-hmr-above-bar");
+          return;
+        }
         const cs = getComputedStyle(el);
         const r = el.getBoundingClientRect();
-        if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0 || r.width === 0 || r.height === 0) {
+        if (cs.display === "none" || cs.visibility === "hidden" || (cs.pointerEvents === "none" && !hasInteractiveChild) || parseFloat(cs.opacity || "1") <= 0.05 || r.width <= 120 || r.height <= 120) {
           el.removeAttribute("data-hmr-above-bar");
         }
       });
 
       const kandidat = document.querySelectorAll(
-        '.fixed, .sticky, [id*="modal"], [id*="Modal"], [id*="sheet"], [id*="Sheet"], [id*="bulk"], [id*="Bulk"], [id*="action"], [id*="aksi"], [class*="bottom-"], [class*="sheet"], [class*="action-bar"], [data-hmr-above-bar]'
+        '.fixed, [role="dialog"], [aria-modal="true"], [id*="modal"], [id*="Modal"], [id*="sheet"], [id*="Sheet"], [data-hmr-above-bar]'
       );
 
       kandidat.forEach(function (el) {
-        if (!el || el.matches(EXCLUDE_SEL) || el.closest(EXCLUDE_SEL)) return;
+        if (!el || !el.isConnected || el.matches(EXCLUDE_SEL) || el.closest(EXCLUDE_SEL)) return;
+        const hasInteractiveChild = Boolean(el.querySelector && el.querySelector(".pointer-events-auto"));
+        if (el.hidden || el.getAttribute("aria-hidden") === "true" || el.classList.contains("hidden") || el.classList.contains("opacity-0")) return;
+        if (el.classList.contains("pointer-events-none") && !hasInteractiveChild) return;
         const cs = getComputedStyle(el);
-        if (cs.position !== "fixed" && cs.position !== "sticky") return;
-        if (cs.display === "none" || cs.visibility === "hidden" || cs.pointerEvents === "none" || parseFloat(cs.opacity) === 0) return;
+        if (cs.position !== "fixed") return;
+        if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") <= 0.05) return;
+        if (cs.pointerEvents === "none" && !hasInteractiveChild) return;
+        if (ancestorTersembunyi(el)) return;
         const r = el.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) return;
+        if (r.width <= 120 || r.height <= 120) return;
+        if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) return;
 
-        const isFullModal = cs.position === "fixed" && r.height >= vh * 0.5 && r.width >= vw * 0.85;
-        const isBottomSheet = cs.position === "fixed"
+        const ident = (el.id || "") + " " + (typeof el.className === "string" ? el.className : "");
+        const isDialogRole = el.getAttribute("role") === "dialog" || el.getAttribute("aria-modal") === "true" || RX_MODAL_IDENT.test(ident);
+        const isInsetBackdrop = el.classList.contains("inset-0") && r.width >= vw * 0.85 && r.height >= vh * 0.5 && Boolean(el.firstElementChild);
+
+        const isFullModal = (isDialogRole || isInsetBackdrop) && r.height >= vh * 0.45 && r.width >= vw * 0.80;
+        const isBottomSheet = isDialogRole
           && r.bottom >= vh - 24
           && r.height >= 150
           && r.width >= vw * 0.75
@@ -1187,31 +1237,72 @@
         }
       });
 
+      if (!inIframe && !adaOverlay) {
+        try {
+          const iframes = document.querySelectorAll("iframe.hmr-shell-iframe, #hmr-subpage-host iframe");
+          for (let i = 0; i < iframes.length; i++) {
+            const fr = iframes[i];
+            if (!fr || !fr.isConnected) continue;
+            const fcs = getComputedStyle(fr);
+            if (fcs.display === "none" || fcs.visibility === "hidden" || parseFloat(fcs.opacity || "1") < 0.1) continue;
+            const frRect = fr.getBoundingClientRect();
+            if (frRect.width <= 120 || frRect.height <= 120) continue;
+            if (fr.contentDocument && fr.contentDocument.documentElement && fr.contentDocument.documentElement.classList.contains("hmr-mobile-overlay-open")) {
+              adaOverlay = true;
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+
       document.documentElement.classList.toggle("hmr-mobile-overlay-open", adaOverlay);
       try {
-        if (window.self !== window.top && window.parent && window.parent.document && window.parent.document.documentElement) {
+        if (inIframe && adalahIframeAktif() && window.parent && window.parent.document && window.parent.document.documentElement) {
           window.parent.document.documentElement.classList.toggle("hmr-mobile-overlay-open", adaOverlay);
         }
       } catch (e) {}
+
+      // Jika overlay baru saja dibuka atau sedang transisi tutup, cek ulang setelah 360ms agar tidak pernah nyangkut
+      if (adaOverlay || lastAdaOverlay) {
+        if (settleTimer) clearTimeout(settleTimer);
+        settleTimer = setTimeout(function () {
+          settleTimer = null;
+          if (!inIframe || adalahIframeAktif()) sinkronPosisiAksiHp();
+        }, 360);
+      }
+      lastAdaOverlay = adaOverlay;
     }
+
+    window.__hmrSinkronOverlayHp = sinkronPosisiAksiHp;
 
     let debTimer = null;
     function jadwalkanSinkron() {
-      if (document.hidden || window.innerWidth > 900) return;
-      if (debTimer) clearTimeout(debTimer);
+      if (document.hidden || window.innerWidth > 900 || window.innerWidth < 150) return;
+      if (!adalahIframeAktif()) return;
+      // Gunakan coalescing throttle (bukan debounce reset terus-menerus) agar tidak pernah starve saat DOM aktif
+      if (debTimer) return;
       debTimer = setTimeout(function () {
         debTimer = null;
-        if (rafId) return;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
         rafId = requestAnimationFrame(sinkronPosisiAksiHp);
-      }, 150);
+      }, 65);
     }
 
     function _abaikanMutasiTabel(muts) {
       if (!muts || !muts.length) return false;
       for (let i = 0; i < muts.length; i++) {
-        const t = muts[i].target;
+        const m = muts[i];
+        const t = m.target;
         if (!t || !t.closest) return false;
-        if (!t.closest("tbody, table, #wadah-slip-android, #hasilPencarianBesar")) return false;
+        if (t.closest("tbody, table, #wadah-slip-android, #hasilPencarianBesar, #hmr-mobile-bottom-bar, #hmr-mobile-stat-btn, #hmr-notif-panel")) continue;
+        if (m.type === "attributes" && m.attributeName === "style") {
+          const ident = (t.id || "") + " " + (typeof t.className === "string" ? t.className : "");
+          if (!RX_MODAL_IDENT.test(ident) && !t.classList.contains("fixed") && !t.hasAttribute("data-hmr-above-bar")) continue;
+        }
+        return false;
       }
       return true;
     }
@@ -1221,14 +1312,14 @@
       if (document.body) {
         try {
           new MutationObserver(function (muts) {
-            if (document.hidden || window.innerWidth > 900) return;
+            if (document.hidden || window.innerWidth > 900 || !adalahIframeAktif()) return;
             if (_abaikanMutasiTabel(muts)) return;
             jadwalkanSinkron();
           }).observe(document.body, {
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ["class", "hidden"]
+            attributeFilter: ["class", "hidden", "style", "aria-hidden"]
           });
         } catch (e) {}
       }
@@ -1242,7 +1333,7 @@
     window.addEventListener("load", jadwalkanSinkron);
     window.addEventListener("resize", jadwalkanSinkron, { passive: true });
     document.addEventListener("click", function () {
-      if (window.innerWidth > 900) return;
+      if (window.innerWidth > 900 || !adalahIframeAktif()) return;
       jadwalkanSinkron();
     }, true);
   })();
@@ -1437,7 +1528,7 @@
             for (let i = 0; i < muts.length; i++) {
               const t = muts[i].target;
               if (!t || t.id === "hmr-mobile-stat-btn") continue;
-              if (t.closest && t.closest("tbody, table, #wadah-slip-android, #hasilPencarianBesar")) continue;
+              if (t.closest && t.closest("tbody, table, #wadah-slip-android, #hasilPencarianBesar, #hmr-mobile-bottom-bar")) continue;
               relevan = true;
               break;
             }
@@ -1944,8 +2035,11 @@
       ) {
         return;
       }
-      if (!pakaiAnimasi) slider.classList.add("hmr-slider-no-anim");
-      else slider.classList.remove("hmr-slider-no-anim");
+      if (!pakaiAnimasi) {
+        if (!slider.classList.contains("hmr-slider-no-anim")) slider.classList.add("hmr-slider-no-anim");
+      } else if (slider.classList.contains("hmr-slider-no-anim")) {
+        slider.classList.remove("hmr-slider-no-anim");
+      }
 
       slider.style.width = rect.w + "px";
       slider.style.height = rect.h + "px";
@@ -1971,7 +2065,9 @@
       if (slider.parentElement !== bar) {
         bar.insertBefore(slider, bar.firstChild);
       }
-      bar.classList.add("hmr-has-slider");
+      if (!bar.classList.contains("hmr-has-slider")) {
+        bar.classList.add("hmr-has-slider");
+      }
       return slider;
     }
 
@@ -2057,7 +2153,9 @@
       try {
         new MutationObserver(function (muts) {
           var relevan = muts.some(function (m) {
-            return m.target && m.target.id !== "hmr-mobile-bar-slider";
+            if (!m.target || m.target.id === "hmr-mobile-bar-slider") return false;
+            if (m.target === bar && m.type === "attributes" && m.attributeName === "class") return false;
+            return true;
           });
           if (relevan) jadwalkanSinkron(true);
         }).observe(bar, {

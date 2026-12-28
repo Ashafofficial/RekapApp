@@ -424,7 +424,7 @@ html.hmr-in-iframe body {
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 115;
+  z-index: 80;
   background: #f8fafc;
 }
 html.theme-dark #hmr-subpage-host {
@@ -611,6 +611,9 @@ html.hmr-android-device [data-hmr-mobile-title="1"] {
     opacity: 0 !important;
     visibility: hidden !important;
     pointer-events: none !important;
+  }
+  html:not(.hmr-mobile-overlay-open):not(.hmr-in-iframe) #hmr-mobile-bottom-bar {
+    transition: opacity 0.18s ease, visibility 0.18s ease;
   }
 }
 

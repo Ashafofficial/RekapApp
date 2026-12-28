@@ -46,7 +46,7 @@
         }
     </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=59">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=60">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -2718,8 +2718,8 @@
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
   <script src="ota-updater.js?v=47"></script>
-  <script src="ux-upgrade-v2.js?v=55"></script>
-  <script src="mobile-spa-keepalive.js?v=20"></script>
+  <script src="ux-upgrade-v2.js?v=56"></script>
+  <script src="mobile-spa-keepalive.js?v=21"></script>
 
 <!-- LIFT_FAB_STOK_KELUAR_START -->
 <style>
@@ -2848,20 +2848,35 @@
     });
   }
 
+  function adalahIframeAktifSacha() {
+    try {
+      if (window.self === window.top) return true;
+      var fe = window.frameElement;
+      if (!fe || !fe.isConnected) return false;
+      var fcs = window.parent && window.parent.getComputedStyle ? window.parent.getComputedStyle(fe) : null;
+      if (fcs && (fcs.display === "none" || fcs.visibility === "hidden")) return false;
+      var fr = fe.getBoundingClientRect();
+      return fr.width > 120 && fr.height > 120;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function aturVisibilitasSidebar(sembunyikan) {
-    if (sembunyikan && window.innerWidth >= 768) return;
+    if (window.innerWidth >= 768) return;
+    if (!adalahIframeAktifSacha()) return;
+    // Gunakan kelas standar hmr-mobile-overlay-open agar selalu sinkron & bersih saat pindah menu
+    try {
+      document.documentElement.classList.toggle("hmr-mobile-overlay-open", Boolean(sembunyikan));
+      if (window.parent && window.parent !== window && window.parent.document && window.parent.document.documentElement) {
+        window.parent.document.documentElement.classList.toggle("hmr-mobile-overlay-open", Boolean(sembunyikan));
+      }
+    } catch (e) {}
+    // Pastikan tidak ada sisa inline display:none lama yang mengunci bottom bar
     var targets = kumpulkanTargetNav();
     targets.forEach(function (el) {
-      if (sembunyikan) {
-        if (!el.dataset.hmrHiddenByModal) {
-          el.dataset.hmrPrevDisplay = el.style.getPropertyValue("display") || "";
-          el.dataset.hmrHiddenByModal = "1";
-        }
-        el.style.setProperty("display", "none", "important");
-      } else if (el.dataset.hmrHiddenByModal === "1") {
-        var prev = el.dataset.hmrPrevDisplay || "";
-        if (prev) el.style.setProperty("display", prev);
-        else el.style.removeProperty("display");
+      if (el.dataset.hmrHiddenByModal === "1" || el.style.display === "none") {
+        el.style.removeProperty("display");
         delete el.dataset.hmrHiddenByModal;
         delete el.dataset.hmrPrevDisplay;
       }
