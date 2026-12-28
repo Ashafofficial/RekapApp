@@ -49,7 +49,7 @@
 
         const modal = document.createElement('div');
         modal.id = 'modalDetailAndroidSlip';
-        modal.className = 'hidden fixed inset-0 z-[126] bg-slate-900/50 flex items-end justify-center p-0 opacity-0 pointer-events-none transition-opacity duration-300';
+        modal.className = 'hidden fixed inset-0 z-[200] bg-slate-900/50 flex items-end justify-center p-0 opacity-0 pointer-events-none transition-opacity duration-300';
         modal.addEventListener('click', function (e) {
             if (e.target === modal) window.tutupModalDetailAndroidSlip();
         });

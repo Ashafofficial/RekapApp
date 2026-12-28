@@ -142,7 +142,7 @@
       '@keyframes hmrDockIn { from { opacity: 0; transform: translateY(-4px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }',
       '#hmr-win-dock { display: none; }',
       'html.hmr-win-dock-on #hmr-win-dock { display: flex; align-items: stretch; position: fixed; top: 0; right: 0; height: 44px; width: max-content; z-index: 98; background: transparent; border-left: 1px solid rgba(255,255,255,0.68); border-bottom: 1px solid rgba(255,255,255,0.68); border-radius: 0 0 0 22px; box-shadow: inset 0 1px 1.5px rgba(255,255,255,0.75), -5px 8px 20px rgba(15,23,42,0.14); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", system-ui, sans-serif; color: #fff; user-select: none; }',
-      'html.hmr-win-dock-on #hmr-win-dock.hmr-dock-ctrl-open, html.hmr-win-dock-on #hmr-win-dock.hmr-dock-notif-open, html.hmr-win-dock-on #hmr-win-dock.hmr-dock-empty-open { z-index: 108; }',
+      'html.hmr-win-dock-on #hmr-win-dock.hmr-dock-ctrl-open, html.hmr-win-dock-on #hmr-win-dock.hmr-dock-notif-open, html.hmr-win-dock-on #hmr-win-dock.hmr-dock-empty-open { z-index: 165; }',
       '#hmr-dock-notif-slot { position: relative; display: flex; align-items: center; padding: 0 7px 0 10px; border-right: 1px solid rgba(255,255,255,0.32); border-radius: 0 0 0 22px; background: linear-gradient(135deg, rgba(138,144,158,0.93) 0%, rgba(112,118,132,0.95) 100%); }',
       '#hmr-dock-notif-fallback { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 34px; border-radius: 999px; border: none; background: transparent; color: #fff; cursor: pointer; font-size: 15px; }',
       '#hmr-dock-notif-fallback:hover { background: rgba(255,255,255,0.22); }',

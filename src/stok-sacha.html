@@ -46,18 +46,20 @@
         }
     </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=58">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=59">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
 <style id="hmr-formmodal-top-fix">
   #formModal,
   #modalRetur,
-  #scannerModal,
-  #deleteConfirmModal,
   #masterModal,
   #printLabelModal {
-    z-index: 10050 !important;
+    z-index: 210 !important;
+  }
+  #scannerModal,
+  #deleteConfirmModal {
+    z-index: 240 !important;
   }
   #formModal {
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
@@ -71,7 +73,7 @@
 </style>
 <style id="hmr-stok-sacha-layout-fix">
   main {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(130px + env(safe-area-inset-bottom, 0px)) !important;
   }
   .tab-sacha,
   #nav-barangMasuk,
@@ -97,10 +99,10 @@
         <span id="loaderText" class="text-[11px] font-black text-slate-700">Memproses...</span>
     </div>
 
-    <div id="toast-container" class="fixed bottom-20 right-3 left-3 sm:left-auto sm:right-5 z-[10000] flex flex-col items-center sm:items-end gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-20 right-3 left-3 sm:left-auto sm:right-5 z-[99999] flex flex-col items-center sm:items-end gap-2 pointer-events-none"></div>
 
     <!-- HEADER ATAS MOBILE-FIRST -->
-    <header class="sticky top-0 z-40 ios-glass border-b border-white/80">
+    <header class="sticky top-0 z-30 ios-glass border-b border-white/80">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
                 <button type="button" onclick="kembaliKeIndex()" class="h-9 px-3 sm:px-4 rounded-full bg-white hover:bg-slate-800 text-slate-700 hover:text-white border border-slate-200/90 shadow-sm active:scale-95 transition-all flex items-center gap-1.5 text-[11px] font-black shrink-0 cursor-pointer">
@@ -158,13 +160,13 @@
     </main>
 
     <!-- TOMBOL CEPAT SCAN BARANG KELUAR -->
-    <button type="button" onclick="bukaTransaksi('barangKeluar')" title="Scan Barang Keluar" class="fixed bottom-4 right-4 z-40 px-4 py-3 rounded-full bg-gradient-to-r from-slate-800 to-indigo-900 text-white shadow-[0_10px_25px_rgba(15,23,42,0.3)] hover:scale-105 active:scale-95 transition-all flex items-center gap-2 text-xs font-black cursor-pointer border border-white/20">
+    <button type="button" onclick="bukaTransaksi('barangKeluar')" title="Scan Barang Keluar" class="fixed bottom-20 md:bottom-4 right-4 z-[80] px-4 py-3 rounded-full bg-gradient-to-r from-slate-800 to-indigo-900 text-white shadow-[0_10px_25px_rgba(15,23,42,0.3)] hover:scale-105 active:scale-95 transition-all flex items-center gap-2 text-xs font-black cursor-pointer border border-white/20">
         <i class="fa-solid fa-barcode text-sm"></i>
         <span>Keluar</span>
     </button>
 
     <!-- MODAL KONFIRMASI HAPUS -->
-    <div id="deleteConfirmModal" onclick="if(event.target===this) tutupModalSacha('deleteConfirmModal')" class="hidden fixed inset-0 z-[130] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="deleteConfirmModal" onclick="if(event.target===this) tutupModalSacha('deleteConfirmModal')" class="hidden fixed inset-0 z-[250] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl w-full max-w-xs p-5 text-center shadow-2xl border border-white">
             <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-2.5 text-xl border border-rose-100">
                 <i class="fa-solid fa-triangle-exclamation"></i>
@@ -179,7 +181,7 @@
     </div>
 
     <!-- MODAL SCANNER BARCODE -->
-    <div id="scannerModal" onclick="if(event.target===this) tutupScannerModal()" class="hidden fixed inset-0 z-[140] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="scannerModal" onclick="if(event.target===this) tutupScannerModal()" class="hidden fixed inset-0 z-[250] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-white">
             <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
                 <div class="flex items-center gap-2">
@@ -216,7 +218,7 @@
     </div>
 
     <!-- MODAL TAMBAH / EDIT MASTER BARANG -->
-    <div id="masterModal" onclick="if(event.target===this) tutupModalSacha('masterModal')" class="hidden fixed inset-0 z-[125] bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="masterModal" onclick="if(event.target===this) tutupModalSacha('masterModal')" class="hidden fixed inset-0 z-[200] bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-white">
             <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
                 <h3 id="masterModalTitle" class="font-black text-sm text-slate-800 flex items-center gap-2">
@@ -261,7 +263,7 @@
     </div>
 
     <!-- MODAL TRANSAKSI MULTI-SCAN -->
-    <div id="formModal" onclick="if(event.target===this) tutupModalSacha('formModal')" class="hidden fixed inset-0 z-[10050] bg-slate-900/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="formModal" onclick="if(event.target===this) tutupModalSacha('formModal')" class="hidden fixed inset-0 z-[200] bg-slate-900/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="modal-ios-glass rounded-t-[2rem] sm:rounded-[2rem] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
             <div class="px-5 py-3.5 border-b border-white/55 bg-transparent flex items-center justify-between shrink-0">
                 <h3 id="titleTransaksi" class="font-black text-sm text-slate-800 flex items-center gap-2">
@@ -335,7 +337,7 @@
     </div>
 
     <!-- MODAL CATAT RETUR -->
-    <div id="modalRetur" onclick="if(event.target===this) tutupModalSacha('modalRetur')" class="hidden fixed inset-0 z-[10050] bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modalRetur" onclick="if(event.target===this) tutupModalSacha('modalRetur')" class="hidden fixed inset-0 z-[200] bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-white">
             <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
                 <h3 class="font-black text-sm text-slate-800 flex items-center gap-2">
@@ -390,7 +392,7 @@
     </div>
 
     <!-- MODAL CETAK LABEL THERMAL -->
-    <div id="printLabelModal" onclick="if(event.target===this) tutupModalSacha('printLabelModal')" class="hidden fixed inset-0 z-[135] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="printLabelModal" onclick="if(event.target===this) tutupModalSacha('printLabelModal')" class="hidden fixed inset-0 z-[200] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl w-full max-w-xs overflow-hidden shadow-2xl border border-white">
             <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
                 <h3 class="font-black text-sm text-slate-800 flex items-center gap-2">
@@ -2715,9 +2717,9 @@
 <script src="universal-download.js?v=4"></script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=46"></script>
-  <script src="ux-upgrade-v2.js?v=54"></script>
-  <script src="mobile-spa-keepalive.js?v=19"></script>
+  <script src="ota-updater.js?v=47"></script>
+  <script src="ux-upgrade-v2.js?v=55"></script>
+  <script src="mobile-spa-keepalive.js?v=20"></script>
 
 <!-- LIFT_FAB_STOK_KELUAR_START -->
 <style>
@@ -2755,7 +2757,7 @@
           el.dataset.hmrLiftedKeluar = "1";
           if (el.style.getPropertyValue("bottom") !== targetBottom) {
             el.style.setProperty("bottom", targetBottom, "important");
-            el.style.setProperty("z-index", "45", "important");
+            el.style.setProperty("z-index", "85", "important");
           }
         } else if (el.dataset.hmrLiftedKeluar === "1") {
           el.style.removeProperty("bottom");
@@ -2820,8 +2822,7 @@
         'nav[aria-label="Navigasi Cepat"]',
         '#hmr-bottom-bar',
         '#hmr-mobile-bottom-bar',
-        '.hmr-bottom-bar',
-        'aside#main-sidebar'
+        '.hmr-bottom-bar'
       ];
       selectors.forEach(function (sel) {
         doc.querySelectorAll(sel).forEach(function (el) {
@@ -2848,6 +2849,7 @@
   }
 
   function aturVisibilitasSidebar(sembunyikan) {
+    if (sembunyikan && window.innerWidth >= 768) return;
     var targets = kumpulkanTargetNav();
     targets.forEach(function (el) {
       if (sembunyikan) {
@@ -2902,6 +2904,6 @@
   });
 })();
 </script>
-<script src="windows-dock.js?v=17"></script>
+<script src="windows-dock.js?v=18"></script>
 </body>
 </html>

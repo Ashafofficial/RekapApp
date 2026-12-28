@@ -44,7 +44,7 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 10px; }
     </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=58">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=59">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -52,7 +52,7 @@
 <body class="flex flex-col h-screen overflow-hidden text-slate-800 relative">
 
     <!-- HEADER & PENCARIAN (MENEMPEL DI ATAS) -->
-    <header class="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 sticky top-0 z-40 shadow-sm shrink-0">
+    <header class="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 sticky top-0 z-30 shadow-sm shrink-0">
         <div class="px-5 py-4 flex items-center justify-between">
             <div class="flex items-center gap-3">
                 <button onclick="window.history.back()" class="w-9 h-9 flex items-center justify-center bg-slate-100 text-slate-500 rounded-full hover:bg-slate-200 active:scale-95 transition-all shadow-sm border border-slate-200/60">
@@ -95,7 +95,7 @@
     </main>
 
     <!-- TOAST NOTIFIKASI -->
-    <div id="toast" class="fixed top-8 left-1/2 -translate-x-1/2 z-[200] flex items-center gap-3 opacity-0 scale-90 -translate-y-32 transition-all duration-500 ease-out bg-slate-800 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 pointer-events-none w-max max-w-[90vw]">
+    <div id="toast" class="fixed top-8 left-1/2 -translate-x-1/2 z-[99999] flex items-center gap-3 opacity-0 scale-90 -translate-y-32 transition-all duration-500 ease-out bg-slate-800 text-white px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 pointer-events-none w-max max-w-[90vw]">
         <span id="toast-msg" class="text-xs font-bold tracking-wide"></span>
     </div>
 
@@ -103,7 +103,7 @@
     <!-- MODAL RINCIAN PESANAN & UNDUH NOTA (MUNCUL DARI BAWAH) -->
     <!-- ========================================================= -->
     <!-- REVISI 1: Latar belakang luar dibuat transparan murni tanpa efek gelap/blur -->
-    <div id="modalDetailCustomerMobile" class="hidden fixed inset-0 z-[150] bg-transparent flex items-end justify-center transition-opacity duration-300 opacity-0 md:px-4 md:pb-4">
+    <div id="modalDetailCustomerMobile" class="hidden fixed inset-0 z-[200] bg-transparent flex items-end justify-center transition-opacity duration-300 opacity-0 md:px-4 md:pb-4">
         
         <!-- REVISI 2: Modal diubah jadi sedikit blur (efek kaca) agar halaman utama di belakang membayang -->
         <div class="bg-white/60 backdrop-blur-md rounded-t-[2.5rem] md:rounded-[2rem] w-full max-w-md shadow-[0_20px_60px_rgba(0,0,0,0.15)] overflow-hidden border border-white/60 flex flex-col max-h-[85vh] transform translate-y-full transition-transform duration-300" id="modalDetailCustomerMobileContent">
@@ -669,10 +669,10 @@
 </script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=46"></script>
+  <script src="ota-updater.js?v=47"></script>
 
 <!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH, MUNCUL SAAT SCROLL) -->
-<button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[150] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
+<button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[80] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
     <i class="fa-solid fa-arrow-up text-sm"></i>
 </button>
 <script id="script-scroll-top-center">
@@ -729,10 +729,10 @@
   window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=54"></script>
-  <script src="mobile-spa-keepalive.js?v=19"></script>
+  <script src="ux-upgrade-v2.js?v=55"></script>
+  <script src="mobile-spa-keepalive.js?v=20"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>
-<script src="windows-dock.js?v=17"></script>
+<script src="windows-dock.js?v=18"></script>
 </body>
 </html>

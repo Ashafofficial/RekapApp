@@ -78,7 +78,7 @@
 
         m = document.createElement("div");
         m.id = "modal-cloud-storage-ios";
-        m.className = "fixed inset-0 z-[260] hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md transition-opacity duration-250 opacity-0";
+        m.className = "fixed inset-0 z-[250] hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md transition-opacity duration-250 opacity-0";
         m.innerHTML =
             '<div class="ios-sheet-card w-full max-w-md max-h-[88vh] rounded-[2.2rem] flex flex-col overflow-hidden transform scale-95 transition-transform duration-250" id="cloud-ios-card">' +
                 '<div class="px-5 pt-5 pb-3.5 flex items-center justify-between border-b border-white/60 shrink-0">' +

@@ -165,7 +165,7 @@
         visibility: hidden;
         pointer-events: none;
         transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        z-index: 9999; /* PERBAIKAN: Paksa tingkat tertinggi agar tidak terpotong header/wadah */
+        z-index: 75; /* Tooltip dalam halaman di lapisan dropdown/popover */
         top: 130%; 
         
         /* PERBAIKAN: Mengatur poros dari kanan agar merapat ke batas kanan tombol, 
@@ -413,7 +413,7 @@
 </style>
   
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=58">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=59">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -421,7 +421,7 @@
 html body [id^="drop-"] {
   background: #ffffff !important;
   background-color: #ffffff !important;
-  z-index: 99999 !important;
+  z-index: 75 !important;
   box-shadow: 0 22px 50px rgba(15, 23, 42, 0.28) !important;
 }
 html.theme-dark body [id^="drop-"] {
@@ -431,7 +431,7 @@ html.theme-dark body [id^="drop-"] {
 }
 </style>
 
-  <script src="mobile-spa-keepalive.js?v=19"></script>
+  <script src="mobile-spa-keepalive.js?v=20"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -439,13 +439,13 @@ html.theme-dark body [id^="drop-"] {
     <div id="wadah-notif-produksi" class="fixed bottom-8 right-4 md:right-auto md:left-6 z-[120] flex flex-col justify-end gap-1 w-32 md:w-36 pointer-events-none"></div>
     
      <!-- INDIKATOR SINYAL PERMANEN ANTI HANCUR (Pojok Kanan Atas di HP, Sebelah Logo di Laptop) -->
-     <div id="connection-banner" class="fixed top-3.5 right-4 md:top-3 md:right-auto md:left-[170px]" style="z-index: 9999; padding: 5px 10px; border-radius: 20px; font-size: 8px; font-weight: 900; font-family: sans-serif; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 5px; box-shadow: 0 4px 10px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9); border: 1px solid #bfdbfe; background-color: rgba(239, 246, 255, 0.94); color: #1d4ed8; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;">
+     <div id="connection-banner" class="fixed top-3.5 right-4 md:top-3 md:right-auto md:left-[170px]" style="z-index: 105; padding: 5px 10px; border-radius: 20px; font-size: 8px; font-weight: 900; font-family: sans-serif; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 5px; box-shadow: 0 4px 10px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9); border: 1px solid #bfdbfe; background-color: rgba(239, 246, 255, 0.94); color: #1d4ed8; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;">
         <span id="connection-dot" style="width: 6px; height: 6px; border-radius: 50%; background-color: #3b82f6; box-shadow: 0 0 6px rgba(59,130,246,0.8); transition: all 0.3s ease;"></span>
         <span id="connection-text">MEMERIKSA...</span>
     </div>
   
     <!-- NOTIFIKASI KANAN ATAS (NEMPEL DI LAYAR LAPTOP/MONITOR) -->
-    <div id="toast" class="fixed top-8 left-1/2 -translate-x-1/2 z-[100] flex items-center justify-center gap-3 transform -translate-y-32 opacity-0 scale-90 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] bg-slate-800 text-white px-6 py-3.5 rounded-2xl shadow-2xl border border-slate-700 pointer-events-none w-max max-w-[90vw]">
+    <div id="toast" class="fixed top-8 left-1/2 -translate-x-1/2 z-[99999] flex items-center justify-center gap-3 transform -translate-y-32 opacity-0 scale-90 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] bg-slate-800 text-white px-6 py-3.5 rounded-2xl shadow-2xl border border-slate-700 pointer-events-none w-max max-w-[90vw]">
         <span id="toast-icon" class="text-2xl drop-shadow-md"></span>
         <span id="toast-msg" class="text-sm md:text-base font-semibold tracking-wide"></span>
     </div>
@@ -691,7 +691,7 @@ html.theme-dark body [id^="drop-"] {
 </main>
 </div>
 <!-- Struktur Pop-up Modal Unduh -->
-<div id="modal-unduh-pdf" class="hidden fixed inset-0 bg-slate-900/40 flex justify-center items-center z-[100] px-4 transition-opacity">
+<div id="modal-unduh-pdf" class="hidden fixed inset-0 bg-slate-900/40 flex justify-center items-center z-[200] px-4 transition-opacity">
     <!-- PENGGUNAAN IOS-GLASS -->
     <div class="ios-glass rounded-[2.5rem] p-8 w-full max-w-md shadow-2xl border border-white/60 flex flex-col relative">
         <h3 class="text-xl font-black text-slate-800 mb-2">Pilih Format Unduhan</h3>
@@ -712,7 +712,7 @@ html.theme-dark body [id^="drop-"] {
 </div>
 
 <!-- MODAL STATISTIK SUMBER ORDERAN (GAYA KACA iOS PERSIS RINCIAN CUSTOMER) -->
-<div id="modalStatistikSumber" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-[120] bg-slate-900/40 flex items-center justify-center px-4 transition-opacity">
+<div id="modalStatistikSumber" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-[200] bg-slate-900/40 flex items-center justify-center px-4 transition-opacity">
     <div class="ios-glass rounded-[2rem] w-full max-w-3xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] overflow-hidden flex flex-col">
         
         <!-- HEADER TRANSPARAN EFEK KACA -->
@@ -753,7 +753,7 @@ html.theme-dark body [id^="drop-"] {
                                 <i id="chevron-stat-chart-sumber" class="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-slate-600 transition-transform duration-300 pointer-events-none"></i>
                             </button>
 
-                            <div id="drop-stat-chart-sumber-slip" class="hidden opacity-0 scale-95 origin-top-left sm:origin-top-right transition-all duration-200 absolute left-0 sm:left-auto sm:right-0 top-[calc(100%+10px)] w-52 bg-white/85 backdrop-blur-2xl rounded-[1.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border border-white/80 z-[9999] p-2 flex flex-col max-h-[38vh]">
+                            <div id="drop-stat-chart-sumber-slip" class="hidden opacity-0 scale-95 origin-top-left sm:origin-top-right transition-all duration-200 absolute left-0 sm:left-auto sm:right-0 top-[calc(100%+10px)] w-52 bg-white/85 backdrop-blur-2xl rounded-[1.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border border-white/80 z-[75] p-2 flex flex-col max-h-[38vh]">
                                 <div id="list-custom-stat-chart-sumber" class="overflow-y-auto custom-scrollbar flex flex-col gap-1 pr-0.5"></div>
                             </div>
                         </div>
@@ -831,7 +831,7 @@ html.theme-dark body [id^="drop-"] {
 
 
 <!-- MODAL VERIFIKASI ID AKSES (KETIK MANUAL - 1 ID = 1 PERANGKAT) -->
-<div id="modalNamaPerangkat" class="hidden fixed inset-0 z-[99999] bg-slate-900/65 backdrop-blur-md flex items-center justify-center px-4 transition-opacity">
+<div id="modalNamaPerangkat" class="hidden fixed inset-0 z-[250] bg-slate-900/65 backdrop-blur-md flex items-center justify-center px-4 transition-opacity">
     <div class="ios-glass bg-white/90 rounded-[2.2rem] w-full max-w-md shadow-[0_25px_60px_rgba(0,0,0,0.35)] border border-white/80 p-7 text-center animate-fade-in-up relative">
         <button type="button" id="btn-tutup-modal-akses" onclick="tutupModalVerifikasiAkses()" class="hidden absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-all">
             <i class="fa-solid fa-xmark text-xs font-bold"></i>
@@ -1861,14 +1861,14 @@ function unduhPdfSumber(tipe) {
   });
 </script>
   <script src="universal-download.js?v=4"></script>
-  <script src="akses-dual-slot.js?v=43"></script>
-  <script defer src="cloud-storage-modal.js?v=1"></script>
-  <script src="ota-updater.js?v=46"></script>
-  <script src="ux-upgrade-v2.js?v=54"></script>
+  <script src="akses-dual-slot.js?v=44"></script>
+  <script defer src="cloud-storage-modal.js?v=2"></script>
+  <script src="ota-updater.js?v=47"></script>
+  <script src="ux-upgrade-v2.js?v=55"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=3"></script>
-  <script src="sync-progress-modal.js?v=4"></script>
+  <script src="sync-progress-modal.js?v=5"></script>
   <script src="quick-search-fix.js?v=1"></script>
-  <script src="windows-dock.js?v=17"></script>
+  <script src="windows-dock.js?v=18"></script>
 </body>
 </html>

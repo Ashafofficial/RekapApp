@@ -970,7 +970,7 @@
             if (!banner) {
                 banner = document.createElement("div");
                 banner.id = "hmr-top-notif-id-absen";
-                banner.className = "fixed top-4 left-1/2 -translate-x-1/2 z-[120] w-[92%] max-w-sm px-4 py-3 rounded-2xl bg-amber-500 text-white shadow-[0_12px_30px_rgba(245,158,11,0.45)] border-2 border-white/80 flex items-center gap-2.5 text-xs font-extrabold tracking-wide transition-all duration-300 opacity-0 -translate-y-4 pointer-events-none";
+                banner.className = "fixed top-16 left-1/2 -translate-x-1/2 z-[99999] w-[92%] max-w-sm px-4 py-3 rounded-2xl bg-amber-500 text-white shadow-[0_12px_30px_rgba(245,158,11,0.45)] border-2 border-white/80 flex items-center gap-2.5 text-xs font-extrabold tracking-wide transition-all duration-300 opacity-0 -translate-y-4 pointer-events-none";
                 banner.innerHTML = '<div class="w-7 h-7 rounded-full bg-white/25 flex items-center justify-center shrink-0"><i class="fa-solid fa-fingerprint text-sm"></i></div><span class="leading-snug">Perhatian: ' + PESAN_ABSEN + "</span>";
                 document.body.appendChild(banner);
             }

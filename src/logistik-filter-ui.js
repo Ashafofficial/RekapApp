@@ -34,7 +34,7 @@
 
     var drop = document.createElement('div');
     drop.id = 'drop-sarimbit-logistik';
-    drop.className = 'hidden opacity-0 scale-95 origin-top-right transition-all duration-200 absolute right-0 top-[calc(100%+10px)] w-60 bg-white/85 backdrop-blur-2xl rounded-[1.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border border-white/80 z-[9999] p-2 flex flex-col max-h-[45vh]';
+    drop.className = 'hidden opacity-0 scale-95 origin-top-right transition-all duration-200 absolute right-0 top-[calc(100%+10px)] w-60 bg-white/85 backdrop-blur-2xl rounded-[1.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border border-white/80 z-[75] p-2 flex flex-col max-h-[45vh]';
     drop.innerHTML = '<div id="list-custom-sarimbit-logistik" class="overflow-y-auto ld-filter-scroll flex flex-col gap-1 pr-0.5"></div>';
 
     wrap.appendChild(btn);

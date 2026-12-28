@@ -325,13 +325,13 @@
   <div id="wadah-notif-produksi" class="fixed bottom-8 right-4 md:right-6 z-[120] flex flex-col justify-end gap-1.5 w-40 md:w-[170px] pointer-events-none"></div>
   
     <!-- INDIKATOR SINYAL PERMANEN ANTI HANCUR (Pojok Kanan Atas) -->
-    <div id="connection-banner" style="position: fixed; top: 20px; right: 20px; z-index: 9999; padding: 10px 20px; border-radius: 12px; font-size: 11px; font-weight: bold; font-family: sans-serif; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 1px solid #bfdbfe; background-color: #eff6ff; color: #1d4ed8;">
+    <div id="connection-banner" style="position: fixed; top: 20px; right: 20px; z-index: 105; padding: 10px 20px; border-radius: 12px; font-size: 11px; font-weight: bold; font-family: sans-serif; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: 1px solid #bfdbfe; background-color: #eff6ff; color: #1d4ed8;">
       <span id="connection-dot" style="width: 12px; height: 12px; border-radius: 50%; background-color: #3b82f6; box-shadow: 0 0 8px rgba(59,130,246,0.8);"></span>
       <span id="connection-text">MEMERIKSA KONEKSI...</span>
     </div>
   
     <!-- NOTIFIKASI KANAN ATAS (NEMPEL DI LAYAR LAPTOP/MONITOR) -->
-    <div id="toast" class="fixed top-8 left-1/2 -translate-x-1/2 z-[100] flex items-center justify-center gap-3 transform -translate-y-32 opacity-0 scale-90 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] bg-slate-800 text-white px-6 py-3.5 rounded-2xl shadow-2xl border border-slate-700 pointer-events-none w-max max-w-[90vw]">
+    <div id="toast" class="fixed top-8 left-1/2 -translate-x-1/2 z-[99999] flex items-center justify-center gap-3 transform -translate-y-32 opacity-0 scale-90 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] bg-slate-800 text-white px-6 py-3.5 rounded-2xl shadow-2xl border border-slate-700 pointer-events-none w-max max-w-[90vw]">
         <span id="toast-icon" class="text-2xl drop-shadow-md"></span>
         <span id="toast-msg" class="text-sm md:text-base font-semibold tracking-wide"></span>
     </div>
@@ -1086,7 +1086,7 @@
   </template>
 
   <!-- Struktur Pop-up Modal Unduh -->
-  <div id="modal-unduh-pdf" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex justify-center items-center z-[100] px-4 transition-opacity">
+  <div id="modal-unduh-pdf" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex justify-center items-center z-[200] px-4 transition-opacity">
     <div class="bg-white rounded-[2rem] p-8 w-full max-w-md shadow-2xl border border-white">
         <h3 class="text-xl font-black text-slate-800 mb-2">Pilih Format Unduhan</h3>
         <p class="text-sm text-slate-500 font-medium mb-6">Silakan pilih jenis rekapitulasi laporan yang ingin Anda cetak atau unduh.</p>
@@ -1106,7 +1106,7 @@
 </div>
 
 <!-- MODAL INFO TAGIHAN (SMART ALERT) -->
-<div id="modalInfoTagihan" class="hidden fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center px-4 transition-opacity">
+<div id="modalInfoTagihan" class="hidden fixed inset-0 z-[200] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center px-4 transition-opacity">
     <div class="bg-white rounded-[2rem] w-full max-w-md shadow-2xl overflow-hidden border border-white">
         <div class="p-6 bg-gradient-to-r from-rose-500 to-orange-500 text-white flex justify-between items-center shadow-md relative z-10">
             <h3 class="font-black text-lg flex items-center gap-2 tracking-wide"><i class="fa-solid fa-bell animate-bounce"></i> Info Penagihan</h3>
@@ -1124,7 +1124,7 @@
 </div>
 
 <!-- MODAL PENCARIAN -->
-<div id="modalPencarian" class="hidden fixed inset-0 z-[100] bg-slate-900/40 backdrop-blur-sm flex items-start justify-center pt-8 md:pt-16 px-4 pb-10">
+<div id="modalPencarian" class="hidden fixed inset-0 z-[200] bg-slate-900/40 backdrop-blur-sm flex items-start justify-center pt-8 md:pt-16 px-4 pb-10">
     <div class="bg-slate-50 w-full max-w-3xl h-[85vh] md:h-[75vh] rounded-[2rem] shadow-2xl flex flex-col overflow-hidden animate-fade-in-up border border-white">
         
         <div class="p-6 md:p-8 border-b border-slate-200 bg-white relative z-10 shadow-sm">
@@ -1158,7 +1158,7 @@
   </div>
 
   <!-- MODAL FILTER LANJUTAN SLIP -->
-  <div id="modalFilterLanjutan" class="hidden fixed inset-0 z-[120] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center px-4 transition-opacity">
+  <div id="modalFilterLanjutan" class="hidden fixed inset-0 z-[200] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center px-4 transition-opacity">
       <div class="bg-white rounded-[2rem] w-full max-w-2xl shadow-2xl overflow-hidden border border-white">
           <div class="p-5 bg-gradient-to-r from-indigo-500 to-blue-600 text-white flex justify-between items-center shadow-md">
               <h3 class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-filter"></i> Filter Lanjutan</h3>
@@ -1201,7 +1201,7 @@
 </div>
 
 <!-- MODAL STATISTIK PROGRESS PELANGGAN -->
-<div id="modalStatistikProgress" class="hidden fixed inset-0 z-[120] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center px-4 transition-opacity">
+<div id="modalStatistikProgress" class="hidden fixed inset-0 z-[200] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center px-4 transition-opacity">
     <div class="bg-white rounded-[2rem] w-full max-w-3xl shadow-2xl overflow-hidden border border-white animate-fade-in-up">
         <div class="p-5 md:p-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 text-white flex justify-between items-center shadow-md">
             <div class="flex items-center gap-3">
@@ -5054,8 +5054,8 @@ function unduhPdfSumber(tipe) {
 </script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=46"></script>
-  <script src="mobile-spa-keepalive.js?v=19"></script>
+  <script src="ota-updater.js?v=47"></script>
+  <script src="mobile-spa-keepalive.js?v=20"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>
 </body>

@@ -173,8 +173,8 @@
       "main.hmr-hosting-iframe { padding: 0 !important; overflow: hidden !important; zoom: 1 !important; }",
       "@media (max-width: 767px) {",
       "  html, body { height: 100dvh !important; max-height: 100dvh !important; }",
-      "  #sidebar-overlay { z-index: 210 !important; }",
-      "  #main-sidebar { z-index: 220 !important; height: 100dvh !important; max-height: 100dvh !important; }",
+      "  #sidebar-overlay { z-index: 155 !important; }",
+      "  #main-sidebar { z-index: 160 !important; height: 100dvh !important; max-height: 100dvh !important; }",
       "  #main-sidebar nav { padding-bottom: 120px !important; -webkit-overflow-scrolling: touch; }",
       "  main.hmr-hosting-iframe { height: calc(100dvh - 64px) !important; min-height: 0 !important; }",
       "}"
@@ -641,16 +641,16 @@
         "}",
         "button.btn-unduh-putih-fix, button.from-slate-800, button.bg-slate-800, button.bg-slate-900 { color: #ffffff !important; }",
         "button.btn-unduh-putih-fix i, button.from-slate-800 i, button.bg-slate-800 i, button.bg-slate-900 i { color: #e2e8f0 !important; }",
-        "button[onclick*=\"pindahHalaman('index.html')\"], button[onclick*='pindahHalaman(\"index.html\")'] {",
+        "button[onclick*=\"pindahHalaman('index.html')\"], button[onclick*='pindahHalaman(\"index.html\")'], a[href=\"index.html\"].fixed {",
         "  display: none !important;",
         "}",
         "@media (max-width: 767px) {",
         "  html, body { height: 100% !important; min-height: 100% !important; overflow-x: hidden !important; -webkit-overflow-scrolling: touch; }",
-        "  main { padding: 12px 10px calc(104px + env(safe-area-inset-bottom, 0px)) 10px !important; -webkit-overflow-scrolling: touch; }",
-        "  body:not(:has(main)) { padding: 12px 10px calc(104px + env(safe-area-inset-bottom, 0px)) 10px !important; }",
+        "  main { padding: 12px 10px calc(120px + env(safe-area-inset-bottom, 0px)) 10px !important; -webkit-overflow-scrolling: touch; }",
+        "  body:not(:has(main)) { padding: 12px 10px calc(120px + env(safe-area-inset-bottom, 0px)) 10px !important; }",
         "  #hmr-owner-ka-desktop-tabs { display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; width: 100% !important; margin: 4px 0 12px 0 !important; padding: 4px !important; }",
         "  #hmr-owner-ka-desktop-tabs .hmr-ka-dtab-btn { flex: 1 1 0% !important; justify-content: center !important; padding: 8px 6px !important; font-size: 11px !important; white-space: nowrap !important; }",
-        "  #modal-detail-buku-mobile, #modalDetailAndroidSlip { padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important; }",
+        "  #modal-detail-buku-mobile, #modalDetailAndroidSlip { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important; }",
         "}"
       ].join("\n");
       (document.head || document.documentElement).appendChild(st);

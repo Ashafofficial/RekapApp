@@ -136,14 +136,14 @@
         input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=58">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=59">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
 </head>
 <body class="relative min-h-screen pb-24">
 
-    <div id="connection-banner" class="fixed top-0 left-0 w-full z-[100] text-center py-1 text-[8.5px] font-black uppercase tracking-widest hidden shadow-md"></div>
+    <div id="connection-banner" class="fixed top-0 left-0 w-full z-[105] text-center py-1 text-[8.5px] font-black uppercase tracking-widest hidden shadow-md"></div>
 
     <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[95] flex flex-col items-center justify-center text-white">
         <div class="bg-white px-6 py-5 flex flex-col items-center rounded-2xl shadow-xl">
@@ -153,12 +153,12 @@
     </div>
 
     <!-- REVISI 1: TOMBOL KEMBALI MELAYANG BULAT TRANSPARAN DI POJOK KIRI BAWAH -->
-    <a href="index.html" aria-label="Kembali ke Halaman Utama" title="Kembali ke Beranda" class="fixed bottom-5 left-5 z-[110] w-11 h-11 rounded-full bg-white/45 hover:bg-white/80 backdrop-blur-xl border border-white/80 shadow-[0_8px_24px_rgba(0,0,0,0.14)] flex items-center justify-center text-slate-700 hover:text-emerald-800 active:scale-90 transition-all">
+    <a href="index.html" aria-label="Kembali ke Halaman Utama" title="Kembali ke Beranda" class="fixed bottom-5 left-5 z-[80] w-11 h-11 rounded-full bg-white/45 hover:bg-white/80 backdrop-blur-xl border border-white/80 shadow-[0_8px_24px_rgba(0,0,0,0.14)] flex items-center justify-center text-slate-700 hover:text-emerald-800 active:scale-90 transition-all">
         <i class="fa-solid fa-arrow-left text-sm"></i>
     </a>
 
     <!-- Header Ringkas (Tanpa Tombol Kembali Atas) -->
-    <nav class="glass-header sticky top-0 z-50 py-2.5 px-3 sm:px-5 lg:px-8 mb-3.5 shadow-sm">
+    <nav class="glass-header sticky top-0 z-30 py-2.5 px-3 sm:px-5 lg:px-8 mb-3.5 shadow-sm">
         <div class="max-w-7xl mx-auto flex justify-between items-center gap-2">
             <div class="min-w-0">
                 <h1 class="text-sm md:text-base font-black tracking-tight text-slate-800 leading-none truncate">Dashboard Analitik & Grafik</h1>
@@ -181,7 +181,7 @@
     <main id="dashboard-content" class="max-w-7xl mx-auto px-3 sm:px-5 lg:px-8">
         
         <!-- BARIS FILTER & TOKO RAPIH SIMETRIS -->
-        <div class="glass-panel p-2 md:p-2.5 mb-3.5 flex flex-col lg:flex-row gap-2 justify-between items-center animate-enter relative z-40">
+        <div class="glass-panel p-2 md:p-2.5 mb-3.5 flex flex-col lg:flex-row gap-2 justify-between items-center animate-enter relative z-50">
             
             <!-- Baris Atas: Filter Bulan & Rentang Tanggal (Seragam) -->
             <div class="grid grid-cols-2 gap-2 w-full lg:w-auto lg:flex lg:items-center">
@@ -196,7 +196,7 @@
                         <span id="label-bulan-dash" class="truncate pointer-events-none">Semua Waktu</span>
                         <i id="chevron-bulan-dash" class="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[8px] text-slate-500 transition-transform duration-200 pointer-events-none"></i>
                     </button>
-                    <div id="drop-bulan-dash" class="hidden opacity-0 scale-95 origin-top-left transition-all duration-200 absolute left-0 top-[calc(100%+6px)] w-48 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.16)] border border-white z-[9999] p-1.5 flex flex-col max-h-[40vh]">
+                    <div id="drop-bulan-dash" class="hidden opacity-0 scale-95 origin-top-left transition-all duration-200 absolute left-0 top-[calc(100%+6px)] w-48 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.16)] border border-white z-[75] p-1.5 flex flex-col max-h-[40vh]">
                         <div id="list-custom-bulan-dash" class="overflow-y-auto flex flex-col gap-0.5 pr-0.5"></div>
                     </div>
                 </div>
@@ -334,7 +334,7 @@
                         <span id="label-jenis-dash" class="truncate pointer-events-none">Bulanan</span>
                         <i id="chevron-jenis-dash" class="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[8px] text-slate-600 transition-transform duration-200 pointer-events-none"></i>
                     </button>
-                    <div id="drop-jenis-dash" class="hidden opacity-0 scale-95 origin-top-right transition-all duration-200 absolute right-0 top-[calc(100%+6px)] w-36 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.16)] border border-white z-[9999] p-1.5 flex flex-col gap-0.5">
+                    <div id="drop-jenis-dash" class="hidden opacity-0 scale-95 origin-top-right transition-all duration-200 absolute right-0 top-[calc(100%+6px)] w-36 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.16)] border border-white z-[75] p-1.5 flex flex-col gap-0.5">
                         <div id="list-custom-jenis-dash" class="flex flex-col gap-0.5"></div>
                     </div>
                 </div>
@@ -367,7 +367,7 @@
                         <span id="label-sarimbit-dash" class="truncate pointer-events-none">Bandingkan Semua</span>
                         <i id="chevron-sarimbit-dash" class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-[8px] text-slate-600 transition-transform duration-200 pointer-events-none"></i>
                     </button>
-                    <div id="drop-sarimbit-dash" class="hidden opacity-0 scale-95 origin-top-right transition-all duration-200 absolute right-0 top-[calc(100%+6px)] w-full sm:w-56 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.16)] border border-white z-[9999] p-1.5 flex flex-col max-h-[40vh]">
+                    <div id="drop-sarimbit-dash" class="hidden opacity-0 scale-95 origin-top-right transition-all duration-200 absolute right-0 top-[calc(100%+6px)] w-full sm:w-56 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.16)] border border-white z-[75] p-1.5 flex flex-col max-h-[40vh]">
                         <div id="list-custom-sarimbit-dash" class="overflow-y-auto flex flex-col gap-0.5 pr-0.5"></div>
                     </div>
                 </div>
@@ -698,7 +698,7 @@
     </main>
 
     <!-- MODAL PENGATURAN PARAMETER MARGIN PROVITE SARIMBIT (%) -->
-    <div id="modalMarginProvite" class="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-3">
+    <div id="modalMarginProvite" class="fixed inset-0 z-[200] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-3">
         <div class="bg-white/95 backdrop-blur-2xl rounded-3xl max-w-xl w-full p-5 shadow-2xl border border-white max-h-[85vh] flex flex-col">
             <div class="flex items-center justify-between pb-3 mb-3.5 border-b border-slate-100">
                 <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
@@ -2572,10 +2572,10 @@
 <script src="universal-download.js?v=4"></script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=46"></script>
+  <script src="ota-updater.js?v=47"></script>
 
 <!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH, MUNCUL SAAT SCROLL) -->
-<button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[150] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
+<button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[80] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
     <i class="fa-solid fa-arrow-up text-sm"></i>
 </button>
 <script id="script-scroll-top-center">
@@ -2632,10 +2632,10 @@
   window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=54"></script>
-  <script src="mobile-spa-keepalive.js?v=19"></script>
+  <script src="ux-upgrade-v2.js?v=55"></script>
+  <script src="mobile-spa-keepalive.js?v=20"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>
-<script src="windows-dock.js?v=17"></script>
+<script src="windows-dock.js?v=18"></script>
 </body>
 </html>

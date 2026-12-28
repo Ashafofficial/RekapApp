@@ -215,7 +215,7 @@
       if (lama) lama.remove();
       var b = document.createElement('div');
       b.id = 'hmr-ota-visible-banner';
-      b.style.cssText = 'position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:999990;width:min(94vw,420px);background:#0f172a;color:#fff;border:1px solid rgba(255,255,255,0.18);border-radius:18px;padding:12px 14px;box-shadow:0 16px 38px rgba(15,23,42,0.38);display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:sans-serif;';
+      b.style.cssText = 'position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:99999;width:min(94vw,420px);background:#0f172a;color:#fff;border:1px solid rgba(255,255,255,0.18);border-radius:18px;padding:12px 14px;box-shadow:0 16px 38px rgba(15,23,42,0.38);display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:sans-serif;';
       var infoDiv = document.createElement('div');
       infoDiv.style.cssText = 'min-width:0;flex:1;';
       infoDiv.innerHTML =
@@ -279,7 +279,7 @@
     if (m) return m;
     m = document.createElement('div');
     m.id = 'modal-ota-update-sarimbit';
-    m.className = 'hidden fixed inset-0 z-[999999] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center px-4';
+    m.className = 'hidden fixed inset-0 z-[250] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center px-4';
     m.innerHTML =
       '<div style="background:rgba(255,255,255,0.95);backdrop-filter:blur(24px);" class="w-full max-w-sm rounded-[2rem] border border-white shadow-2xl p-6 text-center">' +
         '<div id="ota-icon-box" class="w-14 h-14 mx-auto mb-3.5 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-xl shadow-lg"><i class="fa-solid fa-cloud-arrow-down"></i></div>' +

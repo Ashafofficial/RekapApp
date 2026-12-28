@@ -205,8 +205,8 @@
       if (aside) {
         const sedangTertutup = aside.classList.contains('-translate-x-full') || getComputedStyle(aside).display === 'none';
         aside.classList.remove('hidden');
-        aside.style.zIndex = '220';
-        if (overlay) overlay.style.zIndex = '210';
+        aside.style.zIndex = '160';
+        if (overlay) overlay.style.zIndex = '155';
         if (sedangTertutup) {
           aside.classList.remove('-translate-x-full');
           if (overlay) overlay.classList.remove('hidden');
@@ -1188,6 +1188,11 @@
       });
 
       document.documentElement.classList.toggle("hmr-mobile-overlay-open", adaOverlay);
+      try {
+        if (window.self !== window.top && window.parent && window.parent.document && window.parent.document.documentElement) {
+          window.parent.document.documentElement.classList.toggle("hmr-mobile-overlay-open", adaOverlay);
+        }
+      } catch (e) {}
     }
 
     let debTimer = null;
@@ -1247,6 +1252,8 @@
   /* MOBILE_STAT_TOP_LEFT_START */
   (function () {
     const path = (location.pathname || "").toLowerCase();
+    const isInFrame = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+    if (isInFrame) return;
     const isSumber = /dashboard(\.html)?\/?$/i.test(path);
     const isPembukuan = /pembukuan(\.html)?\/?$/i.test(path);
     const isIndex = /\/$|index\.html$/i.test(path) || !!document.getElementById("page-order");

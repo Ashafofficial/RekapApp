@@ -67,7 +67,7 @@
     </style>
   <link rel="stylesheet" href="logistik-desktop.css?v=12">
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=58">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=59">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -205,7 +205,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
 <body class="text-slate-800 overflow-x-hidden">
 
    <!-- HEADER GAYA SAMSUNG ONE UI (Compact / Hemat Ruang & Responsif Layar Kecil) -->
-   <header class="sticky top-0 z-40 bg-white/70 backdrop-blur-2xl shadow-[0_4px_30px_rgba(0,0,0,0.05)] border-b border-white rounded-b-[2rem] w-full">
+   <header class="sticky top-0 z-30 bg-white/70 backdrop-blur-2xl shadow-[0_4px_30px_rgba(0,0,0,0.05)] border-b border-white rounded-b-[2rem] w-full">
     <div class="w-full max-w-md mx-auto px-4 pb-4 pt-2.5">
         <div class="flex items-center justify-between mb-3 w-full gap-2">
             <div class="flex items-center gap-2 min-w-0">
@@ -258,7 +258,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
     </div>
     
     <!-- WADAH PAGINATION (TOMBOL NEXT & PREV) -->
-    <div id="pagination-logistik" class="mt-4 mb-2 relative z-30"></div>
+    <div id="pagination-logistik" class="mt-4 mb-2 relative z-20"></div>
 </main>
 
     <!-- TOMBOL BATCH RESI (MELAYANG GAYA KAPSUL - POJOK KIRI) -->
@@ -268,7 +268,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
     </div>
 
    <!-- MODAL KERANJANG BATCH (KACA iOS x KAPSUL SAMSUNG) -->
-   <div id="modalBatch" class="fixed inset-0 bg-slate-900/50 z-[60] hidden flex-col justify-end transition-opacity opacity-0 pointer-events-none" style="transition: all 0.3s ease;">
+   <div id="modalBatch" class="fixed inset-0 bg-slate-900/50 z-[200] hidden flex-col justify-end transition-opacity opacity-0 pointer-events-none" style="transition: all 0.3s ease;">
     <div class="bg-white/30 backdrop-blur-2xl w-full max-w-md mx-auto h-[85vh] rounded-t-[2.5rem] flex flex-col shadow-[0_-20px_50px_rgba(0,0,0,0.2)] transform translate-y-full transition-transform duration-300 border-t border-white/50" id="modalBatchContent">
         
         <div class="p-5 border-b border-white/30 flex justify-between items-center bg-white/20 rounded-t-[2.5rem] shrink-0 relative z-10 shadow-[0_4px_15px_rgba(0,0,0,0.02)]">
@@ -298,7 +298,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
     <!-- TOAST NOTIFICATION -->
     
     <!-- MODAL KONFIRMASI HASIL SCAN BARCODE (TERPISAH RESI & NAMA CUSTOMER) -->
-    <div id="modalKonfirmasiResiBatch" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[80] hidden items-center justify-center px-4">
+    <div id="modalKonfirmasiResiBatch" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[250] hidden items-center justify-center px-4">
         <div class="bg-white/95 backdrop-blur-2xl w-full max-w-sm rounded-[2rem] p-5 shadow-2xl border border-white space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div class="flex items-center gap-2.5">
@@ -342,7 +342,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
         </div>
     </div>
 
-    <div id="toastContainer" class="fixed bottom-8 left-1/2 transform -translate-x-1/2 z-[70] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+    <div id="toastContainer" class="fixed bottom-20 md:bottom-8 left-1/2 transform -translate-x-1/2 z-[99999] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
 
     <script>
         let orderData = []; 
@@ -703,7 +703,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
             }
             
             paginationContainer.innerHTML = `
-                <div class="flex items-center justify-between p-3.5 bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white shadow-[0_4px_15px_rgba(0,0,0,0.03)] mb-8 transition-all relative z-40 mx-2">
+                <div class="flex items-center justify-between p-3.5 bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white shadow-[0_4px_15px_rgba(0,0,0,0.03)] mb-8 transition-all relative z-20 mx-2">
                     <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider ml-3">Hal <span class="text-indigo-600 font-black">${window.currentPageLogistik}</span> dari ${totalPages}</div>
                     <div class="flex gap-2">
                         <button onclick="changePageLogistik(-1)" ${window.currentPageLogistik === 1 ? 'disabled' : ''} class="w-10 h-10 flex items-center justify-center bg-slate-50 border border-slate-200 rounded-full text-slate-600 shadow-sm hover:bg-slate-100 hover:text-slate-800 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed border-b-2">
@@ -720,6 +720,21 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
             window.currentPageLogistik += direction; 
             renderCards(); 
             window.scrollTo({ top: 0, behavior: 'smooth' }); 
+        }
+
+        function ambilNamaPengirim() {
+            try {
+                const raw = localStorage.getItem("sarimbit_akses_cache");
+                const a = raw ? JSON.parse(raw) : null;
+                if (!a || typeof a !== "object") return "";
+                return String(a.nama || "").trim() || String(a.username || "").trim() || String(a.role || "").trim() || "";
+            } catch (e) {
+                return "";
+            }
+        }
+
+        function escMd(s) {
+            return String(s || "").replace(/[_*`\[\]]/g, "");
         }
 
         async function prosesKirimTelegram(inputElement, idCustomer, tipeKirim, ekspedisi) {
@@ -742,10 +757,13 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
             const escMdLog = (s) => String(s || '').replace(/([_*`\[])/g, '\\$1');
             const namaMd = escMdLog(namaCustomer.toUpperCase());
             const eksMd = escMdLog(ekspedisi);
+            const pengirim = ambilNamaPengirim();
+            const adminMd = pengirim ? escMd(pengirim).trim() : "";
+            const barisAdmin = adminMd ? `\n👤 *Admin:* ${adminMd}` : "";
 
             if (tipeKirim === 'CEK_PAKET') {
                 targetChatIds.push("-1004344989581");
-                captionTelegram = `📦 *BUKTI CEK PAKET (BELUM PACKING)*\n\n👤 *Tujuan:* ${namaMd}\n\n🚚 *Ekspedisi:* ${eksMd}\n⚖ *Berat Timbangan:* ${beratAktualUntukTelegram} Kg`;
+                captionTelegram = `📦 *BUKTI CEK PAKET (BELUM PACKING)*\n\n👤 *Tujuan:* ${namaMd}\n\n🚚 *Ekspedisi:* ${eksMd}\n⚖ *Berat Timbangan:* ${beratAktualUntukTelegram} Kg${barisAdmin}`;
             } else if (tipeKirim === 'PACKING') {
                 const kurirPilihan = (ekspedisi || "").toUpperCase().replace(/\s+/g, '');
                 targetChatIds.push("-1004332448220"); 
@@ -753,10 +771,10 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                 else if (kurirPilihan.includes('JNT') || kurirPilihan.includes('J&T')) targetChatIds.push("@PackingJNT"); 
                 else if (kurirPilihan.includes('POS')) targetChatIds.push("@PackingPOS"); 
                 else if (kurirPilihan.includes('LION')) targetChatIds.push("@PackingLION"); 
-                captionTelegram = `📦 *BUKTI PACKING PAKET*\n\n👤 *Tujuan:* ${namaMd}\n\n🚚 *Ekspedisi:* ${eksMd}\n⚖ *Berat Timbangan:* ${beratAktualUntukTelegram} Kg`;
+                captionTelegram = `📦 *BUKTI PACKING PAKET*\n\n👤 *Tujuan:* ${namaMd}\n\n🚚 *Ekspedisi:* ${eksMd}\n⚖ *Berat Timbangan:* ${beratAktualUntukTelegram} Kg${barisAdmin}`;
             } else {
                 targetChatIds.push("-1004396862297"); 
-                captionTelegram = `📸 *BUKTI RESI PENGIRIMAN*\n\n👤 *Tujuan:* ${namaMd}\n\n🚚 *Ekspedisi:* ${eksMd}\n⚖ *Berat Timbangan:* ${beratAktualUntukTelegram} Kg`;
+                captionTelegram = `📸 *BUKTI RESI PENGIRIMAN*\n\n👤 *Tujuan:* ${namaMd}\n\n🚚 *Ekspedisi:* ${eksMd}\n⚖ *Berat Timbangan:* ${beratAktualUntukTelegram} Kg${barisAdmin}`;
             }
 
             let namaToast = tipeKirim === 'PACKING' ? "Packing" : (tipeKirim === 'CEK_PAKET' ? "Cek Paket" : "Resi");
@@ -1039,7 +1057,8 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
 
             const TELEGRAM_BOT_TOKEN = "8997671589:AAFYx7JwYpOW2T5xRfg7RoTAyHR5Q5FJXfE";
             const TELEGRAM_CHAT_ID = "-1004332448220";
-            const escMd = (s) => String(s || '').replace(/[_*`\[\]]/g, '');
+            const pengirimBatch = ambilNamaPengirim();
+            const adminBatchMd = pengirimBatch ? escMd(pengirimBatch).trim() : "";
 
             let sukses = 0;
             for (let i = 0; i < batchResiList.length; i++) {
@@ -1050,13 +1069,15 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                 const resiClean = String(item.noResi || '').replace(/`/g, '').trim();
                 const custClean = escMd(item.namaCust || '').trim();
 
-                const caption = [
+                const barisBatch = [
                     `📦 *RESI MARKETPLACE (Batch)*`,
                     ``,
                     `🏷️ *No. Resi:* ${resiClean ? '`' + String(resiClean).replace(/`/g, '') + '`' : '-'}`,
-                    `👤 *Customer:* ${String(custClean || '-').replace(/([_*`\[])/g, '\\$1')}`,
-                    `⏰ *Waktu:* ${new Date().toLocaleString('id-ID')}`
-                ].join('\n');
+                    `👤 *Customer:* ${String(custClean || '-').replace(/([_*`\[])/g, '\\$1')}`
+                ];
+                if (adminBatchMd) barisBatch.push(`👤 *Admin:* ${adminBatchMd}`);
+                barisBatch.push(`⏰ *Waktu:* ${new Date().toLocaleString('id-ID')}`);
+                const caption = barisBatch.join('\n');
 
                 const formData = new FormData();
                 formData.append("chat_id", TELEGRAM_CHAT_ID);
@@ -1147,7 +1168,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
     <script src="batch-resi-ocr.js?v=10"></script>
 
     <!-- MODAL DETAIL RINCIAN ORDERAN (BACKGROUND KACA TRANSPARAN) -->
-    <div id="modalPopupRincianOrder" onclick="if(event.target===this) tutupPopupRincianOrder()" class="fixed inset-0 z-[75] bg-slate-900/35 hidden items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity duration-200 opacity-0 pointer-events-none">
+    <div id="modalPopupRincianOrder" onclick="if(event.target===this) tutupPopupRincianOrder()" class="fixed inset-0 z-[200] bg-slate-900/35 hidden items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity duration-200 opacity-0 pointer-events-none">
         <div id="modalPopupRincianOrderContent" class="popup-rincian-glass w-full max-w-md max-h-[82vh] rounded-t-[2.2rem] sm:rounded-[2.2rem] flex flex-col overflow-hidden transform translate-y-full sm:translate-y-6 transition-transform duration-300">
             <div class="px-5 py-4 border-b border-white/55 bg-transparent flex items-center justify-between gap-2 shrink-0">
                 <div class="min-w-0">
@@ -1229,12 +1250,12 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
     </script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=46"></script>
+  <script src="ota-updater.js?v=47"></script>
   <script src="logistik-desktop.js?v=1"></script>
-  <script src="logistik-filter-ui.js?v=1"></script>
+  <script src="logistik-filter-ui.js?v=2"></script>
 
 <!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH, MUNCUL SAAT SCROLL) -->
-<button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[150] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
+<button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[80] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
     <i class="fa-solid fa-arrow-up text-sm"></i>
 </button>
 <script id="script-scroll-top-center">
@@ -1291,8 +1312,8 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
   window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=54"></script>
-  <script src="mobile-spa-keepalive.js?v=19"></script>
+  <script src="ux-upgrade-v2.js?v=55"></script>
+  <script src="mobile-spa-keepalive.js?v=20"></script>
 
 <!-- HIDE_LOGISTIK_BATCH_BTN_START -->
 <script>
@@ -1324,6 +1345,6 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
 <!-- HIDE_LOGISTIK_BATCH_BTN_END -->
 
   <script src="silent-sync-bridge.js?v=2"></script>
-<script src="windows-dock.js?v=17"></script>
+<script src="windows-dock.js?v=18"></script>
 </body>
 </html>

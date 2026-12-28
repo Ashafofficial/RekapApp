@@ -26,7 +26,7 @@
     if (lama) lama.remove();
     var w = document.createElement("div");
     w.id = MODAL_ID;
-    w.className = "fixed inset-0 z-[10060] flex items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4";
+    w.className = "fixed inset-0 z-[250] flex items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4";
     w.innerHTML =
       '<div class="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-200/80 overflow-hidden">' +
         '<div class="px-5 pt-5 pb-3.5 border-b border-slate-100 flex items-center justify-between gap-3">' +
