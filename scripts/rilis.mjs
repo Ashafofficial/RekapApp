@@ -1,8 +1,11 @@
 import fs from 'fs';
 import { execSync } from 'child_process';
 
-const targetArg = (process.argv[2] || 'semua').toLowerCase();
-const pesan = process.argv.slice(3).join(' ').trim() || `Pembaruan (${targetArg})`;
+const rawArgs = process.argv.slice(2);
+const isBetaOnly = rawArgs.includes('--beta');
+const cleanArgs = rawArgs.filter(a => a !== '--beta');
+const targetArg = (cleanArgs[0] || 'semua').toLowerCase();
+const pesan = cleanArgs.slice(1).join(' ').trim() || `Pembaruan (${targetArg})`;
 const mapTarget = {
   hp: ['hp'],
   mac: ['mac'],
@@ -43,8 +46,14 @@ if (fs.existsSync(cPath)) {
   }
 }
 
-console.log(`🎯 Target rilis: ${daftar.join(', ')} | Versi: ${newV || '-'} | Status:`, cfg.targets);
+console.log(`🎯 Kanal: ${isBetaOnly ? 'BETA (main saja, aman tidak menyentuh stable)' : 'STABLE + BETA'} | Target: ${daftar.join(', ')} | Versi: ${newV || '-'} | Status:`, cfg.targets);
 execSync('git add -A', { stdio: 'inherit' });
-execSync(`git commit -m ${JSON.stringify(`[${cfg.lastTarget.toUpperCase()}] ${pesan}`)}`, { stdio: 'inherit' });
-execSync('git push origin main && git push origin main:stable', { stdio: 'inherit' });
-console.log('✅ Rilis selesai dikirim!');
+const prefixCommit = isBetaOnly ? `[BETA][${cfg.lastTarget.toUpperCase()}]` : `[${cfg.lastTarget.toUpperCase()}]`;
+execSync(`git commit -m ${JSON.stringify(`${prefixCommit} ${pesan}`)}`, { stdio: 'inherit' });
+if (isBetaOnly) {
+  execSync('git push origin main', { stdio: 'inherit' });
+  console.log('✅ Rilis BETA khusus Owner selesai dikirim ke origin/main (branch stable tidak disentuh)!');
+} else {
+  execSync('git push origin main && git push origin main:stable', { stdio: 'inherit' });
+  console.log('✅ Rilis selesai dikirim ke main & stable!');
+}

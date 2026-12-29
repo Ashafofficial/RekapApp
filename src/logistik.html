@@ -478,16 +478,20 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
             const groups = {};
             orderData.forEach(o => {
                 const idUnik = o.idcustomer || o.idCustomer || o.id;
+                const telpRaw = String(o.telepon || o.telp || "-");
+                const telpDigits = telpRaw.replace(/\D/g, "");
+                const eksRaw = String(o.ekspedisi || o.kurir || o.shipping || "Belum Dipilih");
+                const resiItem = String(o.resi || o.noResi || o.no_resi || "").trim().toLowerCase();
                 if(!groups[idUnik]) {
                     groups[idUnik] = {
                         idCustomer: idUnik,
                         customer: o.customer || "Tanpa Nama",
-                        telepon: o.telepon || o.telp || "-",
+                        telepon: telpRaw,
                         alamat: o.alamat || "-",
                         toko: o.toko || "Habibacollections",
-                        ekspedisi: o.ekspedisi || o.kurir || o.shipping || "Belum Dipilih",
+                        ekspedisi: eksRaw,
                         items: [],
-                        teksPencarian: `${(o.customer || "").toLowerCase()} ${(o.sarimbit || "").toLowerCase()}`,
+                        teksPencarian: `${(o.customer || "").toLowerCase()} ${(o.sarimbit || "").toLowerCase()} ${String(idUnik || "").toLowerCase()} ${telpRaw.toLowerCase()} ${telpDigits} ${eksRaw.toLowerCase()} ${resiItem}`.trim(),
                         tanggalTerbaru: new Date(o.tanggal || o.created_at || o.updated_at || 0).getTime()
                     };
                 }
@@ -495,6 +499,9 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                 const srmLow = String(o.sarimbit || "").toLowerCase();
                 if (srmLow && !groups[idUnik].teksPencarian.includes(srmLow)) {
                     groups[idUnik].teksPencarian += " " + srmLow;
+                }
+                if (resiItem && !groups[idUnik].teksPencarian.includes(resiItem)) {
+                    groups[idUnik].teksPencarian += " " + resiItem;
                 }
                 const tglItem = new Date(o.tanggal || o.created_at || o.updated_at || 0).getTime();
                 if (tglItem > groups[idUnik].tanggalTerbaru) {
@@ -1250,8 +1257,8 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
     </script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=47"></script>
-  <script src="logistik-desktop.js?v=1"></script>
+  <script src="ota-updater.js?v=48"></script>
+  <script src="logistik-desktop.js?v=2"></script>
   <script src="logistik-filter-ui.js?v=2"></script>
 
 <!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH, MUNCUL SAAT SCROLL) -->

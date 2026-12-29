@@ -2,9 +2,17 @@ name: Build Windows EXE
 
 on:
   push:
-    branches:
-      - main
+    tags:
+      - 'v*'
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "Kanal target URL aplikasi Windows (beta khusus Owner / stable umum)"
+        type: choice
+        options:
+          - beta
+          - stable
+        default: beta
 
 jobs:
   build:
@@ -12,6 +20,16 @@ jobs:
     steps:
       - name: Mengambil kode proyek
         uses: actions/checkout@v4
+
+      - name: Tentukan kanal build (beta vs stable)
+        id: chan
+        shell: pwsh
+        run: |
+          $ch = "${{ github.event.inputs.channel }}"
+          if (-not $ch) {
+            if ("${{ github.ref_name }}" -match "beta") { $ch = "beta" } else { $ch = "stable" }
+          }
+          echo "channel=$ch" >> $env:GITHUB_OUTPUT
 
       - name: Menyiapkan mesin Node.js
         uses: actions/setup-node@v4
@@ -24,11 +42,17 @@ jobs:
       - name: Menginstal komponen sarimbit
         run: npm install
 
+      - name: Arahkan URL Windows ke kanal Beta (jika beta)
+        if: steps.chan.outputs.channel == 'beta'
+        shell: pwsh
+        run: |
+          node -e "const fs=require('fs'),p='src-tauri/tauri.conf.json',c=JSON.parse(fs.readFileSync(p,'utf8'));c.app.windows[0].url='https://ashafofficial.github.io/RekapApp/beta/';c.app.windows[0].title='Rekap (BETA)';fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n');"
+
       - name: Mencetak aplikasi Windows (.exe)
         run: npm run tauri build
 
       - name: Menyimpan hasil .exe agar bisa di-download
         uses: actions/upload-artifact@v4
         with:
-          name: RekapApp-Windows-EXE
+          name: RekapApp-Windows-EXE-${{ steps.chan.outputs.channel }}
           path: src-tauri/target/release/bundle/nsis/*.exe

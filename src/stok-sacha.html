@@ -1545,6 +1545,10 @@
 
         /* HMR_SACHA_AUTO_ADD_V1 */
         let __sachaAutoAddTimer = null;
+        function isDesktopUsbScannerSacha() {
+            return !isMobileTouchSacha() && window.innerWidth >= 1024;
+        }
+
         function bukaTransaksi(type) {
             clearTimeout(__sachaAutoAddTimer);
             document.getElementById('jenisTransaksi').value = type;
@@ -1552,15 +1556,23 @@
             document.getElementById('titleTransaksi').innerHTML = type === 'barangMasuk'
                 ? '<i class="fa-solid fa-arrow-down-left text-emerald-600"></i> Multi Scan Barang Masuk'
                 : '<i class="fa-solid fa-arrow-up-right text-rose-600"></i> Multi Scan Barang Keluar';
-            document.getElementById('kodeBarang').value = '';
+            const kodeEl = document.getElementById('kodeBarang');
+            kodeEl.value = '';
             document.getElementById('namaBarang').value = '';
             document.getElementById('jumlah_input').value = '1';
             document.getElementById('statusCari').innerHTML = '';
             keranjangTransaksi = [];
             renderKeranjangTransaksi();
-            pasangPengamanKeyboardSkuSacha('kodeBarang');
-            bukaModalSacha('formModal');
-            lepasFokusKeyboardSacha('kodeBarang', true);
+            if (isDesktopUsbScannerSacha()) {
+                kodeEl.readOnly = false;
+                kodeEl.removeAttribute('inputmode');
+                bukaModalSacha('formModal');
+                setTimeout(() => { try { kodeEl.focus(); } catch (e) {} }, 60);
+            } else {
+                pasangPengamanKeyboardSkuSacha('kodeBarang');
+                bukaModalSacha('formModal');
+                lepasFokusKeyboardSacha('kodeBarang', true);
+            }
         }
 
         function cariBarangManual() {
@@ -1571,18 +1583,22 @@
             const status = document.getElementById('statusCari');
             if (b) {
                 document.getElementById('namaBarang').value = b.nama;
-                status.innerHTML = `<span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Sisa stok: ${formatTitik(b.stok)} Pcs</span>`;
-                const adaPrefixLebihPanjang = masterBarang.some(x => {
-                    const kx = normKode(x.kode);
-                    return kx.length > k.length && kx.startsWith(k);
-                });
-                const jedaMs = adaPrefixLebihPanjang ? 700 : 140;
-                __sachaAutoAddTimer = setTimeout(() => {
-                    const inp = document.getElementById('kodeBarang');
-                    if (inp && normKode(inp.value) === k) {
-                        tambahKeKeranjang();
-                    }
-                }, jedaMs);
+                if (isDesktopUsbScannerSacha()) {
+                    status.innerHTML = `<span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Sisa stok: ${formatTitik(b.stok)} Pcs · Tekan Enter untuk masuk keranjang</span>`;
+                } else {
+                    status.innerHTML = `<span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i>Sisa stok: ${formatTitik(b.stok)} Pcs</span>`;
+                    const adaPrefixLebihPanjang = masterBarang.some(x => {
+                        const kx = normKode(x.kode);
+                        return kx.length > k.length && kx.startsWith(k);
+                    });
+                    const jedaMs = adaPrefixLebihPanjang ? 700 : 140;
+                    __sachaAutoAddTimer = setTimeout(() => {
+                        const inp = document.getElementById('kodeBarang');
+                        if (inp && normKode(inp.value) === k) {
+                            tambahKeKeranjang();
+                        }
+                    }, jedaMs);
+                }
             } else {
                 document.getElementById('namaBarang').value = '';
                 status.innerHTML = k.length > 0 ? '<span class="text-rose-600 font-bold"><i class="fa-solid fa-circle-xmark mr-1"></i>Kode SKU tidak ditemukan</span>' : '';
@@ -2726,7 +2742,7 @@
 <script src="universal-download.js?v=4"></script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=47"></script>
+  <script src="ota-updater.js?v=48"></script>
   <script src="ux-upgrade-v2.js?v=57"></script>
   <script src="mobile-spa-keepalive.js?v=22"></script>
 

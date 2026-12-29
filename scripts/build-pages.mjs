@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { execSync } from 'child_process';
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => {
@@ -26,7 +27,20 @@ copyClean(srcDir, outDir);
 
 const assets = ['./'];
 const assetManifest = [];
+const lazyAssets = [];
+const checksums = {};
 let totalBytes = 0;
+let lazyBytes = 0;
+// File besar opsional dikeluarkan dari precache wajib SW install (tetap di-cache on-demand saat dipakai)
+const LAZY_ASSET_RE = /^(?:\.\/)?(?:master-katalog\.json|vendor\/tesseract\/)/i;
+
+function sha256File(filePath) {
+  try {
+    return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+  } catch (e) {
+    return '';
+  }
+}
 
 function collect(dir, base = '') {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -37,11 +51,16 @@ function collect(dir, base = '') {
       collect(full, rel);
     } else {
       const p = './' + rel;
-      assets.push(p);
       let size = 0;
       try { size = fs.statSync(full).size; } catch (e) {}
+      if (LAZY_ASSET_RE.test(p)) {
+        lazyBytes += size;
+        lazyAssets.push({ path: p, size });
+        continue;
+      }
+      assets.push(p);
       totalBytes += size;
-      assetManifest.push({ path: p, size });
+      assetManifest.push({ path: p, size, full });
     }
   }
 }
@@ -81,6 +100,15 @@ function stampBuildVersionHtml(dir) {
   }
 }
 stampBuildVersionHtml(outDir);
+// Hitung SHA-256 SETELAH stampBuildVersionHtml agar hash HTML cocok 100% dengan file yang disajikan
+const finalAssetManifest = assetManifest.map(a => {
+  const hash = sha256File(a.full);
+  if (hash) checksums[a.path] = hash;
+  let finalSize = a.size;
+  try { finalSize = fs.statSync(a.full).size; } catch (e) {}
+  return { path: a.path, size: finalSize, sha256: hash };
+});
+const finalTotalBytes = finalAssetManifest.reduce((s, a) => s + (a.size || 0), 0);
 fs.writeFileSync(path.join(outDir, 'version.json'), JSON.stringify({
   version: versionId,
   appVersion,
@@ -90,9 +118,13 @@ fs.writeFileSync(path.join(outDir, 'version.json'), JSON.stringify({
   deviceTargets: otaTargetCfg.targets || { hp: 1, mac: 1, windows: 1 },
   notes,
   builtAt: new Date().toISOString(),
-  totalFiles: assetManifest.length,
-  totalBytes,
-  assets: assetManifest
+  totalFiles: finalAssetManifest.length,
+  totalBytes: finalTotalBytes,
+  lazyFiles: lazyAssets.length,
+  lazyBytes,
+  checksums,
+  assets: finalAssetManifest,
+  lazyAssets
 }, null, 2) + '\n');
 if (channel === 'stable') fs.writeFileSync(path.join(outDir, '.nojekyll'), '');
 
@@ -103,12 +135,13 @@ const sw = [
   `const CHANNEL = ${JSON.stringify(channel)};`,
   `const ASSETS = ${JSON.stringify(assets, null, 2)};`,
   'const isStatic = p => /(^\\.?\\/vendor\\/|\\.(png|jpe?g|webp|svg|ico|woff2?|ttf|eot)$)/i.test(p);',
+  'const isLazyRuntime = p => /(?:master-katalog\\.json|\\/vendor\\/tesseract\\/)/i.test(p);',
   'self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE_NAME).then(async c => { await Promise.allSettled(ASSETS.map(async p => { try { const u = new URL(p, self.location.href).href; if (isStatic(p)) { const ex = await caches.match(u); if (ex) { await c.put(u, ex.clone()); return; } } const r = await fetch(u, { cache: "reload" }); if (r && r.ok) await c.put(u, r); } catch (err) {} })); })); });',
   'self.addEventListener("message", e => { if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting(); });',
   'self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.map(k => (k !== CACHE_NAME ? caches.delete(k) : null)))).then(() => self.clients.claim()).then(() => self.clients.matchAll({ includeUncontrolled: true, type: "window" })).then(cls => Promise.all(cls.map(cl => { try { cl.postMessage({ type: "HMR_SW_UPDATED", cacheName: CACHE_NAME }); } catch (err) {} })))); });',
   'async function fetchTO(req, ms) { const ac = new AbortController(), id = setTimeout(() => ac.abort(), ms); try { return await fetch(req, { cache: "no-cache", signal: ac.signal }); } finally { clearTimeout(id); } }',
-  'self.addEventListener("fetch", e => { const req = e.request; if (req.method !== "GET") return; const u = new URL(req.url); if (u.origin !== self.location.origin) return; if (CHANNEL === "stable" && u.pathname.includes("/beta/")) return; if (u.pathname.endsWith("/version.json")) { e.respondWith(fetch(req, { cache: "no-store" })); return; } const isCore = req.mode === "navigate" || (/\\.(html|js|css)$/i.test(u.pathname) && !u.pathname.includes("/vendor/")); if (isCore) { e.respondWith(fetchTO(req, 4000).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(async () => (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true })) || (req.mode === "navigate" ? caches.match(new URL("./index.html", self.location.href).href) : Response.error()))); return; } e.respondWith(caches.match(req).then(async hit => hit || (await caches.match(req, { ignoreSearch: true })) || fetch(req).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(() => Response.error()))); });'
+  'self.addEventListener("fetch", e => { const req = e.request; if (req.method !== "GET") return; const u = new URL(req.url); if (u.origin !== self.location.origin) return; if (CHANNEL === "stable" && u.pathname.includes("/beta/")) return; if (u.pathname.endsWith("/version.json")) { e.respondWith(fetch(req, { cache: "no-store" })); return; } if (isLazyRuntime(u.pathname)) { e.respondWith(caches.match(req).then(async hit => { if (hit) return hit; const hitNoQ = await caches.match(req, { ignoreSearch: true }); if (hitNoQ) return hitNoQ; const r = await fetch(req); if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(() => Response.error())); return; } const isCore = req.mode === "navigate" || (/\\.(html|js|css)$/i.test(u.pathname) && !u.pathname.includes("/vendor/")); if (isCore) { e.respondWith(fetchTO(req, 4000).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(async () => (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true })) || (req.mode === "navigate" ? caches.match(new URL("./index.html", self.location.href).href) : Response.error()))); return; } e.respondWith(caches.match(req).then(async hit => hit || (await caches.match(req, { ignoreSearch: true })) || fetch(req).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(() => Response.error()))); });'
 ].join('\n') + '\n';
 
 fs.writeFileSync(path.join(outDir, 'sw.js'), sw);
-console.log(`✅ [${channel.toUpperCase()}] siap | ${versionId} | ${assets.length} aset (${(totalBytes / 1024).toFixed(0)} KB)`);
+console.log(`✅ [${channel.toUpperCase()}] siap | ${versionId} | ${assets.length} aset precache (${(finalTotalBytes / 1024).toFixed(0)} KB) | ${lazyAssets.length} aset on-demand (${(lazyBytes / 1024).toFixed(0)} KB)`);

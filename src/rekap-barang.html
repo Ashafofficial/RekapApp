@@ -762,9 +762,10 @@ html.theme-dark body [id^="drop-"] {
                     <table class="w-full text-left table-fixed md:table-auto min-w-0 md:min-w-[500px]">
                         <thead class="bg-slate-50/90 backdrop-blur-md sticky top-0 z-10 border-b border-slate-200 shadow-sm">
                             <tr class="text-slate-500 uppercase text-[8.5px] md:text-[10px] tracking-wider font-medium">
-                                <th class="px-2 py-2.5 md:px-6 md:py-4 w-[50%] md:w-[45%]">Koleksi & Barang</th>
-                                <th class="px-1.5 py-2.5 md:px-6 md:py-4 w-[32%] md:w-[30%]">Varian / Size</th>
-                                <th class="px-1.5 py-2.5 md:px-6 md:py-4 w-[18%] md:w-[25%] text-center">Qty</th>
+                                <th class="px-2 py-2.5 md:px-6 md:py-4 w-[50%] md:w-[40%]">Koleksi & Barang</th>
+                                <th class="px-1.5 py-2.5 md:px-6 md:py-4 w-[32%] md:w-[24%]">Varian / Size</th>
+                                <th class="px-1.5 py-2.5 md:px-6 md:py-4 w-[18%] md:w-[14%] text-center">Qty</th>
+                                <th class="hidden lg:table-cell px-4 py-4 w-[22%] text-center">Setoran Pabrik</th>
                             </tr>
                         </thead>
                           <tbody id="tbody-rekap" class="divide-y divide-slate-100"></tbody>
@@ -1763,6 +1764,25 @@ const tglCetak = new Date().toLocaleString('id-ID');
                 }
             }
 
+            const inputDisetorDesk = document.getElementById(`rekap-disetor-desk-${idAman}`);
+            if (inputDisetorDesk) {
+                inputDisetorDesk.max = String(data.total);
+                inputDisetorDesk.dataset.total = String(data.total);
+                inputDisetorDesk.dataset.key = key;
+                inputDisetorDesk.dataset.laci = laciId;
+                if (inputDisetorDesk.value !== String(data.disetorAsli) && document.activeElement !== inputDisetorDesk) {
+                    inputDisetorDesk.value = data.disetorAsli;
+                }
+            }
+
+            const antreDesk = document.getElementById(`antre-desk-${idAman}`);
+            if (antreDesk) {
+                antreDesk.textContent = `Antre: ${data.antreAsli}`;
+                antreDesk.className = data.antreAsli > 0
+                    ? "text-[10px] font-black text-orange-600 bg-orange-50 border border-orange-200/70 px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums"
+                    : "text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums";
+            }
+
             const antreLabel = document.getElementById(`antre-label-${laciId}`);
             const antreText = `${data.antreAsli} <span class="text-xs font-bold text-orange-300">Pcs</span>`;
             if(antreLabel && antreLabel.innerHTML !== antreText) {
@@ -1796,9 +1816,20 @@ const tglCetak = new Date().toLocaleString('id-ID');
                     <span class="text-[10px] md:text-xs font-normal antialiased uppercase leading-snug break-words transition-colors ${labelSizeClass}">${varian} / ${size}</span>
                 </td>
                 <td class="px-1.5 py-2.5 md:px-5 md:py-3.5 border-b border-slate-100 text-center font-medium tabular-nums ${isChecked ? 'text-emerald-500' : 'text-blue-600'} text-xs md:text-base transition-colors align-middle" id="rekap-qtytampil-${idAman}">${data.qtyTampil}</td>
+                <td class="hidden lg:table-cell px-4 py-2.5 border-b border-slate-100 align-middle">
+                    <div class="flex items-center justify-center gap-2">
+                        <input type="number" id="rekap-disetor-desk-${idAman}" min="0" max="${data.total}" value="${data.disetorAsli}"
+                               data-key="${escapeHTML(key)}" data-total="${data.total}" data-laci="${escapeHTML(laciId)}" data-idaman="${idAman}"
+                               onchange="simpanSetoranLokal(this.dataset.key, this.value, Number(this.dataset.total), this.dataset.laci, this.dataset.idaman)"
+                               onkeydown="if(event.key==='Enter'){event.preventDefault();simpanSetoranLokal(this.dataset.key, this.value, Number(this.dataset.total), this.dataset.laci, this.dataset.idaman);hmrRekapFokusSetoranBerikutnya(this);}"
+                               title="Isi jumlah disetor, tekan Enter untuk simpan & lompat ke baris berikutnya"
+                               class="rekap-desk-setoran-input w-16 h-8 px-2 text-xs font-black text-emerald-700 bg-white border border-emerald-200 rounded-lg focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-center tabular-nums">
+                        <span id="antre-desk-${idAman}" class="${data.antreAsli > 0 ? 'text-[10px] font-black text-orange-600 bg-orange-50 border border-orange-200/70 px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums' : 'text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums'}">Antre: ${data.antreAsli}</span>
+                    </div>
+                </td>
             </tr>
             <tr id="${laciId}" class="hidden bg-slate-50 border-b border-slate-200 shadow-inner">
-                <td colspan="3" class="px-3 py-3 md:px-14 md:py-4">
+                <td colspan="4" class="px-3 py-3 md:px-14 md:py-4">
                     <div class="flex items-center gap-6 max-w-sm">
                         <div class="flex flex-col bg-white px-4 py-3 rounded-xl border border-emerald-100 shadow-sm flex-1">
                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-2">Sudah Disetor</span>
@@ -2114,7 +2145,18 @@ const tglCetak = new Date().toLocaleString('id-ID');
     }
 
 
-  window.simpanSetoranLokal = function(key, val, total, laciId) {
+  window.hmrRekapFokusSetoranBerikutnya = function(curEl) {
+    const inputs = Array.from(document.querySelectorAll('.rekap-desk-setoran-input'));
+    const idx = inputs.indexOf(curEl);
+    if (idx !== -1 && idx + 1 < inputs.length) {
+      inputs[idx + 1].focus();
+      inputs[idx + 1].select();
+    } else if (curEl) {
+      curEl.blur();
+    }
+  };
+
+  window.simpanSetoranLokal = function(key, val, total, laciId, idAmanOpt) {
     let nilai = parseInt(val) || 0;
     
     if (nilai > total) nilai = total;
@@ -2131,11 +2173,25 @@ const tglCetak = new Date().toLocaleString('id-ID');
         DatabaseAPI.simpanSetoranPusat(key, nilai);
     }
     
-    // Update visual angka "Antre (Belum Disetor)" secara seketika (real-time)
+    // Update visual angka "Antre (Belum Disetor)" & sinkronkan input laci/desktop secara seketika (real-time)
     let sisaAntre = total - nilai;
+    let idAman = idAmanOpt || (laciId ? String(laciId).replace(/^laci-rekap-/, '') : '');
     let labelAntre = document.getElementById(`antre-label-${laciId}`);
     if (labelAntre) {
         labelAntre.innerHTML = `${sisaAntre} <span class="text-xs font-bold text-orange-300">Pcs</span>`;
+    }
+    if (idAman) {
+        let inpLaci = document.getElementById(`rekap-disetor-${idAman}`);
+        if (inpLaci && inpLaci.value !== String(nilai)) inpLaci.value = nilai;
+        let inpDesk = document.getElementById(`rekap-disetor-desk-${idAman}`);
+        if (inpDesk && inpDesk.value !== String(nilai)) inpDesk.value = nilai;
+        let lblDesk = document.getElementById(`antre-desk-${idAman}`);
+        if (lblDesk) {
+            lblDesk.textContent = `Antre: ${sisaAntre}`;
+            lblDesk.className = sisaAntre > 0
+                ? "text-[10px] font-black text-orange-600 bg-orange-50 border border-orange-200/70 px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums"
+                : "text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full whitespace-nowrap tabular-nums";
+        }
     }
 
     // Refresh tabel otomatis jika sedang melihat filter "Antre" atau "Disetor"
@@ -2648,7 +2704,7 @@ window.setorSemuaFilter = function() {
   <script src="audit-ceklis.js?v=2"></script>
   <script src="perf-fix.js?v=8"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
-  <script src="ota-updater.js?v=47"></script>
+  <script src="ota-updater.js?v=48"></script>
   <script src="ux-upgrade-v2.js?v=57"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=4"></script>

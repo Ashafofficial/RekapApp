@@ -354,6 +354,23 @@
     }
   }
 
+  async function hitungSha256Hex(arrayBuffer) {
+    try {
+      if (!window.crypto || !window.crypto.subtle || typeof window.crypto.subtle.digest !== 'function') {
+        return null;
+      }
+      var digest = await window.crypto.subtle.digest('SHA-256', arrayBuffer);
+      var bytes = new Uint8Array(digest);
+      var hex = '';
+      for (var i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, '0');
+      }
+      return hex;
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function terapkan() {
     if (!navigator.onLine) {
       setOtaProgres(0, 'Gagal mengunduh pembaruan', 'Perangkat sedang offline. Sambungkan internet lalu coba lagi.', true, false);
@@ -385,6 +402,8 @@
       var selesaiFile = 0;
       var selesaiBytes = 0;
       var gagalInti = [];
+      var gagalHash = [];
+      var petaChecksum = (r && r.checksums && typeof r.checksums === 'object') ? r.checksums : null;
 
       var newCacheName = (targetCh === 'beta' ? 'rekap-app-beta-' : 'rekap-app-') + r.version;
       var newCache = ('caches' in window) ? await caches.open(newCacheName) : null;
@@ -392,9 +411,14 @@
       for (var i = 0; i < daftarAset.length; i++) {
         var item = daftarAset[i];
         var relPath = String(item.path || '').replace(/^\.\//, '');
+        if (/^(?:master-katalog\.json|vendor\/tesseract\/)/i.test(relPath)) {
+          selesaiFile++;
+          continue;
+        }
         var namaSingkat = relPath.split('/').pop() || relPath;
         var fullUrl = location.origin + basePath + relPath;
         var isStatic = isStaticAsset(item.path);
+        var expectedSha = String(item.sha256 || (petaChecksum && (petaChecksum[item.path] || petaChecksum['./' + relPath])) || '').trim().toLowerCase();
 
         var pctNow = Math.min(96, 5 + Math.round((selesaiFile / Math.max(1, totalFile)) * 90));
         var infoUkuran = totalBytes > 0 ? (' • ' + formatUkuran(selesaiBytes) + ' / ' + formatUkuran(totalBytes)) : '';
@@ -409,32 +433,53 @@
         try {
           var cachedHit = (isStatic && 'caches' in window) ? await caches.match(fullUrl) : null;
           if (cachedHit && newCache) {
-            await newCache.put(fullUrl, cachedHit.clone());
-            selesaiFile++;
-            selesaiBytes += (Number(item.size) || 0);
-            continue;
+            var cacheCocokHash = true;
+            if (expectedSha) {
+              var bufCache = await cachedHit.clone().arrayBuffer();
+              var shaCache = await hitungSha256Hex(bufCache);
+              if (shaCache && shaCache !== expectedSha) cacheCocokHash = false;
+            }
+            if (cacheCocokHash) {
+              await newCache.put(fullUrl, cachedHit.clone());
+              selesaiFile++;
+              selesaiBytes += (Number(item.size) || 0);
+              continue;
+            }
           }
 
           var res = await fetchFileDenganTimeout(fullUrl, 15000);
           if (!res || !res.ok) {
             throw new Error('HTTP ' + (res ? res.status : 'Error'));
           }
-          var blob = await res.clone().blob();
+          var arrBuf = await res.clone().arrayBuffer();
+          if (expectedSha) {
+            var actualSha = await hitungSha256Hex(arrBuf);
+            if (actualSha && actualSha !== expectedSha) {
+              gagalHash.push(namaSingkat);
+              throw new Error('SHA-256 tidak cocok (file korup)');
+            }
+          }
           if (newCache) {
             if (relPath === 'index.html') await newCache.put(location.origin + basePath, res.clone());
             await newCache.put(fullUrl, res);
           }
           selesaiFile++;
-          selesaiBytes += (Number(item.size) || blob.size || 0);
+          selesaiBytes += (Number(item.size) || arrBuf.byteLength || 0);
         } catch (errFile) {
-          if (!isStatic) {
+          if (!isStatic || (errFile && /SHA-256/i.test(String(errFile.message || '')))) {
             gagalInti.push(namaSingkat + ' (' + (errFile.message || 'gagal') + ')');
           }
           selesaiFile++;
         }
       }
 
-      if (gagalInti.length > 0) {
+      if (gagalHash.length > 0 || gagalInti.length > 0) {
+        if ('caches' in window && newCacheName) {
+          try { await caches.delete(newCacheName); } catch (eDelNew) {}
+        }
+        if (gagalHash.length > 0) {
+          throw new Error('Verifikasi SHA-256 gagal (file korup): ' + gagalHash.slice(0, 3).join(', ') + '. Aktivasi dibatalkan, versi lama tetap aman.');
+        }
         throw new Error('Gagal mengunduh file inti: ' + gagalInti.slice(0, 2).join(', '));
       }
 

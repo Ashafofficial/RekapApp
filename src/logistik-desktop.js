@@ -82,12 +82,12 @@
       var scrollCls = (g.items || []).length > 5 ? 'max-h-[275px] overflow-y-auto pr-1 ld-items-scroll' : '';
 
       function slot(no, judul, tag, tipe, boxCls, numCls, galCls) {
-        return '<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl border ' + boxCls + '">' +
-          '<div class="flex items-center gap-2 min-w-0">' +
+        return '<div data-ld-drop-slot="1" data-idcust="' + esc(id) + '" data-tipe="' + esc(tipe) + '" data-eks="' + esc(eksRaw) + '" title="Klik Galeri atau tarik & lepas foto ke sini" class="ld-drop-slot flex items-center justify-between gap-2 px-3 py-2 rounded-2xl border transition-all ' + boxCls + '">' +
+          '<div class="flex items-center gap-2 min-w-0 pointer-events-none">' +
             '<span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[9.5px] font-black shrink-0 ' + numCls + '">' + no + '</span>' +
             '<div class="min-w-0 leading-tight">' +
               '<div class="text-[11px] font-bold text-slate-800 truncate">' + judul + '</div>' +
-              '<div class="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">' + tag + '</div>' +
+              '<div class="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">' + tag + ' · Drop Foto</div>' +
             '</div>' +
           '</div>' +
           '<label class="h-7 px-3.5 rounded-full border text-[10px] font-black uppercase tracking-wider cursor-pointer active:scale-95 transition-all inline-flex items-center gap-1.5 shadow-sm shrink-0 ' + galCls + '"><i class="fa-regular fa-image text-[10px]"></i> Galeri<input type="file" accept="image/*" class="hidden" onchange="prosesKirimTelegram(this,\'' + idSafe + '\',\'' + tipe + '\',\'' + eksSafe + '\')"></label>' +
@@ -166,6 +166,40 @@
         if (typeof window.renderCards === 'function') window.renderCards();
       }
     }, 120);
+  });
+
+  // Drag-and-drop foto langsung ke slot Cek Paket / Packing / Resi di Desktop (>= 1024px)
+  document.addEventListener('dragover', function (ev) {
+    if (!isDesk()) return;
+    var slotEl = ev.target && ev.target.closest ? ev.target.closest('[data-ld-drop-slot="1"]') : null;
+    if (!slotEl) return;
+    ev.preventDefault();
+    slotEl.classList.add('ring-2', 'ring-indigo-500', 'scale-[1.01]');
+  });
+  document.addEventListener('dragleave', function (ev) {
+    var slotEl = ev.target && ev.target.closest ? ev.target.closest('[data-ld-drop-slot="1"]') : null;
+    if (!slotEl) return;
+    if (ev.relatedTarget && slotEl.contains(ev.relatedTarget)) return;
+    slotEl.classList.remove('ring-2', 'ring-indigo-500', 'scale-[1.01]');
+  });
+  document.addEventListener('drop', function (ev) {
+    if (!isDesk()) return;
+    var slotEl = ev.target && ev.target.closest ? ev.target.closest('[data-ld-drop-slot="1"]') : null;
+    if (!slotEl) return;
+    ev.preventDefault();
+    slotEl.classList.remove('ring-2', 'ring-indigo-500', 'scale-[1.01]');
+    var files = ev.dataTransfer && ev.dataTransfer.files ? Array.from(ev.dataTransfer.files) : [];
+    var imgFile = files.find(function (f) { return f && /^image\//i.test(f.type || ''); });
+    if (!imgFile) {
+      if (typeof window.showToast === 'function') window.showToast('⚠️ Hanya file gambar yang bisa di-drop ke slot bukti.', 'error');
+      return;
+    }
+    var idCust = slotEl.getAttribute('data-idcust') || '';
+    var tipe = slotEl.getAttribute('data-tipe') || 'CEK_PAKET';
+    var eks = slotEl.getAttribute('data-eks') || '';
+    if (typeof window.prosesKirimTelegram === 'function' && idCust) {
+      window.prosesKirimTelegram({ files: [imgFile], value: '' }, idCust, tipe, eks);
+    }
   });
 
   if (isDesk() && typeof window.getLogistikGroups === 'function' && (window.getLogistikGroups() || []).length > 0) {
