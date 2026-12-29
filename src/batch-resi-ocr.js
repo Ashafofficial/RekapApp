@@ -5,7 +5,7 @@
     const NAME_STOP = new Set(["IBU","MBA","MBAK","KAK","KAKA","PAK","BAPAK","BUNDA","TETEH","MAS","UMI","ABAH","MAMA","HJ","H","NY","SDR","TOKO","OLSHOP","STORE","SHOP","RESELLER","PENERIMA","PENGIRIM","MASARA","HIJAB","HABIBA","HABIBACOLLECTIONS","JNT","JNE","POS","LION","EXPRESS","ALAMAT","TELP","RESI","KEC","KAB","KOTA","JAWA","BARAT","TENGAH","TIMUR","UTARA","SELATAN","DESA","KEL","PROV","INDONESIA","ANAK","COD"]);
     const ADDR_STOP = new Set(["JALAN","NOMOR","RUMAH","DEKAT","DEPAN","SAMPING","BELAKANG","PERUM","PERUMAHAN","KOMPLEK","KAMPUNG","DUSUN","KELURAHAN","KECAMATAN","KABUPATEN","PROVINSI","INDONESIA","BARAT","TENGAH","TIMUR","UTARA","SELATAN","RAYA","INDAH","ASRI","SEBELAH","MASJID","SEKOLAH","PASAR","WARUNG","TOKO","BLOK","NO","RT","RW"]);
 
-    let batchItems = [], ocrWorkerPromise = null, ocrRunning = false, isSendingBatch = false;
+    let batchItems = [], ocrWorkerPromise = null, ocrWorkerIdleTimer = null, ocrRunning = false, isSendingBatch = false;
 
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const escMd = (s) => String(s || "").replace(/[_*`\[\]]/g, "");
@@ -265,6 +265,7 @@
     }
 
     async function getOcrWorker() {
+        if (ocrWorkerIdleTimer) { clearTimeout(ocrWorkerIdleTimer); ocrWorkerIdleTimer = null; }
         if (typeof window.Tesseract === "undefined") return null;
         if (ocrWorkerPromise) return ocrWorkerPromise;
         ocrWorkerPromise = (async () => {
@@ -277,11 +278,34 @@
         return ocrWorkerPromise;
     }
 
+    async function terminateOcrWorker() {
+        if (ocrWorkerIdleTimer) { clearTimeout(ocrWorkerIdleTimer); ocrWorkerIdleTimer = null; }
+        const p = ocrWorkerPromise;
+        ocrWorkerPromise = null;
+        if (!p) return;
+        try {
+            const w = await p;
+            if (w && typeof w.terminate === "function") await w.terminate();
+        } catch (e) {}
+    }
+
+    function jadwalkanHentiWorkerIdle(delayMs) {
+        if (ocrWorkerIdleTimer) clearTimeout(ocrWorkerIdleTimer);
+        if (!ocrWorkerPromise) return;
+        ocrWorkerIdleTimer = setTimeout(() => {
+            ocrWorkerIdleTimer = null;
+            if (!ocrRunning) terminateOcrWorker();
+        }, delayMs || 30000);
+    }
+
+    window.addEventListener("pagehide", () => { if (!ocrRunning) terminateOcrWorker(); });
+
     async function jalankanAntreanOCR() {
         if (ocrRunning) return;
         ocrRunning = true;
+        if (ocrWorkerIdleTimer) { clearTimeout(ocrWorkerIdleTimer); ocrWorkerIdleTimer = null; }
         try {
-            const worker = await getOcrWorker();
+            let worker = null;
             while (true) {
                 const item = batchItems.find((x) => x.ocrState === "pending");
                 if (!item) break;
@@ -296,6 +320,7 @@
           aiDone = await window.jalankanAIVisionItem(item, getGroups, hitungBeratKg, cariKecocokanCustomer);
         }
         if (!aiDone) {
+                    if (!worker) worker = await getOcrWorker();
                     if (worker) {
                         try {
                             const cvs = await siapkanCanvasOCR(item.file, 0);
@@ -333,6 +358,7 @@
         } finally {
             ocrRunning = false;
             updateHeaderStatus();
+            jadwalkanHentiWorkerIdle(30000);
         }
     }
 
@@ -453,7 +479,11 @@
         m.classList.add("opacity-0", "pointer-events-none");
         if (c) c.classList.add("translate-y-full");
         if (batchCloseTimer) clearTimeout(batchCloseTimer);
-        batchCloseTimer = setTimeout(() => { batchCloseTimer = null; m.classList.add("hidden"); }, 260);
+        batchCloseTimer = setTimeout(() => {
+            batchCloseTimer = null;
+            m.classList.add("hidden");
+            if (!ocrRunning) terminateOcrWorker();
+        }, 260);
     };
     window.tambahBanyakFotoResiCust = function (inputEl) {
         const files = Array.from(inputEl.files || []);

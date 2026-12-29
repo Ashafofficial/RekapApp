@@ -14,10 +14,18 @@
     "body.hmr-qs-active #modal-quick-search-global [id*='result']{" +
       "background-color:#ffffff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;" +
     "}" +
+    "html.theme-dark body.hmr-qs-active #modal-quick-search-global > div," +
+    "body.theme-dark.hmr-qs-active #modal-quick-search-global > div," +
+    "html.theme-dark body.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
+    "body.theme-dark.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
+    "html.theme-dark body.hmr-qs-active #modal-quick-search-global [id*='result']," +
+    "body.theme-dark.hmr-qs-active #modal-quick-search-global [id*='result']," +
     "html.dark body.hmr-qs-active #modal-quick-search-global > div," +
     "body.dark.hmr-qs-active #modal-quick-search-global > div," +
     "html.dark body.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
-    "body.dark.hmr-qs-active #modal-quick-search-global [id*='hasil']{" +
+    "body.dark.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
+    "html.dark body.hmr-qs-active #modal-quick-search-global [id*='result']," +
+    "body.dark.hmr-qs-active #modal-quick-search-global [id*='result']{" +
       "background-color:#0f172a!important;" +
     "}" +
     "body.hmr-qs-active [data-hmr-qs-suppressed='1']{" +

@@ -155,9 +155,14 @@
       ["search-rekap", "renderRekap", 180]
     ].forEach(function (cfg) {
       var el = document.getElementById(cfg[0]);
-      if (!el || el.dataset.debouncedV2) return;
+      if (!el || el.dataset.debounced || el.dataset.debouncedV2 || el.dataset.debouncedV3 || el.__hmrDebounced) return;
+      el.dataset.debounced = "1";
       el.dataset.debouncedV2 = "1";
-      if (el.getAttribute("onkeyup")) el.removeAttribute("onkeyup");
+      el.__hmrDebounced = true;
+      if (el.hasAttribute("oninput")) el.removeAttribute("oninput");
+      if (el.hasAttribute("onkeyup")) el.removeAttribute("onkeyup");
+      el.oninput = null;
+      el.onkeyup = null;
       var tm = null;
       el.addEventListener("input", function () {
         clearTimeout(tm);
@@ -177,7 +182,7 @@
 
   function pasangDebouncePenuh(idEl, fnName, ms) {
     var el = document.getElementById(idEl);
-    if (!el || el.dataset.debounced || el.dataset.debouncedV3 || el.__hmrDebounced) return;
+    if (!el || el.dataset.debounced || el.dataset.debouncedV2 || el.dataset.debouncedV3 || el.__hmrDebounced) return;
     el.dataset.debounced = "1";
     el.dataset.debouncedV3 = "1";
     el.__hmrDebounced = true;

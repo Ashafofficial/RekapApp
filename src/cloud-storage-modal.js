@@ -165,7 +165,8 @@
                     for (let j = 0; j < rows.length; j++) estBytes += JSON.stringify(rows[j]).length;
                 } catch (e) {}
             }
-            if (navigator.onLine && !(window.__awBlockedUntil && Date.now() < window.__awBlockedUntil)) {
+            const awAktifModal = typeof AW_ENABLED !== "undefined" && AW_ENABLED === true;
+            if (awAktifModal && navigator.onLine && !(window.__awBlockedUntil && Date.now() < window.__awBlockedUntil)) {
                 try {
                     const q = encodeURIComponent(JSON.stringify({ method: "limit", values: [1] }));
                     const r = await fetch("https://sgp.cloud.appwrite.io/v1/tablesdb/sarimbit_db/tables/" + n + "/rows?queries[]=" + q, {
@@ -217,12 +218,13 @@
         let systemBytes = 0;
         let accurateSupa = false;
 
+        const awAktifCloud = typeof AW_ENABLED !== "undefined" && AW_ENABLED === true;
         if (supaServer && Array.isArray(supaServer.tables)) {
             accurateSupa = true;
             systemBytes = Number(supaServer.system_bytes) || 0;
             supaServer.tables.forEach(function (t) {
                 const key = String(t.table_name || "").toLowerCase();
-                if (!AW_TABLES.has(key)) {
+                if (!awAktifCloud || !AW_TABLES.has(key)) {
                     supaTables.push({
                         table_name: key,
                         total_bytes: Number(t.total_bytes) || 0,
@@ -242,7 +244,7 @@
             } catch (e) {}
         }
 
-        const awTables = await ambilStatAppwrite();
+        const awTables = awAktifCloud ? await ambilStatAppwrite() : [];
         if (btnRef) btnRef.querySelector("i").classList.remove("fa-spin");
 
         const supaDataBytes = supaTables.reduce(function (s, t) { return s + t.total_bytes; }, 0);

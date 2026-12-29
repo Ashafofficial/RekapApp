@@ -1816,8 +1816,8 @@
                             <i class="fa-solid fa-plus"></i> Retur
                         </button>
                     </div>
-                    <div class="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-                        <select id="filterKondisiRetur" onchange="filterDataRetur()" class="h-9 px-2.5 sm:px-3.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700 outline-none w-full sm:w-auto">
+                    <div class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+                        <select id="filterKondisiRetur" onchange="filterDataRetur()" class="col-span-2 sm:col-span-1 h-9 px-3 sm:px-3.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700 outline-none w-full sm:w-auto">
                             <option value="ALL">Kondisi</option>
                             <option value="cacat">Cacat Pabrik</option>
                             <option value="salah">Salah Kirim</option>
@@ -2436,6 +2436,15 @@
             tahanKeyboardPascaScanSacha(activeTargetId);
         }
 
+        window.addEventListener("pagehide", function () {
+            if (html5QrcodeInstance) stopScanner();
+        });
+        document.addEventListener("visibilitychange", function () {
+            if (document.hidden && html5QrcodeInstance) {
+                tutupScannerModal();
+            }
+        });
+
         /* HMR_SACHA_SINGLE_SCAN_V1 */
         window.__sachaSingleScanBusy = false;
         const __hmrOrigOpenScanner = typeof openScanner === 'function' ? openScanner : null;
@@ -2719,7 +2728,7 @@
   <script src="onboarding-tour.js?v=7"></script>
   <script src="ota-updater.js?v=47"></script>
   <script src="ux-upgrade-v2.js?v=57"></script>
-  <script src="mobile-spa-keepalive.js?v=21"></script>
+  <script src="mobile-spa-keepalive.js?v=22"></script>
 
 <!-- LIFT_FAB_STOK_KELUAR_START -->
 <style>

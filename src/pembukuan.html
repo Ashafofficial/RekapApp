@@ -42,7 +42,7 @@
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
   <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-  <script src="database.js?v=65"></script>
+  <script src="database.js?v=66"></script>
 
  <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -1178,7 +1178,7 @@ let rawSummary = [];
         return btoa(encodeURIComponent(buatKunciBuku(sarimbit, brand))).replace(/[^a-zA-Z0-9]/g, '');
     }
 
-    async function muatDataPembukuan() {
+    async function muatDataPembukuan(hanyaLokal = false) {
         if (window.__hmrBukuMuatSedangJalan) return;
         window.__hmrBukuMuatSedangJalan = true;
         try {
@@ -1312,7 +1312,7 @@ let rawSummary = [];
                 window.__hmrBukuSetProgress(66, "Data lokal kosong, menyinkronkan ke awan...", "Menghubungi server");
             }
 
-            if (navigator.onLine) {
+            if (navigator.onLine && !hanyaLokal) {
                 const jalankanSyncAwan = async () => {
                     try {
                         if (window.__hmrBukuSetProgress) window.__hmrBukuSetProgress(70, "Menyinkronkan perubahan tertunda...", "Menjalankan sinkronisasi senyap");
@@ -1870,7 +1870,7 @@ window.addEventListener('DOMContentLoaded', () => {
             <!-- VERSI HP / MOBILE (Tabel Lurus Full Layar dengan Tanggal Produksi Lengkap) -->
             <tr id="row-${idAman}-mobile" class="item-row md:hidden border-b border-slate-100 hover:bg-slate-50 transition-colors ${isArsip ? 'opacity-60 bg-slate-50' : 'bg-white'}">
                 
-                <td class="p-2 pt-3 text-center text-slate-300 font-black text-xs align-top w-7">${nomorUrut}.</td>
+                <td class="p-2 pt-3 text-center text-slate-300 font-black text-xs align-top w-7 no-urut-mobile">${nomorUrut}.</td>
                 
                 <td class="p-2 pt-3 align-top w-auto max-w-[110px]">
                     <div class="font-black text-slate-800 text-[10.5px] leading-tight uppercase line-clamp-3 pr-1 break-words">${sarimbitName}</div>
@@ -3005,7 +3005,7 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
 })();
 </script>
   <script src="ux-upgrade-v2.js?v=57"></script>
-  <script src="mobile-spa-keepalive.js?v=21"></script>
+  <script src="mobile-spa-keepalive.js?v=22"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>
 <script id="pbk-pagination-script">
@@ -3175,6 +3175,13 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
           if (tr.id && tr.id.endsWith("-mobile")) return;
           var nEl = tr.querySelector(".no-urut");
           if (nEl) nEl.textContent = String(no);
+          if (tr.id) {
+            var trMob = document.getElementById(tr.id + "-mobile");
+            if (trMob) {
+              var nMobEl = trMob.querySelector(".no-urut-mobile") || trMob.querySelector("td");
+              if (nMobEl) nMobEl.textContent = String(no) + ".";
+            }
+          }
           no++;
         });
       }
@@ -3252,7 +3259,10 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
     var el = document.getElementById("filter-sarimbit");
     if (!el || el.__hmrDebounced) return;
     el.__hmrDebounced = true;
+    el.removeAttribute("oninput");
     el.removeAttribute("onkeyup");
+    el.oninput = null;
+    el.onkeyup = null;
     var t = null;
     el.addEventListener("input", function () {
       clearTimeout(t);
@@ -3302,22 +3312,34 @@ if (typeof window.sinkronisasiSenyap === 'function' && !window.sinkronisasiSenya
   window.sinkronisasiSenyap = __wrappedSyncSenyap;
 }
 window.__hmrBukuAutoPullBusy = false;
+window.__hmrBukuLastAutoPullAt = 0;
 window.__hmrPembukuanAutoPullLoop = setInterval(async function () {
   try {
     var isHp = (typeof window.__hmrIsMobileHp === 'function' && window.__hmrIsMobileHp()) || window.innerWidth < 768;
     if (isHp) return;
     if (window.__hmrBukuIsFrameHidden() || !navigator.onLine) return;
     if (window.__hmrBukuMuatSedangJalan || window.__hmrBukuAutoPullBusy) return;
+    var topWinBuku = (function () { try { return window.top || window; } catch (e) { return window; } })();
+    var rtAktifBuku = Boolean(topWinBuku && topWinBuku.__hmrRealtimeConnected);
+    var jedaBukuMs = rtAktifBuku ? 600000 : 30000;
+    if (window.__hmrBukuLastAutoPullAt && (Date.now() - window.__hmrBukuLastAutoPullAt) < jedaBukuMs) return;
     const ae = document.activeElement;
     if (ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+    window.__hmrBukuLastAutoPullAt = Date.now();
     window.__hmrBukuAutoPullBusy = true;
-    if (typeof sinkronisasiSenyap === 'function') await sinkronisasiSenyap();
-    if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
-      await window.DatabaseAPI.getAllData(function () {
-        if (typeof muatDataPembukuan === 'function') muatDataPembukuan();
-      });
-    } else if (typeof muatDataPembukuan === 'function') {
-      await muatDataPembukuan();
+    var prevBukuOverlap = window.__hmrAutoPollOverlapMs;
+    window.__hmrAutoPollOverlapMs = 120000;
+    try {
+      if (typeof sinkronisasiSenyap === 'function') await sinkronisasiSenyap();
+      if (window.DatabaseAPI && typeof window.DatabaseAPI.getAllData === 'function') {
+        await window.DatabaseAPI.getAllData(function () {
+          if (typeof muatDataPembukuan === 'function') muatDataPembukuan(true);
+        });
+      } else if (typeof muatDataPembukuan === 'function') {
+        await muatDataPembukuan(true);
+      }
+    } finally {
+      window.__hmrAutoPollOverlapMs = prevBukuOverlap;
     }
   } catch (e) {
   } finally {

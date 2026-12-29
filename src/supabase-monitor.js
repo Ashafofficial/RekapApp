@@ -61,7 +61,8 @@
   }
 
   function catatLaluLintas(arah, tabel, bytes, ok, cloudSource) {
-    var isAw = cloudSource === "aw" || Boolean(AW_TABLES[tabel]);
+    var awAktifCatat = typeof AW_ENABLED !== "undefined" && AW_ENABLED === true;
+    var isAw = cloudSource ? (cloudSource === "aw") : (awAktifCatat && Boolean(AW_TABLES[tabel]));
     var hari = tglHariIni();
     var bln = blnIni();
     if (stat.hari.tgl !== hari) stat.hari = { tgl: hari, down: 0, up: 0, req: 0, awDown: 0, awUp: 0, awReq: 0 };

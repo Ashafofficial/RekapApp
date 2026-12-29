@@ -35,7 +35,7 @@
       return window.innerWidth < 768;
     }
   }
-  function maxCachedFrames() { return isMobileDeviceNow() ? 2 : 4; }
+  function maxCachedFrames() { return isMobileDeviceNow() ? 1 : 4; }
   const MENU_LABELS = { order:"Input Order", master:"Master Barang", rekap:"Rekap Barang", slip:"Rincian Customer", dashboardsumber:"Sumber Order", notif:"Log Aktivitas", pengaturan:"Pengaturan", kelolaakses:"Kelola Akses", dashboard:"Dashboard", logistik:"Logistik", "resi-marketplace":"Resi Marketplace", pembukuan:"Pembukuan", datadouble:"Audit Data Ganda", stoksacha:"Stok Sacha" };
   let _ldrT = null, _ldrP = 0, _ldrKey = "", _ldrStartAt = 0, _ldrDataHooked = false, _ldrFallbackT = null, _ldrMaxT = null;
   function _getLdr() {
@@ -222,8 +222,8 @@
     });
   }
 
-  function pruneOldFrames(keepKey) {
-    const limit = maxCachedFrames();
+  function pruneOldFrames(keepKey, maxAllowed) {
+    const limit = (typeof maxAllowed === "number" && maxAllowed >= 0) ? maxAllowed : maxCachedFrames();
     if (frameCache.size <= limit) return;
     const entries = Array.from(frameCache.entries())
       .filter(([k]) => k !== keepKey)
@@ -550,10 +550,11 @@
       if (activeFrameKey === key) onShellIframeHtmlLoaded(key);
     });
 
+    // Bersihkan frame lama SEBELUM appendChild agar puncak RAM Android tetap minimal
+    pruneOldFrames(key, Math.max(0, maxCachedFrames() - 1));
     host.appendChild(iframe);
     frameCache.set(key, recBaru);
     activeFrameKey = key;
-    pruneOldFrames(key);
   }
 
   function navigateShell(key, queryStr) {

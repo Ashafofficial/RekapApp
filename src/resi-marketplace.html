@@ -857,10 +857,19 @@
       }
 
       try {
-        rmpLiveStream = await navigator.mediaDevices.getUserMedia({
+        if (rmpLiveStream) {
+          try { rmpLiveStream.getTracks().forEach(function (t) { t.stop(); }); } catch (eStop) {}
+          rmpLiveStream = null;
+        }
+        const streamBaru = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false
         });
+        if (m.classList.contains("hidden")) {
+          try { streamBaru.getTracks().forEach(function (t) { t.stop(); }); } catch (eStopLate) {}
+          return;
+        }
+        rmpLiveStream = streamBaru;
         vid.srcObject = rmpLiveStream;
         await vid.play();
         rmpLiveActive = true;
@@ -924,6 +933,12 @@
         showToast("⚠️ Barcode masih belum terbaca, coba lebih dekat & fokus.", "error");
       }
     }
+    window.addEventListener("pagehide", function () {
+      if (rmpLiveStream || rmpLiveActive) tutupScannerLiveResi();
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && (rmpLiveStream || rmpLiveActive)) tutupScannerLiveResi();
+    });
     /* LIVE_SCANNER_JS_END */
 
     function showToast(message, type) {
@@ -951,7 +966,7 @@
   <script src="swipe-back.js?v=2"></script>
   <script src="ota-updater.js?v=47"></script>
   <script src="ux-upgrade-v2.js?v=57"></script>
-  <script src="mobile-spa-keepalive.js?v=21"></script>
+  <script src="mobile-spa-keepalive.js?v=22"></script>
 <script src="windows-dock.js?v=18"></script>
 </body>
 </html>

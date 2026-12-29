@@ -388,10 +388,13 @@
   const footerH = 44 + catatanLines.length * 18;
   const H = PAD + headerH + 20 + custBoxH + 24 + tableHeadH + totalItemsH + 24 + summaryH + (rekBoxH ? (18 + rekBoxH) : 0) + 34 + footerH + PAD;
 
+  const MAX_CANVAS_H = 7800;
+  const effectiveScale = (H * SCALE > MAX_CANVAS_H) ? Math.max(0.75, MAX_CANVAS_H / H) : SCALE;
   const canvas = document.createElement('canvas');
-  canvas.width = W * SCALE; canvas.height = H * SCALE;
+  canvas.width = Math.round(W * effectiveScale);
+  canvas.height = Math.round(H * effectiveScale);
   const ctx = canvas.getContext('2d');
-  ctx.scale(SCALE, SCALE);
+  ctx.scale(effectiveScale, effectiveScale);
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
 
   let y = PAD;
