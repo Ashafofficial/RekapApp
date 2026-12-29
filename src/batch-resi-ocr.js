@@ -470,6 +470,7 @@
         const m = document.getElementById("modalBatchCust"), c = document.getElementById("modalBatchCustContent");
         if (!m) return;
         m.classList.remove("hidden");
+        m.classList.add("flex");
         setTimeout(() => { m.classList.remove("opacity-0", "pointer-events-none"); if (c) c.classList.remove("translate-y-full"); }, 10);
         renderBatchCustomerList();
     };
@@ -482,6 +483,7 @@
         batchCloseTimer = setTimeout(() => {
             batchCloseTimer = null;
             m.classList.add("hidden");
+            m.classList.remove("flex");
             if (!ocrRunning) terminateOcrWorker();
         }, 260);
     };

@@ -35,12 +35,79 @@
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
   <script src="database.js?v=66"></script>
-  <script src="app-routes.js?v=8"></script>
-  <script src="app-shared.js?v=11"></script>
+  <script src="app-routes.js?v=9"></script>
+  <script src="app-shared.js?v=12"></script>
 <style>
     /* DESKTOP_UX_V5_EXPLICIT_CSS (>= 768px agar tampil di MacBook/Windows iframe & tersembunyi di HP <768px) */
     .hmr-slip-desk-col { display: none; }
-    #hmr-slip-bulk-bar { display: none; }
+    #hmr-slip-bulk-bar {
+        display: none;
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 160;
+        max-width: 92vw;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        border-radius: 9999px;
+        background: #0f172a !important;
+        color: #f8fafc !important;
+        border: 1px solid #334155 !important;
+        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.48) !important;
+    }
+    html.theme-dark #hmr-slip-bulk-bar {
+        background: #111827 !important;
+        border-color: #475569 !important;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72) !important;
+    }
+    #hmr-slip-bulk-bar .hmr-bulk-count-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding-right: 10px;
+        border-right: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    #hmr-slip-bulk-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 26px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 9999px;
+        background: #6366f1 !important;
+        color: #ffffff !important;
+        font-size: 12px;
+        font-weight: 900;
+    }
+    #hmr-slip-bulk-bar .hmr-bulk-label {
+        font-size: 12px;
+        font-weight: 800;
+        color: #f1f5f9 !important;
+        white-space: nowrap;
+    }
+    #hmr-slip-bulk-bar .hmr-bulk-btn {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 800;
+        white-space: nowrap;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: background-color 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+    }
+    #hmr-slip-bulk-bar .hmr-bulk-btn:disabled { opacity: 0.6; cursor: wait; }
+    #hmr-slip-bulk-bar .hmr-bulk-btn-select { background: #1e293b !important; color: #f8fafc !important; border-color: #475569 !important; }
+    #hmr-slip-bulk-bar .hmr-bulk-btn-select:hover { background: #334155 !important; }
+    #hmr-slip-bulk-bar .hmr-bulk-btn-pdf { background: #059669 !important; color: #ffffff !important; }
+    #hmr-slip-bulk-bar .hmr-bulk-btn-pdf:hover { background: #047857 !important; }
+    #hmr-slip-bulk-bar .hmr-bulk-btn-lunas { background: #2563eb !important; color: #ffffff !important; }
+    #hmr-slip-bulk-bar .hmr-bulk-btn-lunas:hover { background: #1d4ed8 !important; }
+    #hmr-slip-bulk-bar .hmr-bulk-btn-cancel { background: #dc2626 !important; color: #ffffff !important; border-color: #f87171 !important; }
+    #hmr-slip-bulk-bar .hmr-bulk-btn-cancel:hover { background: #b91c1c !important; }
     @media (min-width: 768px) {
         #page-slip.hmr-slip-wide { max-width: 1600px !important; }
         .hmr-slip-desk-col { display: table-cell !important; }
@@ -932,22 +999,22 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
     </div>
 </div>
 
-<!-- BULK ACTION BAR MELAYANG KHUSUS DESKTOP (>= 1024px) -->
-<div id="hmr-slip-bulk-bar" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[140] max-w-[92vw] items-center gap-2.5 px-4 py-2.5 rounded-full bg-slate-900/95 backdrop-blur-xl text-white border border-white/15 shadow-[0_18px_45px_rgba(15,23,42,0.45)]">
-    <div class="flex items-center gap-2 pr-2 border-r border-white/15">
-        <span id="hmr-slip-bulk-count" class="inline-flex items-center justify-center min-w-[26px] h-6 px-2 rounded-full bg-indigo-500 text-white text-xs font-black tabular-nums">0</span>
-        <span class="text-xs font-bold text-slate-200 whitespace-nowrap">customer terpilih</span>
+<!-- BULK ACTION BAR MELAYANG KHUSUS DESKTOP (>= 768px) -->
+<div id="hmr-slip-bulk-bar" class="hidden">
+    <div class="hmr-bulk-count-wrap">
+        <span id="hmr-slip-bulk-count" class="tabular-nums">0</span>
+        <span class="hmr-bulk-label">dipilih</span>
     </div>
-    <button type="button" onclick="hmrSlipToggleSelectAllPage(true)" class="h-8 px-3 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-100 transition-all whitespace-nowrap cursor-pointer">
-        <i class="fa-solid fa-check-double mr-1 text-indigo-300"></i>Pilih Halaman Ini
+    <button type="button" onclick="hmrSlipToggleSelectAllPage(true)" class="hmr-bulk-btn hmr-bulk-btn-select">
+        <i class="fa-solid fa-check-double mr-1"></i>Pilih Halaman Ini
     </button>
-    <button type="button" id="btn-slip-bulk-nota" onclick="hmrSlipBulkCetakNota()" class="h-8 px-3.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-black transition-all whitespace-nowrap cursor-pointer shadow-sm">
+    <button type="button" id="btn-slip-bulk-nota" onclick="hmrSlipBulkCetakNota()" class="hmr-bulk-btn hmr-bulk-btn-pdf">
         <i class="fa-solid fa-file-pdf mr-1"></i>Cetak Nota PDF
     </button>
-    <button type="button" id="btn-slip-bulk-lunas" onclick="hmrSlipBulkTandaiLunas()" class="h-8 px-3.5 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-[11px] font-black transition-all whitespace-nowrap cursor-pointer shadow-sm">
+    <button type="button" id="btn-slip-bulk-lunas" onclick="hmrSlipBulkTandaiLunas()" class="hmr-bulk-btn hmr-bulk-btn-lunas">
         <i class="fa-solid fa-circle-check mr-1"></i>Tandai Lunas Massal
     </button>
-    <button type="button" onclick="hmrSlipClearBulkSelection()" class="h-8 px-3 rounded-full bg-rose-500/20 hover:bg-rose-500 text-rose-200 hover:text-white text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer">
+    <button type="button" onclick="hmrSlipClearBulkSelection()" class="hmr-bulk-btn hmr-bulk-btn-cancel">
         Batal Pilih
     </button>
 </div>
@@ -3974,22 +4041,78 @@ function tutupModalTagihan() {
         }
         const ids = Array.from(window.__hmrSlipSelectedIds);
         if (!ids.length) return;
-        if (ids.length > 10 && !confirm(`Cetak/ekspor ${ids.length} Nota PDF sekaligus?`)) return;
+        if (ids.length === 1) {
+            if (typeof printPdfNota === 'function') return await printPdfNota(ids[0]);
+            return;
+        }
+        if (ids.length > 30 && !confirm(`Gabungkan & cetak ${ids.length} Nota PDF sekaligus ke dalam 1 file PDF multi-halaman?`)) return;
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+            if (typeof showToast === 'function') showToast('❌ Library PDF belum siap, muat ulang halaman.');
+            return;
+        }
         const btn = document.getElementById('btn-slip-bulk-nota');
+        const origLabel = btn ? btn.innerHTML : '';
         if (btn) btn.disabled = true;
         try {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('p', 'mm', 'a4');
+            const logoCache = {};
             let sukses = 0;
+            const gagalList = [];
+            const namaList = [];
+
             for (let i = 0; i < ids.length; i++) {
-                if (typeof showToast === 'function') showToast(`🖨️ Menyiapkan Nota PDF ${i + 1}/${ids.length}...`);
-                if (typeof printPdfNota === 'function') {
-                    await Promise.resolve(printPdfNota(ids[i]));
-                    sukses++;
+                if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i>Menyiapkan ${i + 1}/${ids.length}...`;
+                if (typeof showToast === 'function') showToast(`⏳ Menyiapkan nota ${i + 1} dari ${ids.length}...`);
+                try {
+                    if (sukses > 0) doc.addPage();
+                    const resRender = await renderNotaPdfKeDoc(doc, ids[i], logoCache);
+                    if (resRender && resRender.ok) {
+                        sukses++;
+                        namaList.push(resRender.nama || ids[i]);
+                    } else {
+                        if (sukses > 0) doc.deletePage(doc.internal.getNumberOfPages());
+                        gagalList.push(ids[i]);
+                    }
+                } catch (errItem) {
+                    console.error('[hmrSlipBulkCetakNota] Gagal render customer', ids[i], errItem);
+                    if (sukses > 0 && doc.internal.getNumberOfPages() > sukses) {
+                        try { doc.deletePage(doc.internal.getNumberOfPages()); } catch (eDelP) {}
+                    }
+                    gagalList.push(ids[i]);
                 }
-                if (i + 1 < ids.length) await new Promise(r => setTimeout(r, 450));
             }
-            if (typeof showToast === 'function') showToast(`✅ ${sukses} Nota PDF selesai diproses.`);
+
+            if (sukses === 0) {
+                if (typeof showToast === 'function') showToast('❌ Gagal membuat PDF: tidak ada data customer yang valid.');
+                return;
+            }
+
+            const totalHalaman = doc.internal.getNumberOfPages();
+            const tglStr = new Date().toLocaleDateString('en-CA').replace(/-/g, '');
+            const namaFile = `NOTA_MASSAL_${sukses}_CUST_${tglStr}.pdf`;
+            window.__hmrLastBulkPdfInfo = { sukses, gagal: gagalList.length, pages: totalHalaman, filename: namaFile, customers: namaList };
+
+            const blobPdf = doc.output('blob');
+            await Promise.resolve(window.saveAs(blobPdf, namaFile));
+
+            if (typeof catatLog === 'function') {
+                catatLog('DOWNLOAD', 'SLIP', `Mengunduh PDF Nota Massal (${sukses} Customer, ${totalHalaman} halaman: ${namaList.slice(0, 5).join(', ')}${namaList.length > 5 ? ', ...' : ''})`);
+            }
+            if (typeof showToast === 'function') {
+                const msg = gagalList.length > 0
+                    ? `✅ ${sukses} Nota (${totalHalaman} hal) digabung ke 1 PDF (${gagalList.length} gagal).`
+                    : `✅ ${sukses} Nota (${totalHalaman} hal) berhasil digabung & diunduh: ${namaFile}`;
+                showToast(msg);
+            }
+        } catch (errBulk) {
+            console.error('[hmrSlipBulkCetakNota] Gagal unduh PDF massal:', errBulk);
+            if (typeof showToast === 'function') showToast('❌ Gagal mengunduh PDF massal: ' + (errBulk && errBulk.message ? errBulk.message : 'Error tidak diketahui'));
         } finally {
-            if (btn) btn.disabled = false;
+            if (btn) {
+                btn.disabled = false;
+                if (origLabel) btn.innerHTML = origLabel;
+            }
         }
     };
     window.hmrSlipBulkTandaiLunas = async function () {
@@ -4316,78 +4439,78 @@ function tutupModalTagihan() {
             showToast("❌ Gagal menyusun file Word. Hubungi sistem admin.");
         });
     }
-    async function printPdfNota(idCustomer) {
-        const items = orderData.filter(o => o.idcustomer === idCustomer || o.idCustomer === idCustomer);
-        if(items.length === 0) return showToast("⚠️ Data tidak ditemukan!");
-        
-        showToast("⏳ Sedang memproses PDF Nota...");
-        
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF('p', 'mm', 'a4'); 
-        
-        const head = items[0];
-        
-        let namaToko = head.toko || appSettings.nama;
-        let kontakToko = appSettings.kontak; 
-        let namaFileLogo = 'logo.png'; // Default logo (Logo aplikasi) jika tidak ada toko
+    async function renderNotaPdfKeDoc(doc, idCustomer, logoCache = {}) {
+        const idStr = String(idCustomer || '').trim();
+        const items = orderData.filter(o => o && o.syncstatus !== -1 && (String(o.idcustomer || '') === idStr || String(o.idCustomer || '') === idStr));
+        if (items.length === 0) return { ok: false, reason: 'Data tidak ditemukan' };
 
-        // DETEKSI OTOMATIS KONTAK & LOGO BERDASARKAN TOKO
-        if (namaToko.toUpperCase() === "MASARA.HIJAB") {
-            kontakToko = "082123846261"; 
-            namaFileLogo = 'logo-masara.png'; // Pastikan file logo ini ada di folder Bapak
-        } 
-        else if (namaToko.toUpperCase() === "HABIBACOLLECTIONS") {
+        const head = items[0];
+        let namaToko = head.toko || appSettings.nama;
+        let kontakToko = appSettings.kontak;
+        let namaFileLogo = 'logo.png';
+
+        if (String(namaToko || '').toUpperCase() === "MASARA.HIJAB") {
+            kontakToko = "082123846261";
+            namaFileLogo = 'logo-masara.png';
+        } else if (String(namaToko || '').toUpperCase() === "HABIBACOLLECTIONS") {
             kontakToko = "08111341234";
-            namaFileLogo = 'logo-habiba.png'; // Pastikan file logo ini ada di folder Bapak
+            namaFileLogo = 'logo-habiba.png';
         }
 
         const loadLogo = (url) => {
+            if (Object.prototype.hasOwnProperty.call(logoCache, url)) return Promise.resolve(logoCache[url]);
             return new Promise((resolve) => {
                 let img = new Image();
-                // Opsional: Gunakan crossOrigin jika logo diambil dari server internet
-                img.crossOrigin = "Anonymous"; 
+                img.crossOrigin = "Anonymous";
                 img.onload = () => {
-                    let canvas = document.createElement('canvas');
-                    canvas.width = img.width; canvas.height = img.height;
-                    let ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0);
-                    resolve(canvas.toDataURL('image/png'));
+                    try {
+                        let canvas = document.createElement('canvas');
+                        canvas.width = img.width; canvas.height = img.height;
+                        let ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+                        const dataUrl = canvas.toDataURL('image/png');
+                        logoCache[url] = dataUrl;
+                        resolve(dataUrl);
+                    } catch (e) {
+                        logoCache[url] = null;
+                        resolve(null);
+                    }
                 };
-                img.onerror = () => resolve(null); // Jika gambar tidak ketemu, akan merender lingkaran abu-abu pengganti
+                img.onerror = () => { logoCache[url] = null; resolve(null); };
                 img.src = url;
             });
         };
 
-        // Muat logo sesuai dengan nama toko yang sedang diproses!
         const logoDataUrl = await loadLogo(namaFileLogo);
 
         if (logoDataUrl) {
             doc.addImage(logoDataUrl, 'PNG', 14, 15, 22, 22);
         } else {
-            doc.setFillColor(241, 245, 249); doc.setDrawColor(226, 232, 240); 
-            doc.circle(25, 26, 11, 'FD'); 
+            doc.setFillColor(241, 245, 249); doc.setDrawColor(226, 232, 240);
+            doc.circle(25, 26, 11, 'FD');
             doc.setFontSize(8); doc.setTextColor(150); doc.text("LOGO", 21, 27);
         }
 
         doc.setFontSize(22); doc.setTextColor(30, 41, 59); doc.setFont(undefined, 'bold');
-        doc.text(namaToko.toUpperCase(), 42, 22);
+        doc.text(String(namaToko || 'TOKO').toUpperCase(), 42, 22);
         doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
         doc.text(`WA: ${kontakToko}`, 42, 32);
 
         doc.setFontSize(24); doc.setTextColor(226, 232, 240); doc.setFont(undefined, 'bold');
         doc.text("INVOICE", 195, 22, { align: "right" });
         doc.setFontSize(9); doc.setTextColor(148, 163, 184); doc.setFont(undefined, 'bold');
-        
+
         doc.text("Nomor Nota:", 135, 28);
         doc.setTextColor(30, 41, 59);
-        doc.text((idCustomer || "").substring(0, 20), 195, 28, { align: "right" }); 
-        
+        doc.text(idStr.substring(0, 20), 195, 28, { align: "right" });
+
         doc.setTextColor(148, 163, 184);
         doc.text("Tanggal Cetak:", 135, 33);
         doc.setTextColor(30, 41, 59);
         doc.text(new Date().toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'}), 195, 33, { align: "right" });
 
         doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.2);
         doc.line(14, 42, 196, 42);
 
         doc.setFillColor(248, 250, 252);
@@ -4397,8 +4520,8 @@ function tutupModalTagihan() {
         doc.setFontSize(12); doc.setTextColor(30, 41, 59);
         doc.text((head.customer || "-").toUpperCase(), 18, 59);
         doc.setFontSize(9); doc.setTextColor(71, 85, 105); doc.setFont(undefined, 'normal');
-        doc.text(`WA: ${head.telepon || "-"}`, 18, 65);
-        
+        doc.text(`WA: ${head.telepon || head.telp || "-"}`, 18, 65);
+
         const splitAlamat = doc.splitTextToSize(head.alamat || "-", 170);
         doc.text(splitAlamat, 18, 70);
 
@@ -4445,7 +4568,6 @@ function tutupModalTagihan() {
         let grandTotal = totalBelanja - totalDiskon + ongkir;
         if (grandTotal < 0) grandTotal = 0;
 
-        // TARIK RIWAYAT PEMBAYARAN DINAMIS (Bisa 1, 2, 3, 4, dst.)
         const riwayatBayar = typeof window.dapatkanRiwayatAman === 'function'
             ? window.dapatkanRiwayatAman(head)
             : [
@@ -4466,8 +4588,9 @@ function tutupModalTagihan() {
         }
 
         doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.2);
         doc.line(100, yInfo, 196, yInfo);
-        
+
         yInfo += 6;
         doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
         doc.text(`Total Belanja Barang (${items.reduce((s,i)=>s+Number(i.jumlah),0)} Pcs)`, 100, yInfo);
@@ -4476,7 +4599,7 @@ function tutupModalTagihan() {
 
         if (totalDiskon > 0) {
             yInfo += 6;
-            doc.setTextColor(244, 63, 94); 
+            doc.setTextColor(244, 63, 94);
             doc.setFont(undefined, 'normal');
             let teksLabelDiskon = tipeDiskon === 'persen' ? `Diskon Order (${nilaiDiskon}%)` : `Diskon Order (Nominal)`;
             doc.text(teksLabelDiskon, 100, yInfo);
@@ -4498,7 +4621,6 @@ function tutupModalTagihan() {
         doc.setTextColor(37, 99, 235); doc.setFontSize(11);
         doc.text(formatRp(grandTotal), 192, yInfo + 6.5, { align: "right" });
 
-        // CETAK PEMBAYARAN MASUK DINAMIS
         yInfo += 16;
         if (riwayatBayar.length === 0) {
             doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
@@ -4526,7 +4648,6 @@ function tutupModalTagihan() {
             });
         }
 
-        // KOTAK SISA TAGIHAN / LUNAS
         if (isLunas) {
             doc.setFillColor(236, 253, 245);
             doc.setDrawColor(16, 185, 129);
@@ -4542,7 +4663,7 @@ function tutupModalTagihan() {
             doc.setDrawColor(244, 63, 94);
             doc.setLineWidth(0.5);
             doc.roundedRect(100, yInfo, 96, 14, 2, 2, 'DF');
-            doc.setTextColor(225, 29, 72); 
+            doc.setTextColor(225, 29, 72);
             doc.setFontSize(10); doc.setFont(undefined, 'bold');
             doc.text("SISA TAGIHAN", 104, yInfo + 9);
             doc.setFontSize(14);
@@ -4552,22 +4673,43 @@ function tutupModalTagihan() {
         doc.setDrawColor(226, 232, 240);
         doc.setLineWidth(0.2);
         doc.line(14, yInfo, 196, yInfo);
-        
+
         yInfo += 6;
         doc.setFontSize(8); doc.setTextColor(30, 41, 59); doc.setFont(undefined, 'bold');
         doc.text("CATATAN PEMBELIAN", 105, yInfo, { align: "center" });
-        
+
         yInfo += 4;
         doc.setFontSize(8); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'italic');
         const catatanSplit = doc.splitTextToSize(`"Barang PO (Pre-Order) akan dikirimkan sesuai estimasi jadwal ready. ${appSettings.catatan || 'Terima kasih telah berbelanja.'}"`, 160);
         doc.text(catatanSplit, 105, yInfo, { align: "center" });
 
-        const cleanName = (head.customer || "Nota").replace(/[^a-zA-Z0-9]/g, '_');
-        window.saveAs(doc.output('blob'), `NOTA_${cleanName}.pdf`);
-        showToast("✅ PDF Nota Berhasil Diunduh!");
-        
         const srmNota = [...new Set(items.map(o => o.sarimbit).filter(Boolean))].join(', ') || '-';
-        catatLog('DOWNLOAD', 'SLIP', `Mengunduh PDF Nota Customer: ${(head.customer || "Tanpa Nama").toUpperCase()} (Sarimbit: ${srmNota})`);
+        return { ok: true, nama: (head.customer || "Tanpa Nama").toUpperCase(), srmNota };
+    }
+
+    async function printPdfNota(idCustomer) {
+        const idStr = String(idCustomer || '').trim();
+        const items = orderData.filter(o => o && o.syncstatus !== -1 && (String(o.idcustomer || '') === idStr || String(o.idCustomer || '') === idStr));
+        if (items.length === 0) return showToast("⚠️ Data tidak ditemukan!");
+
+        showToast("⏳ Sedang memproses PDF Nota...");
+        try {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('p', 'mm', 'a4');
+            const hasil = await renderNotaPdfKeDoc(doc, idStr, {});
+            if (!hasil || !hasil.ok) return showToast("⚠️ Data tidak ditemukan!");
+
+            const cleanName = (hasil.nama || "Nota").replace(/[^a-zA-Z0-9]/g, '_');
+            const namaFile = `NOTA_${cleanName}.pdf`;
+            window.__hmrLastSinglePdfInfo = { nama: hasil.nama, pages: doc.internal.getNumberOfPages(), filename: namaFile };
+            await Promise.resolve(window.saveAs(doc.output('blob'), namaFile));
+            showToast("✅ PDF Nota Berhasil Diunduh!");
+
+            catatLog('DOWNLOAD', 'SLIP', `Mengunduh PDF Nota Customer: ${hasil.nama} (Sarimbit: ${hasil.srmNota})`);
+        } catch (errPdf) {
+            console.error('[printPdfNota] Gagal unduh PDF:', errPdf);
+            showToast("❌ Gagal mengunduh PDF Nota: " + (errPdf && errPdf.message ? errPdf.message : "Error"));
+        }
     }
 
     // HELPER FORMAT TANGGAL LENGKAP (Nama Hari, Tanggal Bulan Tahun)
@@ -6836,13 +6978,13 @@ async function prosesKirimResi(inputElement, idCustomer) {
     } catch (e) {}
   });
 </script>
-  <script src="android-slip.js?v=12"></script>
-  <script src="universal-download.js?v=4"></script>
+  <script src="android-slip.js?v=13"></script>
+  <script src="universal-download.js?v=5"></script>
   <script src="akses-dual-slot.js?v=44"></script>
   <script src="perf-fix.js?v=8"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
   <script src="ota-updater.js?v=48"></script>
-  <script defer src="wa-nota-png.js?v=4"></script>
+  <script defer src="wa-nota-png.js?v=5"></script>
   <script src="ux-upgrade-v2.js?v=57"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=4"></script>

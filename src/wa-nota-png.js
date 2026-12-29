@@ -556,7 +556,8 @@
 
     modal = document.createElement('div');
     modal.id = 'modal-wa-nota-png';
-    modal.className = 'hidden fixed inset-0 z-[185] bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4';
+    modal.className = 'hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4';
+    modal.style.setProperty('z-index', '260', 'important');
     modal.onclick = function (e) {
       if (e.target === modal) tutupModalWaNota();
     };

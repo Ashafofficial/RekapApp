@@ -16,6 +16,7 @@
     dashboard: 'dashboard.html',
     logistik: 'logistik.html',
     'resi-marketplace': 'resi-marketplace.html',
+    resimarketplace: 'resi-marketplace.html',
     pembukuan: 'pembukuan.html',
     datadouble: 'datadouble.html',
     stoksacha: 'stok-sacha.html'
@@ -33,6 +34,7 @@
     dashboard: 'dashboard.html',
     logistik: 'logistik.html',
     'resi-marketplace': 'resi-marketplace.html',
+    resimarketplace: 'resi-marketplace.html',
     pembukuan: 'pembukuan.html',
     datadouble: 'datadouble.html',
     stoksacha: 'stok-sacha.html'

@@ -292,7 +292,7 @@
         const alertHtml = alertHtmlOverride || '';
 
         return `
-            <div class="bg-white/95 rounded-[1.5rem] border border-white/95 shadow-[0_4px_16px_rgba(15,23,42,0.05)] overflow-hidden w-full relative">
+            <div data-idcustomer="${esc(String(idCust))}" class="slip-card bg-white/95 rounded-[1.5rem] border border-white/95 shadow-[0_4px_16px_rgba(15,23,42,0.05)] overflow-hidden w-full relative">
                 <div class="flex items-start justify-between gap-2 pr-3.5 pb-1">
                     <div class="flex items-center gap-1.5 min-w-0">
                         <div class="bg-indigo-50 border-b border-r border-indigo-200/80 px-3 py-1 rounded-br-2xl shadow-sm shrink-0">
@@ -307,7 +307,7 @@
 
                 <div class="px-3.5 pt-2.5 pb-2 space-y-1">
                     <div class="font-black text-[13.5px] text-slate-800 leading-snug break-words">${esc(namaCust)}</div>
-                    <button type="button" onclick="event.stopPropagation(); hubungiWA('${telpAmanJs}')" class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full active:scale-95 transition-colors">
+                    <button type="button" onclick="event.stopPropagation(); hubungiWA('${telpAmanJs}', '${idCustJs}')" class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full active:scale-95 transition-colors">
                         <i class="fa-brands fa-whatsapp text-emerald-500 text-xs"></i>
                         <span>${esc(telpCust)}</span>
                     </button>
@@ -559,7 +559,7 @@
                 <div class="grid grid-cols-2 gap-2 text-xs">
                     <div class="bg-slate-50/90 px-3 py-2 rounded-2xl border border-slate-200/60">
                         <span class="text-[9px] text-slate-400 uppercase block">WhatsApp</span>
-                        <button type="button" onclick="hubungiWA('${telpAmanJs}')" class="font-bold text-slate-800 mt-0.5 inline-flex items-center gap-1.5 text-left">
+                        <button type="button" onclick="hubungiWA('${telpAmanJs}', '${idCustJs}')" class="font-bold text-slate-800 mt-0.5 inline-flex items-center gap-1.5 text-left">
                             <i class="fa-brands fa-whatsapp text-slate-500"></i> ${esc(telpCust)}
                         </button>
                     </div>

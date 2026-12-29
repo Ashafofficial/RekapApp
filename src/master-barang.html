@@ -30,8 +30,8 @@
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
   <script src="database.js?v=66"></script>
-  <script src="app-routes.js?v=8"></script>
-  <script src="app-shared.js?v=11"></script>
+  <script src="app-routes.js?v=9"></script>
+  <script src="app-shared.js?v=12"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -1246,48 +1246,122 @@ html.theme-dark body [id^="drop-"] {
                         );
 
                         if (orderTerdampak.length > 0) {
-                            const waktuSekarang = new Date().toISOString();
-                            
-                            // 3. Timpa paksa dengan Nama, Harga, dan Gramasi yang baru!
-                            orderTerdampak.forEach(o => {
-                                o.pusat = payload.pusat;
-                                o.sarimbit = payload.sarimbit;
-                                o.barang = payload.barang;
-                                o.varian = payload.varian;
-                                o.size = payload.size;
-                                o.harga = payload.harga;
-                                o.berat = payload.berat;
-                                o.total = payload.harga * (Number(o.jumlah) || 0); // Update total tagihannya juga
-                                o.updated_at = waktuSekarang;
+                            const hargaLama = Number(editInfo.harga);
+                            const hargaBerubah = Number.isFinite(hargaLama) && hargaLama !== payload.harga;
+                            const metaBerubah =
+                                bersih(editInfo.pusat) !== bersih(payload.pusat) ||
+                                oldSrm !== bersih(payload.sarimbit) ||
+                                oldBrg !== bersih(payload.barang) ||
+                                oldVar !== bersih(payload.varian) ||
+                                oldSz !== bersih(payload.size) ||
+                                Number(editInfo.berat || 0) !== Number(payload.berat || 0);
+
+                            // Kelompokkan invoice per customer untuk mendeteksi status LUNAS & Arsip
+                            const statusLunasByCust = new Map();
+                            const groupByCust = new Map();
+                            semuaOrder.forEach(r => {
+                                if (!r || r.syncstatus === -1) return;
+                                const cid = String(r.idcustomer || r.idCustomer || r.id || '');
+                                if (!cid) return;
+                                if (!groupByCust.has(cid)) groupByCust.set(cid, []);
+                                groupByCust.get(cid).push(r);
+                            });
+                            groupByCust.forEach((rowsCust, cid) => {
+                                const headC = rowsCust[0] || {};
+                                const subC = rowsCust.reduce((s, it) => s + ((Number(it.harga) || 0) * (Number(it.jumlah) || 0)), 0);
+                                const ongC = Number(headC.ongkir || 0);
+                                const dTipe = headC.diskonTipe || 'none';
+                                const dNilai = Number(headC.diskonNilai) || 0;
+                                const dTot = dTipe === 'persen' ? (subC * dNilai) / 100 : (dTipe === 'angka' ? dNilai : (Number(headC.diskon) || 0));
+                                const grandC = Math.max(0, subC - dTot + ongC);
+                                let arrBayar = [];
+                                if (Array.isArray(headC.riwayat_pembayaran)) arrBayar = headC.riwayat_pembayaran;
+                                else if (typeof headC.riwayat_pembayaran === 'string' && headC.riwayat_pembayaran.trim().startsWith('[')) {
+                                    try { const p = JSON.parse(headC.riwayat_pembayaran); if (Array.isArray(p)) arrBayar = p; } catch (eP) {}
+                                }
+                                const bayarC = arrBayar.length > 0
+                                    ? arrBayar.reduce((s, b) => s + (Number(b && b.nominal) || 0), 0)
+                                    : ((Number(headC.cicilan1) || 0) + (Number(headC.cicilan2) || 0) + (Number(headC.cicilan3) || 0));
+                                statusLunasByCust.set(cid, grandC > 0 && bayarC >= grandC);
                             });
 
-                            // 4. Simpan ke database lokal agar UI langsung berubah
-                            await dbLokal.orders.bulkPut(orderTerdampak);
-            if (typeof window._hmrInvalidateCacheDanSegarkan === 'function') window._hmrInvalidateCacheDanSegarkan('orders');
+                            const isOrderDilindungi = (o) => {
+                                if (o.isarchived === true || o.isArchived === true) return true;
+                                const cid = String(o.idcustomer || o.idCustomer || o.id || '');
+                                return Boolean(statusLunasByCust.get(cid));
+                            };
 
-                            // 5. Tembakkan diam-diam ke Supabase jika internet nyala
-                            if (navigator.onLine && typeof SUPABASE_URL !== 'undefined') {
-                                const headersJSON = { 
-                                    "apikey": SUPABASE_KEY, 
-                                    "Authorization": `Bearer ${SUPABASE_KEY}`, 
-                                    "Content-Type": "application/json", 
-                                    "Prefer": "resolution=merge-duplicates" 
-                                };
-                                const bersihTerdampak = typeof window.bersihkanOrderUntukSupabase === 'function'
-                                    ? window.samakanKunciBatch(orderTerdampak.map(o => window.bersihkanOrderUntukSupabase(o)))
-                                    : orderTerdampak;
-                                const chunkSize = 100;
-                                for (let i = 0; i < bersihTerdampak.length; i += chunkSize) {
-                                    const chunk = bersihTerdampak.slice(i, i + chunkSize);
-                                    const resSync = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
-                                        method: "POST", headers: headersJSON, body: JSON.stringify(chunk)
-                                    });
-                                    if (resSync.ok) {
-                                        await dbLokal.orders.where('id').anyOf(chunk.map(d => d.id)).modify({ syncstatus: 1 });
-                                    }
+                            const orderBelumLunas = orderTerdampak.filter(o => !isOrderDilindungi(o));
+                            const jmlDilindungi = orderTerdampak.length - orderBelumLunas.length;
+
+                            let izinkanCascadeHarga = false;
+                            if (hargaBerubah) {
+                                if (orderBelumLunas.length > 0) {
+                                    izinkanCascadeHarga = confirm(
+                                        `Harga berubah dari Rp ${hargaLama.toLocaleString('id-ID')} ➔ Rp ${payload.harga.toLocaleString('id-ID')}.\n\n` +
+                                        `Perbarui harga pada ${orderBelumLunas.length} baris order aktif yang BELUM LUNAS?\n` +
+                                        (jmlDilindungi > 0 ? `(${jmlDilindungi} baris order sudah LUNAS/Arsip otomatis dilewati agar tagihan tidak berubah.)\n\n` : '\n') +
+                                        `Klik OK untuk memperbarui order belum lunas, atau Cancel agar harga baru hanya berlaku untuk order baru.`
+                                    );
+                                } else if (jmlDilindungi > 0) {
+                                    showToast(`🛡️ ${jmlDilindungi} order lama sudah LUNAS/Arsip — harga lama dipertahankan.`);
                                 }
                             }
-                            console.log(`✅ Berhasil menyinkronkan ${orderTerdampak.length} orderan lama dengan master baru.`);
+
+                            const orderUntukUpdate = [];
+                            const waktuSekarang = new Date().toISOString();
+                            orderTerdampak.forEach(o => {
+                                const dilindungi = isOrderDilindungi(o);
+                                let berubah = false;
+                                if (!dilindungi && metaBerubah) {
+                                    o.pusat = payload.pusat;
+                                    o.sarimbit = payload.sarimbit;
+                                    o.barang = payload.barang;
+                                    o.varian = payload.varian;
+                                    o.size = payload.size;
+                                    o.berat = payload.berat;
+                                    berubah = true;
+                                }
+                                if (!dilindungi && hargaBerubah && izinkanCascadeHarga) {
+                                    o.harga = payload.harga;
+                                    o.total = payload.harga * (Number(o.jumlah) || 0);
+                                    berubah = true;
+                                }
+                                if (berubah) {
+                                    o.updated_at = waktuSekarang;
+                                    orderUntukUpdate.push(o);
+                                }
+                            });
+
+                            if (orderUntukUpdate.length > 0) {
+                                // 4. Simpan ke database lokal agar UI langsung berubah
+                                await dbLokal.orders.bulkPut(orderUntukUpdate);
+                                if (typeof window._hmrInvalidateCacheDanSegarkan === 'function') window._hmrInvalidateCacheDanSegarkan('orders');
+
+                                // 5. Tembakkan diam-diam ke Supabase jika internet nyala
+                                if (navigator.onLine && typeof SUPABASE_URL !== 'undefined') {
+                                    const headersJSON = { 
+                                        "apikey": SUPABASE_KEY, 
+                                        "Authorization": `Bearer ${SUPABASE_KEY}`, 
+                                        "Content-Type": "application/json", 
+                                        "Prefer": "resolution=merge-duplicates" 
+                                    };
+                                    const bersihTerdampak = typeof window.bersihkanOrderUntukSupabase === 'function'
+                                        ? window.samakanKunciBatch(orderUntukUpdate.map(o => window.bersihkanOrderUntukSupabase(o)))
+                                        : orderUntukUpdate;
+                                    const chunkSize = 100;
+                                    for (let i = 0; i < bersihTerdampak.length; i += chunkSize) {
+                                        const chunk = bersihTerdampak.slice(i, i + chunkSize);
+                                        const resSync = await (window.fetchDenganTimeout || fetch)(`${SUPABASE_URL}/rest/v1/orders?on_conflict=id`, {
+                                            method: "POST", headers: headersJSON, body: JSON.stringify(chunk)
+                                        });
+                                        if (resSync.ok) {
+                                            await dbLokal.orders.where('id').anyOf(chunk.map(d => d.id)).modify({ syncstatus: 1 });
+                                        }
+                                    }
+                                }
+                                console.log(`✅ Berhasil menyinkronkan ${orderUntukUpdate.length} orderan aktif (dilewati ${jmlDilindungi} order lunas/arsip).`);
+                            }
                         }
                     } catch(err) {
                         console.error("Gagal sinkronisasi orderan lama:", err);
@@ -1794,7 +1868,7 @@ html.theme-dark body [id^="drop-"] {
     loadMasterPageData();
   });
 </script>
-  <script src="universal-download.js?v=4"></script>
+  <script src="universal-download.js?v=5"></script>
   <script src="akses-dual-slot.js?v=44"></script>
   <script src="perf-fix.js?v=8"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>

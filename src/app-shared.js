@@ -864,7 +864,11 @@ function bikinStylingExcel(ws) {
         const isOwn = String(a.role || '').trim().toLowerCase() === 'owner' && a.aktif === true && Boolean(a.kode_akses);
         if (menuKey === 'kelolaakses') return isOwn;
         if (isOwn) return true;
-        return Boolean(a.izin_menu && a.izin_menu[menuKey]);
+        const im = a.izin_menu || {};
+        if (menuKey === 'resi-marketplace' || menuKey === 'resimarketplace') {
+            return Boolean(im.resimarketplace || im['resi-marketplace']);
+        }
+        return Boolean(im[menuKey]);
     };
 
     window.cekIzinAksi = function(aksiKey) {
@@ -1530,7 +1534,7 @@ function bikinStylingExcel(ws) {
 
         const asliPindah = window.pindahHalaman;
         if (typeof asliPindah === 'function' && !asliPindah.__guardAkses) {
-            const petaUrl = { 'index.html': 'order', 'master-barang.html': 'master', 'rekap-barang.html': 'rekap', 'rincian-customer.html': 'slip', 'sumber.html': 'dashboardsumber', 'log-aktivitas.html': 'notif', 'pengaturan.html': 'pengaturan', 'kelola-akses.html': 'kelolaakses', 'dashboard.html': 'dashboard', 'logistik.html': 'logistik', 'resi-marketplace.html': 'resi-marketplace', 'pembukuan.html': 'pembukuan', 'datadouble.html': 'datadouble', 'stok-sacha.html': 'stoksacha' };
+            const petaUrl = { 'index.html': 'order', 'master-barang.html': 'master', 'rekap-barang.html': 'rekap', 'rincian-customer.html': 'slip', 'sumber.html': 'dashboardsumber', 'log-aktivitas.html': 'notif', 'pengaturan.html': 'pengaturan', 'kelola-akses.html': 'kelolaakses', 'dashboard.html': 'dashboard', 'logistik.html': 'logistik', 'resi-marketplace.html': 'resimarketplace', 'pembukuan.html': 'pembukuan', 'datadouble.html': 'datadouble', 'stok-sacha.html': 'stoksacha' };
             const baruPindah = function(url) {
                 const key = petaUrl[url];
                 if (key && !window.cekIzinMenu(key)) {

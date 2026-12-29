@@ -164,31 +164,36 @@
             return false;
         }
 
-        // 2. Jalur Laptop Windows / MacBook via Tauri Desktop
-        if (window.__TAURI__ && window.__TAURI__.core && !isAndroid) {
+        // 2. Jalur Laptop Windows / MacBook via Tauri Desktop (v1 & v2)
+        const tauriCore = (window.__TAURI__ && window.__TAURI__.core)
+            ? window.__TAURI__.core
+            : (window.__TAURI_INTERNALS__ && typeof window.__TAURI_INTERNALS__.invoke === "function" ? window.__TAURI_INTERNALS__ : null);
+        if (tauriCore && !isAndroid) {
             try {
-                const core = window.__TAURI__.core;
                 const bytes = new Uint8Array(await blob.arrayBuffer());
                 const ext = (nama.split(".").pop() || "").toLowerCase();
                 const opts = { defaultPath: nama };
                 if (ext) opts.filters = [{ name: ext.toUpperCase(), extensions: [ext] }];
-                const savePath = await core.invoke("plugin:dialog|save", { options: opts });
+                const savePath = await tauriCore.invoke("plugin:dialog|save", { options: opts });
                 if (!savePath) return true;
                 try {
-                    const tFs = window.__TAURI__.fs || window.__TAURI__.plugin_fs;
+                    const tFs = (window.__TAURI__ && (window.__TAURI__.fs || window.__TAURI__.plugin_fs)) || null;
                     if (tFs && typeof tFs.writeFile === "function") await tFs.writeFile(savePath, bytes);
-                    else await core.invoke("plugin:fs|write_file", bytes, {
+                    else await tauriCore.invoke("plugin:fs|write_file", bytes, {
                         headers: { path: encodeURIComponent(savePath), options: JSON.stringify({}) }
                     });
                 } catch (e1) {
-                    await core.invoke("plugin:fs|write_file", { path: savePath, contents: Array.from(bytes) });
+                    await tauriCore.invoke("plugin:fs|write_file", { path: savePath, contents: Array.from(bytes) });
                 }
                 if (typeof showToast === "function") showToast("File " + ext.toUpperCase() + " tersimpan!", "success");
                 if (typeof window.tampilkanNotifLaptop === "function") {
                     window.tampilkanNotifLaptop("Unduhan Selesai", "File " + nama + " tersimpan. Klik untuk membuka.", savePath);
                 }
                 return true;
-            } catch (e) {}
+            } catch (e) {
+                console.error("[universal-download] Gagal simpan via Tauri:", e);
+                if (typeof showToast === "function") showToast("⚠️ Gagal simpan via dialog sistem, mencoba unduhan browser...");
+            }
         }
 
         // 3. Jalur Browser Web (Chrome / Safari)
