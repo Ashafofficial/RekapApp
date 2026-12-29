@@ -37,6 +37,11 @@
   <script src="app-routes.js?v=8"></script>
   <script src="app-shared.js?v=11"></script>
 <style>
+    /* DESKTOP_UX_V5_REKAP_EXPLICIT_CSS (>= 768px tampil kolom Setoran Pabrik; HP < 768px tersembunyi) */
+    .hmr-rekap-desk-col { display: none; }
+    @media (min-width: 768px) {
+        .hmr-rekap-desk-col { display: table-cell !important; }
+    }
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
     aside#main-sidebar > div:first-child { background-color: transparent !important; border-bottom: none !important; }
@@ -765,7 +770,7 @@ html.theme-dark body [id^="drop-"] {
                                 <th class="px-2 py-2.5 md:px-6 md:py-4 w-[50%] md:w-[40%]">Koleksi & Barang</th>
                                 <th class="px-1.5 py-2.5 md:px-6 md:py-4 w-[32%] md:w-[24%]">Varian / Size</th>
                                 <th class="px-1.5 py-2.5 md:px-6 md:py-4 w-[18%] md:w-[14%] text-center">Qty</th>
-                                <th class="hidden lg:table-cell px-4 py-4 w-[22%] text-center">Setoran Pabrik</th>
+                                <th class="hmr-rekap-desk-col px-4 py-4 w-[22%] text-center">Setoran Pabrik</th>
                             </tr>
                         </thead>
                           <tbody id="tbody-rekap" class="divide-y divide-slate-100"></tbody>
@@ -1816,7 +1821,7 @@ const tglCetak = new Date().toLocaleString('id-ID');
                     <span class="text-[10px] md:text-xs font-normal antialiased uppercase leading-snug break-words transition-colors ${labelSizeClass}">${varian} / ${size}</span>
                 </td>
                 <td class="px-1.5 py-2.5 md:px-5 md:py-3.5 border-b border-slate-100 text-center font-medium tabular-nums ${isChecked ? 'text-emerald-500' : 'text-blue-600'} text-xs md:text-base transition-colors align-middle" id="rekap-qtytampil-${idAman}">${data.qtyTampil}</td>
-                <td class="hidden lg:table-cell px-4 py-2.5 border-b border-slate-100 align-middle">
+                <td class="hmr-rekap-desk-col px-4 py-2.5 border-b border-slate-100 align-middle">
                     <div class="flex items-center justify-center gap-2">
                         <input type="number" id="rekap-disetor-desk-${idAman}" min="0" max="${data.total}" value="${data.disetorAsli}"
                                data-key="${escapeHTML(key)}" data-total="${data.total}" data-laci="${escapeHTML(laciId)}" data-idaman="${idAman}"

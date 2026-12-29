@@ -10,9 +10,10 @@
 .ld-filter-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 999px; }
 /* IOS-GLASS-FILTER-END */
 html.is-logistik-android .ld-only-desk { display: none !important; }
-@media (max-width: 1023px) { .ld-only-desk { display: none !important; } }
+@media (max-width: 767px) { .ld-only-desk { display: none !important; } }
+.ld-drop-hover { outline: 2px solid #4f46e5 !important; outline-offset: 2px; transform: scale(1.01); }
 
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   html:not(.is-logistik-android) body {
     background-color: #f0f4f8 !important;
     background-image:

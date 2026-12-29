@@ -1,7 +1,7 @@
 (function () {
   var isAndroid = /android/i.test(navigator.userAgent || '');
   if (isAndroid) document.documentElement.classList.add('is-logistik-android');
-  var isDesk = function () { return !isAndroid && window.innerWidth >= 1024; };
+  var isDesk = function () { return !isAndroid && window.innerWidth >= 768; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
   var origRender = window.renderCards;
   var lastDesk = isDesk();
@@ -168,26 +168,26 @@
     }, 120);
   });
 
-  // Drag-and-drop foto langsung ke slot Cek Paket / Packing / Resi di Desktop (>= 1024px)
+  // Drag-and-drop foto langsung ke slot Cek Paket / Packing / Resi di Desktop (>= 768px)
   document.addEventListener('dragover', function (ev) {
     if (!isDesk()) return;
     var slotEl = ev.target && ev.target.closest ? ev.target.closest('[data-ld-drop-slot="1"]') : null;
     if (!slotEl) return;
     ev.preventDefault();
-    slotEl.classList.add('ring-2', 'ring-indigo-500', 'scale-[1.01]');
+    slotEl.classList.add('ld-drop-hover');
   });
   document.addEventListener('dragleave', function (ev) {
     var slotEl = ev.target && ev.target.closest ? ev.target.closest('[data-ld-drop-slot="1"]') : null;
     if (!slotEl) return;
     if (ev.relatedTarget && slotEl.contains(ev.relatedTarget)) return;
-    slotEl.classList.remove('ring-2', 'ring-indigo-500', 'scale-[1.01]');
+    slotEl.classList.remove('ld-drop-hover');
   });
   document.addEventListener('drop', function (ev) {
     if (!isDesk()) return;
     var slotEl = ev.target && ev.target.closest ? ev.target.closest('[data-ld-drop-slot="1"]') : null;
     if (!slotEl) return;
     ev.preventDefault();
-    slotEl.classList.remove('ring-2', 'ring-indigo-500', 'scale-[1.01]');
+    slotEl.classList.remove('ld-drop-hover');
     var files = ev.dataTransfer && ev.dataTransfer.files ? Array.from(ev.dataTransfer.files) : [];
     var imgFile = files.find(function (f) { return f && /^image\//i.test(f.type || ''); });
     if (!imgFile) {

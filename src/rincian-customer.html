@@ -38,6 +38,14 @@
   <script src="app-routes.js?v=8"></script>
   <script src="app-shared.js?v=11"></script>
 <style>
+    /* DESKTOP_UX_V5_EXPLICIT_CSS (>= 768px agar tampil di MacBook/Windows iframe & tersembunyi di HP <768px) */
+    .hmr-slip-desk-col { display: none; }
+    #hmr-slip-bulk-bar { display: none; }
+    @media (min-width: 768px) {
+        #page-slip.hmr-slip-wide { max-width: 1600px !important; }
+        .hmr-slip-desk-col { display: table-cell !important; }
+        #hmr-slip-bulk-bar.is-open { display: flex !important; }
+    }
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
     aside#main-sidebar > div:first-child { background-color: transparent !important; border-bottom: none !important; }
@@ -667,7 +675,7 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
 
 
 <!-- HALAMAN: RINCIAN CUSTOMER -->
-<div id="page-slip" class="page active space-y-6 max-w-7xl lg:max-w-[1600px] mx-auto">
+<div id="page-slip" class="page active space-y-6 max-w-7xl hmr-slip-wide mx-auto">
     <div class="flex flex-col md:flex-row justify-between items-center mb-5 gap-4 border-b border-slate-200 pb-4">
         <div>
             <h2 class="text-3xl font-black tracking-tight text-slate-800">Database Costumer</h2>
@@ -909,7 +917,7 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
             <table class="w-full text-sm text-left min-w-[900px]">
                 <thead>
                     <tr class="text-slate-500 uppercase text-[10px] tracking-wider font-bold">
-                        <th class="hidden lg:table-cell px-3 py-4 w-[44px] text-center">
+                        <th class="hmr-slip-desk-col px-3 py-4 w-[44px] text-center">
                             <input type="checkbox" id="slip-check-all-page" onchange="hmrSlipToggleSelectAllPage(this.checked)" title="Pilih semua di halaman aktif" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
                         </th>
                         <th class="px-5 py-4 w-[28%]">Data Pelanggan & Keuangan</th>
@@ -3702,7 +3710,7 @@ function tutupModalTagihan() {
             const isCheckedBulk = (window.__hmrSlipSelectedIds instanceof Set) && window.__hmrSlipSelectedIds.has(String(c.idCustomer || ""));
             return `
            <tr id="slip-row-${idAman}" class="align-top border-b border-slate-200">
-                <td class="hidden lg:table-cell pt-9 pb-6 px-3 text-center align-top">
+                <td class="hmr-slip-desk-col pt-9 pb-6 px-3 text-center align-top">
                     <input type="checkbox" class="slip-bulk-cb w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" data-idcust="${escIdCust}" data-nama="${escNamaCust}" onchange="hmrSlipToggleSelectOne(this.dataset.idcust, this.checked)" ${isCheckedBulk ? 'checked' : ''}>
                 </td>
                 <td class="pt-8 pb-6 pl-6 pr-1.5 md:pr-2.5 relative">
@@ -3928,13 +3936,13 @@ function tutupModalTagihan() {
         const totalSel = window.__hmrSlipSelectedIds.size;
         if (cntEl) cntEl.textContent = String(totalSel);
         if (bar) {
-            const isDeskNow = window.innerWidth >= 1024;
+            const isDeskNow = window.innerWidth >= 768;
             if (isDeskNow && totalSel > 0) {
                 bar.classList.remove('hidden');
-                bar.classList.add('flex');
+                bar.classList.add('flex', 'is-open');
             } else {
                 bar.classList.add('hidden');
-                bar.classList.remove('flex');
+                bar.classList.remove('flex', 'is-open');
             }
         }
     };
