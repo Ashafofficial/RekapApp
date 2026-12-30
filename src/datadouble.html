@@ -73,7 +73,7 @@
         html.theme-dark .dd-btn-del  { background: rgba(244, 63, 94, 0.20); color: #fda4af; border-color: rgba(251, 113, 133, 0.35); }
     </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=63">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=64">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -287,14 +287,24 @@
             }
         }
 
-        window.bukaDiRincianCustomer = function (idCustomer, nama) {
+        window.__ddGroupMap = {};
+        window.bukaDiRincianCustomer = function (idCustomer, nama, groupKey) {
             const idStr = String(idCustomer || '').trim();
             const namaStr = String(nama || '').trim();
+            const grpMeta = (groupKey && window.__ddGroupMap && window.__ddGroupMap[groupKey]) ? window.__ddGroupMap[groupKey] : null;
+            const rawIds = grpMeta && Array.isArray(grpMeta.ids) ? grpMeta.ids.slice() : [];
+            if (idStr && !rawIds.includes(idStr)) rawIds.unshift(idStr);
+            const groupIds = Array.from(new Set(rawIds.map(x => String(x || '').trim()).filter(Boolean)));
+            const groupLabel = (grpMeta && grpMeta.label) ? grpMeta.label : (namaStr || idStr || 'Data Ganda');
+            const opts = groupIds.length > 0 ? { groupIds, groupLabel } : { filterByName: true };
+
             try {
                 sessionStorage.setItem('hmr_focus_customer_after_edit', JSON.stringify({
                     idcustomer: idStr,
                     nama: namaStr,
-                    filterByName: true,
+                    groupIds: groupIds,
+                    groupLabel: groupLabel,
+                    filterByName: groupIds.length === 0,
                     ts: Date.now()
                 }));
             } catch (e) {}
@@ -303,7 +313,7 @@
                 // Jalankan navigasi dari shell induk (window.top) agar tetap jalan meski iframe datadouble di-evict di HP Android (LRU=1)
                 if (window.top && window.top !== window) {
                     if (typeof window.top.lompatDariQuickSearch === 'function') {
-                        window.top.lompatDariQuickSearch('customer', namaStr || idStr, idStr, { filterByName: true });
+                        window.top.lompatDariQuickSearch('customer', namaStr || idStr, idStr, opts);
                         return;
                     }
                     if (typeof window.top.bukaSubpageHmr === 'function') {
@@ -592,6 +602,7 @@
                 return;
             }
 
+            window.__ddGroupMap = {};
             let htmlOutput = '';
 
             dataGrup.forEach((grupObj, indeksGrup) => {
@@ -599,23 +610,31 @@
                 const sampel = grup[0];
                 const isWhitelisted = Boolean(wl[grupObj.groupKey]);
                 const gkJs = escJs(grupObj.groupKey);
+                const groupIds = Array.from(new Set(grup.map(x => String(x.idcustomer || '').trim()).filter(Boolean)));
+                let groupLabel = sampel.nama || 'Data Ganda';
                 let judulKelompok = '';
                 let badgeTipe = '';
 
                 if (tabAktif === 'identik') {
+                    groupLabel = sampel.nama || 'Identik';
                     judulKelompok = `${escHtml(sampel.nama.toUpperCase())} <span class="text-xs font-normal text-slate-300 block sm:inline mt-1 sm:mt-0 sm:ml-2">(Terdeteksi ${grup.length} Invoice Identik Persis)</span>`;
                     badgeTipe = `<span class="bg-purple-100 text-purple-700 font-extrabold text-[10px] px-2.5 py-1 rounded-lg border border-purple-200 uppercase tracking-wider"><i class="fa-solid fa-clone mr-1"></i> Identik 100%</span>`;
                 } else if (tabAktif === 'nama') {
+                    groupLabel = sampel.nama || 'Nama Sama';
                     judulKelompok = `${escHtml(sampel.nama.toUpperCase())}`;
                     badgeTipe = `<span class="bg-rose-100 text-rose-700 font-extrabold text-[10px] px-2.5 py-1 rounded-lg border border-rose-200 uppercase tracking-wider"><i class="fa-solid fa-user mr-1"></i> ${grup.length} Invoice Nama Sama</span>`;
                 } else if (tabAktif === 'nohp') {
-                    judulKelompok = `No. HP / WA: ${escHtml(normPhone08(sampel.nohp) || sampel.nohp)}`;
+                    const hpClean = normPhone08(sampel.nohp) || sampel.nohp;
+                    groupLabel = 'WA ' + hpClean;
+                    judulKelompok = `No. HP / WA: ${escHtml(hpClean)}`;
                     badgeTipe = `<span class="bg-amber-100 text-amber-700 font-extrabold text-[10px] px-2.5 py-1 rounded-lg border border-amber-200 uppercase tracking-wider"><i class="fa-solid fa-phone mr-1"></i> ${grup.length} Invoice Kontak Sama</span>`;
                 } else if (tabAktif === 'alamat') {
                     const alPotong = sampel.alamat.length > 60 ? sampel.alamat.substring(0, 60) + '...' : sampel.alamat;
+                    groupLabel = 'Alamat: ' + (sampel.alamat.length > 35 ? sampel.alamat.substring(0, 35) + '...' : sampel.alamat);
                     judulKelompok = `Alamat: ${escHtml(alPotong)}`;
                     badgeTipe = `<span class="bg-blue-100 text-blue-700 font-extrabold text-[10px] px-2.5 py-1 rounded-lg border border-blue-200 uppercase tracking-wider"><i class="fa-solid fa-location-dot mr-1"></i> ${grup.length} Invoice Alamat Sama</span>`;
                 }
+                window.__ddGroupMap[grupObj.groupKey] = { ids: groupIds, label: groupLabel };
 
                 htmlOutput += `
                     <div class="py-6 first:pt-2 last:pb-2">
@@ -726,7 +745,7 @@
                                     <span class="text-slate-700"><i class="fa-solid fa-weight-hanging mr-1"></i>${escHtml(beratKg)}</span>
                                 </div>
                                 <div class="flex flex-wrap gap-2">
-                                    <button type="button" onclick="bukaDiRincianCustomer('${idJs}', '${namaJs}')" class="dd-btn-aksi dd-btn-open flex-1">
+                                    <button type="button" onclick="bukaDiRincianCustomer('${idJs}', '${namaJs}', '${gkJs}')" class="dd-btn-aksi dd-btn-open flex-1">
                                         <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka di Customer
                                     </button>
                                     ${tampilTombolHapusAman ? `<button type="button" data-dd-safe-delete="1" onclick="hapusDuplikatIdentikAman('${idJs}', '${gkJs}')" class="dd-btn-aksi dd-btn-del">
@@ -750,7 +769,7 @@
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
   <script src="ota-updater.js?v=48"></script>
-  <script src="ux-upgrade-v2.js?v=59"></script>
+  <script src="ux-upgrade-v2.js?v=60"></script>
   <script src="mobile-spa-keepalive.js?v=23"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>

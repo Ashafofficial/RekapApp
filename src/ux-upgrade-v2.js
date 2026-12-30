@@ -1065,23 +1065,27 @@
       }
 
       if (tipe === 'customer') {
-        if ((extraId || (opts && opts.filterByName)) && typeof targetWin.sorotCustomerById === 'function') {
+        const adaGroupIds = Boolean(opts && Array.isArray(opts.groupIds) && opts.groupIds.length > 0);
+        if ((extraId || (opts && opts.filterByName) || adaGroupIds) && typeof targetWin.sorotCustomerById === 'function') {
           const ok = targetWin.sorotCustomerById(String(extraId || ''), String(nilai || ''), opts || null);
           if (ok !== false) return;
+          if (percobaan < 40) { setTimeout(() => terapkan(percobaan + 1), 150); return; }
         }
         const inp = targetDoc.getElementById('search-customer');
         if (!inp) {
           if (percobaan < 40) setTimeout(() => terapkan(percobaan + 1), 150);
           return;
         }
-        inp.value = String(nilai || '');
-        inp.dispatchEvent(new Event('input', { bubbles: true }));
-        inp.dispatchEvent(new Event('keyup', { bubbles: true }));
+        if (!adaGroupIds) {
+          inp.value = String(nilai || '');
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          inp.dispatchEvent(new Event('keyup', { bubbles: true }));
+        }
         if (typeof targetWin.renderSlip === 'function') targetWin.renderSlip();
         const mainEl = targetDoc.querySelector('main');
         if (mainEl) mainEl.scrollTop = 0;
         setTimeout(() => {
-          if ((extraId || (opts && opts.filterByName)) && typeof targetWin.sorotCustomerById === 'function') {
+          if ((extraId || (opts && opts.filterByName) || adaGroupIds) && typeof targetWin.sorotCustomerById === 'function') {
             targetWin.sorotCustomerById(String(extraId || ''), String(nilai || ''), opts || null);
             return;
           }
@@ -1529,7 +1533,178 @@
     pasangBottomBarMobile();
     pasangTombolQuickSearch();
     cekLompatanDariHalamanLain();
+    if (typeof window.__hmrInitWhatsNewOtomatis === 'function') window.__hmrInitWhatsNewOtomatis();
   }
+
+  // =========================================================================
+  // 3B. POPUP OTOMATIS "APA YANG BARU?" (WHAT'S NEW — 0 EGRESS, 1x PER VERSI)
+  // =========================================================================
+  (function () {
+    const WN_SEEN_KEY = 'hmr_whats_new_seen_version';
+    let wnAutoStarted = false;
+
+    function isPerangkatHpWn() {
+      try {
+        if (window.innerWidth < 768) return true;
+        const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        return Boolean(coarse && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''));
+      } catch (e) {
+        return window.innerWidth < 768;
+      }
+    }
+
+    function ambilDataWhatsNew() {
+      try {
+        if (window.HMR_WHATS_NEW && typeof window.HMR_WHATS_NEW === 'object') return window.HMR_WHATS_NEW;
+        if (window.top && window.top.HMR_WHATS_NEW && typeof window.top.HMR_WHATS_NEW === 'object') return window.top.HMR_WHATS_NEW;
+      } catch (e) {}
+      return null;
+    }
+
+    function sedangMenungguLoginAtauBoot() {
+      try {
+        const ids = ['modalNamaPerangkat', 'modal-unduh-awal-data'];
+        for (let i = 0; i < ids.length; i++) {
+          const el = document.getElementById(ids[i]);
+          if (el && !el.classList.contains('hidden')) {
+            const cs = getComputedStyle(el);
+            if (cs.display !== 'none' && cs.visibility !== 'hidden') return true;
+          }
+        }
+        const bootOv = document.getElementById('hmr-boot-preload-overlay');
+        if (bootOv && getComputedStyle(bootOv).display !== 'none') return true;
+      } catch (e) {}
+      return false;
+    }
+
+    function renderDaftarPoinWn(list) {
+      return (Array.isArray(list) ? list : []).map(it => {
+        const icoRaw = String((it && it.ikon) || 'fa-sparkles').trim();
+        const icoCls = /^(fa-brands|fa-regular|fa-solid)\s/.test(icoRaw) ? icoRaw : ('fa-solid ' + icoRaw);
+        return `
+          <div class="hmr-wn-item">
+            <div class="hmr-wn-item-ico"><i class="${esc(icoCls)}"></i></div>
+            <div class="min-w-0 flex-1">
+              <div class="hmr-wn-item-t">${esc((it && it.judul) || '')}</div>
+              <div class="hmr-wn-item-d">${esc((it && it.teks) || '')}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.tutupWhatsNew = function (tandaiSudahBaca) {
+      const m = document.getElementById('modal-hmr-whats-new');
+      if (m) m.classList.add('hidden');
+      try { document.documentElement.classList.remove('hmr-mobile-overlay-open'); } catch (e) {}
+      if (tandaiSudahBaca !== false) {
+        const data = ambilDataWhatsNew();
+        if (data && data.version) {
+          try { localStorage.setItem(WN_SEEN_KEY, String(data.version)); } catch (e) {}
+        }
+      }
+    };
+
+    window.bukaWhatsNew = function (paksa) {
+      try {
+        if (window.self !== window.top && window.top && typeof window.top.bukaWhatsNew === 'function') {
+          window.top.bukaWhatsNew(paksa);
+          return true;
+        }
+      } catch (e) {}
+
+      const data = ambilDataWhatsNew();
+      if (!data || !data.version) return false;
+      if (!paksa) {
+        try {
+          if (localStorage.getItem(WN_SEEN_KEY) === String(data.version)) return false;
+        } catch (e) {}
+      }
+
+      let modal = document.getElementById('modal-hmr-whats-new');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-hmr-whats-new';
+        modal.className = 'hidden hmr-wn-overlay';
+        modal.onclick = function (ev) { if (ev.target === modal) window.tutupWhatsNew(true); };
+        document.body.appendChild(modal);
+      }
+
+      const isHp = isPerangkatHpWn();
+      const poinSemua = Array.isArray(data.semua) ? data.semua : [];
+      const poinKhusus = isHp ? (Array.isArray(data.hp) ? data.hp : []) : (Array.isArray(data.desktop) ? data.desktop : []);
+      const labelKhusus = isHp ? 'Khusus HP Android' : 'Khusus Laptop / Desktop';
+      const ikonKhusus = isHp ? 'fa-mobile-screen' : 'fa-desktop';
+
+      modal.innerHTML = `
+        <div class="hmr-wn-card" role="dialog" aria-modal="true" aria-labelledby="hmr-wn-title">
+          <div class="hmr-wn-head">
+            <div class="min-w-0">
+              <div class="hmr-wn-ver-pill">
+                <i class="fa-solid fa-sparkles"></i>
+                <span>Versi ${esc(data.version)}${data.tanggal ? (' &middot; ' + esc(data.tanggal)) : ''}</span>
+              </div>
+              <h3 id="hmr-wn-title" class="hmr-wn-title">${esc(data.judul || 'Apa yang Baru?')}</h3>
+              ${data.subjudul ? `<p class="hmr-wn-sub">${esc(data.subjudul)}</p>` : ''}
+            </div>
+            <button type="button" class="hmr-wn-close" onclick="tutupWhatsNew(true)" aria-label="Tutup">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <div class="hmr-wn-body" data-wn-platform="${isHp ? 'hp' : 'desktop'}">
+            ${poinSemua.length ? `
+              <div data-wn-section="semua">
+                <div class="hmr-wn-group-lbl"><i class="fa-solid fa-star"></i> Pembaruan Utama</div>
+                <div class="hmr-wn-list">${renderDaftarPoinWn(poinSemua)}</div>
+              </div>
+            ` : ''}
+            ${poinKhusus.length ? `
+              <div data-wn-section="${isHp ? 'hp' : 'desktop'}">
+                <div class="hmr-wn-group-lbl"><i class="fa-solid ${ikonKhusus}"></i> ${esc(labelKhusus)}</div>
+                <div class="hmr-wn-list">${renderDaftarPoinWn(poinKhusus)}</div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="hmr-wn-foot">
+            <button type="button" id="btn-hmr-wn-ok" class="hmr-wn-btn-ok" onclick="tutupWhatsNew(true)">
+              <i class="fa-solid fa-check-double"></i> <span>Siap, Mengerti</span>
+            </button>
+          </div>
+        </div>
+      `;
+
+      modal.classList.remove('hidden');
+      try { document.documentElement.classList.add('hmr-mobile-overlay-open'); } catch (e) {}
+      return true;
+    };
+
+    window.__hmrInitWhatsNewOtomatis = function () {
+      if (wnAutoStarted) return;
+      try { if (window.self !== window.top) return; } catch (e) { return; }
+      const data = ambilDataWhatsNew();
+      if (!data || !data.version) return;
+      try {
+        if (localStorage.getItem(WN_SEEN_KEY) === String(data.version)) return;
+      } catch (e) {}
+
+      wnAutoStarted = true;
+      let percobaan = 0;
+      const cobaTampil = () => {
+        try {
+          if (localStorage.getItem(WN_SEEN_KEY) === String(data.version)) return;
+        } catch (e) {}
+        if (sedangMenungguLoginAtauBoot()) {
+          percobaan++;
+          if (percobaan < 60) setTimeout(cobaTampil, 500);
+          return;
+        }
+        window.bukaWhatsNew(false);
+      };
+      setTimeout(cobaTampil, 650);
+    };
+  })();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initAll);

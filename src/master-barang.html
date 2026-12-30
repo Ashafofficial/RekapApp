@@ -409,7 +409,7 @@
 </style>
   
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=63">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=64">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -708,6 +708,10 @@ html.theme-dark body [id^="drop-"] {
                
                <div class="xl:hidden w-full h-px bg-slate-200/70 mb-0.5"></div>
                
+               <button type="button" id="btn-salin-sarimbit-master" onclick="bukaModalSalinSarimbit()" class="hmr-mst-copy-trigger flex-1 sm:flex-none h-8 md:h-10 px-3 md:px-4 rounded-full font-black text-[9px] md:text-[10.5px] uppercase tracking-wider transition-all duration-300 active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap group" title="Salin Sarimbit / Buat Batch Baru">
+                   <i class="fa-solid fa-copy group-hover:scale-110 transition-transform duration-300"></i> <span>SALIN SARIMBIT</span>
+               </button>
+
                <button onclick="downloadMasterTemplate()" class="flex-1 sm:flex-none h-8 md:h-10 bg-gradient-to-br from-slate-50 to-slate-100 text-slate-600 px-2.5 md:px-4 rounded-full text-[9px] md:text-[10px] font-black shadow-[0_2px_8px_rgba(0,0,0,0.05)] hover:shadow-[0_6px_15px_rgba(0,0,0,0.1)] hover:-translate-y-0.5 border border-white hover:from-slate-100 hover:to-slate-200 hover:text-slate-800 transition-all duration-300 active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap group">
                    <i class="fa-solid fa-download group-hover:scale-110 transition-transform duration-300"></i> TEMPLATE
                </button>
@@ -745,6 +749,68 @@ html.theme-dark body [id^="drop-"] {
     
 </main>
 </div>
+<!-- MODAL SALIN SARIMBIT / BUAT BATCH BARU -->
+<div id="modalSalinSarimbit" onclick="if(event.target === this) tutupModalSalinSarimbit()" class="hidden hmr-copy-srm-overlay">
+    <div class="hmr-copy-srm-card" role="dialog" aria-modal="true" aria-labelledby="hmr-copy-srm-title">
+        <div class="hmr-copy-srm-head">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="hmr-copy-srm-icon"><i class="fa-solid fa-copy"></i></div>
+                <div class="min-w-0">
+                    <h3 id="hmr-copy-srm-title" class="hmr-copy-srm-title">Salin Sarimbit / Buat Batch Baru</h3>
+                    <p class="hmr-copy-srm-sub">Duplikasi cepat katalog ke Batch / Kloter baru tanpa menyentuh data lama</p>
+                </div>
+            </div>
+            <button type="button" onclick="tutupModalSalinSarimbit()" class="hmr-copy-srm-close" aria-label="Tutup">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="hmr-copy-srm-body">
+            <div class="hmr-copy-srm-field">
+                <label for="salin-srm-sumber" class="hmr-copy-srm-label">1. Pilih Sarimbit Sumber</label>
+                <select id="salin-srm-sumber" onchange="onChangeSalinSarimbitSumber()" class="hmr-copy-srm-input"></select>
+            </div>
+
+            <div class="hmr-copy-srm-field">
+                <label for="salin-srm-target" class="hmr-copy-srm-label">2. Nama Sarimbit Baru</label>
+                <input type="text" id="salin-srm-target" oninput="perbaruiPratinjauSalinSarimbit()" placeholder="Contoh: MAHABBAH BATCH 2" autocomplete="off" class="hmr-copy-srm-input">
+                <div class="hmr-copy-srm-chips">
+                    <button type="button" class="hmr-copy-srm-chip" data-batch-chip="BATCH 2" onclick="terapkanChipBatchSalin('BATCH 2')">+ BATCH 2</button>
+                    <button type="button" class="hmr-copy-srm-chip" data-batch-chip="BATCH 3" onclick="terapkanChipBatchSalin('BATCH 3')">+ BATCH 3</button>
+                    <button type="button" class="hmr-copy-srm-chip" data-batch-chip="KLOTER 2" onclick="terapkanChipBatchSalin('KLOTER 2')">+ KLOTER 2</button>
+                    <button type="button" class="hmr-copy-srm-chip" data-batch-chip="READY" onclick="terapkanChipBatchSalin('READY')">+ READY</button>
+                </div>
+            </div>
+
+            <div class="hmr-copy-srm-grid2">
+                <div class="hmr-copy-srm-filterbox">
+                    <div class="hmr-copy-srm-filterhead">
+                        <span>Filter Warna</span>
+                        <button type="button" onclick="toggleSemuaCekSalin('warna')" class="hmr-copy-srm-mini">Pilih/Lepas Semua</button>
+                    </div>
+                    <div id="salin-srm-warna-list" class="hmr-copy-srm-checklist"></div>
+                </div>
+                <div class="hmr-copy-srm-filterbox">
+                    <div class="hmr-copy-srm-filterhead">
+                        <span>Filter Jenis Barang</span>
+                        <button type="button" onclick="toggleSemuaCekSalin('barang')" class="hmr-copy-srm-mini">Pilih/Lepas Semua</button>
+                    </div>
+                    <div id="salin-srm-barang-list" class="hmr-copy-srm-checklist"></div>
+                </div>
+            </div>
+
+            <div id="salin-srm-preview" class="hmr-copy-srm-preview">Pilih sarimbit sumber untuk melihat pratinjau.</div>
+        </div>
+
+        <div class="hmr-copy-srm-foot">
+            <button type="button" onclick="tutupModalSalinSarimbit()" class="hmr-copy-srm-btn-cancel">Batal</button>
+            <button type="button" id="btn-konfirmasi-salin-srm" onclick="simpanSalinSarimbitMaster()" disabled class="hmr-copy-srm-btn-save">
+                <i class="fa-solid fa-copy"></i> <span>Salin Sekarang</span>
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- MODAL STATISTIK MASTER BARANG (GAYA KACA iOS TRANSPARAN) -->
 <div id="modalStatistikMaster" onclick="if(event.target === this) this.classList.add('hidden')" class="hidden fixed inset-0 z-[200] bg-slate-900/40 flex items-center justify-center px-4 transition-opacity">
     <div class="ios-glass rounded-[2rem] w-full max-w-3xl shadow-[0_20px_60px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col">
@@ -1867,6 +1933,356 @@ html.theme-dark body [id^="drop-"] {
   document.addEventListener('DOMContentLoaded', function () {
     loadMasterPageData();
   });
+
+  // =========================================================================
+  // PAKET 2: SALIN SARIMBIT / BUAT BATCH BARU (MASTER BARANG)
+  // =========================================================================
+  (function () {
+    let sedangMenyalinSrm = false;
+
+    function normKeySrm(v) {
+      return String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+    function bolehKelolaMasterSalin() {
+      try {
+        if (typeof window.isModeBacaSaja === 'function' && window.isModeBacaSaja() === true) return false;
+        if (typeof window.cekIzinAksi === 'function' && window.cekIzinAksi('kelola_master') === false) return false;
+        if (document.body && (document.body.classList.contains('aks-mode-baca') || document.body.classList.contains('aks-no-kelola-master'))) return false;
+        return true;
+      } catch (e) { return false; }
+    }
+    function toggleOverlayBottomBarHp(buka) {
+      try { document.documentElement.classList.toggle('hmr-mobile-overlay-open', !!buka); } catch (e) {}
+      try {
+        if (window.top && window.top !== window && window.top.document && window.top.document.documentElement) {
+          window.top.document.documentElement.classList.toggle('hmr-mobile-overlay-open', !!buka);
+        }
+      } catch (e) {}
+    }
+    function buatNamaBatchBaru(namaDasar, chipLabel) {
+      const cleanBase = String(namaDasar || '').replace(/\s+/g, ' ').trim();
+      if (!cleanBase) return chipLabel;
+      const tanpaAkhiran = cleanBase.replace(/\s+(?:batch\s*\d+|kloter\s*\d+|ready)\s*$/i, '').trim();
+      return (tanpaAkhiran || cleanBase) + ' ' + chipLabel;
+    }
+    function ambilSetTercentang(tipe) {
+      const boxId = tipe === 'warna' ? 'salin-srm-warna-list' : 'salin-srm-barang-list';
+      const box = document.getElementById(boxId);
+      if (!box) return new Set();
+      return new Set(
+        Array.from(box.querySelectorAll('input[type="checkbox"]:checked')).map(cb => String(cb.value || ''))
+      );
+    }
+    function hitungRencanaSalin() {
+      const sumber = String(document.getElementById('salin-srm-sumber')?.value || '').trim();
+      const target = String(document.getElementById('salin-srm-target')?.value || '').replace(/\s+/g, ' ').trim();
+      const sumberNorm = normKeySrm(sumber);
+      const targetNorm = normKeySrm(target);
+      const warnaDipilih = ambilSetTercentang('warna');
+      const barangDipilih = ambilSetTercentang('barang');
+
+      const semuaMaster = Array.isArray(masterData) ? masterData : [];
+      const existingKeys = new Set();
+      if (targetNorm) {
+        for (let i = 0; i < semuaMaster.length; i++) {
+          const m = semuaMaster[i];
+          if (!m) continue;
+          if (normKeySrm(m.sarimbit) !== targetNorm) continue;
+          const k = [targetNorm, normKeySrm(m.barang), normKeySrm(m.varian || m.warna), normKeySrm(m.size)].join('|');
+          existingKeys.add(k);
+        }
+      }
+
+      const akanDisalin = [];
+      const diSkip = [];
+      const seenInBatch = new Set();
+
+      if (sumberNorm) {
+        for (let i = 0; i < semuaMaster.length; i++) {
+          const m = semuaMaster[i];
+          if (!m || normKeySrm(m.sarimbit) !== sumberNorm) continue;
+          const wVal = String(m.varian || m.warna || '-').trim();
+          const bVal = String(m.barang || '-').trim();
+          if (!warnaDipilih.has(wVal) || !barangDipilih.has(bVal)) continue;
+
+          const kBaru = [targetNorm || sumberNorm, normKeySrm(m.barang), normKeySrm(m.varian || m.warna), normKeySrm(m.size)].join('|');
+          if ((targetNorm && existingKeys.has(kBaru)) || seenInBatch.has(kBaru)) {
+            diSkip.push(m);
+          } else {
+            seenInBatch.add(kBaru);
+            akanDisalin.push(m);
+          }
+        }
+      }
+
+      return { sumber, target, sumberNorm, targetNorm, akanDisalin, diSkip };
+    }
+
+    function renderChecklistSumber(sumberNama) {
+      const boxW = document.getElementById('salin-srm-warna-list');
+      const boxB = document.getElementById('salin-srm-barang-list');
+      if (!boxW || !boxB) return;
+
+      const sNorm = normKeySrm(sumberNama);
+      const warnaCount = new Map();
+      const barangCount = new Map();
+      (masterData || []).forEach(m => {
+        if (!m || normKeySrm(m.sarimbit) !== sNorm) return;
+        const w = String(m.varian || m.warna || '-').trim();
+        const b = String(m.barang || '-').trim();
+        warnaCount.set(w, (warnaCount.get(w) || 0) + 1);
+        barangCount.set(b, (barangCount.get(b) || 0) + 1);
+      });
+
+      const renderList = (mapObj, namePrefix) => {
+        const entries = Array.from(mapObj.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        if (!entries.length) return '<div class="text-[11px] opacity-60 py-2">Tidak ada opsi</div>';
+        return entries.map(([val, cnt], idx) => `
+          <label class="hmr-copy-srm-chkitem">
+            <input type="checkbox" name="${namePrefix}-${idx}" value="${escapeHTML(val)}" checked onchange="perbaruiPratinjauSalinSarimbit()">
+            <span class="truncate flex-1">${escapeHTML(val)}</span>
+            <span class="hmr-copy-srm-cnt">${cnt}</span>
+          </label>
+        `).join('');
+      };
+      boxW.innerHTML = renderList(warnaCount, 'salin-w');
+      boxB.innerHTML = renderList(barangCount, 'salin-b');
+    }
+
+    window.onChangeSalinSarimbitSumber = function () {
+      const sumber = String(document.getElementById('salin-srm-sumber')?.value || '').trim();
+      renderChecklistSumber(sumber);
+      window.perbaruiPratinjauSalinSarimbit();
+    };
+
+    window.terapkanChipBatchSalin = function (chipLabel) {
+      const inp = document.getElementById('salin-srm-target');
+      const sumber = String(document.getElementById('salin-srm-sumber')?.value || '').trim();
+      if (!inp) return;
+      const basis = String(inp.value || '').trim() || sumber;
+      inp.value = buatNamaBatchBaru(basis, chipLabel);
+      inp.focus();
+      window.perbaruiPratinjauSalinSarimbit();
+    };
+
+    window.toggleSemuaCekSalin = function (tipe) {
+      const boxId = tipe === 'warna' ? 'salin-srm-warna-list' : 'salin-srm-barang-list';
+      const box = document.getElementById(boxId);
+      if (!box) return;
+      const cbs = Array.from(box.querySelectorAll('input[type="checkbox"]'));
+      if (!cbs.length) return;
+      const semuaAktif = cbs.every(c => c.checked);
+      cbs.forEach(c => { c.checked = !semuaAktif; });
+      window.perbaruiPratinjauSalinSarimbit();
+    };
+
+    window.perbaruiPratinjauSalinSarimbit = function () {
+      const prevEl = document.getElementById('salin-srm-preview');
+      const btnSave = document.getElementById('btn-konfirmasi-salin-srm');
+      if (!prevEl || !btnSave) return;
+
+      const r = hitungRencanaSalin();
+      if (!r.sumber) {
+        prevEl.className = 'hmr-copy-srm-preview';
+        prevEl.innerHTML = 'Pilih sarimbit sumber terlebih dahulu.';
+        btnSave.disabled = true;
+        return;
+      }
+      if (!r.target) {
+        prevEl.className = 'hmr-copy-srm-preview is-warn';
+        prevEl.innerHTML = '<i class="fa-solid fa-circle-info"></i> Isi <strong>Nama Sarimbit Baru</strong> atau klik salah satu tombol cepat di atas (mis. <strong>BATCH 2</strong>).';
+        btnSave.disabled = true;
+        return;
+      }
+      if (r.targetNorm === r.sumberNorm) {
+        prevEl.className = 'hmr-copy-srm-preview is-err';
+        prevEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Nama Sarimbit Baru tidak boleh sama persis dengan Sarimbit Sumber.';
+        btnSave.disabled = true;
+        return;
+      }
+      if (r.akanDisalin.length === 0) {
+        prevEl.className = 'hmr-copy-srm-preview is-warn';
+        prevEl.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> <strong>0 varian baru</strong> akan disalin` + (r.diSkip.length > 0 ? ` (${r.diSkip.length} varian sudah ada di <strong>${escapeHTML(r.target)}</strong> sehingga otomatis dilewati).` : ' (cek kembali filter warna/jenis barang).');
+        btnSave.disabled = true;
+        return;
+      }
+
+      prevEl.className = 'hmr-copy-srm-preview is-ok';
+      prevEl.innerHTML =
+        `<div><i class="fa-solid fa-circle-check"></i> Siap menyalin <strong>${r.akanDisalin.length} varian baru</strong> ke <strong>${escapeHTML(r.target)}</strong>.</div>` +
+        (r.diSkip.length > 0 ? `<div style="margin-top:3px;font-size:11px;opacity:0.9;">${r.diSkip.length} varian identik sudah ada di tujuan dan otomatis dilewati (0 duplikat).</div>` : `<div style="margin-top:3px;font-size:11px;opacity:0.85;">Data sarimbit sumber <strong>${escapeHTML(r.sumber)}</strong> tetap utuh tidak diubah.</div>`);
+      btnSave.disabled = sedangMenyalinSrm;
+    };
+
+    window.bukaModalSalinSarimbit = function () {
+      if (!bolehKelolaMasterSalin()) {
+        if (typeof showToast === 'function') showToast('⛔ Akun ini tidak memiliki izin mengelola Master Barang.');
+        return;
+      }
+      const modal = document.getElementById('modalSalinSarimbit');
+      const selSumber = document.getElementById('salin-srm-sumber');
+      const inpTarget = document.getElementById('salin-srm-target');
+      if (!modal || !selSumber || !inpTarget) return;
+
+      const countMap = new Map();
+      (masterData || []).forEach(m => {
+        const s = String((m && m.sarimbit) || '').replace(/\s+/g, ' ').trim();
+        if (!s) return;
+        const k = s.toLowerCase();
+        if (!countMap.has(k)) countMap.set(k, { nama: s, count: 0 });
+        countMap.get(k).count++;
+      });
+
+      const listSrm = Array.from(countMap.values()).sort((a, b) => a.nama.localeCompare(b.nama));
+      if (!listSrm.length) {
+        if (typeof showToast === 'function') showToast('⚠️ Belum ada data Sarimbit di Master Barang.');
+        return;
+      }
+
+      const aktifFilter = String(document.getElementById('filter-sarimbit-master')?.value || '').trim();
+      selSumber.innerHTML = listSrm.map(item =>
+        `<option value="${escapeHTML(item.nama)}">${escapeHTML(item.nama)} (${item.count} varian)</option>`
+      ).join('');
+
+      const cocokAktif = aktifFilter
+        ? listSrm.find(it => normKeySrm(it.nama) === normKeySrm(aktifFilter))
+        : null;
+      selSumber.value = cocokAktif ? cocokAktif.nama : listSrm[0].nama;
+      inpTarget.value = '';
+
+      renderChecklistSumber(selSumber.value);
+      window.perbaruiPratinjauSalinSarimbit();
+
+      modal.classList.remove('hidden');
+      toggleOverlayBottomBarHp(true);
+    };
+
+    window.tutupModalSalinSarimbit = function () {
+      const modal = document.getElementById('modalSalinSarimbit');
+      if (modal) modal.classList.add('hidden');
+      toggleOverlayBottomBarHp(false);
+    };
+
+    window.simpanSalinSarimbitMaster = async function () {
+      if (sedangMenyalinSrm) return;
+      if (!bolehKelolaMasterSalin()) {
+        if (typeof showToast === 'function') showToast('⛔ Akun ini tidak memiliki izin mengelola Master Barang.');
+        return;
+      }
+      const r = hitungRencanaSalin();
+      if (!r.sumber || !r.target || r.targetNorm === r.sumberNorm || r.akanDisalin.length === 0) {
+        window.perbaruiPratinjauSalinSarimbit();
+        return;
+      }
+
+      sedangMenyalinSrm = true;
+      const btnSave = document.getElementById('btn-konfirmasi-salin-srm');
+      if (btnSave) {
+        btnSave.disabled = true;
+        btnSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Menyalin...</span>';
+      }
+
+      try {
+        const nowIso = new Date().toISOString();
+        const baruList = r.akanDisalin.map(src => {
+          const clone = {
+            id: typeof generateNumericID === 'function' ? generateNumericID() : (Date.now() * 1000 + Math.floor(Math.random() * 1000)),
+            pusat: String(src.pusat || '').trim(),
+            sarimbit: r.target,
+            barang: String(src.barang || '').trim(),
+            varian: String(src.varian || src.warna || '').trim(),
+            size: String(src.size || '').trim(),
+            harga: Number(src.harga) || 0,
+            berat: Number(src.berat || src.Berat || 0),
+            updated_at: nowIso,
+            syncstatus: 0
+          };
+          if (src.modal !== undefined && src.modal !== null && src.modal !== '') clone.modal = Number(src.modal) || 0;
+          if (src.warna !== undefined && src.warna !== '') clone.warna = String(src.warna).trim();
+          return clone;
+        });
+
+        // 1. Simpan massal ke Dexie lokal (bulkPut)
+        if (typeof dbLokal !== 'undefined' && dbLokal.master) {
+          if (!dbLokal.isOpen()) await dbLokal.open();
+          await dbLokal.master.bulkPut(baruList);
+        }
+
+        // 2. Bulk upsert ke Supabase (chunk 500, bukan loop 1-per-1) jika online
+        let tersinkronCloud = false;
+        if (navigator.onLine && typeof supabaseFetch === 'function') {
+          try {
+            let semuaOk = true;
+            for (let i = 0; i < baruList.length; i += 500) {
+              const chunk = baruList.slice(i, i + 500).map(item => {
+                if (typeof window.bersihkanMasterUntukSupabase === 'function') {
+                  return window.bersihkanMasterUntukSupabase(item, nowIso);
+                }
+                const c = Object.assign({}, item);
+                delete c.syncstatus;
+                return c;
+              }).filter(Boolean);
+              if (!chunk.length) continue;
+              const res = await supabaseFetch('/rest/v1/master?on_conflict=id', {
+                method: 'POST',
+                headers: { 'Prefer': 'return=representation,resolution=merge-duplicates' },
+                body: JSON.stringify(chunk)
+              });
+              if (res === null) { semuaOk = false; break; }
+            }
+            if (semuaOk && typeof dbLokal !== 'undefined' && dbLokal.master) {
+              baruList.forEach(x => { x.syncstatus = 1; });
+              await dbLokal.master.bulkPut(baruList);
+              tersinkronCloud = true;
+            }
+          } catch (eCloud) {
+            console.warn('Sync cloud Salin Sarimbit tertunda (tersimpan lokal):', eCloud);
+          }
+        }
+
+        // 3. Perbarui memori, cache, filter & arahkan ke sarimbit baru
+        masterData = (Array.isArray(masterData) ? masterData : []).concat(baruList);
+        window.__hmrMasterDataVersion = (window.__hmrMasterDataVersion || 0) + 1;
+        window.cacheBeratMaster = null;
+
+        try {
+          if (typeof window._hmrInvalidateCacheDanSegarkan === 'function') window._hmrInvalidateCacheDanSegarkan('master');
+          if (typeof window.hmrSiarkanSyncLokal === 'function') window.hmrSiarkanSyncLokal('master');
+        } catch (eSync) {}
+
+        try {
+          const logMsg = `Menyalin Sarimbit ${r.sumber} -> ${r.target} (${baruList.length} varian baru${r.diSkip.length ? ', ' + r.diSkip.length + ' dilewati' : ''})`;
+          if (typeof catatLog === 'function') catatLog('ADD', 'MASTER', logMsg);
+          else if (window.top && typeof window.top.catatLog === 'function') window.top.catatLog('ADD', 'MASTER', logMsg);
+        } catch (eLog) {}
+
+        updateGlobalFilters();
+        const selFilter = document.getElementById('filter-sarimbit-master');
+        if (selFilter) {
+          selFilter.value = r.target;
+          const lbl = document.getElementById('label-sarimbit-master');
+          if (lbl) lbl.textContent = r.target;
+        }
+        currentPageMaster = 1;
+        renderMaster();
+        if (typeof window.segarkanStatistikMasterJikaTerbuka === 'function') window.segarkanStatistikMasterJikaTerbuka();
+
+        window.tutupModalSalinSarimbit();
+        if (typeof showToast === 'function') {
+          showToast(`✅ Berhasil menyalin ${baruList.length} varian ke "${r.target}"` + (r.diSkip.length ? ` (${r.diSkip.length} duplikat dilewati)` : '') + (tersinkronCloud ? '' : ' (tersimpan lokal)'));
+        }
+      } catch (err) {
+        console.error('Gagal menyalin sarimbit:', err);
+        if (typeof showToast === 'function') showToast('❌ Gagal menyalin sarimbit: ' + (err && err.message ? err.message : err));
+      } finally {
+        sedangMenyalinSrm = false;
+        if (btnSave) {
+          btnSave.innerHTML = '<i class="fa-solid fa-copy"></i> <span>Salin Sekarang</span>';
+        }
+        window.perbaruiPratinjauSalinSarimbit();
+      }
+    };
+  })();
 </script>
   <script src="universal-download.js?v=5"></script>
   <script src="akses-dual-slot.js?v=44"></script>
@@ -1874,7 +2290,7 @@ html.theme-dark body [id^="drop-"] {
   <script defer src="cloud-storage-modal.js?v=3"></script>
   <script src="ota-updater.js?v=48"></script>
   <script defer src="pdf-stat-master.js"></script>
-  <script src="ux-upgrade-v2.js?v=59"></script>
+  <script src="ux-upgrade-v2.js?v=60"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=4"></script>
   <script src="sync-progress-modal.js?v=5"></script>

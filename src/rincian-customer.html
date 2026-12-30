@@ -490,7 +490,7 @@
 </style>
   
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=63">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=64">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -771,7 +771,7 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
         <!-- Kotak Pencarian Manual (Efek Kaca Kapsul) -->
         <div class="relative flex-1 w-full min-w-[200px] ios-glass rounded-full flex items-center h-11">
             <i class="fa-solid fa-search text-slate-500 text-sm ml-4 shrink-0"></i>
-            <input type="text" id="search-customer" onkeyup="renderSlip()" placeholder="Cari nama, WA, atau sarimbit..." class="w-full pl-3 pr-5 h-full bg-transparent border-none text-xs lg:text-sm font-bold text-slate-800 outline-none focus:ring-0 placeholder-slate-500">
+            <input type="text" id="search-customer" oninput="if(event && event.isTrusted && window.__hmrSlipGroupFilter){lepasFilterGrupSlip(true);}" onkeyup="renderSlip()" placeholder="Cari nama, WA, atau sarimbit..." class="w-full pl-3 pr-5 h-full bg-transparent border-none text-xs lg:text-sm font-bold text-slate-800 outline-none focus:ring-0 placeholder-slate-500">
         </div>
 
        <!-- Wadah Filter Dinamis (Overflow Visible agar Pop-up Kaca Melayang Bebas) -->
@@ -891,6 +891,8 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
         
     </div>
   </div>
+  <!-- BANNER FILTER GRUP DUPLIKAT (groupIds) -->
+  <div id="hmr-slip-group-filter-banner" class="hidden mb-4"></div>
 
  <!-- Script Penutup dan Animasi Dropdown -->
  <script>
@@ -3585,37 +3587,46 @@ function tutupModalTagihan() {
         }
         const petaMendesak = window.__hmrPetaMendesakCache;
 
+        const groupFilterAktif = (window.__hmrSlipGroupFilter && window.__hmrSlipGroupFilter.ids instanceof Set && window.__hmrSlipGroupFilter.ids.size > 0)
+            ? window.__hmrSlipGroupFilter
+            : null;
+
         const groups = {};
         for (let i = 0; i < orderData.length; i++) {
             const o = orderData[i];
             if (o.isArchived === true || o.isarchived === true) continue;
 
-            if (fTglMulaiMs || fTglAkhirMs) {
-                if (o._tsTgl === undefined) { const _tp = o.tanggal ? new Date(o.tanggal).getTime() : 0; o._tsTgl = Number.isFinite(_tp) ? _tp : 0; }
-                if (fTglMulaiMs && o._tsTgl < fTglMulaiMs) continue;
-                if (fTglAkhirMs && o._tsTgl > fTglAkhirMs) continue;
-            }
-
-            if (search) {
-                if (o._lcCust === undefined) {
-                    o._lcCust = String(o.customer || '').toLowerCase();
-                    o._lcSar = String(o.sarimbit || '').toLowerCase();
-                    o._lcTelp = String(o.telepon || '').toLowerCase();
-                    o._lcResi = String(o.resi || o.no_resi || o.noResi || '').toLowerCase();
-                    o._lcIdc = String(o.idcustomer || o.idCustomer || '').toLowerCase();
-                    const _dTelp = String(o.telepon || '').replace(/\D+/g, '');
-                    o._telpNorm08 = _dTelp.startsWith('62') ? ('0' + _dTelp.slice(2)) : (_dTelp.startsWith('8') ? ('0' + _dTelp) : _dTelp);
+            if (groupFilterAktif) {
+                const oidCheck = String(o.idcustomer || o.idCustomer || '').trim();
+                if (!groupFilterAktif.ids.has(oidCheck)) continue;
+            } else {
+                if (fTglMulaiMs || fTglAkhirMs) {
+                    if (o._tsTgl === undefined) { const _tp = o.tanggal ? new Date(o.tanggal).getTime() : 0; o._tsTgl = Number.isFinite(_tp) ? _tp : 0; }
+                    if (fTglMulaiMs && o._tsTgl < fTglMulaiMs) continue;
+                    if (fTglAkhirMs && o._tsTgl > fTglAkhirMs) continue;
                 }
-                const _qDig = search.replace(/\D+/g, '');
-                const _qNorm08 = _qDig.length >= 4 ? (_qDig.startsWith('62') ? ('0' + _qDig.slice(2)) : (_qDig.startsWith('8') ? ('0' + _qDig) : _qDig)) : '';
-                const cocokTeks = o._lcCust.includes(search) || o._lcSar.includes(search) || o._lcTelp.includes(search) || o._lcResi.includes(search) || o._lcIdc.includes(search);
-                const cocokTelpNorm = _qNorm08 && o._telpNorm08 && o._telpNorm08.includes(_qNorm08);
-                if (!cocokTeks && !cocokTelpNorm) continue;
+
+                if (search) {
+                    if (o._lcCust === undefined) {
+                        o._lcCust = String(o.customer || '').toLowerCase();
+                        o._lcSar = String(o.sarimbit || '').toLowerCase();
+                        o._lcTelp = String(o.telepon || '').toLowerCase();
+                        o._lcResi = String(o.resi || o.no_resi || o.noResi || '').toLowerCase();
+                        o._lcIdc = String(o.idcustomer || o.idCustomer || '').toLowerCase();
+                        const _dTelp = String(o.telepon || '').replace(/\D+/g, '');
+                        o._telpNorm08 = _dTelp.startsWith('62') ? ('0' + _dTelp.slice(2)) : (_dTelp.startsWith('8') ? ('0' + _dTelp) : _dTelp);
+                    }
+                    const _qDig = search.replace(/\D+/g, '');
+                    const _qNorm08 = _qDig.length >= 4 ? (_qDig.startsWith('62') ? ('0' + _qDig.slice(2)) : (_qDig.startsWith('8') ? ('0' + _qDig) : _qDig)) : '';
+                    const cocokTeks = o._lcCust.includes(search) || o._lcSar.includes(search) || o._lcTelp.includes(search) || o._lcResi.includes(search) || o._lcIdc.includes(search);
+                    const cocokTelpNorm = _qNorm08 && o._telpNorm08 && o._telpNorm08.includes(_qNorm08);
+                    if (!cocokTeks && !cocokTelpNorm) continue;
+                }
+                if (filterSarimbit && !cocokFilterTeks(o.sarimbit, filterSarimbit)) continue;
+                if (filterToko && o.toko !== filterToko) continue;
+                if (filterTagihan === "aktif" && !listMendesak.has(o.sarimbit)) continue;
+                if (advFilter && !evaluasiFilterLanjutan(o, advFilter)) continue;
             }
-            if (filterSarimbit && !cocokFilterTeks(o.sarimbit, filterSarimbit)) continue;
-            if (filterToko && o.toko !== filterToko) continue;
-            if (filterTagihan === "aktif" && !listMendesak.has(o.sarimbit)) continue;
-            if (advFilter && !evaluasiFilterLanjutan(o, advFilter)) continue;
 
             const idUnik = String(o.idcustomer || o.idCustomer || ('NOID-' + (o.id || i))).trim();
             if (o._tsTgl === undefined) {
@@ -6935,11 +6946,55 @@ async function prosesKirimResi(inputElement, idCustomer) {
   };
 
   
+  window.__hmrSlipGroupFilter = null;
+
+  window._hmrRenderBannerFilterGrupSlip = function (jumlahTampil) {
+    const box = document.getElementById('hmr-slip-group-filter-banner');
+    if (!box) return;
+    const gf = window.__hmrSlipGroupFilter;
+    if (!gf || !(gf.ids instanceof Set) || gf.ids.size === 0) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    const escFn = typeof escapeHTML === 'function'
+      ? escapeHTML
+      : (s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+    const jml = typeof jumlahTampil === 'number' ? jumlahTampil : gf.ids.size;
+    const lbl = gf.label || 'Data Ganda';
+    box.innerHTML = `
+      <div class="hmr-slip-gf-banner" role="status">
+        <div class="hmr-slip-gf-text">
+          <i class="fa-solid fa-clone"></i>
+          <span>Menampilkan <strong>${jml} invoice duplikat</strong> (${escFn(lbl)})</span>
+        </div>
+        <button type="button" id="btn-slip-lepas-filter-grup" onclick="lepasFilterGrupSlip()" class="hmr-slip-gf-btn">
+          <i class="fa-solid fa-rotate-left"></i> Tampilkan Semua
+        </button>
+      </div>
+    `;
+    box.classList.remove('hidden');
+  };
+
+  window.lepasFilterGrupSlip = function (skipRender) {
+    window.__hmrSlipGroupFilter = null;
+    window._hmrRenderBannerFilterGrupSlip();
+    if (!skipRender && typeof renderSlip === 'function') {
+      if (typeof currentPageSlip !== 'undefined') currentPageSlip = 1;
+      renderSlip();
+    }
+  };
+
   window.sorotCustomerById = function (idCustomer, namaFallback, opts) {
     const targetId = String(idCustomer || '').trim();
     const targetNama = String(namaFallback || '').trim();
-    const filterByName = Boolean(opts && opts.filterByName && targetNama);
-    if (!targetId && !targetNama) return false;
+    const rawGroupIds = (opts && Array.isArray(opts.groupIds))
+      ? Array.from(new Set(opts.groupIds.map(x => String(x || '').trim()).filter(Boolean)))
+      : [];
+    if (rawGroupIds.length > 0 && targetId && !rawGroupIds.includes(targetId)) rawGroupIds.unshift(targetId);
+    const groupLabel = String((opts && opts.groupLabel) || targetNama || 'Data Ganda').trim();
+    const filterByName = rawGroupIds.length === 0 && Boolean(opts && opts.filterByName && targetNama);
+    if (!targetId && !targetNama && rawGroupIds.length === 0) return false;
     const inp = document.getElementById('search-customer');
     if (!inp) return false;
 
@@ -6949,6 +7004,8 @@ async function prosesKirimResi(inputElement, idCustomer) {
         sessionStorage.setItem('hmr_focus_customer_after_edit', JSON.stringify({
           idcustomer: targetId,
           nama: targetNama,
+          groupIds: rawGroupIds,
+          groupLabel: groupLabel,
           filterByName: filterByName,
           ts: Date.now()
         }));
@@ -6962,13 +7019,27 @@ async function prosesKirimResi(inputElement, idCustomer) {
     resetEl('filter-toko-slip', '');
     resetEl('filter-sarimbit-slip', '');
     resetEl('filter-tagihan-slip', '');
+    resetEl('filter-tgl-mulai-slip', '');
+    resetEl('filter-tgl-akhir-slip', '');
     resetEl('slip-tgl-mulai', '');
     resetEl('slip-tgl-akhir', '');
 
     if (typeof currentPageSlip !== 'undefined') currentPageSlip = 1;
-    // Mode filterByName (dari Audit Data Ganda / Banner Anti-Duplikat): isi Nama agar semua invoice duplikat tampil bersama
-    inp.value = filterByName ? targetNama : (adaDiOrder ? targetId : (targetNama || targetId));
-    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    if (rawGroupIds.length > 0) {
+      // Mode filter akurat groupIds: hanya tampilkan idcustomer dalam grup, tidak mencocokkan sarimbit/nama lain
+      window.__hmrSlipGroupFilter = { ids: new Set(rawGroupIds), label: groupLabel };
+      inp.value = '';
+      const jumlahCocokAktif = new Set(
+        orderData
+          .filter(o => o && !o.isArchived && !o.isarchived && window.__hmrSlipGroupFilter.ids.has(String(o.idcustomer || o.idCustomer || '').trim()))
+          .map(o => String(o.idcustomer || o.idCustomer || '').trim())
+      ).size;
+      window._hmrRenderBannerFilterGrupSlip(jumlahCocokAktif || rawGroupIds.length);
+    } else {
+      window.lepasFilterGrupSlip(true);
+      inp.value = filterByName ? targetNama : (adaDiOrder ? targetId : (targetNama || targetId));
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     if (typeof renderSlip === 'function') renderSlip();
 
     const temukanDanSorot = (coba) => {
@@ -7016,14 +7087,16 @@ async function prosesKirimResi(inputElement, idCustomer) {
       if (!Array.isArray(orderData) || orderData.length === 0) return;
       const idTarget = String(info.idcustomer || info.idCustomer || '').trim();
       const kataCari = String(info.nama || '').trim();
+      const groupIds = Array.isArray(info.groupIds) ? info.groupIds.map(x => String(x || '').trim()).filter(Boolean) : [];
+      const groupLabel = String(info.groupLabel || kataCari || '').trim();
       const pakaiNama = Boolean(info.filterByName);
-      if (!idTarget && !kataCari) {
+      if (!idTarget && !kataCari && groupIds.length === 0) {
         sessionStorage.removeItem('hmr_focus_customer_after_edit');
         return;
       }
       sessionStorage.removeItem('hmr_focus_customer_after_edit');
-      if ((idTarget || kataCari) && typeof window.sorotCustomerById === 'function') {
-        window.sorotCustomerById(idTarget, kataCari, { filterByName: pakaiNama });
+      if ((idTarget || kataCari || groupIds.length > 0) && typeof window.sorotCustomerById === 'function') {
+        window.sorotCustomerById(idTarget, kataCari, groupIds.length > 0 ? { groupIds, groupLabel } : { filterByName: pakaiNama });
         return;
       }
       const inp = document.getElementById('search-customer') || document.querySelector('input[placeholder*="Cari nama"], input[id*="search-slip"], input[id*="cari-slip"]');
@@ -7069,7 +7142,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
   <script defer src="cloud-storage-modal.js?v=3"></script>
   <script src="ota-updater.js?v=48"></script>
   <script defer src="wa-nota-png.js?v=5"></script>
-  <script src="ux-upgrade-v2.js?v=59"></script>
+  <script src="ux-upgrade-v2.js?v=60"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=4"></script>
   <script src="sync-progress-modal.js?v=5"></script>

@@ -402,7 +402,7 @@
 </style>
   
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=63">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=64">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -4006,8 +4006,9 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
       const top = cocokList[0];
       const tglTop = top.waktuMs ? new Date(top.waktuMs).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
       const srmRingkas = Array.from(top.srmSet).slice(0, 3).join(', ') || '-';
-      const idJs = escAttrDup(top.idcustomer);
-      const namaJs = escAttrDup(top.nama);
+      const groupIds = Array.from(new Set(cocokList.map(g => String(g.idcustomer || '').trim()).filter(Boolean)));
+      const groupLabel = String(top.nama || namaRaw || telpRaw || 'Customer Sama').trim();
+      window.__hmrLastDupLiveGroup = { idcustomer: top.idcustomer, nama: top.nama, groupIds, groupLabel };
 
       box.innerHTML = `
         <div class="hmr-dup-banner" role="status">
@@ -4021,7 +4022,7 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-            <button type="button" class="hmr-dup-banner-btn" onclick="if (typeof lompatDariQuickSearch === 'function') { lompatDariQuickSearch('customer', '${namaJs}', '${idJs}', { filterByName: true }); } else { try { sessionStorage.setItem('hmr_focus_customer_after_edit', JSON.stringify({ idcustomer: '${idJs}', nama: '${namaJs}', filterByName: true, ts: Date.now() })); } catch(e){} if (typeof bukaSubpageHmr === 'function') bukaSubpageHmr('slip'); }">
+            <button type="button" class="hmr-dup-banner-btn" onclick="window.__hmrBukaLiveDupKeCustomer()">
               <i class="fa-solid fa-magnifying-glass"></i> Cek di Customer
             </button>
             <button type="button" class="hmr-dup-banner-close" title="Tutup peringatan" onclick="window.__hmrDismissDupBanner('${escAttrDup(curKey)}')">
@@ -4031,6 +4032,26 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
         </div>
       `;
       box.classList.remove('hidden');
+    };
+
+    window.__hmrBukaLiveDupKeCustomer = function () {
+      const info = window.__hmrLastDupLiveGroup;
+      if (!info) return;
+      const opts = { groupIds: info.groupIds || [], groupLabel: info.groupLabel || info.nama || '' };
+      try {
+        sessionStorage.setItem('hmr_focus_customer_after_edit', JSON.stringify({
+          idcustomer: info.idcustomer,
+          nama: info.nama,
+          groupIds: opts.groupIds,
+          groupLabel: opts.groupLabel,
+          ts: Date.now()
+        }));
+      } catch (e) {}
+      if (typeof lompatDariQuickSearch === 'function') {
+        lompatDariQuickSearch('customer', info.nama || info.idcustomer, info.idcustomer, opts);
+      } else if (typeof bukaSubpageHmr === 'function') {
+        bukaSubpageHmr('slip');
+      }
     };
 
     window.__hmrDismissDupBanner = function (k) {
@@ -4059,7 +4080,8 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
   <script defer src="onboarding-tour.js?v=7"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
   <script src="ota-updater.js?v=48"></script>
-  <script src="ux-upgrade-v2.js?v=59"></script>
+  <script src="whats-new-data.js?v=1"></script>
+  <script src="ux-upgrade-v2.js?v=60"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=4"></script>
   <script src="sync-progress-modal.js?v=5"></script>
