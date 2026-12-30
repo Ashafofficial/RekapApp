@@ -73,7 +73,7 @@
         html.theme-dark .dd-btn-del  { background: rgba(244, 63, 94, 0.20); color: #fda4af; border-color: rgba(251, 113, 133, 0.35); }
     </style>
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=62">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=63">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -83,17 +83,17 @@
     <!-- NAVIGASI ATAS -->
     <nav class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16 items-center">
-                <div class="flex items-center gap-3">
-                    <a href="./index.html" class="bg-slate-100 hover:bg-slate-200 text-slate-700 p-2.5 rounded-xl transition flex items-center justify-center font-bold text-sm">
+            <div class="flex justify-between min-h-[4rem] py-2.5 gap-2 items-center">
+                <div class="flex items-center gap-3 min-w-0">
+                    <a href="./index.html" class="bg-slate-100 hover:bg-slate-200 text-slate-700 p-2.5 rounded-xl transition flex items-center justify-center font-bold text-sm shrink-0">
                         <i class="fa-solid fa-arrow-left mr-2"></i> Kembali ke Menu Utama
                     </a>
-                    <div class="h-6 w-px bg-slate-300 mx-1"></div>
-                    <div>
-                        <h1 class="text-lg font-black text-slate-800 tracking-tight flex items-center gap-2">
-                            <i class="fa-solid fa-clone text-rose-600"></i> RADAR AUDIT DATA GANDA
+                    <div class="h-6 w-px bg-slate-300 mx-1 shrink-0"></div>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-lg font-black text-slate-800 tracking-tight leading-snug flex items-center gap-2">
+                            <i class="fa-solid fa-clone text-rose-600 shrink-0"></i> <span>RADAR AUDIT DATA GANDA</span>
                         </h1>
-                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Sarimbit Pro Management System</p>
+                        <p class="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-widest leading-snug mt-0.5">Sarimbit Pro Management System</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
@@ -294,22 +294,22 @@
                 sessionStorage.setItem('hmr_focus_customer_after_edit', JSON.stringify({
                     idcustomer: idStr,
                     nama: namaStr,
+                    filterByName: true,
                     ts: Date.now()
                 }));
             } catch (e) {}
 
             try {
-                if (window.top && window.top !== window && typeof window.top.bukaSubpageHmr === 'function') {
-                    window.top.bukaSubpageHmr('slip');
-                    setTimeout(() => {
-                        try {
-                            const fr = window.top.document && window.top.document.querySelector('iframe.hmr-shell-iframe[data-hmr-key="slip"]');
-                            if (fr && fr.contentWindow && typeof fr.contentWindow.sorotCustomerById === 'function') {
-                                fr.contentWindow.sorotCustomerById(idStr, namaStr);
-                            }
-                        } catch (e) {}
-                    }, 180);
-                    return;
+                // Jalankan navigasi dari shell induk (window.top) agar tetap jalan meski iframe datadouble di-evict di HP Android (LRU=1)
+                if (window.top && window.top !== window) {
+                    if (typeof window.top.lompatDariQuickSearch === 'function') {
+                        window.top.lompatDariQuickSearch('customer', namaStr || idStr, idStr, { filterByName: true });
+                        return;
+                    }
+                    if (typeof window.top.bukaSubpageHmr === 'function') {
+                        window.top.bukaSubpageHmr('slip');
+                        return;
+                    }
                 }
             } catch (e) {}
             window.location.href = 'rincian-customer.html';
@@ -750,7 +750,7 @@
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
   <script src="ota-updater.js?v=48"></script>
-  <script src="ux-upgrade-v2.js?v=58"></script>
+  <script src="ux-upgrade-v2.js?v=59"></script>
   <script src="mobile-spa-keepalive.js?v=23"></script>
 
   <script src="silent-sync-bridge.js?v=2"></script>

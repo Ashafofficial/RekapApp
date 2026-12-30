@@ -17,6 +17,9 @@
     "body.hmr-qs-active #modal-quick-search-global #hasil-quick-search-global{" +
       "background-color:#ffffff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;" +
     "}" +
+    "body.hmr-qs-active #modal-quick-search-global #hasil-quick-search-global{" +
+      "overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior:contain!important;touch-action:pan-y!important;" +
+    "}" +
     "html.theme-dark body.hmr-qs-active #modal-quick-search-global .hmr-qs-bar," +
     "body.theme-dark.hmr-qs-active #modal-quick-search-global .hmr-qs-bar," +
     "html.theme-dark body.hmr-qs-active #modal-quick-search-global .hmr-qs-chips-wrap," +

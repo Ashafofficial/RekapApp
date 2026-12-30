@@ -2150,6 +2150,20 @@ html.theme-dark .hmr-qs-btn-kbd {
   gap: 8px !important;
   width: min(600px, calc(100vw - 32px)) !important;
   max-width: 600px !important;
+  max-height: var(--hmr-qs-shell-max-h, calc(100dvh - 18px)) !important;
+  overflow: visible !important;
+  touch-action: pan-y;
+}
+
+#modal-quick-search-global #hasil-quick-search-global {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+  min-height: 0 !important;
+  flex: 0 1 auto !important;
+  max-height: var(--hmr-qs-list-max-h, 62vh) !important;
 }
 
 #modal-quick-search-global .hmr-qs-bar {
@@ -2510,9 +2524,22 @@ html.theme-dark .hmr-qs-footer kbd {
   #modal-quick-search-global > div.hmr-qs-shell {
     width: calc(100vw - 20px) !important;
     max-width: calc(100vw - 20px) !important;
+    max-height: var(--hmr-qs-shell-max-h, calc(100dvh - 16px)) !important;
+  }
+  #modal-quick-search-global.hmr-qs-open > div.hmr-qs-shell {
+    transform: none !important;
+    will-change: auto !important;
   }
   #modal-quick-search-global #hasil-quick-search-global {
-    max-height: 62dvh !important;
+    max-height: var(--hmr-qs-list-max-h, min(58dvh, calc(100dvh - 150px))) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    touch-action: pan-y !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding-bottom: 16px !important;
   }
   .hmr-qs-chip,
   .hmr-qs-arsip-toggle {

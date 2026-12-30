@@ -687,8 +687,65 @@
       </div>
     `;
     document.body.appendChild(modal);
+    // Pastikan scroll sentuh vertikal di HP Android mulus & turunkan keyboard saat mulai menggeser daftar hasil
+    const hasilEl = modal.querySelector('#hasil-quick-search-global');
+    if (hasilEl && !hasilEl.__hmrTouchScrollBound) {
+      hasilEl.__hmrTouchScrollBound = true;
+      let startY = 0;
+      hasilEl.addEventListener('touchstart', function (ev) {
+        if (ev.touches && ev.touches.length === 1) startY = ev.touches[0].clientY;
+      }, { passive: true });
+      hasilEl.addEventListener('touchmove', function (ev) {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        const dy = Math.abs(ev.touches[0].clientY - startY);
+        if (dy > 10) {
+          const inp = document.getElementById('input-quick-search-global');
+          if (inp && document.activeElement === inp && window.innerWidth < 768) {
+            inp.blur();
+          }
+        }
+      }, { passive: true });
+    }
     perbaruiUiChipQs();
     return modal;
+  }
+
+  let qsVvBound = false;
+  function sinkronTinggiScrollQsHp() {
+    const m = document.getElementById('modal-quick-search-global');
+    if (!m || m.classList.contains('hidden')) return;
+    if (window.innerWidth >= 768) {
+      m.style.removeProperty('--hmr-qs-list-max-h');
+      m.style.removeProperty('--hmr-qs-shell-max-h');
+      return;
+    }
+    const vv = window.visualViewport;
+    const vvH = (vv && Number(vv.height) > 120) ? Number(vv.height) : (window.innerHeight || 640);
+    const barEl = m.querySelector('.hmr-qs-bar');
+    const chipsEl = m.querySelector('.hmr-qs-chips-wrap');
+    const barH = barEl ? (barEl.getBoundingClientRect().height || 50) : 50;
+    const chipsH = chipsEl ? (chipsEl.getBoundingClientRect().height || 46) : 46;
+    const shellMaxH = Math.max(220, Math.floor(vvH - 16));
+    const listMaxH = Math.max(120, Math.floor(vvH - barH - chipsH - 36));
+    m.style.setProperty('--hmr-qs-shell-max-h', shellMaxH + 'px');
+    m.style.setProperty('--hmr-qs-list-max-h', listMaxH + 'px');
+  }
+  function pasangListenerViewportQs(aktif) {
+    if (aktif && !qsVvBound) {
+      qsVvBound = true;
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', sinkronTinggiScrollQsHp, { passive: true });
+        window.visualViewport.addEventListener('scroll', sinkronTinggiScrollQsHp, { passive: true });
+      }
+      window.addEventListener('resize', sinkronTinggiScrollQsHp, { passive: true });
+    } else if (!aktif && qsVvBound) {
+      qsVvBound = false;
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', sinkronTinggiScrollQsHp);
+        window.visualViewport.removeEventListener('scroll', sinkronTinggiScrollQsHp);
+      }
+      window.removeEventListener('resize', sinkronTinggiScrollQsHp);
+    }
   }
 
   let qsCloseTimer = null;
@@ -758,6 +815,8 @@
     if (m) {
       m.classList.remove("hmr-qs-hover-mode");
       m.classList.remove("hidden");
+      pasangListenerViewportQs(true);
+      sinkronTinggiScrollQsHp();
       qsOpenRaf1 = requestAnimationFrame(() => {
         qsOpenRaf1 = 0;
         if (seqIni !== qsOpenSeq) return;
@@ -765,6 +824,7 @@
           qsOpenRaf2 = 0;
           if (seqIni !== qsOpenSeq) return;
           m.classList.add("hmr-qs-open");
+          sinkronTinggiScrollQsHp();
         });
       });
     }
@@ -788,6 +848,7 @@
 
     qsOpenSeq++;
     _batalOpenRafQs();
+    pasangListenerViewportQs(false);
 
     if (inp && document.activeElement === inp) inp.blur();
     if (!m || m.classList.contains("hidden")) {
@@ -909,13 +970,13 @@
     window.lompatDariQuickSearch('customer', nama || idCust, idCust);
   };
 
-  window.lompatDariQuickSearch = function (tipe, nilai, extraId) {
+  window.lompatDariQuickSearch = function (tipe, nilai, extraId, opts) {
     const qCur = (document.getElementById('input-quick-search-global')?.value || '').trim();
     if (qCur.length >= 2) simpanRiwayatQs(qCur);
     window.tutupQuickSearch();
     try {
       if (window.self !== window.top && window.parent && typeof window.parent.lompatDariQuickSearch === 'function') {
-        window.parent.lompatDariQuickSearch(tipe, nilai, extraId);
+        window.parent.lompatDariQuickSearch(tipe, nilai, extraId, opts);
         return;
       }
     } catch (e) {}
@@ -968,7 +1029,7 @@
     }
 
     if (!isIndexPage) {
-      try { sessionStorage.setItem('hmr_qs_jump', JSON.stringify({ tipe, nilai, extraId: extraId || '', ts: Date.now() })); } catch (e) {}
+      try { sessionStorage.setItem('hmr_qs_jump', JSON.stringify({ tipe, nilai, extraId: extraId || '', opts: opts || null, ts: Date.now() })); } catch (e) {}
       window.location.href = 'index.html';
       return;
     }
@@ -1004,8 +1065,8 @@
       }
 
       if (tipe === 'customer') {
-        if (extraId && typeof targetWin.sorotCustomerById === 'function') {
-          const ok = targetWin.sorotCustomerById(String(extraId), String(nilai || ''));
+        if ((extraId || (opts && opts.filterByName)) && typeof targetWin.sorotCustomerById === 'function') {
+          const ok = targetWin.sorotCustomerById(String(extraId || ''), String(nilai || ''), opts || null);
           if (ok !== false) return;
         }
         const inp = targetDoc.getElementById('search-customer');
@@ -1020,8 +1081,8 @@
         const mainEl = targetDoc.querySelector('main');
         if (mainEl) mainEl.scrollTop = 0;
         setTimeout(() => {
-          if (extraId && typeof targetWin.sorotCustomerById === 'function') {
-            targetWin.sorotCustomerById(String(extraId), String(nilai || ''));
+          if ((extraId || (opts && opts.filterByName)) && typeof targetWin.sorotCustomerById === 'function') {
+            targetWin.sorotCustomerById(String(extraId || ''), String(nilai || ''), opts || null);
             return;
           }
           const firstRow = targetDoc.querySelector('#slip-table-body tr[id^="slip-row-"], #tbody-slip tr[id^="slip-row-"]');
@@ -1257,29 +1318,7 @@
       }
     }
 
-    // 3. MASTER BARANG (hanya dipindai jika query >= 3 huruf atau tab Master aktif)
-    const listMaster = [];
-    if (limMast > 0 && (q.length >= 3 || qsActiveTab === 'master')) {
-      for (let i = 0; i < qsCacheMaster.length; i++) {
-        const m = qsCacheMaster[i];
-        if (!m) continue;
-        if (limSrm > 0 && srmSetAll.size < limSrm && m.sarimbit && String(m.sarimbit).toLowerCase().indexOf(q) !== -1) {
-          srmSetAll.add(String(m.sarimbit).trim());
-        }
-        if (listMaster.length < limMast) {
-          if (m._lcQs === undefined) {
-            m._lcQs = ((m.sarimbit || '') + ' ' + (m.barang || '') + ' ' + (m.warna || m.varian || '') + ' ' + (m.size || '') + ' ' + (m.pusat || '')).toLowerCase();
-          }
-          if (m._lcQs.indexOf(q) !== -1) {
-            listMaster.push(m);
-          }
-        }
-        if (listMaster.length >= limMast && (limSrm === 0 || srmSetAll.size >= limSrm)) break;
-      }
-    }
-    const listSrm = Array.from(srmSetAll).sort().slice(0, limSrm);
-
-    // 4. STOK SACHA (0 egress — hanya cache lokal / RAM)
+    // 3. STOK SACHA (0 egress — hanya cache lokal / RAM; dipindai sebelum Master agar bisa cegah duplikasi tampilan)
     const listStok = [];
     if (limStok > 0) {
       const stokArr = muatStokSachaLokal();
@@ -1301,6 +1340,30 @@
         }
       }
     }
+
+    // 4. MASTER BARANG (hanya dipindai jika query >= 3 huruf atau tab Master aktif; lewati STOK SACHA jika sudah tampil di grup Stok)
+    const listMaster = [];
+    const cegahDupSacha = qsActiveTab === 'semua' && listStok.length > 0;
+    if (limMast > 0 && (q.length >= 3 || qsActiveTab === 'master')) {
+      for (let i = 0; i < qsCacheMaster.length; i++) {
+        const m = qsCacheMaster[i];
+        if (!m) continue;
+        if (limSrm > 0 && srmSetAll.size < limSrm && m.sarimbit && String(m.sarimbit).toLowerCase().indexOf(q) !== -1) {
+          srmSetAll.add(String(m.sarimbit).trim());
+        }
+        if (listMaster.length < limMast) {
+          if (cegahDupSacha && String(m.sarimbit || '').trim().toUpperCase() === 'STOK SACHA') continue;
+          if (m._lcQs === undefined) {
+            m._lcQs = ((m.sarimbit || '') + ' ' + (m.barang || '') + ' ' + (m.warna || m.varian || '') + ' ' + (m.size || '') + ' ' + (m.pusat || '')).toLowerCase();
+          }
+          if (m._lcQs.indexOf(q) !== -1) {
+            listMaster.push(m);
+          }
+        }
+        if (listMaster.length >= limMast && (limSrm === 0 || srmSetAll.size >= limSrm)) break;
+      }
+    }
+    const listSrm = Array.from(srmSetAll).sort().slice(0, limSrm);
 
     // 5. PINTASAN MENU (cek izin menu)
     const listMenu = [];
@@ -1448,6 +1511,7 @@
       wadah.innerHTML = html + renderFooterHintQs(totalCount, durMs);
     }
     wadah.classList.remove("hidden");
+    sinkronTinggiScrollQsHp();
   };
 
   function cekLompatanDariHalamanLain() {
@@ -1457,7 +1521,7 @@
       if (!raw) return;
       sessionStorage.removeItem('hmr_qs_jump');
       const j = JSON.parse(raw);
-      if (j && j.tipe && j.nilai) setTimeout(() => window.lompatDariQuickSearch(j.tipe, j.nilai, j.extraId || ''), 700);
+      if (j && j.tipe && j.nilai) setTimeout(() => window.lompatDariQuickSearch(j.tipe, j.nilai, j.extraId || '', j.opts || null), 700);
     } catch (e) {}
   }
 
