@@ -393,6 +393,56 @@
         }
     }
 
+    const BATCH_SENT_KEY = "hmr_batch_ocr_sent_v1";
+    function normResiBatch(v) {
+        return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    }
+    function bacaSentBatchSession() {
+        try {
+            const raw = JSON.parse(sessionStorage.getItem(BATCH_SENT_KEY) || "null");
+            if (!raw || typeof raw !== "object") return { custIds: [], resis: [] };
+            return {
+                custIds: Array.isArray(raw.custIds) ? raw.custIds : [],
+                resis: Array.isArray(raw.resis) ? raw.resis : []
+            };
+        } catch (e) { return { custIds: [], resis: [] }; }
+    }
+    function catatSentBatchSession(idCust, noResi) {
+        try {
+            const cur = bacaSentBatchSession();
+            const cid = String(idCust || "").trim();
+            const nr = normResiBatch(noResi);
+            if (cid && !cur.custIds.includes(cid)) cur.custIds.push(cid);
+            if (nr.length >= 6 && !cur.resis.includes(nr)) cur.resis.push(nr);
+            sessionStorage.setItem(BATCH_SENT_KEY, JSON.stringify({
+                custIds: cur.custIds.slice(-200),
+                resis: cur.resis.slice(-200)
+            }));
+        } catch (e) {}
+    }
+    function analisisDuplikatBatch() {
+        const custCount = new Map();
+        const resiCount = new Map();
+        for (let i = 0; i < batchItems.length; i++) {
+            const it = batchItems[i];
+            if (it.selectedId) {
+                const cid = String(it.selectedId).trim();
+                custCount.set(cid, (custCount.get(cid) || 0) + 1);
+            }
+            const nr = normResiBatch(it.noResi);
+            if (nr.length >= 6) {
+                resiCount.set(nr, (resiCount.get(nr) || 0) + 1);
+            }
+        }
+        const sent = bacaSentBatchSession();
+        return {
+            custCount,
+            resiCount,
+            sentCustSet: new Set(sent.custIds),
+            sentResiSet: new Set(sent.resis)
+        };
+    }
+
     function renderBatchCustomerList() {
         const box = document.getElementById("listBatchResiCust");
         if (!box) return;
@@ -401,8 +451,21 @@
             box.innerHTML = '<div class="text-center py-12 bg-white/55 rounded-3xl border border-white/80"><i class="fa-solid fa-images text-4xl text-emerald-500/40 mb-3 block"></i><p class="text-xs font-black text-slate-600">Belum ada foto resi dipilih.</p><p class="text-[10.5px] font-semibold text-slate-400 mt-1 px-4">Klik <b>Pilih Banyak</b> untuk unggah 10-30 resi sekaligus. No. Resi &amp; Customer dicocokkan otomatis.</p></div>';
             return;
         }
+        const dupInfo = analisisDuplikatBatch();
         box.innerHTML = batchItems.map((it, idx) => {
             const g = it.selectedGroup;
+            const cid = String(it.selectedId || "").trim();
+            const nr = normResiBatch(it.noResi);
+            const dupCust = cid && (dupInfo.custCount.get(cid) || 0) > 1;
+            const dupResi = nr.length >= 6 && (dupInfo.resiCount.get(nr) || 0) > 1;
+            const sentDup = (cid && dupInfo.sentCustSet.has(cid)) || (nr.length >= 6 && dupInfo.sentResiSet.has(nr));
+            const dupWarnParts = [];
+            if (dupCust) dupWarnParts.push("Customer sama terpilih dobel di antrean");
+            if (dupResi) dupWarnParts.push("No. Resi " + String(it.noResi || "").trim() + " dobel di antrean");
+            if (sentDup) dupWarnParts.push("Resi/Customer ini sudah pernah dikirim di sesi ini");
+            const dupWarnHtml = dupWarnParts.length
+                ? '<div data-batch-dup-warn="1" class="px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-[9.5px] font-black text-rose-700 flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-rose-500 shrink-0"></i><span>⚠️ ' + esc(dupWarnParts.join(" • ")) + "</span></div>"
+                : "";
             const badgeSt = it.ocrState === "scanning"
                 ? '<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200 text-[9px] font-black"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Membaca OCR...</span>'
                 : (it.ocrState === "pending"
@@ -410,9 +473,11 @@
                     : (g ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black"><i class="fa-solid fa-check mr-1"></i>' + esc(it.matchReason || "Siap Kirim") + "</span>"
                         : '<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-black"><i class="fa-solid fa-magnifying-glass mr-1"></i>Pilih Customer</span>'));
 
-            const resiCls = it.noResi
-                ? "col-span-8 h-9 px-3 rounded-xl bg-emerald-50/80 border border-emerald-300 text-[11px] font-black text-emerald-900 uppercase outline-none"
-                : "col-span-8 h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-black text-slate-700 uppercase outline-none";
+            const resiCls = dupResi
+                ? "col-span-8 h-9 px-3 rounded-xl bg-rose-50 border border-rose-400 text-[11px] font-black text-rose-800 uppercase outline-none"
+                : (it.noResi
+                    ? "col-span-8 h-9 px-3 rounded-xl bg-emerald-50/80 border border-emerald-300 text-[11px] font-black text-emerald-900 uppercase outline-none"
+                    : "col-span-8 h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-black text-slate-700 uppercase outline-none");
             const errHtml = it.lastError ? '<div class="text-[9.5px] font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">' + esc(it.lastError) + "</div>" : "";
 
             let custBlock = "";
@@ -456,7 +521,7 @@
                     '<input type="text" value="' + esc(it.noResi || "") + '" onchange="ubahFieldBatchCust(' + it.id + ', \'noResi\', this.value)" placeholder="No. Resi (otomatis / manual)" class="' + resiCls + '">' +
                     '<div class="col-span-4 flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2.5 h-9"><input type="number" step="0.01" value="' + esc(it.berat || "0.00") + '" onchange="ubahFieldBatchCust(' + it.id + ', \'berat\', this.value)" class="w-full bg-transparent text-right text-[10.5px] font-black text-orange-600 outline-none"><span class="text-[8.5px] font-bold text-slate-400 ml-0.5">Kg</span></div>' +
                 "</div>" +
-                (it.ocrState === "done" && !g && !it.noResi && (!it.ocrSnippet || it.ocrSnippet.length < 12) ? '<div class="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[9.5px] font-bold text-amber-800 flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-amber-500 shrink-0"></i><span>Foto kurang jelas / miring. Tekan <b>Foto Ulang</b> dengan posisi tegak &amp; lebih dekat.</span></div>' : "") + errHtml +
+                (it.ocrState === "done" && !g && !it.noResi && (!it.ocrSnippet || it.ocrSnippet.length < 12) ? '<div class="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[9.5px] font-bold text-amber-800 flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-amber-500 shrink-0"></i><span>Foto kurang jelas / miring. Tekan <b>Foto Ulang</b> dengan posisi tegak &amp; lebih dekat.</span></div>' : "") + dupWarnHtml + errHtml +
                 custBlock +
             "</div>";
         }).join("");
@@ -538,15 +603,17 @@
         const it = batchItems.find((x) => x.id === itemId);
         if (!it) return;
         it[field] = field === "noResi" ? String(val || "").trim().toUpperCase() : String(val || "0.00");
-        if (field === "noResi" && !it.selectedGroup) {
-            const hit = cariByNoResi(it.noResi);
-            if (hit) {
-                it.selectedId = String(hit.idCustomer);
-                it.selectedGroup = hit;
-                it.berat = hitungBeratKg(hit);
-                it.matchReason = "Cocok No. Resi";
-                renderBatchCustomerList();
+        if (field === "noResi") {
+            if (!it.selectedGroup) {
+                const hit = cariByNoResi(it.noResi);
+                if (hit) {
+                    it.selectedId = String(hit.idCustomer);
+                    it.selectedGroup = hit;
+                    it.berat = hitungBeratKg(hit);
+                    it.matchReason = "Cocok No. Resi";
+                }
             }
+            renderBatchCustomerList();
         }
     };
     window.bukaKameraBatchDenganTips = function () {
@@ -601,6 +668,21 @@
         if (!siapList.length) { if (typeof showToast === "function") showToast("Pilih minimal 1 customer sebelum mengirim.", "error"); return; }
         const blm = batchItems.length - siapList.length;
         if (blm > 0 && !confirm(blm + " foto belum dipilih customernya dan akan dilewati. Lanjutkan kirim " + siapList.length + " resi siap?")) return;
+
+        // Anti-Duplikat Layer 4: cek duplikat customer, no resi, atau sudah terkirim di sesi ini
+        const dupInfo = analisisDuplikatBatch();
+        const dupLines = [];
+        siapList.forEach((it) => {
+            const cid = String(it.selectedId || "").trim();
+            const nr = normResiBatch(it.noResi);
+            const nama = String((it.selectedGroup && it.selectedGroup.customer) || cid || "-").toUpperCase();
+            if (cid && (dupInfo.custCount.get(cid) || 0) > 1) dupLines.push(nama + " (Customer dobel)");
+            else if (nr.length >= 6 && (dupInfo.resiCount.get(nr) || 0) > 1) dupLines.push(it.noResi + " (No. Resi dobel)");
+            else if ((cid && dupInfo.sentCustSet.has(cid)) || (nr.length >= 6 && dupInfo.sentResiSet.has(nr))) dupLines.push((it.noResi || nama) + " (Sudah dikirim di sesi ini)");
+        });
+        if (dupLines.length > 0) {
+            if (!confirm("PERINGATAN DUPLIKAT BATCH RESI:\nDitemukan " + dupLines.length + " item berpotensi ganda:\n- " + dupLines.slice(0, 6).join("\n- ") + "\n\nTetap kirim ke Grup Telegram?")) return;
+        }
         isSendingBatch = true;
         const btn = document.getElementById("btnKirimBatchCust");
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...'; }
@@ -618,7 +700,7 @@
                 let resp = await fetch("https://api.telegram.org/bot" + TG_TOKEN + "/sendPhoto", { method: "POST", body: fd });
                 if (resp.status === 429) { await new Promise((r) => setTimeout(r, 2500)); resp = await fetch("https://api.telegram.org/bot" + TG_TOKEN + "/sendPhoto", { method: "POST", body: fd }); }
                 const j = await resp.json().catch(() => ({}));
-                if (resp.ok && j.ok) { sukses++; suksesIds.add(it.id); if (it.previewUrl) URL.revokeObjectURL(it.previewUrl); }
+                if (resp.ok && j.ok) { sukses++; suksesIds.add(it.id); catatSentBatchSession(g.idCustomer, it.noResi); if (it.previewUrl) URL.revokeObjectURL(it.previewUrl); }
                 else it.lastError = "Gagal kirim (" + (j.description || resp.status) + ")";
             } catch (e) { it.lastError = "Koneksi gagal saat mengirim"; }
             if (i < siapList.length - 1) await new Promise((r) => setTimeout(r, 700));

@@ -1,4 +1,4 @@
-/* HMR Quick Search Anti-Overlap Fix v2 */
+/* HMR Quick Search Anti-Overlap Fix v3 (Z-Index 280 < Toast 99999) */
 (function () {
   if (window.__hmrQuickSearchFixLoaded) return;
   window.__hmrQuickSearchFixLoaded = true;
@@ -7,25 +7,28 @@
   style.id = "hmr-qs-overlap-fix-css";
   style.textContent =
     "body.hmr-qs-active #modal-quick-search-global{" +
-      "z-index:2147483640!important;" +
+      "z-index:280!important;" +
     "}" +
-    "body.hmr-qs-active #modal-quick-search-global > div," +
-    "body.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
-    "body.hmr-qs-active #modal-quick-search-global [id*='result']{" +
+    "body.hmr-qs-active #modal-quick-search-global > div{" +
+      "background:transparent!important;background-color:transparent!important;" +
+    "}" +
+    "body.hmr-qs-active #modal-quick-search-global .hmr-qs-bar," +
+    "body.hmr-qs-active #modal-quick-search-global .hmr-qs-chips-wrap," +
+    "body.hmr-qs-active #modal-quick-search-global #hasil-quick-search-global{" +
       "background-color:#ffffff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;" +
     "}" +
-    "html.theme-dark body.hmr-qs-active #modal-quick-search-global > div," +
-    "body.theme-dark.hmr-qs-active #modal-quick-search-global > div," +
-    "html.theme-dark body.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
-    "body.theme-dark.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
-    "html.theme-dark body.hmr-qs-active #modal-quick-search-global [id*='result']," +
-    "body.theme-dark.hmr-qs-active #modal-quick-search-global [id*='result']," +
-    "html.dark body.hmr-qs-active #modal-quick-search-global > div," +
-    "body.dark.hmr-qs-active #modal-quick-search-global > div," +
-    "html.dark body.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
-    "body.dark.hmr-qs-active #modal-quick-search-global [id*='hasil']," +
-    "html.dark body.hmr-qs-active #modal-quick-search-global [id*='result']," +
-    "body.dark.hmr-qs-active #modal-quick-search-global [id*='result']{" +
+    "html.theme-dark body.hmr-qs-active #modal-quick-search-global .hmr-qs-bar," +
+    "body.theme-dark.hmr-qs-active #modal-quick-search-global .hmr-qs-bar," +
+    "html.theme-dark body.hmr-qs-active #modal-quick-search-global .hmr-qs-chips-wrap," +
+    "body.theme-dark.hmr-qs-active #modal-quick-search-global .hmr-qs-chips-wrap," +
+    "html.theme-dark body.hmr-qs-active #modal-quick-search-global #hasil-quick-search-global," +
+    "body.theme-dark.hmr-qs-active #modal-quick-search-global #hasil-quick-search-global," +
+    "html.dark body.hmr-qs-active #modal-quick-search-global .hmr-qs-bar," +
+    "body.dark.hmr-qs-active #modal-quick-search-global .hmr-qs-bar," +
+    "html.dark body.hmr-qs-active #modal-quick-search-global .hmr-qs-chips-wrap," +
+    "body.dark.hmr-qs-active #modal-quick-search-global .hmr-qs-chips-wrap," +
+    "html.dark body.hmr-qs-active #modal-quick-search-global #hasil-quick-search-global," +
+    "body.dark.hmr-qs-active #modal-quick-search-global #hasil-quick-search-global{" +
       "background-color:#0f172a!important;" +
     "}" +
     "body.hmr-qs-active [data-hmr-qs-suppressed='1']{" +

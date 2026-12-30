@@ -31,7 +31,7 @@
   <script src="vendor/unpkg-com-zxing-library-latest-c2b935b4.js"></script>
 
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=61">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=62">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -532,10 +532,106 @@
           sumEl.className = "text-[10px] font-bold text-amber-600 truncate";
           sumEl.textContent = "⚠️ " + terisi + "/" + total + " terisi • " + kosong + " resi kosong";
         } else {
-          sumEl.className = "text-[10px] font-bold text-emerald-600 truncate";
-          sumEl.textContent = "✅ Semua " + total + " resi siap dikirim";
+          const jmlDup = typeof hitungJumlahDuplikatAntreanRmp === "function" ? hitungJumlahDuplikatAntreanRmp() : 0;
+          if (jmlDup > 0) {
+            sumEl.className = "text-[10px] font-black text-rose-600 truncate";
+            sumEl.textContent = "⚠️ " + jmlDup + " resi terdeteksi DUPLIKAT — cek sebelum kirim!";
+          } else {
+            sumEl.className = "text-[10px] font-bold text-emerald-600 truncate";
+            sumEl.textContent = "✅ Semua " + total + " resi siap dikirim";
+          }
         }
       }
+    }
+
+    const RMP_SENT_TODAY_KEY = "hmr_rmp_sent_today_v1";
+    function ymdHariIniRmp() {
+      const d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+    function normResiRmp(v) {
+      return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    }
+    function bacaResiTerkirimHariIniRmp() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(RMP_SENT_TODAY_KEY) || "null");
+        const today = ymdHariIniRmp();
+        if (!raw || raw.date !== today || !Array.isArray(raw.items)) return [];
+        return raw.items;
+      } catch (e) { return []; }
+    }
+    function catatResiTerkirimHariIniRmp(tipe, noResi) {
+      const nr = normResiRmp(noResi);
+      if (nr.length < 5) return;
+      try {
+        const today = ymdHariIniRmp();
+        const prev = bacaResiTerkirimHariIniRmp();
+        const key = String(tipe || "") + "|" + nr;
+        if (!prev.includes(key)) prev.push(key);
+        localStorage.setItem(RMP_SENT_TODAY_KEY, JSON.stringify({ date: today, items: prev.slice(-300) }));
+      } catch (e) {}
+    }
+    function analisisDuplikatAntreanRmp() {
+      const countQueue = new Map();
+      for (let i = 0; i < antreanResi.length; i++) {
+        const nr = normResiRmp(antreanResi[i].noResi);
+        if (nr.length >= 5) {
+          countQueue.set(nr, (countQueue.get(nr) || 0) + 1);
+        }
+      }
+      const sentSet = new Set(bacaResiTerkirimHariIniRmp());
+      for (let i = 0; i < riwayatKirim.length; i++) {
+        const r = riwayatKirim[i];
+        if (r && r.status === "ok") {
+          const nr = normResiRmp(r.noResi);
+          if (nr.length >= 5) sentSet.add(String(r.tipe || "") + "|" + nr);
+        }
+      }
+      return { countQueue, sentSet };
+    }
+    function cekDuplikatItemRmp(item, info) {
+      const nr = normResiRmp(item && item.noResi);
+      if (nr.length < 5) return { dupAntrean: false, sudahTerkirim: false };
+      const st = info || analisisDuplikatAntreanRmp();
+      return {
+        dupAntrean: (st.countQueue.get(nr) || 0) > 1,
+        sudahTerkirim: st.sentSet.has(String(item.tipe || "") + "|" + nr)
+      };
+    }
+    function buatHtmlStatusItemRmp(item, dup) {
+      if (item.scanning) {
+        return '<span class="text-[10px] font-bold text-indigo-500"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Memindai...</span>';
+      }
+      const adaResi = String(item.noResi || "").trim() !== "";
+      const base = adaResi
+        ? '<span class="text-[10px] font-bold text-emerald-600">✅ Resi terbaca</span>'
+        : '<span class="text-[10px] font-bold text-amber-600">⚠️ Resi belum terbaca</span>';
+      const warnList = [];
+      if (dup && dup.dupAntrean) {
+        warnList.push('<span data-rmp-dup-badge="queue" class="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 text-[9.5px] font-black">⚠️ Resi Duplikat di Antrean</span>');
+      }
+      if (dup && dup.sudahTerkirim) {
+        warnList.push('<span data-rmp-dup-badge="sent" class="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[9.5px] font-black">⚠️ Sudah Terkirim Hari Ini</span>');
+      }
+      return base + warnList.join("");
+    }
+    function hitungJumlahDuplikatAntreanRmp() {
+      const info = analisisDuplikatAntreanRmp();
+      let n = 0;
+      for (let i = 0; i < antreanResi.length; i++) {
+        const d = cekDuplikatItemRmp(antreanResi[i], info);
+        if (d.dupAntrean || d.sudahTerkirim) n++;
+      }
+      return n;
+    }
+    function segarkanStatusDuplikatSemuaBarisRmp() {
+      const info = analisisDuplikatAntreanRmp();
+      for (let i = 0; i < antreanResi.length; i++) {
+        const it = antreanResi[i];
+        const stEl = document.getElementById("rmp-q-st-" + it.id);
+        if (stEl) stEl.innerHTML = buatHtmlStatusItemRmp(it, cekDuplikatItemRmp(it, info));
+      }
+      updateSummaryAntreanUi();
     }
 
     function renderTabelAntreanRmp() {
@@ -548,17 +644,17 @@
         return;
       }
 
+      const dupInfo = analisisDuplikatAntreanRmp();
       box.innerHTML = antreanResi.map(function (item, idx) {
         const cfg = TARGET_GRUP[item.tipe];
         const adaResi = String(item.noResi || "").trim() !== "";
-        const statusBadge = item.scanning
-          ? '<span class="text-[10px] font-bold text-indigo-500"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Memindai...</span>'
-          : (adaResi
-              ? '<span class="text-[10px] font-bold text-emerald-600">✅ Resi terbaca</span>'
-              : '<span class="text-[10px] font-bold text-amber-600">⚠️ Resi belum terbaca</span>');
+        const dup = cekDuplikatItemRmp(item, dupInfo);
+        const isDup = dup.dupAntrean || dup.sudahTerkirim;
+        const statusBadge = buatHtmlStatusItemRmp(item, dup);
+        const borderCls = isDup ? "border-rose-400" : (adaResi || item.scanning ? "border-slate-200/80" : "border-amber-300");
 
         return (
-          '<div class="rmp-row-box p-3 rounded-2xl bg-slate-50 border ' + (adaResi || item.scanning ? 'border-slate-200/80' : 'border-amber-300') + ' space-y-2.5">' +
+          '<div class="rmp-row-box p-3 rounded-2xl bg-slate-50 border ' + borderCls + ' space-y-2.5">' +
             '<div class="flex items-center gap-2.5">' +
               '<img src="' + item.previewUrl + '" alt="Foto ' + (idx + 1) + '" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-white shadow-sm bg-slate-200">' +
               '<div class="flex-1 min-w-0">' +
@@ -701,12 +797,7 @@
         const stEl = document.getElementById("rmp-q-st-" + item.id);
         if (inpRow && document.activeElement !== inpRow) {
           if (!inpRow.value && item.noResi) inpRow.value = item.noResi;
-          if (stEl) {
-            stEl.innerHTML = item.noResi
-              ? '<span class="text-[10px] font-bold text-emerald-600">✅ Resi terisi</span>'
-              : '<span class="text-[10px] font-bold text-amber-600">⚠️ Resi belum terbaca</span>';
-          }
-          updateSummaryAntreanUi();
+          segarkanStatusDuplikatSemuaBarisRmp();
         } else if (!document.activeElement || document.activeElement.tagName !== "INPUT") {
           renderTabelAntreanRmp();
         }
@@ -717,13 +808,7 @@
       const item = antreanResi.find(function (x) { return x.id === id; });
       if (!item) return;
       item.noResi = String(val || "").trim().toUpperCase();
-      const stEl = document.getElementById("rmp-q-st-" + id);
-      if (stEl) {
-        stEl.innerHTML = item.noResi
-          ? '<span class="text-[10px] font-bold text-emerald-600">✅ Resi terisi</span>'
-          : '<span class="text-[10px] font-bold text-amber-600">⚠️ Resi belum terbaca</span>';
-      }
-      updateSummaryAntreanUi();
+      segarkanStatusDuplikatSemuaBarisRmp();
     }
 
     function ubahCatatanAntreanRmp(id, val) {
@@ -762,6 +847,20 @@
       if (kosong > 0) {
         const lanjut = confirm("Masih ada " + kosong + " foto yang nomor resinya kosong. Tetap kirim ke Telegram?");
         if (!lanjut) return;
+      }
+
+      const dupInfo = analisisDuplikatAntreanRmp();
+      const daftarDup = [];
+      for (let i = 0; i < antreanResi.length; i++) {
+        const it = antreanResi[i];
+        const d = cekDuplikatItemRmp(it, dupInfo);
+        if (d.dupAntrean || d.sudahTerkirim) {
+          daftarDup.push(it.noResi + " (" + (d.dupAntrean ? "Dobel di antrean" : "Sudah terkirim hari ini") + ")");
+        }
+      }
+      if (daftarDup.length > 0) {
+        const okDup = confirm("PERINGATAN DUPLIKAT RESI:\nDitemukan " + daftarDup.length + " item resi duplikat:\n- " + daftarDup.slice(0, 6).join("\n- ") + "\n\nTetap kirim ke Telegram?");
+        if (!okDup) return;
       }
 
       sedangKirimSemua = true;
@@ -884,6 +983,7 @@
         const data = await res.json();
         if (data && data.ok) {
           item.status = "ok";
+          catatResiTerkirimHariIniRmp(item.tipe, item.noResi);
           if (item.tipe === "SEBELUM_PACKING") countSebelum++;
           else countSetelah++;
           updateCounterUi();
@@ -1078,8 +1178,8 @@
 
   <script src="swipe-back.js?v=2"></script>
   <script src="ota-updater.js?v=48"></script>
-  <script src="ux-upgrade-v2.js?v=57"></script>
-  <script src="mobile-spa-keepalive.js?v=22"></script>
+  <script src="ux-upgrade-v2.js?v=58"></script>
+  <script src="mobile-spa-keepalive.js?v=23"></script>
 <script src="windows-dock.js?v=18"></script>
 </body>
 </html>

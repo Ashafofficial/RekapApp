@@ -490,7 +490,7 @@
 </style>
   
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=61">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=62">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -591,7 +591,7 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
 })();
 </script>
 
-  <script src="mobile-spa-keepalive.js?v=22"></script>
+  <script src="mobile-spa-keepalive.js?v=23"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -3601,8 +3601,16 @@ function tutupModalTagihan() {
                     o._lcCust = String(o.customer || '').toLowerCase();
                     o._lcSar = String(o.sarimbit || '').toLowerCase();
                     o._lcTelp = String(o.telepon || '').toLowerCase();
+                    o._lcResi = String(o.resi || o.no_resi || o.noResi || '').toLowerCase();
+                    o._lcIdc = String(o.idcustomer || o.idCustomer || '').toLowerCase();
+                    const _dTelp = String(o.telepon || '').replace(/\D+/g, '');
+                    o._telpNorm08 = _dTelp.startsWith('62') ? ('0' + _dTelp.slice(2)) : (_dTelp.startsWith('8') ? ('0' + _dTelp) : _dTelp);
                 }
-                if (!o._lcCust.includes(search) && !o._lcSar.includes(search) && !o._lcTelp.includes(search)) continue;
+                const _qDig = search.replace(/\D+/g, '');
+                const _qNorm08 = _qDig.length >= 4 ? (_qDig.startsWith('62') ? ('0' + _qDig.slice(2)) : (_qDig.startsWith('8') ? ('0' + _qDig) : _qDig)) : '';
+                const cocokTeks = o._lcCust.includes(search) || o._lcSar.includes(search) || o._lcTelp.includes(search) || o._lcResi.includes(search) || o._lcIdc.includes(search);
+                const cocokTelpNorm = _qNorm08 && o._telpNorm08 && o._telpNorm08.includes(_qNorm08);
+                if (!cocokTeks && !cocokTelpNorm) continue;
             }
             if (filterSarimbit && !cocokFilterTeks(o.sarimbit, filterSarimbit)) continue;
             if (filterToko && o.toko !== filterToko) continue;
@@ -6927,18 +6935,78 @@ async function prosesKirimResi(inputElement, idCustomer) {
   };
 
   
+  window.sorotCustomerById = function (idCustomer, namaFallback) {
+    const targetId = String(idCustomer || '').trim();
+    const targetNama = String(namaFallback || '').trim();
+    if (!targetId && !targetNama) return false;
+    const inp = document.getElementById('search-customer');
+    if (!inp) return false;
+
+    // Cek apakah order aktif punya idCustomer ini; jika ya, filter pakai nama (atau idCustomer bila perlu) & reset filter penghalang
+    const adaDiOrder = Array.isArray(orderData) && orderData.some(o => o && !o.isArchived && !o.isarchived && String(o.idcustomer || o.idCustomer || '').trim() === targetId);
+    const resetEl = (id, val) => { const el = document.getElementById(id); if (el && el.value) { el.value = val; } };
+    resetEl('filter-toko-slip', '');
+    resetEl('filter-sarimbit-slip', '');
+    resetEl('filter-tagihan-slip', '');
+    resetEl('slip-tgl-mulai', '');
+    resetEl('slip-tgl-akhir', '');
+
+    if (typeof currentPageSlip !== 'undefined') currentPageSlip = 1;
+    inp.value = adaDiOrder ? targetId : (targetNama || targetId);
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    if (typeof renderSlip === 'function') renderSlip();
+
+    const temukanDanSorot = (coba) => {
+      let targetEl = null;
+      if (targetId) {
+        const cbs = Array.from(document.querySelectorAll('#slip-table-body .slip-bulk-cb, #tbody-slip .slip-bulk-cb'));
+        const cbMatch = cbs.find(cb => String(cb.dataset.idcust || '').trim() === targetId);
+        if (cbMatch) targetEl = cbMatch.closest('tr');
+        if (!targetEl) {
+          const cards = Array.from(document.querySelectorAll('#wadah-slip-android [data-idcustomer]'));
+          targetEl = cards.find(el => String(el.getAttribute('data-idcustomer') || '').trim() === targetId) || null;
+        }
+      }
+      if (!targetEl) {
+        targetEl = document.querySelector('#slip-table-body tr[id^="slip-row-"], #tbody-slip tr[id^="slip-row-"]')
+          || document.querySelector('#wadah-slip-android .slip-card');
+      }
+      if (!targetEl && coba < 6) {
+        setTimeout(() => temukanDanSorot(coba + 1), 120);
+        return;
+      }
+      if (targetEl) {
+        try { targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+        targetEl.classList.add('hmr-slip-highlight');
+        if (targetEl.tagName === 'TR') {
+          targetEl.classList.add('hmr-slip-expanded');
+          targetEl.classList.remove('hmr-slip-collapsed');
+        }
+        setTimeout(() => targetEl.classList.remove('hmr-slip-highlight'), 2200);
+      }
+    };
+    setTimeout(() => temukanDanSorot(0), 80);
+    return true;
+  };
+
   function _hmrTerapkanFokusCustomerEdit() {
     try {
       const raw = sessionStorage.getItem('hmr_focus_customer_after_edit');
       if (!raw) return;
       const info = JSON.parse(raw);
-      if (!info || (Date.now() - Number(info.ts || 0) > 20000)) {
+      if (!info || (Date.now() - Number(info.ts || 0) > 25000)) {
         sessionStorage.removeItem('hmr_focus_customer_after_edit');
         return;
       }
+      const idTarget = String(info.idcustomer || info.idCustomer || '').trim();
       const kataCari = String(info.nama || '').trim();
-      if (!kataCari) {
+      if (!idTarget && !kataCari) {
         sessionStorage.removeItem('hmr_focus_customer_after_edit');
+        return;
+      }
+      sessionStorage.removeItem('hmr_focus_customer_after_edit');
+      if (idTarget && typeof window.sorotCustomerById === 'function') {
+        window.sorotCustomerById(idTarget, kataCari);
         return;
       }
       const inp = document.getElementById('search-customer') || document.querySelector('input[placeholder*="Cari nama"], input[id*="search-slip"], input[id*="cari-slip"]');
@@ -6950,7 +7018,6 @@ async function prosesKirimResi(inputElement, idCustomer) {
       }
       const mEl = document.querySelector('main');
       if (mEl) mEl.scrollTop = 0;
-      sessionStorage.removeItem('hmr_focus_customer_after_edit');
     } catch (e) {}
   }
   const _hmrOrigTerapkanDataSlip = typeof terapkanDataSlip === 'function' ? terapkanDataSlip : null;
@@ -6985,11 +7052,11 @@ async function prosesKirimResi(inputElement, idCustomer) {
   <script defer src="cloud-storage-modal.js?v=3"></script>
   <script src="ota-updater.js?v=48"></script>
   <script defer src="wa-nota-png.js?v=5"></script>
-  <script src="ux-upgrade-v2.js?v=57"></script>
+  <script src="ux-upgrade-v2.js?v=58"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=4"></script>
   <script src="sync-progress-modal.js?v=5"></script>
-  <script src="quick-search-fix.js?v=2"></script>
+  <script src="quick-search-fix.js?v=3"></script>
   <script src="windows-dock.js?v=18"></script>
 </body>
 </html>

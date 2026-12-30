@@ -402,7 +402,7 @@
 </style>
   
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=61">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=62">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -442,7 +442,7 @@ html.theme-dark body [id^="drop-"] {
         color: #1d4ed8 !important;
     }
 </style>
-  <script src="mobile-spa-keepalive.js?v=22"></script>
+  <script src="mobile-spa-keepalive.js?v=23"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -627,6 +627,7 @@ html.theme-dark body [id^="drop-"] {
                         <input type="text" id="o-telp" list="saran-telp" oninput="updateLiveStruk()" placeholder="Contoh: 08123456789" class="w-full px-5 h-12 bg-white border border-slate-200 hover:border-slate-300 rounded-full text-sm font-semibold text-slate-800 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all outline-none shadow-sm placeholder:text-slate-400">
                     </div>
                 </div>
+                <div id="hmr-dup-live-banner" class="hidden mb-4"></div>
                 
                 <!-- Baris 2: Tujuan Pengiriman -->
                 <div class="mb-5">
@@ -1830,6 +1831,22 @@ async function handleOrderSubmit(e) {
             }
             window.__lastOrderSubmitSig = sigOrder;
             window.__lastOrderSubmitAt = Date.now();
+
+            // Anti-Duplikat Layer 2 (Pra-Simpan 24 jam: Level Merah identik / Level Kuning sarimbit sama hari ini)
+            if (window.__hmrAllowDupSaveOnce === true) {
+                window.__hmrAllowDupSaveOnce = false;
+            } else if (typeof window.__hmrCekDuplikatOrderBaru === 'function') {
+                const cekDup = window.__hmrCekDuplikatOrderBaru(customer, telepon, items);
+                if (cekDup) {
+                    window.__lastOrderSubmitSig = '';
+                    window.__lastOrderSubmitAt = 0;
+                    bukaKunciSimpan();
+                    window.__hmrBukaModalDuplikatOrder(cekDup, {
+                        customer, telepon, items, totalPcs: totalPcsLog, grandTotal: grandTotalLog
+                    });
+                    return;
+                }
+            }
         }
 
         let oldTotalPcs = 0;
@@ -3768,6 +3785,273 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
     __bootIndexInstan();
   }
   window.addEventListener('load', __bootIndexInstan);
+
+  // =========================================================================
+  // ANTI-DUPLIKAT LAYER 1 (LIVE BANNER) & LAYER 2 (MODAL KONFIRMASI PRA-SIMPAN)
+  // =========================================================================
+  (function () {
+    let dupLiveTimer = null;
+    let dupDismissKey = '';
+
+    function escDup(s) {
+      if (typeof escapeHTML === 'function') return escapeHTML(s);
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function escAttrDup(s) {
+      return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function normNamaDup(s) {
+      return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+    function normPhoneDup(s) {
+      let d = String(s || '').replace(/\D+/g, '');
+      if (!d) return '';
+      if (d.startsWith('62')) d = '0' + d.slice(2);
+      else if (d.startsWith('8')) d = '0' + d;
+      return d;
+    }
+    function ymdLokalDup(ms) {
+      const d = new Date(ms);
+      if (isNaN(d.getTime())) return '';
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function ambilWaktuOrderMs(o) {
+      const tgl = o && o.tanggal ? new Date(o.tanggal).getTime() : NaN;
+      if (Number.isFinite(tgl) && tgl > 0) return tgl;
+      const mId = String((o && (o.idcustomer || o.idCustomer || o.id)) || '').match(/(1[5-9]\d{11})/);
+      if (mId) return Number(mId[1]);
+      return 0;
+    }
+    function kumpulkanGrupOrderAktif() {
+      const list = (typeof orderData !== 'undefined' && Array.isArray(orderData)) ? orderData : [];
+      const map = new Map();
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i];
+        if (!o || o.syncstatus === -1 || o.isArchived === true || o.isarchived === true) continue;
+        const idc = String(o.idcustomer || o.idCustomer || o.id || ('ROW-' + i)).trim();
+        if (!map.has(idc)) {
+          map.set(idc, {
+            idcustomer: idc,
+            nama: String(o.customer || '').trim(),
+            namaNorm: normNamaDup(o.customer),
+            telp: String(o.telepon || o.telp || '').trim(),
+            telpNorm: normPhoneDup(o.telepon || o.telp),
+            waktuMs: ambilWaktuOrderMs(o),
+            items: [],
+            srmSet: new Set(),
+            totalPcs: 0,
+            grandTotal: 0
+          });
+        }
+        const g = map.get(idc);
+        const wm = ambilWaktuOrderMs(o);
+        if (wm > g.waktuMs) g.waktuMs = wm;
+        const qty = Number(o.jumlah) || 0;
+        const hrg = Number(o.harga) || 0;
+        g.totalPcs += qty;
+        g.grandTotal += Number(o.total) || (qty * hrg);
+        if (o.sarimbit) g.srmSet.add(String(o.sarimbit).trim());
+        g.items.push(o);
+      }
+      return Array.from(map.values());
+    }
+    function buatSigItem(arr) {
+      return (arr || []).map(x => [
+        normNamaDup(x.sarimbit),
+        normNamaDup(x.barang),
+        normNamaDup(x.varian || x.warna),
+        normNamaDup(x.size),
+        Number(x.jumlah) || 0
+      ].join('|')).sort().join(';;');
+    }
+
+    window.__hmrCekDuplikatOrderBaru = function (customer, telepon, itemsBaru) {
+      const namaN = normNamaDup(customer);
+      const telpN = normPhoneDup(telepon);
+      if ((!namaN || namaN === '-') && telpN.length < 8) return null;
+
+      const nowMs = Date.now();
+      const batas24Jam = nowMs - (24 * 60 * 60 * 1000);
+      const hariIniYmd = ymdLokalDup(nowMs);
+      const sigBaru = buatSigItem(itemsBaru);
+      const srmBaruSet = new Set((itemsBaru || []).map(x => normNamaDup(x.sarimbit)).filter(Boolean));
+      const grups = kumpulkanGrupOrderAktif();
+
+      let kandidatKuning = null;
+      for (let i = 0; i < grups.length; i++) {
+        const g = grups[i];
+        if (!g.waktuMs || g.waktuMs < batas24Jam) continue;
+        const cocokTelp = telpN.length >= 8 && g.telpNorm.length >= 8 && g.telpNorm === telpN;
+        const cocokNama = namaN.length >= 3 && namaN !== '-' && g.namaNorm === namaN;
+        if (!cocokTelp && !cocokNama) continue;
+
+        const sigLama = buatSigItem(g.items);
+        if (sigBaru && sigLama === sigBaru) {
+          return { level: 'merah', alasan: 'Nama/WA dan seluruh komposisi item 100% identik dalam 24 jam terakhir.', orderLama: g };
+        }
+        if (!kandidatKuning && ymdLokalDup(g.waktuMs) === hariIniYmd) {
+          let adaSrmSama = false;
+          g.srmSet.forEach(s => { if (srmBaruSet.has(normNamaDup(s))) adaSrmSama = true; });
+          if (adaSrmSama) {
+            kandidatKuning = { level: 'kuning', alasan: 'Customer & koleksi Sarimbit yang sama sudah tercatat pada tanggal hari ini.', orderLama: g };
+          }
+        }
+      }
+      return kandidatKuning;
+    };
+
+    window.__hmrTutupModalDuplikatOrder = function () {
+      const m = document.getElementById('modalKonfirmasiDuplikatOrder');
+      if (m) m.classList.add('hidden');
+    };
+
+    window.__hmrBukaModalDuplikatOrder = function (hasil, baruInfo) {
+      let m = document.getElementById('modalKonfirmasiDuplikatOrder');
+      if (!m) {
+        m = document.createElement('div');
+        m.id = 'modalKonfirmasiDuplikatOrder';
+        m.className = 'hidden';
+        m.onclick = function (ev) { if (ev.target === m) window.__hmrTutupModalDuplikatOrder(); };
+        document.body.appendChild(m);
+      }
+      const isMerah = hasil.level === 'merah';
+      const lama = hasil.orderLama;
+      const tglLama = lama.waktuMs ? new Date(lama.waktuMs).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+      const srmLama = Array.from(lama.srmSet).join(', ') || '-';
+      const srmBaru = Array.from(new Set((baruInfo.items || []).map(x => String(x.sarimbit || '').trim()).filter(Boolean))).join(', ') || '-';
+      const fmtRpDup = typeof formatRp === 'function' ? formatRp : (n => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID'));
+      const bolehEdit = (typeof window.isModeBacaSaja !== 'function' || !window.isModeBacaSaja()) &&
+        (typeof window.cekIzinAksi !== 'function' || window.cekIzinAksi('edit_order') !== false);
+      const idLamaJs = escAttrDup(lama.idcustomer);
+
+      m.innerHTML = `
+        <div class="hmr-dup-modal-card" role="dialog" aria-modal="true" aria-labelledby="hmr-dup-modal-title">
+          <div class="${isMerah ? 'hmr-dup-level-red' : 'hmr-dup-level-amber'}">
+            <div id="hmr-dup-modal-title" style="font-weight:900;font-size:14px;display:flex;align-items:center;gap:8px;">
+              <i class="fa-solid ${isMerah ? 'fa-triangle-exclamation' : 'fa-circle-exclamation'}"></i>
+              <span>${isMerah ? 'Terdeteksi Order Identik (Duplikat)' : 'Potensi Order Ganda Hari Ini'}</span>
+            </div>
+            <div style="font-size:11.5px;font-weight:600;margin-top:4px;">${escDup(hasil.alasan)}</div>
+          </div>
+
+          <div class="hmr-dup-compare-grid">
+            <div class="hmr-dup-compare-box">
+              <div style="font-size:10px;font-weight:900;text-transform:uppercase;opacity:0.65;margin-bottom:4px;">Order Sudah Ada</div>
+              <div style="font-weight:800;">${escDup(lama.nama || '-')}</div>
+              <div style="font-size:11px;opacity:0.8;">WA: ${escDup(lama.telp || '-')}</div>
+              <div style="font-size:11px;opacity:0.8;">Waktu: ${escDup(tglLama)}</div>
+              <div style="font-size:11px;margin-top:4px;"><strong>${lama.totalPcs} Pcs</strong> &middot; ${escDup(fmtRpDup(lama.grandTotal))}</div>
+              <div style="font-size:10.5px;opacity:0.8;margin-top:2px;">Sarimbit: ${escDup(srmLama)}</div>
+            </div>
+            <div class="hmr-dup-compare-box">
+              <div style="font-size:10px;font-weight:900;text-transform:uppercase;opacity:0.65;margin-bottom:4px;">Order Yang Akan Disimpan</div>
+              <div style="font-weight:800;">${escDup(baruInfo.customer || '-')}</div>
+              <div style="font-size:11px;opacity:0.8;">WA: ${escDup(baruInfo.telepon || '-')}</div>
+              <div style="font-size:11px;opacity:0.8;">Waktu: Baru saja</div>
+              <div style="font-size:11px;margin-top:4px;"><strong>${baruInfo.totalPcs} Pcs</strong> &middot; ${escDup(fmtRpDup(baruInfo.grandTotal))}</div>
+              <div style="font-size:10.5px;opacity:0.8;margin-top:2px;">Sarimbit: ${escDup(srmBaru)}</div>
+            </div>
+          </div>
+
+          <div class="hmr-dup-modal-actions">
+            <button type="button" class="hmr-dup-btn hmr-dup-btn-cancel" onclick="__hmrTutupModalDuplikatOrder()">
+              <i class="fa-solid fa-xmark"></i> Batal / Cek Dulu
+            </button>
+            ${bolehEdit ? `<button type="button" class="hmr-dup-btn hmr-dup-btn-edit" onclick="__hmrTutupModalDuplikatOrder(); if (typeof editOrderan === 'function') editOrderan('${idLamaJs}');">
+              <i class="fa-solid fa-pen"></i> Edit Order Lama
+            </button>` : ''}
+            <button type="button" class="hmr-dup-btn hmr-dup-btn-save ${isMerah ? '' : 'is-amber'}" onclick="__hmrTutupModalDuplikatOrder(); window.__hmrAllowDupSaveOnce = true; handleOrderSubmit();">
+              <i class="fa-solid fa-check"></i> Tetap Simpan Baru
+            </button>
+          </div>
+        </div>
+      `;
+      m.classList.remove('hidden');
+    };
+
+    window.__hmrCekLiveDuplikatCustomer = function () {
+      const box = document.getElementById('hmr-dup-live-banner');
+      const form = document.getElementById('form-order');
+      if (!box) return;
+      if (form && String(form.dataset.editMode || '').trim()) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const namaRaw = (document.getElementById('o-nama')?.value || '').trim();
+      const telpRaw = (document.getElementById('o-telp')?.value || '').trim();
+      const namaN = normNamaDup(namaRaw);
+      const telpN = normPhoneDup(telpRaw);
+      const curKey = namaN + '|' + telpN;
+
+      if ((namaN.length < 3 && telpN.length < 8) || curKey === dupDismissKey) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      const grups = kumpulkanGrupOrderAktif();
+      const cocokList = grups.filter(g => {
+        const byTelp = telpN.length >= 8 && g.telpNorm.length >= 8 && g.telpNorm === telpN;
+        const byNama = namaN.length >= 3 && g.namaNorm === namaN;
+        return byTelp || byNama;
+      }).sort((a, b) => (b.waktuMs || 0) - (a.waktuMs || 0));
+
+      if (!cocokList.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      const top = cocokList[0];
+      const tglTop = top.waktuMs ? new Date(top.waktuMs).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+      const srmRingkas = Array.from(top.srmSet).slice(0, 3).join(', ') || '-';
+      const idJs = escAttrDup(top.idcustomer);
+      const namaJs = escAttrDup(top.nama);
+
+      box.innerHTML = `
+        <div class="hmr-dup-banner" role="status">
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:900;display:flex;align-items:center;gap:6px;">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <span>Customer sudah punya ${cocokList.length} order aktif (${escDup(top.nama)})</span>
+            </div>
+            <div style="font-size:11px;opacity:0.9;margin-top:2px;">
+              Terakhir: ${escDup(tglTop)} &middot; ${top.totalPcs} Pcs &middot; Sarimbit: ${escDup(srmRingkas)}
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <button type="button" class="hmr-dup-banner-btn" onclick="if (typeof lompatDariQuickSearch === 'function') { lompatDariQuickSearch('customer', '${namaJs}', '${idJs}'); } else { try { sessionStorage.setItem('hmr_focus_customer_after_edit', JSON.stringify({ idcustomer: '${idJs}', nama: '${namaJs}', ts: Date.now() })); } catch(e){} if (typeof bukaSubpageHmr === 'function') bukaSubpageHmr('slip'); }">
+              <i class="fa-solid fa-magnifying-glass"></i> Cek di Customer
+            </button>
+            <button type="button" class="hmr-dup-banner-close" title="Tutup peringatan" onclick="window.__hmrDismissDupBanner('${escAttrDup(curKey)}')">
+              <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
+          </div>
+        </div>
+      `;
+      box.classList.remove('hidden');
+    };
+
+    window.__hmrDismissDupBanner = function (k) {
+      dupDismissKey = String(k || '');
+      const box = document.getElementById('hmr-dup-live-banner');
+      if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+    };
+
+    function bindLiveDupInputs() {
+      const iNama = document.getElementById('o-nama');
+      const iTelp = document.getElementById('o-telp');
+      const trigger = () => {
+        if (dupLiveTimer) clearTimeout(dupLiveTimer);
+        dupLiveTimer = setTimeout(window.__hmrCekLiveDuplikatCustomer, 350);
+      };
+      if (iNama && !iNama.__hmrDupBound) { iNama.__hmrDupBound = true; iNama.addEventListener('input', trigger); }
+      if (iTelp && !iTelp.__hmrDupBound) { iTelp.__hmrDupBound = true; iTelp.addEventListener('input', trigger); }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindLiveDupInputs);
+    else bindLiveDupInputs();
+  })();
 </script>
   <script src="universal-download.js?v=5"></script>
   <script src="akses-dual-slot.js?v=44"></script>
@@ -3775,11 +4059,11 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
   <script defer src="onboarding-tour.js?v=7"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
   <script src="ota-updater.js?v=48"></script>
-  <script src="ux-upgrade-v2.js?v=57"></script>
+  <script src="ux-upgrade-v2.js?v=58"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=4"></script>
   <script src="sync-progress-modal.js?v=5"></script>
-  <script src="quick-search-fix.js?v=2"></script>
+  <script src="quick-search-fix.js?v=3"></script>
   <script src="windows-dock.js?v=18"></script>
 </body>
 </html>

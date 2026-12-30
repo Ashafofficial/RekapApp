@@ -760,6 +760,49 @@
     bridgeIframeNav();
     document.addEventListener("DOMContentLoaded", bridgeIframeNav);
     window.addEventListener("load", bridgeIframeNav);
+
+    // Forward Ctrl+K / Cmd+K (khusus Desktop non-touch) dari semua 18 halaman iframe ke Cari Cepat shell induk
+    document.addEventListener("keydown", function (ev) {
+      if (isMobileDeviceNow()) return;
+      const isFinePointer = !window.matchMedia || window.matchMedia("(hover: hover)").matches;
+      if (!isFinePointer) return;
+      if ((ev.metaKey || ev.ctrlKey) && String(ev.key || "").toLowerCase() === "k") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        try {
+          if (window.top && typeof window.top.bukaQuickSearch === "function") {
+            window.top.bukaQuickSearch(false);
+            return;
+          }
+        } catch (e) {}
+        try {
+          if (window.top && typeof window.top.postMessage === "function") {
+            window.top.postMessage({ type: "HMR_OPEN_QUICK_SEARCH" }, "*");
+          }
+        } catch (e) {}
+      } else if (ev.key === "Escape") {
+        try {
+          if (window.top && typeof window.top.tutupQuickSearch === "function") {
+            const topModal = window.top.document && window.top.document.getElementById("modal-quick-search-global");
+            if (topModal && !topModal.classList.contains("hidden")) {
+              window.top.tutupQuickSearch();
+            }
+          }
+        } catch (e) {}
+      }
+    }, true);
+  } else {
+    // Shell induk menerima sinyal postMessage aman dari iframe untuk membuka Cari Cepat
+    window.addEventListener("message", function (ev) {
+      try {
+        if (!ev || !ev.data || ev.data.type !== "HMR_OPEN_QUICK_SEARCH") return;
+        const okOrigin = !ev.origin || ev.origin === window.location.origin || ev.origin === "null";
+        if (!okOrigin) return;
+        if (typeof window.bukaQuickSearch === "function") {
+          window.bukaQuickSearch(false);
+        }
+      } catch (e) {}
+    });
   }
 
   const rxTab = new RegExp("switchTab\\s*\\(\\s*['\"]" + "([^'\"]+)" + "['\"]");
