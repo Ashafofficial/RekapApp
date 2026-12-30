@@ -45,6 +45,96 @@
         setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 4000);
     }
 
+    function getTauriCoreAman() {
+        if (window.__TAURI__ && window.__TAURI__.core) return window.__TAURI__.core;
+        if (window.__TAURI_INTERNALS__ && typeof window.__TAURI_INTERNALS__.invoke === "function") return window.__TAURI_INTERNALS__;
+        return null;
+    }
+
+    function gabungPathFolderAman(dirPath, filename) {
+        const rawDir = String(dirPath || "").trim();
+        const sep = rawDir.includes("\\") ? "\\" : "/";
+        const cleanDir = rawDir.replace(/[\\/]+$/, "");
+        return cleanDir + sep + filename;
+    }
+
+    async function tulisFileTauriLangsung(fullPath, bytes, tauriCore) {
+        const tFs = (window.__TAURI__ && (window.__TAURI__.fs || window.__TAURI__.plugin_fs)) || null;
+        if (tFs && typeof tFs.writeFile === "function") {
+            await tFs.writeFile(fullPath, bytes);
+            return;
+        }
+        try {
+            await tauriCore.invoke("plugin:fs|write_file", bytes, {
+                headers: { path: encodeURIComponent(fullPath), options: JSON.stringify({}) }
+            });
+        } catch (e1) {
+            await tauriCore.invoke("plugin:fs|write_file", { path: fullPath, contents: Array.from(bytes) });
+        }
+    }
+
+    function unduhBlobBrowserBatchCepat(blob, nama) {
+        const u = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = u;
+        a.download = nama;
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => {
+            try { URL.revokeObjectURL(u); } catch (e) {}
+        }, 1500);
+    }
+
+    window.hmrSiapkanFolderBatchTauri = async function (judulDialog) {
+        const isAndroid = /Android/i.test(navigator.userAgent || "");
+        const tauriCore = getTauriCoreAman();
+        if (!tauriCore || isAndroid) {
+            return { mode: "browser", dirPath: "" };
+        }
+        try {
+            const opts = {
+                directory: true,
+                multiple: false,
+                title: judulDialog || "Pilih Folder Tujuan Simpan File"
+            };
+            const tDialog = (window.__TAURI__ && window.__TAURI__.dialog) || null;
+            const res = (tDialog && typeof tDialog.open === "function")
+                ? await tDialog.open(opts)
+                : await tauriCore.invoke("plugin:dialog|open", { options: opts });
+            const chosen = Array.isArray(res) ? (res[0] || "") : (typeof res === "string" ? res : "");
+            if (!chosen) {
+                return { mode: "cancelled", dirPath: "" };
+            }
+            return { mode: "tauri-dir", dirPath: chosen };
+        } catch (e) {
+            console.warn("[universal-download] Dialog pilih folder Tauri tidak tersedia, fallback ke unduhan browser:", e);
+            return { mode: "browser", dirPath: "" };
+        }
+    };
+
+    window.hmrSimpanFileBatchCepat = async function (dataOrBlob, filename, batchCtx) {
+        const nama = bersihkanNama(filename, "Nota_HMR.pdf");
+        const blob = toBlob(dataOrBlob, nama);
+        const isAndroid = /Android/i.test(navigator.userAgent || "");
+        const tauriCore = getTauriCoreAman();
+
+        if (batchCtx && batchCtx.mode === "tauri-dir" && batchCtx.dirPath && tauriCore && !isAndroid) {
+            try {
+                const bytes = new Uint8Array(await blob.arrayBuffer());
+                const fullPath = gabungPathFolderAman(batchCtx.dirPath, nama);
+                await tulisFileTauriLangsung(fullPath, bytes, tauriCore);
+                return { ok: true, mode: "tauri-dir", filename: nama, path: fullPath };
+            } catch (e) {
+                console.error("[universal-download] Gagal tulis file batch ke folder Tauri, fallback browser:", e);
+            }
+        }
+
+        unduhBlobBrowserBatchCepat(blob, nama);
+        return { ok: true, mode: "browser", filename: nama, path: "" };
+    };
+
     window.tampilkanBarUnduhUniversal = function (blob, filename, statusMode, pesanTambahan) {
         const lama = document.getElementById("bar-unduh-universal");
         if (lama) lama.remove();

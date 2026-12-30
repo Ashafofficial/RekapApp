@@ -1010,8 +1010,8 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
     <button type="button" onclick="hmrSlipToggleSelectAllPage(true)" class="hmr-bulk-btn hmr-bulk-btn-select">
         <i class="fa-solid fa-check-double mr-1"></i>Pilih Halaman Ini
     </button>
-    <button type="button" id="btn-slip-bulk-nota" onclick="hmrSlipBulkCetakNota()" class="hmr-bulk-btn hmr-bulk-btn-pdf">
-        <i class="fa-solid fa-file-pdf mr-1"></i>Cetak Nota PDF
+    <button type="button" id="btn-slip-bulk-nota" onclick="hmrSlipBulkCetakNota()" title="Unduh 1 file Nota PDF terpisah per customer yang dipilih" class="hmr-bulk-btn hmr-bulk-btn-pdf">
+        <i class="fa-solid fa-file-pdf mr-1"></i>Unduh Nota PDF
     </button>
     <button type="button" id="btn-slip-bulk-lunas" onclick="hmrSlipBulkTandaiLunas()" class="hmr-bulk-btn hmr-bulk-btn-lunas">
         <i class="fa-solid fa-circle-check mr-1"></i>Tandai Lunas Massal
@@ -4053,6 +4053,92 @@ function tutupModalTagihan() {
         window.__hmrSlipSelectedIds.clear();
         window.hmrSlipSyncBulkUi();
     };
+    function ambilNamaFileLogoToko(namaToko) {
+        const upper = String(namaToko || '').toUpperCase();
+        if (upper === "MASARA.HIJAB") return 'logo-masara.png';
+        if (upper === "HABIBACOLLECTIONS") return 'logo-habiba.png';
+        return 'logo.png';
+    }
+
+    function buatNamaFileNotaPdfAman(namaCust, idCust, usedNamesSet) {
+        const namaBersih = String(namaCust || 'Customer')
+            .normalize('NFKD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[\\/:*?"<>|]+/g, ' ')
+            .replace(/[^a-zA-Z0-9\s_-]+/g, ' ')
+            .trim()
+            .replace(/[\s_]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 40) || 'Customer';
+        const kodeClean = String(idCust || '').replace(/[^a-zA-Z0-9]/g, '');
+        const kodeSingkat = kodeClean.length > 6 ? kodeClean.slice(-6) : kodeClean;
+        const base = kodeSingkat ? `Nota_${namaBersih}_${kodeSingkat}` : `Nota_${namaBersih}`;
+        let kandidat = `${base}.pdf`;
+        let seq = 2;
+        while (usedNamesSet && usedNamesSet.has(kandidat.toLowerCase())) {
+            kandidat = `${base}_${seq}.pdf`;
+            seq++;
+        }
+        if (usedNamesSet) usedNamesSet.add(kandidat.toLowerCase());
+        return kandidat;
+    }
+
+    function loadLogoNotaPdfCached(url, cacheObj) {
+        const cache = cacheObj || (window.__hmrPdfLogoCache = window.__hmrPdfLogoCache || {});
+        if (Object.prototype.hasOwnProperty.call(cache, url)) {
+            return Promise.resolve(cache[url]);
+        }
+        const inflight = (window.__hmrPdfLogoInflight = window.__hmrPdfLogoInflight || {});
+        if (inflight[url]) return inflight[url];
+
+        inflight[url] = new Promise((resolve) => {
+            let selesai = false;
+            const finish = (val) => {
+                if (selesai) return;
+                selesai = true;
+                cache[url] = val;
+                delete inflight[url];
+                resolve(val);
+            };
+            const timer = setTimeout(() => finish(null), 2500);
+            try {
+                const img = new Image();
+                img.crossOrigin = "Anonymous";
+                img.onload = () => {
+                    clearTimeout(timer);
+                    try {
+                        // Resize logo ke maks 240px (~275 DPI utk kotak 22x22mm) agar PDF tetap tajam, <50KB, & super cepat
+                        const maxDim = 240;
+                        const srcW = img.naturalWidth || img.width || maxDim;
+                        const srcH = img.naturalHeight || img.height || maxDim;
+                        const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+                        const dstW = Math.max(1, Math.round(srcW * scale));
+                        const dstH = Math.max(1, Math.round(srcH * scale));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = dstW;
+                        canvas.height = dstH;
+                        const ctx = canvas.getContext('2d');
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(img, 0, 0, dstW, dstH);
+                        finish(canvas.toDataURL('image/png'));
+                    } catch (e) {
+                        finish(null);
+                    }
+                };
+                img.onerror = () => {
+                    clearTimeout(timer);
+                    finish(null);
+                };
+                img.src = url;
+            } catch (e) {
+                clearTimeout(timer);
+                finish(null);
+            }
+        });
+        return inflight[url];
+    }
+
     window.hmrSlipBulkCetakNota = async function () {
         if (typeof window.cekIzinAksi === 'function' && !window.cekIzinAksi('unduh')) {
             if (typeof showToast === 'function') showToast('⛔ ID Anda tidak memiliki izin unduh nota.');
@@ -4064,7 +4150,7 @@ function tutupModalTagihan() {
             if (typeof printPdfNota === 'function') return await printPdfNota(ids[0]);
             return;
         }
-        if (ids.length > 30 && !confirm(`Gabungkan & cetak ${ids.length} Nota PDF sekaligus ke dalam 1 file PDF multi-halaman?`)) return;
+        if (ids.length > 30 && !confirm(`Unduh ${ids.length} file Nota PDF terpisah (1 customer = 1 PDF)?`)) return;
         if (!window.jspdf || !window.jspdf.jsPDF) {
             if (typeof showToast === 'function') showToast('❌ Library PDF belum siap, muat ulang halaman.');
             return;
@@ -4073,32 +4159,99 @@ function tutupModalTagihan() {
         const origLabel = btn ? btn.innerHTML : '';
         if (btn) btn.disabled = true;
         try {
+            const t0 = performance.now();
             const { jsPDF } = window.jspdf;
-            const doc = new jsPDF('p', 'mm', 'a4');
-            const logoCache = {};
+
+            // 1. Pre-index orderData 1x ke Map per idcustomer + kumpulkan daftar logo toko unik
+            const idSet = new Set(ids.map(x => String(x || '').trim()).filter(Boolean));
+            const mapOrderById = new Map();
+            const logoUrlsSet = new Set();
+            const arrOrder = Array.isArray(orderData) ? orderData : [];
+            const defaultToko = (typeof appSettings !== 'undefined' && appSettings && appSettings.nama) ? appSettings.nama : '';
+            for (let idx = 0; idx < arrOrder.length; idx++) {
+                const o = arrOrder[idx];
+                if (!o || o.syncstatus === -1) continue;
+                const cid = String(o.idcustomer || o.idCustomer || '').trim();
+                if (!cid || !idSet.has(cid)) continue;
+                let list = mapOrderById.get(cid);
+                if (!list) {
+                    list = [];
+                    mapOrderById.set(cid, list);
+                    logoUrlsSet.add(ambilNamaFileLogoToko(o.toko || defaultToko));
+                }
+                list.push(o);
+            }
+
+            // 2. Siapkan folder tujuan 1x (Tauri Desktop) agar tidak muncul dialog Save As berulang
+            const batchCtx = typeof window.hmrSiapkanFolderBatchTauri === 'function'
+                ? await window.hmrSiapkanFolderBatchTauri(`Pilih Folder Simpan ${ids.length} Nota PDF`)
+                : { mode: 'browser', dirPath: '' };
+            if (batchCtx && batchCtx.mode === 'cancelled') {
+                if (typeof showToast === 'function') showToast('Unduhan Nota PDF massal dibatalkan.');
+                return;
+            }
+
+            // 3. Cache logo 1x sebelum loop (persisten lintas unduhan)
+            const logoCache = (window.__hmrPdfLogoCache = window.__hmrPdfLogoCache || {});
+            if (logoUrlsSet.size > 0) {
+                await Promise.all(Array.from(logoUrlsSet).map(u => loadLogoNotaPdfCached(u, logoCache)));
+            }
+
+            const tglCetakStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+            const usedFilenames = new Set();
             let sukses = 0;
             const gagalList = [];
             const namaList = [];
+            const savedFiles = [];
 
             for (let i = 0; i < ids.length; i++) {
-                if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i>Menyiapkan ${i + 1}/${ids.length}...`;
-                if (typeof showToast === 'function') showToast(`⏳ Menyiapkan nota ${i + 1} dari ${ids.length}...`);
+                const idCust = String(ids[i] || '').trim();
+                if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i>Mengunduh ${i + 1}/${ids.length}...`;
+
+                const itemsCust = mapOrderById.get(idCust);
+                if (!itemsCust || itemsCust.length === 0) {
+                    gagalList.push(idCust);
+                    continue;
+                }
+
                 try {
-                    if (sukses > 0) doc.addPage();
-                    const resRender = await renderNotaPdfKeDoc(doc, ids[i], logoCache);
-                    if (resRender && resRender.ok) {
-                        sukses++;
-                        namaList.push(resRender.nama || ids[i]);
+                    const doc = new jsPDF('p', 'mm', 'a4');
+                    const resRender = await renderNotaPdfKeDoc(doc, idCust, logoCache, itemsCust, tglCetakStr);
+                    if (!resRender || !resRender.ok) {
+                        gagalList.push(idCust);
+                        continue;
+                    }
+                    const namaFile = buatNamaFileNotaPdfAman(resRender.nama, idCust, usedFilenames);
+                    const blobPdf = doc.output('blob');
+
+                    if (typeof window.hmrSimpanFileBatchCepat === 'function') {
+                        await window.hmrSimpanFileBatchCepat(blobPdf, namaFile, batchCtx);
                     } else {
-                        if (sukses > 0) doc.deletePage(doc.internal.getNumberOfPages());
-                        gagalList.push(ids[i]);
+                        const u = URL.createObjectURL(blobPdf);
+                        const a = document.createElement('a');
+                        a.href = u;
+                        a.download = namaFile;
+                        a.style.display = 'none';
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        setTimeout(() => { try { URL.revokeObjectURL(u); } catch (e) {} }, 1500);
+                    }
+
+                    sukses++;
+                    namaList.push(resRender.nama || idCust);
+                    savedFiles.push(namaFile);
+
+                    if (i < ids.length - 1) {
+                        if (batchCtx && batchCtx.mode === 'tauri-dir') {
+                            if ((i + 1) % 3 === 0) await new Promise(r => setTimeout(r, 0));
+                        } else {
+                            await new Promise(r => setTimeout(r, 130));
+                        }
                     }
                 } catch (errItem) {
-                    console.error('[hmrSlipBulkCetakNota] Gagal render customer', ids[i], errItem);
-                    if (sukses > 0 && doc.internal.getNumberOfPages() > sukses) {
-                        try { doc.deletePage(doc.internal.getNumberOfPages()); } catch (eDelP) {}
-                    }
-                    gagalList.push(ids[i]);
+                    console.error('[hmrSlipBulkCetakNota] Gagal render/unduh customer', idCust, errItem);
+                    gagalList.push(idCust);
                 }
             }
 
@@ -4107,22 +4260,28 @@ function tutupModalTagihan() {
                 return;
             }
 
-            const totalHalaman = doc.internal.getNumberOfPages();
-            const tglStr = new Date().toLocaleDateString('en-CA').replace(/-/g, '');
-            const namaFile = `NOTA_MASSAL_${sukses}_CUST_${tglStr}.pdf`;
-            window.__hmrLastBulkPdfInfo = { sukses, gagal: gagalList.length, pages: totalHalaman, filename: namaFile, customers: namaList };
-
-            const blobPdf = doc.output('blob');
-            await Promise.resolve(window.saveAs(blobPdf, namaFile));
+            const durationMs = Math.round(performance.now() - t0);
+            const durasiTeks = durationMs >= 1000 ? `${(durationMs / 1000).toFixed(2)} dtk` : `${durationMs} ms`;
+            window.__hmrLastBulkPdfInfo = {
+                sukses,
+                gagal: gagalList.length,
+                files: savedFiles,
+                durationMs,
+                mode: batchCtx ? batchCtx.mode : 'browser',
+                dirPath: batchCtx && batchCtx.dirPath ? batchCtx.dirPath : '',
+                customers: namaList
+            };
 
             if (typeof catatLog === 'function') {
-                catatLog('DOWNLOAD', 'SLIP', `Mengunduh PDF Nota Massal (${sukses} Customer, ${totalHalaman} halaman: ${namaList.slice(0, 5).join(', ')}${namaList.length > 5 ? ', ...' : ''})`);
+                catatLog('DOWNLOAD', 'SLIP', `Mengunduh ${sukses} File PDF Nota Terpisah (${durasiTeks}: ${namaList.slice(0, 5).join(', ')}${namaList.length > 5 ? ', ...' : ''})`);
+            }
+            if (batchCtx && batchCtx.mode === 'tauri-dir' && typeof window.tampilkanNotifLaptop === 'function') {
+                window.tampilkanNotifLaptop('Unduhan Massal Selesai', `${sukses} file Nota PDF terpisah tersimpan (${durasiTeks}).`, batchCtx.dirPath);
             }
             if (typeof showToast === 'function') {
-                const msg = gagalList.length > 0
-                    ? `✅ ${sukses} Nota (${totalHalaman} hal) digabung ke 1 PDF (${gagalList.length} gagal).`
-                    : `✅ ${sukses} Nota (${totalHalaman} hal) berhasil digabung & diunduh: ${namaFile}`;
-                showToast(msg);
+                const infoGagal = gagalList.length > 0 ? ` (${gagalList.length} gagal)` : '';
+                const infoLokasi = batchCtx && batchCtx.mode === 'tauri-dir' ? ' ke folder tujuan' : '';
+                showToast(`✅ ${sukses} file Nota PDF terpisah berhasil diunduh${infoLokasi} (${durasiTeks})${infoGagal}`);
             }
         } catch (errBulk) {
             console.error('[hmrSlipBulkCetakNota] Gagal unduh PDF massal:', errBulk);
@@ -4458,52 +4617,31 @@ function tutupModalTagihan() {
             showToast("❌ Gagal menyusun file Word. Hubungi sistem admin.");
         });
     }
-    async function renderNotaPdfKeDoc(doc, idCustomer, logoCache = {}) {
+    async function renderNotaPdfKeDoc(doc, idCustomer, logoCache = null, preItems = null, tglCetakStr = null) {
         const idStr = String(idCustomer || '').trim();
-        const items = orderData.filter(o => o && o.syncstatus !== -1 && (String(o.idcustomer || '') === idStr || String(o.idCustomer || '') === idStr));
+        const items = Array.isArray(preItems)
+            ? preItems
+            : orderData.filter(o => o && o.syncstatus !== -1 && (String(o.idcustomer || '') === idStr || String(o.idCustomer || '') === idStr));
         if (items.length === 0) return { ok: false, reason: 'Data tidak ditemukan' };
 
         const head = items[0];
         let namaToko = head.toko || appSettings.nama;
         let kontakToko = appSettings.kontak;
-        let namaFileLogo = 'logo.png';
+        let namaFileLogo = ambilNamaFileLogoToko(namaToko);
 
         if (String(namaToko || '').toUpperCase() === "MASARA.HIJAB") {
             kontakToko = "082123846261";
-            namaFileLogo = 'logo-masara.png';
         } else if (String(namaToko || '').toUpperCase() === "HABIBACOLLECTIONS") {
             kontakToko = "08111341234";
-            namaFileLogo = 'logo-habiba.png';
         }
 
-        const loadLogo = (url) => {
-            if (Object.prototype.hasOwnProperty.call(logoCache, url)) return Promise.resolve(logoCache[url]);
-            return new Promise((resolve) => {
-                let img = new Image();
-                img.crossOrigin = "Anonymous";
-                img.onload = () => {
-                    try {
-                        let canvas = document.createElement('canvas');
-                        canvas.width = img.width; canvas.height = img.height;
-                        let ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0);
-                        const dataUrl = canvas.toDataURL('image/png');
-                        logoCache[url] = dataUrl;
-                        resolve(dataUrl);
-                    } catch (e) {
-                        logoCache[url] = null;
-                        resolve(null);
-                    }
-                };
-                img.onerror = () => { logoCache[url] = null; resolve(null); };
-                img.src = url;
-            });
-        };
-
-        const logoDataUrl = await loadLogo(namaFileLogo);
+        const cacheAktif = logoCache || (window.__hmrPdfLogoCache = window.__hmrPdfLogoCache || {});
+        const logoDataUrl = Object.prototype.hasOwnProperty.call(cacheAktif, namaFileLogo)
+            ? cacheAktif[namaFileLogo]
+            : await loadLogoNotaPdfCached(namaFileLogo, cacheAktif);
 
         if (logoDataUrl) {
-            doc.addImage(logoDataUrl, 'PNG', 14, 15, 22, 22);
+            doc.addImage(logoDataUrl, 'PNG', 14, 15, 22, 22, namaFileLogo, 'FAST');
         } else {
             doc.setFillColor(241, 245, 249); doc.setDrawColor(226, 232, 240);
             doc.circle(25, 26, 11, 'FD');
@@ -4526,7 +4664,8 @@ function tutupModalTagihan() {
         doc.setTextColor(148, 163, 184);
         doc.text("Tanggal Cetak:", 135, 33);
         doc.setTextColor(30, 41, 59);
-        doc.text(new Date().toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'}), 195, 33, { align: "right" });
+        const tglCetak = tglCetakStr || new Date().toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'});
+        doc.text(tglCetak, 195, 33, { align: "right" });
 
         doc.setDrawColor(226, 232, 240);
         doc.setLineWidth(0.2);
@@ -4715,7 +4854,7 @@ function tutupModalTagihan() {
         try {
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF('p', 'mm', 'a4');
-            const hasil = await renderNotaPdfKeDoc(doc, idStr, {});
+            const hasil = await renderNotaPdfKeDoc(doc, idStr, window.__hmrPdfLogoCache || (window.__hmrPdfLogoCache = {}), items);
             if (!hasil || !hasil.ok) return showToast("⚠️ Data tidak ditemukan!");
 
             const cleanName = (hasil.nama || "Nota").replace(/[^a-zA-Z0-9]/g, '_');
@@ -7136,7 +7275,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
   });
 </script>
   <script src="android-slip.js?v=13"></script>
-  <script src="universal-download.js?v=5"></script>
+  <script src="universal-download.js?v=6"></script>
   <script src="akses-dual-slot.js?v=44"></script>
   <script src="perf-fix.js?v=8"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>

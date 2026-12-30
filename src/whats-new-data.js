@@ -59,8 +59,8 @@ window.HMR_WHATS_NEW = {
   desktop: [
     {
       ikon: "fa-file-pdf",
-      judul: "Cetak Banyak Nota PDF Jadi 1 File",
-      teks: "Centang beberapa customer di Rincian Customer lalu gabungkan cetakan Nota PDF menjadi 1 file rapi berisi banyak halaman sekaligus."
+      judul: "Unduh Banyak Nota PDF Terpisah & Lebih Cepat",
+      teks: "Centang beberapa customer di Rincian Customer untuk mengunduh Nota PDF sekaligus. Setiap customer otomatis tersimpan sebagai file PDF terpisah dengan proses lebih cepat."
     },
     {
       ikon: "fa-keyboard",
