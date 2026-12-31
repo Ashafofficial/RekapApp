@@ -9,6 +9,7 @@
     master: 'master-barang.html',
     rekap: 'rekap-barang.html',
     slip: 'rincian-customer.html',
+    unduhnota: 'unduh-nota.html',
     dashboardsumber: 'sumber.html',
     notif: 'log-aktivitas.html',
     pengaturan: 'pengaturan.html',
@@ -27,6 +28,7 @@
     master: 'master-barang.html',
     rekap: 'rekap-barang.html',
     slip: 'rincian-customer.html',
+    unduhnota: 'unduh-nota.html',
     dashboardsumber: 'sumber.html',
     notif: 'log-aktivitas.html',
     pengaturan: 'pengaturan.html',
@@ -82,6 +84,10 @@
   window.hmrNavigasiMenu = function (menuKey, queryStr) {
     const key = String(menuKey || '').trim();
     if (!key) return;
+    if (key === 'unduhnota' && !isMobileFast()) {
+      if (typeof window.showToast === 'function') window.showToast('📱 Menu Unduh Nota khusus untuk HP Android.');
+      return;
+    }
     if (typeof window.cekIzinMenu === 'function' && !window.cekIzinMenu(key)) {
       if (typeof window.showToast === 'function') window.showToast('⛔ Menu ini tidak tersedia untuk ID akses Anda.');
       return;

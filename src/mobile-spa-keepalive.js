@@ -8,6 +8,7 @@
     master: "master-barang.html",
     rekap: "rekap-barang.html",
     slip: "rincian-customer.html",
+    unduhnota: "unduh-nota.html",
     dashboardsumber: "sumber.html",
     notif: "log-aktivitas.html",
     pengaturan: "pengaturan.html",
@@ -36,7 +37,7 @@
     }
   }
   function maxCachedFrames() { return isMobileDeviceNow() ? 1 : 4; }
-  const MENU_LABELS = { order:"Input Order", master:"Master Barang", rekap:"Rekap Barang", slip:"Rincian Customer", dashboardsumber:"Sumber Order", notif:"Log Aktivitas", pengaturan:"Pengaturan", kelolaakses:"Kelola Akses", dashboard:"Dashboard", logistik:"Logistik", "resi-marketplace":"Resi Marketplace", pembukuan:"Pembukuan", datadouble:"Audit Data Ganda", stoksacha:"Stok Sacha" };
+  const MENU_LABELS = { order:"Input Order", master:"Master Barang", rekap:"Rekap Barang", slip:"Rincian Customer", unduhnota:"Unduh Nota", dashboardsumber:"Sumber Order", notif:"Log Aktivitas", pengaturan:"Pengaturan", kelolaakses:"Kelola Akses", dashboard:"Dashboard", logistik:"Logistik", "resi-marketplace":"Resi Marketplace", pembukuan:"Pembukuan", datadouble:"Audit Data Ganda", stoksacha:"Stok Sacha" };
   let _ldrT = null, _ldrP = 0, _ldrKey = "", _ldrStartAt = 0, _ldrDataHooked = false, _ldrFallbackT = null, _ldrMaxT = null;
   function _getLdr() {
     let el = document.getElementById("hmr-shell-progress-overlay");
@@ -471,9 +472,9 @@
               const frameOrdersTs = Number(frameRef.iframe.dataset.hmrRenderedOrdersTs || 0);
               const isDirtyNow = frameRef.iframe.dataset.hmrDirty === "1";
               const ordersLebihBaru = topOrdersTs > 0 && topOrdersTs > frameOrdersTs;
-              if (cw && cd && (keyRef === "slip" || keyRef === "rekap" || keyRef === "master" || keyRef === "pembukuan")) {
+              if (cw && cd && (keyRef === "slip" || keyRef === "unduhnota" || keyRef === "rekap" || keyRef === "master" || keyRef === "pembukuan")) {
                 const indukAdaOrder = Array.isArray(scTop.orders) && scTop.orders.length > 0;
-                const orderIframeKosong = (keyRef === "slip" || keyRef === "rekap") && (!Array.isArray(cw.orderData) || cw.orderData.length === 0);
+                const orderIframeKosong = (keyRef === "slip" || keyRef === "unduhnota" || keyRef === "rekap") && (!Array.isArray(cw.orderData) || cw.orderData.length === 0);
                 // Cek O(1) lewat tbody tanpa membaca cd.body.innerText yang memicu layout thrashing!
                 const tbId = keyRef === "slip" ? "tbody-slip" : (keyRef === "rekap" ? "tbody-rekap" : "");
                 const tbEl = tbId ? cd.getElementById(tbId) : null;
@@ -502,7 +503,7 @@
 
           if (frameRef.iframe.dataset.hmrDirty === "1") {
             delete frameRef.iframe.dataset.hmrDirty;
-            const listeningKeys = { slip: 1, rekap: 1, master: 1, pembukuan: 1, sumber: 1, dashboardsumber: 1, notif: 1 };
+            const listeningKeys = { slip: 1, unduhnota: 1, rekap: 1, master: 1, pembukuan: 1, sumber: 1, dashboardsumber: 1, notif: 1 };
             try {
               if (listeningKeys[keyRef] && frameRef.iframe.contentWindow) {
                 frameRef.iframe.contentWindow.dispatchEvent(new CustomEvent("hmr-local-data-changed", { detail: { tabel: "all", instant: true, ts: Date.now() } }));
@@ -559,6 +560,10 @@
 
   function navigateShell(key, queryStr) {
     if (key === "resimarketplace") key = "resi-marketplace";
+    if (key === "unduhnota" && !isMobileDeviceNow()) {
+      if (typeof window.showToast === "function") window.showToast("📱 Menu Unduh Nota khusus untuk HP Android.");
+      return;
+    }
     const map = getPageMap();
     const target = map[key] || (basename(key).endsWith(".html") ? key : "");
     if (!target) return;

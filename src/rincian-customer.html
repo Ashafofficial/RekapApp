@@ -34,9 +34,9 @@
   <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=66"></script>
-  <script src="app-routes.js?v=9"></script>
-  <script src="app-shared.js?v=12"></script>
+  <script src="database.js?v=67"></script>
+  <script src="app-routes.js?v=10"></script>
+  <script src="app-shared.js?v=13"></script>
 <style>
     /* DESKTOP_UX_V5_EXPLICIT_CSS (>= 768px agar tampil di MacBook/Windows iframe & tersembunyi di HP <768px) */
     .hmr-slip-desk-col { display: none; }
@@ -591,7 +591,7 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
 })();
 </script>
 
-  <script src="mobile-spa-keepalive.js?v=23"></script>
+  <script src="mobile-spa-keepalive.js?v=24"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -664,6 +664,11 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
     <button onclick="switchTab('slip')" class="nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm active-link" id="nav-slip">
         <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-rose-200 to-rose-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-rose-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(244,63,94,0.3)]"><i class="fa-solid fa-users text-[10px] md:text-xs"></i></div>
         <span class="tracking-wide">Rincian Customer</span>
+    </button>
+
+    <button onclick="pindahHalaman('unduh-nota.html')" class="hidden md:hidden nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm" id="nav-unduhnota">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-sky-200 to-cyan-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-sky-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(14,165,233,0.3)]"><i class="fa-solid fa-file-invoice text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Unduh Nota</span>
     </button>
 
     <div class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest px-5 md:px-6 mt-4 md:mt-6 mb-1 md:mb-2">Lainnya</div>
@@ -3295,7 +3300,7 @@ function tutupModalTagihan() {
 // ==============================================================
 
 
-  /* HMR_ONGKIR_SAFE_V3 — helper hmrParseRupiahMurni & hmrFormatRibuanInput kini global di database.js */
+  /* HMR_ONGKIR_SAFE_V3 — helper hmrParseRupiahMurni & hmrFormatRibuanInput kini global di database.js?v=67 */
   const __hmrDesktopOngkirTimers = new Map();
   window.hmrOnInputOngkirDesktop = function(el, idCustomer) {
       if (window.hmrFormatRibuanInput) window.hmrFormatRibuanInput(el);
@@ -3409,7 +3414,8 @@ function tutupModalTagihan() {
                 if (e && e.localSaved && teksLama !== teksBaru && typeof catatLog === 'function') {
                     catatLog('UPDATE', 'ORDER', '[LOKAL - BELUM SINKRON] Revisi Keuangan ' + namaCustomer + ' (' + daftarSarimbitDirect + '): ' + fieldLabel + ' (' + teksLama + ' ➔ ' + teksBaru + ') [ID: ' + idStr + ']');
                 }
-            }
+            },
+            field === 'ongkir' ? { oldValue: Number(nilaiLama) || 0 } : undefined
         );
         return true;
     }
@@ -4053,12 +4059,6 @@ function tutupModalTagihan() {
         window.__hmrSlipSelectedIds.clear();
         window.hmrSlipSyncBulkUi();
     };
-    function ambilNamaFileLogoToko(namaToko) {
-        const upper = String(namaToko || '').toUpperCase();
-        if (upper === "MASARA.HIJAB") return 'logo-masara.png';
-        if (upper === "HABIBACOLLECTIONS") return 'logo-habiba.png';
-        return 'logo.png';
-    }
 
     function buatNamaFileNotaPdfAman(namaCust, idCust, usedNamesSet) {
         const namaBersih = String(namaCust || 'Customer')
@@ -4083,61 +4083,7 @@ function tutupModalTagihan() {
         return kandidat;
     }
 
-    function loadLogoNotaPdfCached(url, cacheObj) {
-        const cache = cacheObj || (window.__hmrPdfLogoCache = window.__hmrPdfLogoCache || {});
-        if (Object.prototype.hasOwnProperty.call(cache, url)) {
-            return Promise.resolve(cache[url]);
-        }
-        const inflight = (window.__hmrPdfLogoInflight = window.__hmrPdfLogoInflight || {});
-        if (inflight[url]) return inflight[url];
-
-        inflight[url] = new Promise((resolve) => {
-            let selesai = false;
-            const finish = (val) => {
-                if (selesai) return;
-                selesai = true;
-                cache[url] = val;
-                delete inflight[url];
-                resolve(val);
-            };
-            const timer = setTimeout(() => finish(null), 2500);
-            try {
-                const img = new Image();
-                img.crossOrigin = "Anonymous";
-                img.onload = () => {
-                    clearTimeout(timer);
-                    try {
-                        // Resize logo ke maks 240px (~275 DPI utk kotak 22x22mm) agar PDF tetap tajam, <50KB, & super cepat
-                        const maxDim = 240;
-                        const srcW = img.naturalWidth || img.width || maxDim;
-                        const srcH = img.naturalHeight || img.height || maxDim;
-                        const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
-                        const dstW = Math.max(1, Math.round(srcW * scale));
-                        const dstH = Math.max(1, Math.round(srcH * scale));
-                        const canvas = document.createElement('canvas');
-                        canvas.width = dstW;
-                        canvas.height = dstH;
-                        const ctx = canvas.getContext('2d');
-                        ctx.imageSmoothingEnabled = true;
-                        ctx.imageSmoothingQuality = 'high';
-                        ctx.drawImage(img, 0, 0, dstW, dstH);
-                        finish(canvas.toDataURL('image/png'));
-                    } catch (e) {
-                        finish(null);
-                    }
-                };
-                img.onerror = () => {
-                    clearTimeout(timer);
-                    finish(null);
-                };
-                img.src = url;
-            } catch (e) {
-                clearTimeout(timer);
-                finish(null);
-            }
-        });
-        return inflight[url];
-    }
+    // ambilNamaFileLogoToko & loadLogoNotaPdfCached dimuat dari nota-pdf-shared.js?v=2
 
     window.hmrSlipBulkCetakNota = async function () {
         if (typeof window.cekIzinAksi === 'function' && !window.cekIzinAksi('unduh')) {
@@ -4306,21 +4252,12 @@ function tutupModalTagihan() {
             const ongkir = Number(head.ongkir) || 0;
             const diskon = Number(head.diskon) || 0;
             const totalTagihan = Math.max(0, subTotal + ongkir - diskon);
-            let riwayat = [];
-            if (Array.isArray(head.riwayat_pembayaran)) {
-                riwayat = head.riwayat_pembayaran.map(b => Object.assign({}, b));
-            } else if (typeof head.riwayat_pembayaran === 'string' && head.riwayat_pembayaran.trim().startsWith('[')) {
-                try { const p = JSON.parse(head.riwayat_pembayaran); if (Array.isArray(p)) riwayat = p; } catch (e) {}
-            } else {
-                const c1o = Number(head.cicilan1) || 0, c2o = Number(head.cicilan2) || 0, c3o = Number(head.cicilan3) || 0;
-                if (c1o > 0) riwayat.push({ nominal: c1o, tanggal: head.tanggal || '' });
-                if (c2o > 0) riwayat.push({ nominal: c2o, tanggal: '' });
-                if (c3o > 0) riwayat.push({ nominal: c3o, tanggal: '' });
-            }
+            let riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(head) : [];
+            const exAuditBulk = typeof window.ekstrakAuditOrder === 'function' ? window.ekstrakAuditOrder(rows) : { rawAudit: null };
             const sudahBayar = riwayat.reduce((s, b) => s + (Number(b && b.nominal) || 0), 0);
             const sisa = Math.max(0, totalTagihan - sudahBayar);
             if (sisa <= 0) continue;
-            rencana.push({ idCust, nama: head.customer || 'Customer', rows, riwayat, sisa, sudahBayar, totalTagihan });
+            rencana.push({ idCust, nama: head.customer || 'Customer', rows, head, riwayat, rawAudit: exAuditBulk.rawAudit || null, sisa, sudahBayar, totalTagihan });
             totalNominalMassal += sisa;
         }
         if (!rencana.length) {
@@ -4337,15 +4274,19 @@ function tutupModalTagihan() {
         const btn = document.getElementById('btn-slip-bulk-lunas');
         if (btn) btn.disabled = true;
         const tglHariIni = new Date().toLocaleDateString('en-CA');
+        const adminBulk = typeof window.hmrGetNamaAdminAktif === 'function' ? window.hmrGetNamaAdminAktif() : 'ADMIN';
         let berhasilCloud = 0;
         let disimpanLokal = 0;
         try {
             for (const item of rencana) {
                 const nowIso = new Date().toISOString();
-                const riwayatBaru = item.riwayat.concat([{ nominal: item.sisa, tanggal: tglHariIni, ket: 'Pelunasan Massal' }]);
-                const c1 = riwayatBaru[0] ? (Number(riwayatBaru[0].nominal) || 0) : 0;
-                const c2 = riwayatBaru[1] ? (Number(riwayatBaru[1].nominal) || 0) : 0;
-                const c3 = riwayatBaru.slice(2).reduce((s, b) => s + (Number(b && b.nominal) || 0), 0);
+                const bayarMurniBaru = item.riwayat.concat([{ nominal: item.sisa, tgl: tglHariIni, by: adminBulk, at: nowIso }]);
+                const c1 = bayarMurniBaru[0] ? (Number(bayarMurniBaru[0].nominal) || 0) : 0;
+                const c2 = bayarMurniBaru[1] ? (Number(bayarMurniBaru[1].nominal) || 0) : 0;
+                const c3 = bayarMurniBaru.slice(2).reduce((s, b) => s + (Number(b && b.nominal) || 0), 0);
+                const riwayatBaru = typeof window.hmrBangunRiwayatDenganAudit === 'function'
+                    ? window.hmrBangunRiwayatDenganAudit(bayarMurniBaru, item.rawAudit, item.head)
+                    : bayarMurniBaru;
                 const rowIds = item.rows.map(r => r.id).filter(x => x !== undefined && x !== null);
                 const patchLokal = { riwayat_pembayaran: riwayatBaru, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: nowIso, syncstatus: 0 };
 
@@ -4398,7 +4339,7 @@ function tutupModalTagihan() {
                 }
                 if (typeof catatLog === 'function') {
                     const srmList = [...new Set(item.rows.map(o => o.sarimbit).filter(Boolean))].join(', ') || '-';
-                    catatLog('UPDATE', 'SLIP', `Pelunasan Massal ${item.nama} (${srmList}): Rp ${item.sudahBayar.toLocaleString('id-ID')} ➔ Rp ${item.totalTagihan.toLocaleString('id-ID')} (+Rp ${item.sisa.toLocaleString('id-ID')})`);
+                    catatLog('UPDATE', 'SLIP', `Pelunasan Massal ${item.nama} (${srmList}): Rp ${item.sudahBayar.toLocaleString('id-ID')} ➔ Rp ${item.totalTagihan.toLocaleString('id-ID')} (+Rp ${item.sisa.toLocaleString('id-ID')}) [ID: ${item.idCust}]`);
                 }
             }
             window.__hmrSlipSelectedIds.clear();
@@ -4617,258 +4558,7 @@ function tutupModalTagihan() {
             showToast("❌ Gagal menyusun file Word. Hubungi sistem admin.");
         });
     }
-    async function renderNotaPdfKeDoc(doc, idCustomer, logoCache = null, preItems = null, tglCetakStr = null) {
-        const idStr = String(idCustomer || '').trim();
-        const items = Array.isArray(preItems)
-            ? preItems
-            : orderData.filter(o => o && o.syncstatus !== -1 && (String(o.idcustomer || '') === idStr || String(o.idCustomer || '') === idStr));
-        if (items.length === 0) return { ok: false, reason: 'Data tidak ditemukan' };
-
-        const head = items[0];
-        let namaToko = head.toko || appSettings.nama;
-        let kontakToko = appSettings.kontak;
-        let namaFileLogo = ambilNamaFileLogoToko(namaToko);
-
-        if (String(namaToko || '').toUpperCase() === "MASARA.HIJAB") {
-            kontakToko = "082123846261";
-        } else if (String(namaToko || '').toUpperCase() === "HABIBACOLLECTIONS") {
-            kontakToko = "08111341234";
-        }
-
-        const cacheAktif = logoCache || (window.__hmrPdfLogoCache = window.__hmrPdfLogoCache || {});
-        const logoDataUrl = Object.prototype.hasOwnProperty.call(cacheAktif, namaFileLogo)
-            ? cacheAktif[namaFileLogo]
-            : await loadLogoNotaPdfCached(namaFileLogo, cacheAktif);
-
-        if (logoDataUrl) {
-            doc.addImage(logoDataUrl, 'PNG', 14, 15, 22, 22, namaFileLogo, 'FAST');
-        } else {
-            doc.setFillColor(241, 245, 249); doc.setDrawColor(226, 232, 240);
-            doc.circle(25, 26, 11, 'FD');
-            doc.setFontSize(8); doc.setTextColor(150); doc.text("LOGO", 21, 27);
-        }
-
-        doc.setFontSize(22); doc.setTextColor(30, 41, 59); doc.setFont(undefined, 'bold');
-        doc.text(String(namaToko || 'TOKO').toUpperCase(), 42, 22);
-        doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
-        doc.text(`WA: ${kontakToko}`, 42, 32);
-
-        doc.setFontSize(24); doc.setTextColor(226, 232, 240); doc.setFont(undefined, 'bold');
-        doc.text("INVOICE", 195, 22, { align: "right" });
-        doc.setFontSize(9); doc.setTextColor(148, 163, 184); doc.setFont(undefined, 'bold');
-
-        doc.text("Nomor Nota:", 135, 28);
-        doc.setTextColor(30, 41, 59);
-        doc.text(idStr.substring(0, 20), 195, 28, { align: "right" });
-
-        doc.setTextColor(148, 163, 184);
-        doc.text("Tanggal Cetak:", 135, 33);
-        doc.setTextColor(30, 41, 59);
-        const tglCetak = tglCetakStr || new Date().toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'});
-        doc.text(tglCetak, 195, 33, { align: "right" });
-
-        doc.setDrawColor(226, 232, 240);
-        doc.setLineWidth(0.2);
-        doc.line(14, 42, 196, 42);
-
-        doc.setFillColor(248, 250, 252);
-        doc.roundedRect(14, 46, 182, 35, 3, 3, 'FD');
-        doc.setFontSize(8); doc.setTextColor(148, 163, 184); doc.setFont(undefined, 'bold');
-        doc.text("TAGIHAN & PENGIRIMAN KEPADA:", 18, 53);
-        doc.setFontSize(12); doc.setTextColor(30, 41, 59);
-        doc.text((head.customer || "-").toUpperCase(), 18, 59);
-        doc.setFontSize(9); doc.setTextColor(71, 85, 105); doc.setFont(undefined, 'normal');
-        doc.text(`WA: ${head.telepon || head.telp || "-"}`, 18, 65);
-
-        const splitAlamat = doc.splitTextToSize(head.alamat || "-", 170);
-        doc.text(splitAlamat, 18, 70);
-
-        const tableBody = items.map((it, idx) => {
-            return [
-                idx + 1,
-                `${it.sarimbit} - ${it.barang}\nVarian: ${it.varian} / Size: ${it.size}`,
-                it.jumlah,
-                formatRp(it.harga || 0),
-                formatRp((it.harga || 0) * it.jumlah)
-            ];
-        });
-
-        let finalY = 86;
-
-        doc.autoTable({
-            startY: 86,
-            head: [['No', 'Nama Barang & Detail', 'Qty', 'Harga Satuan', 'Subtotal']],
-            body: tableBody,
-            theme: 'grid',
-            headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold' },
-            styles: { fontSize: 9, cellPadding: 4, valign: 'middle' },
-            columnStyles: {
-                0: { halign: 'center', cellWidth: 10 },
-                2: { halign: 'center', fontStyle: 'bold', cellWidth: 15 },
-                3: { halign: 'right', cellWidth: 35 },
-                4: { halign: 'right', fontStyle: 'bold', textColor: [30, 41, 59], cellWidth: 35 }
-            },
-            didDrawPage: function (data) { finalY = data.cursor.y; }
-        });
-
-        const totalBelanja = items.reduce((sum, it) => sum + ((it.harga || 0) * it.jumlah), 0);
-        const ongkir = Number(head.ongkir || 0);
-
-        const tipeDiskon = head.diskonTipe || 'none';
-        const nilaiDiskon = Number(head.diskonNilai) || 0;
-        let totalDiskon = 0;
-        if (tipeDiskon === 'persen') {
-            totalDiskon = (totalBelanja * nilaiDiskon) / 100;
-        } else if (tipeDiskon === 'angka') {
-            totalDiskon = nilaiDiskon;
-        }
-
-        let grandTotal = totalBelanja - totalDiskon + ongkir;
-        if (grandTotal < 0) grandTotal = 0;
-
-        const riwayatBayar = typeof window.dapatkanRiwayatAman === 'function'
-            ? window.dapatkanRiwayatAman(head)
-            : [
-                { nominal: Number(head.cicilan1 || 0) },
-                { nominal: Number(head.cicilan2 || 0) },
-                { nominal: Number(head.cicilan3 || 0) }
-              ].filter(b => b.nominal > 0);
-
-        const totalMasuk = riwayatBayar.reduce((sum, b) => sum + (Number(b.nominal) || 0), 0);
-        const sisaTagihan = grandTotal - totalMasuk;
-        const isLunas = sisaTagihan <= 0;
-
-        let yInfo = finalY + 10;
-        const estimasiTinggi = 86 + (Math.max(1, riwayatBayar.length) * 6);
-        if (yInfo + estimasiTinggi > 285) {
-            doc.addPage();
-            yInfo = 20;
-        }
-
-        doc.setDrawColor(226, 232, 240);
-        doc.setLineWidth(0.2);
-        doc.line(100, yInfo, 196, yInfo);
-
-        yInfo += 6;
-        doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
-        doc.text(`Total Belanja Barang (${items.reduce((s,i)=>s+Number(i.jumlah),0)} Pcs)`, 100, yInfo);
-        doc.setTextColor(30, 41, 59); doc.setFont(undefined, 'bold');
-        doc.text(formatRp(totalBelanja), 196, yInfo, { align: "right" });
-
-        if (totalDiskon > 0) {
-            yInfo += 6;
-            doc.setTextColor(244, 63, 94);
-            doc.setFont(undefined, 'normal');
-            let teksLabelDiskon = tipeDiskon === 'persen' ? `Diskon Order (${nilaiDiskon}%)` : `Diskon Order (Nominal)`;
-            doc.text(teksLabelDiskon, 100, yInfo);
-            doc.setFont(undefined, 'bold');
-            doc.text(`- ${formatRp(totalDiskon)}`, 196, yInfo, { align: "right" });
-        }
-
-        yInfo += 6;
-        doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
-        doc.text("Biaya Ongkos Kirim", 100, yInfo);
-        doc.setTextColor(30, 41, 59); doc.setFont(undefined, 'bold');
-        doc.text(formatRp(ongkir), 196, yInfo, { align: "right" });
-
-        yInfo += 4;
-        doc.setFillColor(241, 245, 249);
-        doc.roundedRect(100, yInfo, 96, 10, 2, 2, 'FD');
-        doc.setTextColor(30, 41, 59); doc.setFont(undefined, 'bold');
-        doc.text("GRAND TOTAL", 104, yInfo + 6.5);
-        doc.setTextColor(37, 99, 235); doc.setFontSize(11);
-        doc.text(formatRp(grandTotal), 192, yInfo + 6.5, { align: "right" });
-
-        yInfo += 16;
-        if (riwayatBayar.length === 0) {
-            doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
-            doc.text("Pembayaran Masuk (DP/Cicilan 1)", 104, yInfo);
-            doc.setTextColor(5, 150, 105); doc.setFont(undefined, 'bold');
-            doc.text(`- ${formatRp(0)}`, 192, yInfo, { align: "right" });
-            yInfo += 6;
-        } else {
-            riwayatBayar.forEach((byr, idx) => {
-                const isTerakhir = idx === riwayatBayar.length - 1;
-                let labelBayar = "";
-                if (isLunas && isTerakhir) {
-                    labelBayar = "Pembayaran Masuk (Pelunasan)";
-                } else if (idx === 0) {
-                    labelBayar = "Pembayaran Masuk (DP/Cicilan 1)";
-                } else {
-                    labelBayar = `Pembayaran Masuk (Cicilan ${idx + 1})`;
-                }
-
-                doc.setFontSize(9); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'normal');
-                doc.text(labelBayar, 104, yInfo);
-                doc.setTextColor(5, 150, 105); doc.setFont(undefined, 'bold');
-                doc.text(`- ${formatRp(Number(byr.nominal) || 0)}`, 192, yInfo, { align: "right" });
-                yInfo += 6;
-            });
-        }
-
-        if (isLunas) {
-            doc.setFillColor(236, 253, 245);
-            doc.setDrawColor(16, 185, 129);
-            doc.setLineWidth(0.5);
-            doc.roundedRect(100, yInfo, 96, 14, 2, 2, 'DF');
-            doc.setTextColor(5, 150, 105);
-            doc.setFontSize(10); doc.setFont(undefined, 'bold');
-            doc.text("STATUS TAGIHAN", 104, yInfo + 9);
-            doc.setFontSize(14);
-            doc.text("LUNAS", 192, yInfo + 9.5, { align: "right" });
-        } else {
-            doc.setFillColor(255, 241, 242);
-            doc.setDrawColor(244, 63, 94);
-            doc.setLineWidth(0.5);
-            doc.roundedRect(100, yInfo, 96, 14, 2, 2, 'DF');
-            doc.setTextColor(225, 29, 72);
-            doc.setFontSize(10); doc.setFont(undefined, 'bold');
-            doc.text("SISA TAGIHAN", 104, yInfo + 9);
-            doc.setFontSize(14);
-            doc.text(formatRp(sisaTagihan), 192, yInfo + 9.5, { align: "right" });
-        }
-        yInfo += 30;
-        doc.setDrawColor(226, 232, 240);
-        doc.setLineWidth(0.2);
-        doc.line(14, yInfo, 196, yInfo);
-
-        yInfo += 6;
-        doc.setFontSize(8); doc.setTextColor(30, 41, 59); doc.setFont(undefined, 'bold');
-        doc.text("CATATAN PEMBELIAN", 105, yInfo, { align: "center" });
-
-        yInfo += 4;
-        doc.setFontSize(8); doc.setTextColor(100, 116, 139); doc.setFont(undefined, 'italic');
-        const catatanSplit = doc.splitTextToSize(`"Barang PO (Pre-Order) akan dikirimkan sesuai estimasi jadwal ready. ${appSettings.catatan || 'Terima kasih telah berbelanja.'}"`, 160);
-        doc.text(catatanSplit, 105, yInfo, { align: "center" });
-
-        const srmNota = [...new Set(items.map(o => o.sarimbit).filter(Boolean))].join(', ') || '-';
-        return { ok: true, nama: (head.customer || "Tanpa Nama").toUpperCase(), srmNota };
-    }
-
-    async function printPdfNota(idCustomer) {
-        const idStr = String(idCustomer || '').trim();
-        const items = orderData.filter(o => o && o.syncstatus !== -1 && (String(o.idcustomer || '') === idStr || String(o.idCustomer || '') === idStr));
-        if (items.length === 0) return showToast("⚠️ Data tidak ditemukan!");
-
-        showToast("⏳ Sedang memproses PDF Nota...");
-        try {
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF('p', 'mm', 'a4');
-            const hasil = await renderNotaPdfKeDoc(doc, idStr, window.__hmrPdfLogoCache || (window.__hmrPdfLogoCache = {}), items);
-            if (!hasil || !hasil.ok) return showToast("⚠️ Data tidak ditemukan!");
-
-            const cleanName = (hasil.nama || "Nota").replace(/[^a-zA-Z0-9]/g, '_');
-            const namaFile = `NOTA_${cleanName}.pdf`;
-            window.__hmrLastSinglePdfInfo = { nama: hasil.nama, pages: doc.internal.getNumberOfPages(), filename: namaFile };
-            await Promise.resolve(window.saveAs(doc.output('blob'), namaFile));
-            showToast("✅ PDF Nota Berhasil Diunduh!");
-
-            catatLog('DOWNLOAD', 'SLIP', `Mengunduh PDF Nota Customer: ${hasil.nama} (Sarimbit: ${hasil.srmNota})`);
-        } catch (errPdf) {
-            console.error('[printPdfNota] Gagal unduh PDF:', errPdf);
-            showToast("❌ Gagal mengunduh PDF Nota: " + (errPdf && errPdf.message ? errPdf.message : "Error"));
-        }
-    }
+    // renderNotaPdfKeDoc & printPdfNota dimuat bersama dari nota-pdf-shared.js?v=2
 
     // HELPER FORMAT TANGGAL LENGKAP (Nama Hari, Tanggal Bulan Tahun)
     function formatTanggalLengkapIndo(tglRaw, idCustomer = "") {
@@ -5804,25 +5494,23 @@ async function prosesKirimResi(inputElement, idCustomer) {
                 // =======================================================
                 window.dapatkanRiwayatAman = function(orderHead) {
                     if (!orderHead) return [];
+                    if (typeof window.hmrAmbilRiwayatBayarMurni === "function") {
+                        return window.hmrAmbilRiwayatBayarMurni(orderHead);
+                    }
                     let validRiwayat = [];
                     let rawRiwayat = orderHead.riwayat_pembayaran;
-                    if (Array.isArray(rawRiwayat)) {
-                        validRiwayat = rawRiwayat.filter(b => b && Number(b.nominal) > 0).map(b => ({
-                            nominal: Math.round(Number(b.nominal)),
-                            tgl: String(b.tgl || "").trim() || (orderHead.tanggal || new Date().toISOString()).split("T")[0]
-                        }));
-                    } else if (typeof rawRiwayat === "string" && rawRiwayat.trim() !== "") {
-                        try {
-                            const parsed = JSON.parse(rawRiwayat);
-                            if (Array.isArray(parsed)) {
-                                validRiwayat = parsed.filter(b => b && Number(b.nominal) > 0).map(b => ({
-                                    nominal: Math.round(Number(b.nominal)),
-                                    tgl: String(b.tgl || "").trim() || (orderHead.tanggal || new Date().toISOString()).split("T")[0]
-                                }));
-                            }
-                        } catch (e) {}
+                    if (typeof rawRiwayat === "string" && rawRiwayat.trim() !== "") {
+                        try { rawRiwayat = JSON.parse(rawRiwayat); } catch (e) { rawRiwayat = []; }
                     }
                     const tglDef = (orderHead.tanggal || new Date().toISOString()).split("T")[0];
+                    if (Array.isArray(rawRiwayat)) {
+                        validRiwayat = rawRiwayat.filter(b => b && !b._audit && Number(b.nominal) > 0).map(b => {
+                            const it = { nominal: Math.round(Number(b.nominal)), tgl: String(b.tgl || b.tanggal || "").trim() || tglDef };
+                            if (b.by) it.by = String(b.by);
+                            if (b.at) it.at = String(b.at);
+                            return it;
+                        });
+                    }
                     const c1 = Math.round(Number(orderHead.cicilan1) || 0);
                     const c2 = Math.round(Number(orderHead.cicilan2) || 0);
                     const c3 = Math.round(Number(orderHead.cicilan3) || 0);
@@ -5912,7 +5600,9 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                 const rwyLok = window.pilihRiwayatTerlengkap(localRows);
                                 if (!window.__hmrModalRiwayatDirty && currentRiwayatIdCustomer === idCustStr && JSON.stringify(rwyLok) !== JSON.stringify(riwayatAman) && rwyLok.length >= riwayatAman.length) {
                                     riwayatAman = rwyLok;
-                                    if (typeof orderData !== "undefined") orderData.forEach(o => { if (cocokCust(o)) o.riwayat_pembayaran = rwyLok; });
+                                    const exLok = typeof window.ekstrakAuditOrder === "function" ? window.ekstrakAuditOrder(localRows.concat(listOrder)) : { rawAudit: null };
+                                    const rwyLokFull = typeof window.hmrBangunRiwayatDenganAudit === "function" ? window.hmrBangunRiwayatDenganAudit(rwyLok, exLok.rawAudit, localRows[0] || listOrder[0]) : rwyLok;
+                                    if (typeof orderData !== "undefined") orderData.forEach(o => { if (cocokCust(o)) o.riwayat_pembayaran = rwyLokFull; });
                                     renderIsiModal(rwyLok);
                                 }
                             }
@@ -5927,6 +5617,8 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                     const cloudRows = await res.json().catch(() => []);
                                     if (Array.isArray(cloudRows) && cloudRows.length > 0) {
                                         const rwyCloud = window.pilihRiwayatTerlengkap(cloudRows);
+                                        const exCloud = typeof window.ekstrakAuditOrder === "function" ? window.ekstrakAuditOrder(cloudRows.concat(localRows)) : { rawAudit: null };
+                                        const rwyCloudFull = typeof window.hmrBangunRiwayatDenganAudit === "function" ? window.hmrBangunRiwayatDenganAudit(rwyCloud, exCloud.rawAudit, cloudRows[0]) : rwyCloud;
                                         const c1 = rwyCloud.length > 0 ? rwyCloud[0].nominal : 0;
                                         const c2 = rwyCloud.length > 1 ? rwyCloud[1].nominal : 0;
                                         const c3 = rwyCloud.length > 2 ? rwyCloud[2].nominal : 0;
@@ -5938,7 +5630,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                             if (typeof orderData !== "undefined") {
                                                 orderData.forEach(o => {
                                                     if (cocokCust(o)) {
-                                                        o.riwayat_pembayaran = rwyCloud;
+                                                        o.riwayat_pembayaran = rwyCloudFull;
                                                         o.cicilan1 = c1; o.cicilan2 = c2; o.cicilan3 = c3;
                                                         o.updated_at = updCloud; o.syncstatus = 1;
                                                     }
@@ -5947,7 +5639,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                             if (typeof dbLokal !== "undefined" && dbLokal.orders && localRows.length > 0) {
                                                 const updatedLoc = localRows.map(r => Object.assign({}, r, {
                                                     id: Number.isFinite(Number(r.id)) ? Number(r.id) : r.id,
-                                                    riwayat_pembayaran: rwyCloud, cicilan1: c1, cicilan2: c2, cicilan3: c3,
+                                                    riwayat_pembayaran: rwyCloudFull, cicilan1: c1, cicilan2: c2, cicilan3: c3,
                                                     updated_at: updCloud, syncstatus: 1
                                                 }));
                                                 await dbLokal.orders.bulkPut(updatedLoc).catch(() => {});
@@ -6145,11 +5837,17 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     let totalLama = 0;
                     let riwayatLama = [];
                     let targetRowIds = [];
+                    let existingAuditPay = null;
+                    let headOrderPay = null;
                     if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
                         const listCust = orderData.filter(o => cocokBayarCust(o) && o.syncstatus !== -1);
+                        headOrderPay = listCust[0] || null;
                         targetRowIds = listCust.map(o => String(o.id || "").trim()).filter(Boolean);
                         riwayatLama = typeof window.pilihRiwayatTerlengkap === "function" ? window.pilihRiwayatTerlengkap(listCust) : [];
                         totalLama = riwayatLama.reduce((sum, b) => sum + (Number(b.nominal) || 0), 0);
+                        if (typeof window.ekstrakAuditOrder === "function") {
+                            existingAuditPay = window.ekstrakAuditOrder(listCust).rawAudit || null;
+                        }
                     }
 
                     const teksRiwayatLama = JSON.stringify(riwayatLama.map(b => ({ nominal: Math.round(Number(b.nominal) || 0), tgl: String(b.tgl || "").trim() })));
@@ -6163,12 +5861,19 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     const c2 = riwayat.length > 1 ? riwayat[1].nominal : 0;
                     const c3 = riwayat.length > 2 ? riwayat[2].nominal : 0;
                     const now = new Date().toISOString();
+                    const adminBayarAktif = typeof window.hmrGetNamaAdminAktif === "function" ? window.hmrGetNamaAdminAktif() : "ADMIN";
+                    const riwayatBerMeta = typeof window.hmrGabungMetaBayar === "function"
+                        ? window.hmrGabungMetaBayar(riwayatLama, riwayat, adminBayarAktif, now)
+                        : riwayat;
+                    const riwayatSimpan = typeof window.hmrBangunRiwayatDenganAudit === "function"
+                        ? window.hmrBangunRiwayatDenganAudit(riwayatBerMeta, existingAuditPay, headOrderPay)
+                        : riwayatBerMeta;
                     const statusOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
 
                     if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
                         orderData.forEach(o => {
                             if (cocokBayarCust(o)) {
-                                o.riwayat_pembayaran = riwayat;
+                                o.riwayat_pembayaran = riwayatSimpan;
                                 o.cicilan1 = c1; o.cicilan2 = c2; o.cicilan3 = c3;
                                 o.updated_at = now;
                                 o.syncstatus = 0;
@@ -6179,7 +5884,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                         for (const [k, v] of window.__hmrRecentOrdersMap.entries()) {
                             if (cocokBayarCust(v)) {
                                 window.__hmrRecentOrdersMap.set(k, Object.assign({}, v, {
-                                    riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3,
+                                    riwayat_pembayaran: riwayatSimpan, cicilan1: c1, cicilan2: c2, cicilan3: c3,
                                     updated_at: now, syncstatus: 0
                                 }));
                             }
@@ -6225,10 +5930,10 @@ async function prosesKirimResi(inputElement, idCustomer) {
                         new Promise(r => setTimeout(r, 2500))
                     ]);
                     // Tunggu simpan lokal selesai (maks 2,5 detik) sebelum siarkan/invalidate ke tab lain
-                    const janjiSimpanLokal = simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 0 });
+                    const janjiSimpanLokal = simpanBayarKeDexieAman({ riwayat_pembayaran: riwayatSimpan, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 0 });
                     if (typeof window.__perbaruiVaultOrderPembayaran === "function") {
                         window.__perbaruiVaultOrderPembayaran(idCustStr, {
-                            riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3,
+                            riwayat_pembayaran: riwayatSimpan, cicilan1: c1, cicilan2: c2, cicilan3: c3,
                             updated_at: now, syncstatus: 0
                         }, false);
                     }
@@ -6243,7 +5948,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     if (typeof window.renderSlip === "function") window.renderSlip();
 
                     const namaCustRiwayat = document.getElementById("nama-customer-riwayat") ? document.getElementById("nama-customer-riwayat").innerText : "Customer";
-                    const totalBaru = riwayat.reduce((sum, b) => sum + (Number(b.nominal) || 0), 0);
+                    const totalBaru = riwayatBerMeta.reduce((sum, b) => sum + (Number(b.nominal) || 0), 0);
                     const daftarSarimbitBayar = (typeof orderData !== "undefined" && Array.isArray(orderData))
                         ? ([...new Set(orderData.filter(cocokBayarCust).map(o => o.sarimbit).filter(Boolean))].join(", ") || "-")
                         : "-";
@@ -6251,7 +5956,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     let berhasilKeAwan = false;
 
                     if (statusOnline && typeof SUPABASE_URL !== "undefined") {
-                        const body = { riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now };
+                        const body = { riwayat_pembayaran: riwayatSimpan, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now };
                         const hdr = {
                             "apikey": SUPABASE_KEY,
                             "Authorization": `Bearer ${SUPABASE_KEY}`,
@@ -6278,11 +5983,11 @@ async function prosesKirimResi(inputElement, idCustomer) {
                             if (Array.isArray(rowsBayar) && rowsBayar.length >= Math.max(1, targetRowIds.length)) {
                                 berhasilKeAwan = true;
                                 const updServer = (rowsBayar[0] && rowsBayar[0].updated_at) ? rowsBayar[0].updated_at : now;
-                                await simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: updServer, syncstatus: 1 });
+                                await simpanBayarKeDexieAman({ riwayat_pembayaran: riwayatSimpan, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: updServer, syncstatus: 1 });
                                 if (typeof orderData !== "undefined" && Array.isArray(orderData)) {
                                     orderData.forEach(o => {
                                         if (cocokBayarCust(o) && (!o.updated_at || o.updated_at === now)) {
-                                            o.riwayat_pembayaran = riwayat;
+                                            o.riwayat_pembayaran = riwayatSimpan;
                                             o.cicilan1 = c1; o.cicilan2 = c2; o.cicilan3 = c3;
                                             o.updated_at = updServer; o.syncstatus = 1;
                                         }
@@ -6298,7 +6003,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
                                 const resUp = rowsUpsert.length > 0 ? await window.kirimBatchOrdersAman(rowsUpsert) : null;
                                 if (resUp && resUp.ok) {
                                     berhasilKeAwan = true;
-                                    await simpanBayarKeDexieAman({ riwayat_pembayaran: riwayat, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 1 });
+                                    await simpanBayarKeDexieAman({ riwayat_pembayaran: riwayatSimpan, cicilan1: c1, cicilan2: c2, cicilan3: c3, updated_at: now, syncstatus: 1 });
                                     if (typeof orderData !== "undefined") orderData.forEach(o => { if (cocokBayarCust(o) && (!o.updated_at || o.updated_at === now)) o.syncstatus = 1; });
                                     if (typeof window.__perbaruiVaultOrderPembayaran === "function") {
                                         window.__perbaruiVaultOrderPembayaran(idCustStr, null, true);
@@ -6783,6 +6488,11 @@ async function prosesKirimResi(inputElement, idCustomer) {
                     </h4>
                 </div>
                 <div class="flex flex-wrap gap-1.5">${chips.join('')}</div>
+            </div>
+
+            <!-- 6. JEJAK & RIWAYAT ADMIN (LINTAS PERANGKAT + FALLBACK LOG LOKAL) -->
+            <div id="det-inv-jejak-admin" data-audit-cust="${escapeHTML(String(idCustomer))}">
+                ${typeof window.hmrRenderJejakAdminKeContainer === 'function' ? window.hmrRenderJejakAdminKeContainer('det-inv-jejak-admin', idCustomer, items, false) : ''}
             </div>
         `;
     };
@@ -7274,14 +6984,15 @@ async function prosesKirimResi(inputElement, idCustomer) {
     } catch (e) {}
   });
 </script>
-  <script src="android-slip.js?v=13"></script>
+  <script src="nota-pdf-shared.js?v=2"></script>
+  <script src="android-slip.js?v=14"></script>
   <script src="universal-download.js?v=6"></script>
-  <script src="akses-dual-slot.js?v=44"></script>
+  <script src="akses-dual-slot.js?v=46"></script>
   <script src="perf-fix.js?v=8"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
   <script src="ota-updater.js?v=48"></script>
-  <script defer src="wa-nota-png.js?v=5"></script>
-  <script src="ux-upgrade-v2.js?v=60"></script>
+  <script defer src="wa-nota-png.js?v=7"></script>
+  <script src="ux-upgrade-v2.js?v=62"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=4"></script>
   <script src="sync-progress-modal.js?v=5"></script>

@@ -11,6 +11,7 @@
   const BB_CATALOG = {
     order:      { label: 'Order',     icon: 'fa-cart-plus',    type: 'tab',  target: 'order' },
     slip:       { label: 'Customer',  icon: 'fa-users',        type: 'tab',  target: 'slip' },
+    unduhnota:  { label: 'Nota',      icon: 'fa-file-invoice', type: 'page', target: 'unduh-nota.html' },
     rekap:      { label: 'Rekap',     icon: 'fa-layer-group',  type: 'tab',  target: 'rekap' },
     master:     { label: 'Master',    icon: 'fa-boxes-stacked',type: 'tab',  target: 'master' },
     dashboard:  { label: 'Dashboard', icon: 'fa-chart-line',   type: 'page', target: 'dashboard.html' },
@@ -54,6 +55,30 @@
     return null;
   }
 
+  function isMobileUntukBottomBar() {
+    try {
+      if (window.innerWidth < 768) return true;
+      if (typeof window.__hmrIsMobileHp === 'function' && window.__hmrIsMobileHp()) return true;
+      return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    } catch (e) {
+      return window.innerWidth < 768;
+    }
+  }
+
+  function bolehTampilDiBar(k, profil) {
+    if (!BB_CATALOG[k]) return false;
+    if (k === 'unduhnota' && !isMobileUntukBottomBar()) return false;
+    if (k === 'pengaturan') return true;
+    const isOwner = Boolean(profil && String(profil.role || '').toLowerCase() === 'owner' && profil.aktif !== false);
+    if (isOwner) return true;
+    if (typeof window.cekIzinMenu === 'function') {
+      const checkKey = k === 'resimarketplace' ? 'resi-marketplace' : k;
+      return Boolean(window.cekIzinMenu(checkKey) || window.cekIzinMenu(k));
+    }
+    const izin = (profil && profil.izin_menu) || {};
+    return izin[k] === true;
+  }
+
   function ambilDaftarMenuBarAktif() {
     const profil = ambilProfilAksesSekarang();
     const raw = profil && profil.izin_menu && Array.isArray(profil.izin_menu._bottom_bar)
@@ -64,11 +89,14 @@
       const valid = [];
       raw.forEach(k => {
         const key = String(k || '').trim().toLowerCase();
-        if (BB_CATALOG[key] && !valid.includes(key) && valid.length < 4) valid.push(key);
+        if (bolehTampilDiBar(key, profil) && !valid.includes(key) && valid.length < 4) valid.push(key);
       });
       if (valid.length > 0) return valid;
     }
-    return BB_DEFAULT.slice();
+    const defValid = BB_DEFAULT.filter(k => bolehTampilDiBar(k, profil));
+    if (defValid.length > 0) return defValid;
+    const fallbackKeys = ['unduhnota', 'slip', 'rekap', 'master', 'pengaturan'].filter(k => bolehTampilDiBar(k, profil));
+    return fallbackKeys.length > 0 ? fallbackKeys.slice(0, 4) : ['pengaturan'];
   }
 
   function deteksiMenuAktifSekarang() {
@@ -76,6 +104,7 @@
     const path = location.pathname.toLowerCase();
     if (!isIndexPage) {
       if (path.includes('rincian-customer')) return 'slip';
+      if (path.includes('unduh-nota')) return 'unduhnota';
       if (path.includes('rekap-barang')) return 'rekap';
       if (path.includes('master-barang')) return 'master';
       if (path.includes('sumber')) return 'dashboardsumber';
@@ -136,6 +165,7 @@
       const isReadonly = !profil || String(profil.role || '').toLowerCase() === 'readonly';
       const izin = (profil && profil.izin_menu) || {};
       const keys = Object.keys(BB_CATALOG).filter(k => {
+        if (k === 'unduhnota' && !isMobileUntukBottomBar()) return false;
         if (k === 'kelolaakses') return isOwner || (!isReadonly && izin.kelolaakses === true);
         if (isOwner || k === 'pengaturan') return true;
         if (isReadonly) return k === 'pengaturan' || izin[k] === true;

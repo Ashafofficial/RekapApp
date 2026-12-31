@@ -108,10 +108,15 @@
     const totalTagihan = nettoBarang + ongkir;
 
     let riwayat = [];
-    if (Array.isArray(head.riwayat_pembayaran) && head.riwayat_pembayaran.length > 0) {
-      riwayat = head.riwayat_pembayaran
-        .filter(r => r && (Number(r.nominal) || 0) > 0)
-        .map((r, idx) => ({
+    let rawRwy = head.riwayat_pembayaran;
+    if (typeof rawRwy === 'string' && rawRwy.trim()) {
+      try { rawRwy = JSON.parse(rawRwy); } catch (e) { rawRwy = []; }
+    }
+    const murniBayar = Array.isArray(rawRwy)
+      ? rawRwy.filter(r => r && !r._audit && (Number(r.nominal) || 0) > 0)
+      : [];
+    if (murniBayar.length > 0) {
+      riwayat = murniBayar.map((r, idx) => ({
           label: idx === 0 ? 'DP / Bayar 1' : ('Cicilan ' + (idx + 1)),
           nominal: Number(r.nominal) || 0,
           tgl: String(r.tgl || '')
@@ -977,6 +982,61 @@
     fnBaru.__waNotaPngV1 = true;
     window.hubungiWA = fnBaru;
   }
+
+  window.hmrBuatNotaPngBlobCustomer = async function (idCustomer, preItemsOpt) {
+    const idStr = String(idCustomer || '').trim();
+    let semua = Array.isArray(preItemsOpt) ? preItemsOpt : [];
+    if (semua.length === 0) {
+      try { if (typeof orderData !== 'undefined' && Array.isArray(orderData)) semua = orderData; } catch (e) {}
+      if (semua.length === 0 && Array.isArray(window.orderData)) semua = window.orderData;
+      if (semua.length === 0) {
+        try {
+          if (window.top && window.top.__hmrSharedCache && Array.isArray(window.top.__hmrSharedCache.orders)) {
+            semua = window.top.__hmrSharedCache.orders;
+          }
+        } catch (e) {}
+      }
+    }
+    const items = Array.isArray(preItemsOpt)
+      ? preItemsOpt.filter(o => o && o.syncstatus !== -1)
+      : semua.filter(o => o && o.syncstatus !== -1 && String(o.idcustomer || o.idCustomer || o.id || '').trim() === idStr);
+    if (items.length === 0) return { ok: false, reason: 'Data tidak ditemukan' };
+
+    const inv = hitungRingkasanInvoice(items);
+    const blob = await buatNotaPNG(inv);
+    const slugNama = String(inv.nama || 'Customer').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') || 'Customer';
+    const namaFile = 'Nota_' + slugNama + '.png';
+    return { ok: true, blob, namaFile, inv };
+  };
+
+  window.hmrUnduhNotaPngCustomer = async function (idCustomer, preItemsOpt, opts) {
+    const idStr = String(idCustomer || '').trim();
+    if (typeof showToast === 'function') showToast('⏳ Sedang menyiapkan Gambar Nota (PNG)...');
+    try {
+      const hasil = await window.hmrBuatNotaPngBlobCustomer(idStr, preItemsOpt);
+      if (!hasil || !hasil.ok || !hasil.blob) {
+        if (typeof showToast === 'function') showToast('⚠️ Data nota tidak ditemukan!');
+        return { ok: false, reason: 'Data tidak ditemukan' };
+      }
+      window.__hmrLastSinglePngInfo = { nama: hasil.inv.nama, filename: hasil.namaFile, size: hasil.blob.size, blob: hasil.blob };
+      const ok = unduhBlobPng(hasil.blob, hasil.namaFile);
+      if (typeof showToast === 'function') {
+        showToast(ok ? ('✅ Gambar Nota PNG berhasil diunduh: ' + hasil.namaFile) : '❌ Gagal mengunduh Gambar Nota PNG.');
+      }
+      if (ok && !(opts && opts.skipLog) && typeof catatLog === 'function') {
+        const srmTxt = (hasil.inv.daftarSarimbit || []).join(', ') || '-';
+        const logAction = (opts && opts.logAction) || 'DOWNLOAD';
+        const logModule = (opts && opts.logModule) || 'SLIP';
+        const logDetail = (opts && opts.logDetail) || `Mengunduh Gambar Nota PNG Customer: ${hasil.inv.nama} (Sarimbit: ${srmTxt}) [ID: ${idStr}]`;
+        catatLog(logAction, logModule, logDetail);
+      }
+      return { ok: Boolean(ok), nama: hasil.inv.nama, filename: hasil.namaFile, blob: hasil.blob };
+    } catch (errPng) {
+      console.error('[hmrUnduhNotaPngCustomer] Gagal:', errPng);
+      if (typeof showToast === 'function') showToast('❌ Gagal membuat Gambar Nota PNG.');
+      return { ok: false, error: errPng };
+    }
+  };
 
   pasangHubungiWABaru();
   if (document.readyState === 'loading') {

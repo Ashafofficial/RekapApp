@@ -4,6 +4,7 @@
         { key: "master", label: "Master Barang", icon: "fa-box-open", actions: [{ key: "kelola_master", label: "Tambah / Edit / Import Master" }] },
         { key: "rekap", label: "Rekap Barang", icon: "fa-list-check", actions: [{ key: "setor_rekap", label: "Setor Barang" }, { key: "ceklis_pabrik", label: "Ceklis Pabrik" }] },
         { key: "slip", label: "Rincian Customer", icon: "fa-users", actions: [{ key: "edit_order", label: "Edit Order" }, { key: "kelola_keuangan", label: "Ongkir, Kurir & Bayar" }, { key: "arsip", label: "Arsip Sarimbit" }] },
+        { key: "unduhnota", label: "Unduh Nota", badge: "Khusus Android", icon: "fa-file-invoice", actions: [] },
         { key: "dashboard", label: "Dashboard", icon: "fa-chart-line", actions: [] },
         { key: "logistik", label: "Logistik", icon: "fa-truck-fast", actions: [] },
       { key: 'resimarketplace', label: "Resi Marketplace", icon: "fa-barcode", actions: [] },
@@ -26,7 +27,7 @@
         jabatan: "Mode Baca Saja",
         role: "readonly",
         aktif: false,
-        izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, resimarketplace: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
+        izin_menu: { order: false, master: true, rekap: true, slip: true, unduhnota: false, dashboard: false, logistik: false, resimarketplace: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
         izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: false, kelola_master: false, setor_rekap: false, ceklis_pabrik: false, unduh: false, arsip: false }
     };
 
@@ -463,8 +464,9 @@
                     }
 
                     const hideDashSilvi = modeTerbatasSilvi && m.key === "dashboard";
+                    const badgeHtml = m.badge ? '<span class="px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[8.5px] font-black uppercase tracking-wide">' + m.badge + '</span>' : '';
                     return '<tr class="hover:bg-slate-50/70 transition-colors' + (hideDashSilvi ? ' hidden' : '') + '"' + (hideDashSilvi ? ' style="display:none !important" data-silvi-hidden-row="1"' : '') + '>' +
-                        '<td class="px-3.5 py-2.5 align-top whitespace-nowrap"><div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center text-[10px] shrink-0"><i class="fa-solid ' + m.icon + '"></i></span><span class="font-bold text-slate-800 text-xs">' + m.label + "</span></div></td>" +
+                        '<td class="px-3.5 py-2.5 align-top whitespace-nowrap"><div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center text-[10px] shrink-0"><i class="fa-solid ' + m.icon + '"></i></span><span class="font-bold text-slate-800 text-xs">' + m.label + '</span>' + badgeHtml + "</div></td>" +
                         '<td class="px-3 py-2.5 align-top text-center whitespace-nowrap border-l border-slate-100">' + swMenu + "</td>" +
                         '<td class="px-3.5 py-2.5 align-top border-l border-slate-100">' + rincianHTML + "</td>" +
                         "</tr>";
@@ -1534,6 +1536,7 @@
       const BB_OPSI = [
         { key: "order", label: "Order", icon: "fa-cart-plus" },
         { key: "slip", label: "Customer", icon: "fa-users" },
+        { key: "unduhnota", label: "Nota", icon: "fa-file-invoice", type: "page", target: "unduh-nota.html" },
         { key: "rekap", label: "Rekap", icon: "fa-layer-group" },
         { key: "master", label: "Master", icon: "fa-boxes-stacked" },
         { key: "dashboard", label: "Dashboard", icon: "fa-chart-line" },
@@ -1596,6 +1599,12 @@
         } else {
           if (arr.length >= 4) { if (typeof showToast === "function") showToast("⚠️ Maksimal 4 pintasan (+ Lainnya)."); return; }
           arr.push(key);
+          // Auto-sinkron: saat chip pintasan (mis. Nota / unduhnota) dipilih, otomatis nyalakan saklar izin menunya
+          const cbMenu = card.querySelector('input[data-menu="' + key + '"]');
+          if (cbMenu && !cbMenu.disabled && !cbMenu.checked) {
+            cbMenu.checked = true;
+            if (typeof window.onToggleMenuRowAkses === "function") window.onToggleMenuRowAkses(cbMenu);
+          }
         }
         card.dataset.bottomBar = JSON.stringify(arr);
         renderBoxBB(card, card.dataset.bbKode || "", idSafe, card.dataset.bbOwn === "1", isAdminSilvi());
@@ -1622,6 +1631,7 @@
           const rows = await g.json();
           const izin = (Array.isArray(rows) && rows[0] && rows[0].izin_menu) ? Object.assign({}, rows[0].izin_menu) : { pengaturan: true };
           izin._bottom_bar = arrBaru;
+          if (arrBaru.indexOf("unduhnota") !== -1) izin.unduhnota = true;
           const p = await fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
             method: "PATCH", headers: hdr({ Prefer: "return=representation" }),
             body: JSON.stringify({ izin_menu: izin, updated_at: new Date().toISOString() })

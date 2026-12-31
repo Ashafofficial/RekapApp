@@ -571,7 +571,7 @@ function _hmrDorongKeIframeAktif(tabel, sc) {
                 const key = String(f.dataset.hmrKey || '');
                 const tampil = f.style.display !== 'none' && f.style.visibility !== 'hidden';
                 if (tampil) {
-                    if ((tabel === 'orders' || tabel === 'all') && (key === 'slip' || key === 'rekap' || key === 'master' || key === 'dashboardsumber')) {
+                    if ((tabel === 'orders' || tabel === 'all') && (key === 'slip' || key === 'unduhnota' || key === 'rekap' || key === 'master' || key === 'dashboardsumber')) {
                         if (typeof cw.segarkanTampilanSemuaHalaman === 'function' && ordersArr.length > 0) {
                             cw.segarkanTampilanSemuaHalaman({ master: masterArr, orders: ordersArr, pembukuan: bukuArr });
                             f.dataset.hmrRenderedOrdersTs = String(ordersTs);
@@ -782,14 +782,597 @@ async function bacaDbLokalAman(fnBaca) {
 }
 
 /* HMR_PAYMENT_MERGE_HELPER_V1 */
+/* HMR_AUDIT_ADMIN_V1 */
+function hmrGetNamaAdminAktif() {
+    try {
+        if (window.aksesAktif && typeof window.aksesAktif === "object" && window.aksesAktif.role !== "readonly") {
+            const n = String(window.aksesAktif.nama || window.aksesAktif.kode_akses || "").trim();
+            if (n && !/tamu\s*\(baca\s*saja\)/i.test(n)) return n.toUpperCase();
+        }
+    } catch (e) {}
+    try {
+        const c = JSON.parse(localStorage.getItem("sarimbit_akses_cache") || "null");
+        if (c && typeof c === "object" && c.role !== "readonly") {
+            const n = String(c.nama || c.kode_akses || "").trim();
+            if (n && !/tamu\s*\(baca\s*saja\)/i.test(n)) return n.toUpperCase();
+        }
+    } catch (e) {}
+    try {
+        const dev = String(localStorage.getItem("sarimbit_device_id") || "").trim();
+        if (dev && !/tamu\s*\(baca\s*saja\)/i.test(dev)) return dev.toUpperCase();
+    } catch (e) {}
+    try {
+        if (typeof initDeviceId === "function") return String(initDeviceId() || "ADMIN").trim().toUpperCase();
+    } catch (e) {}
+    return "ADMIN";
+}
+window.hmrGetNamaAdminAktif = hmrGetNamaAdminAktif;
+
+function hmrParseRawRiwayat(raw) {
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === "string" && raw.trim()) {
+        try {
+            const p = JSON.parse(raw);
+            if (Array.isArray(p)) return p;
+        } catch (e) {}
+    }
+    return [];
+}
+window.hmrParseRawRiwayat = hmrParseRawRiwayat;
+
+function hmrIsAuditMeta(obj) {
+    return Boolean(obj && typeof obj === "object" && Number(obj._audit) === 1);
+}
+window.hmrIsAuditMeta = hmrIsAuditMeta;
+
+function hmrSanitasiAuditObj(rawAudit) {
+    if (!rawAudit || typeof rawAudit !== "object") return null;
+    const out = { _audit: 1 };
+    let adaIsi = false;
+    if (rawAudit.in && typeof rawAudit.in === "object" && (rawAudit.in.by || rawAudit.in.at)) {
+        out.in = {
+            by: String(rawAudit.in.by || "").trim().slice(0, 60),
+            at: String(rawAudit.in.at || "").trim().slice(0, 40)
+        };
+        adaIsi = true;
+    }
+    if (rawAudit.ong && typeof rawAudit.ong === "object") {
+        const histRaw = Array.isArray(rawAudit.ong.hist) ? rawAudit.ong.hist : [];
+        const histClean = histRaw
+            .filter(h => h && typeof h === "object")
+            .map(h => ({
+                from: Math.max(0, Math.round(Number(h.from) || 0)),
+                to: Math.max(0, Math.round(Number(h.to) || 0)),
+                by: String(h.by || "").trim().slice(0, 60),
+                at: String(h.at || "").trim().slice(0, 40)
+            }))
+            .slice(-10);
+        const byO = String(rawAudit.ong.by || (histClean.length ? histClean[histClean.length - 1].by : "") || "").trim().slice(0, 60);
+        const atO = String(rawAudit.ong.at || (histClean.length ? histClean[histClean.length - 1].at : "") || "").trim().slice(0, 40);
+        if (byO || atO || histClean.length > 0) {
+            out.ong = { by: byO, at: atO, hist: histClean };
+            adaIsi = true;
+        }
+    }
+    if (Array.isArray(rawAudit.ed) && rawAudit.ed.length > 0) {
+        const edClean = rawAudit.ed
+            .filter(e => e && typeof e === "object" && (e.by || e.msg || e.at))
+            .map(e => ({
+                by: String(e.by || "").trim().slice(0, 60),
+                at: String(e.at || "").trim().slice(0, 40),
+                msg: String(e.msg || "").trim().slice(0, 220)
+            }))
+            .slice(-10);
+        if (edClean.length > 0) {
+            out.ed = edClean;
+            adaIsi = true;
+        }
+    }
+    return adaIsi ? out : null;
+}
+window.hmrSanitasiAuditObj = hmrSanitasiAuditObj;
+
+function hmrMergeAuditObj(a, b) {
+    const ca = hmrSanitasiAuditObj(a);
+    const cb = hmrSanitasiAuditObj(b);
+    if (!ca && !cb) return null;
+    if (!ca) return cb;
+    if (!cb) return ca;
+    const out = { _audit: 1 };
+
+    // in: pertahankan input pertama (terawal)
+    if (ca.in && cb.in) {
+        const ta = Date.parse(ca.in.at || "") || Number.MAX_SAFE_INTEGER;
+        const tb = Date.parse(cb.in.at || "") || Number.MAX_SAFE_INTEGER;
+        out.in = tb < ta ? cb.in : ca.in;
+    } else if (ca.in || cb.in) {
+        out.in = ca.in || cb.in;
+    }
+
+    // ong: gabungkan hist secara unik, urutkan berdasarkan waktu, ambil 10 terakhir
+    if (ca.ong || cb.ong) {
+        const mapH = new Map();
+        const pushH = (h) => {
+            if (!h) return;
+            const key = `${h.at}|${h.from}|${h.to}|${h.by}`;
+            if (!mapH.has(key)) mapH.set(key, h);
+        };
+        if (ca.ong && Array.isArray(ca.ong.hist)) ca.ong.hist.forEach(pushH);
+        if (cb.ong && Array.isArray(cb.ong.hist)) cb.ong.hist.forEach(pushH);
+        const histMerged = Array.from(mapH.values())
+            .sort((x, y) => (Date.parse(x.at || "") || 0) - (Date.parse(y.at || "") || 0))
+            .slice(-10);
+        const ta = ca.ong ? (Date.parse(ca.ong.at || "") || 0) : 0;
+        const tb = cb.ong ? (Date.parse(cb.ong.at || "") || 0) : 0;
+        const latestOng = tb >= ta ? (cb.ong || ca.ong) : (ca.ong || cb.ong);
+        const lastHist = histMerged.length ? histMerged[histMerged.length - 1] : null;
+        out.ong = {
+            by: (lastHist && lastHist.by) || (latestOng && latestOng.by) || "",
+            at: (lastHist && lastHist.at) || (latestOng && latestOng.at) || "",
+            hist: histMerged
+        };
+    }
+
+    // ed: gabungkan riwayat edit secara unik, urutkan berdasarkan waktu, ambil 10 terakhir
+    const mapE = new Map();
+    const pushE = (e) => {
+        if (!e) return;
+        const key = `${e.at}|${e.by}|${e.msg}`;
+        if (!mapE.has(key)) mapE.set(key, e);
+    };
+    if (Array.isArray(ca.ed)) ca.ed.forEach(pushE);
+    if (Array.isArray(cb.ed)) cb.ed.forEach(pushE);
+    const edMerged = Array.from(mapE.values())
+        .sort((x, y) => (Date.parse(x.at || "") || 0) - (Date.parse(y.at || "") || 0))
+        .slice(-10);
+    if (edMerged.length > 0) out.ed = edMerged;
+
+    return hmrSanitasiAuditObj(out);
+}
+window.hmrMergeAuditObj = hmrMergeAuditObj;
+
+function hmrAmbilRiwayatBayarMurni(orderHead) {
+    if (!orderHead) return [];
+    const rawArr = hmrParseRawRiwayat(orderHead.riwayat_pembayaran);
+    const tglDef = String(orderHead.tanggal || new Date().toISOString()).split("T")[0];
+    let valid = rawArr
+        .filter(b => b && typeof b === "object" && !hmrIsAuditMeta(b) && Number(b.nominal) > 0)
+        .map(b => {
+            const item = {
+                nominal: Math.round(Number(b.nominal)),
+                tgl: String(b.tgl || b.tanggal || "").trim() || tglDef
+            };
+            if (b.by) item.by = String(b.by).trim().slice(0, 60);
+            if (b.at) item.at = String(b.at).trim().slice(0, 40);
+            return item;
+        });
+    const c1 = Math.round(Number(orderHead.cicilan1) || 0);
+    const c2 = Math.round(Number(orderHead.cicilan2) || 0);
+    const c3 = Math.round(Number(orderHead.cicilan3) || 0);
+    if (valid.length === 0) {
+        if (c1 > 0) valid.push({ nominal: c1, tgl: tglDef });
+        if (c2 > 0) valid.push({ nominal: c2, tgl: tglDef });
+        if (c3 > 0) valid.push({ nominal: c3, tgl: tglDef });
+    } else {
+        if (valid.length === 1 && c2 > 0) valid.push({ nominal: c2, tgl: tglDef });
+        if (valid.length === 2 && c3 > 0) valid.push({ nominal: c3, tgl: tglDef });
+    }
+    return valid;
+}
+window.hmrAmbilRiwayatBayarMurni = hmrAmbilRiwayatBayarMurni;
+
+function ekstrakAuditOrder(itemsOrRow) {
+    const rows = Array.isArray(itemsOrRow) ? itemsOrRow.filter(Boolean) : (itemsOrRow ? [itemsOrRow] : []);
+    let auditMerged = null;
+    let bestPayments = [];
+    let bestPayScore = -1;
+    rows.forEach(r => {
+        const rawArr = hmrParseRawRiwayat(r.riwayat_pembayaran);
+        rawArr.forEach(entry => {
+            if (hmrIsAuditMeta(entry)) {
+                auditMerged = hmrMergeAuditObj(auditMerged, entry);
+            }
+        });
+        const pay = hmrAmbilRiwayatBayarMurni(r);
+        const byCount = pay.filter(p => p.by || p.at).length;
+        const score = pay.length * 100 + byCount * 10;
+        if (score > bestPayScore) {
+            bestPayScore = score;
+            bestPayments = pay;
+        }
+    });
+    return {
+        rawAudit: auditMerged,
+        input: (auditMerged && auditMerged.in) ? auditMerged.in : null,
+        ongkir: (auditMerged && auditMerged.ong) ? auditMerged.ong : null,
+        edits: (auditMerged && Array.isArray(auditMerged.ed)) ? auditMerged.ed : [],
+        payments: bestPayments
+    };
+}
+window.ekstrakAuditOrder = ekstrakAuditOrder;
+
+function hmrGabungMetaBayar(bayarLama, bayarBaru, adminNama, waktuIso) {
+    const lamaArr = Array.isArray(bayarLama) ? bayarLama.filter(b => b && !hmrIsAuditMeta(b) && Number(b.nominal) > 0) : [];
+    const baruArr = Array.isArray(bayarBaru) ? bayarBaru.filter(b => b && !hmrIsAuditMeta(b) && Number(b.nominal) > 0) : [];
+    const adm = String(adminNama || hmrGetNamaAdminAktif()).trim().slice(0, 60);
+    const nowIso = waktuIso || new Date().toISOString();
+    const usedLama = new Set();
+
+    return baruArr.map((b, idx) => {
+        const nom = Math.round(Number(b.nominal) || 0);
+        const tgl = String(b.tgl || b.tanggal || "").trim();
+        let cocok = null;
+        if (lamaArr[idx] && !usedLama.has(idx) && Math.round(Number(lamaArr[idx].nominal) || 0) === nom && String(lamaArr[idx].tgl || "").trim() === tgl) {
+            cocok = lamaArr[idx];
+            usedLama.add(idx);
+        } else {
+            for (let j = 0; j < lamaArr.length; j++) {
+                if (usedLama.has(j)) continue;
+                if (Math.round(Number(lamaArr[j].nominal) || 0) === nom && String(lamaArr[j].tgl || "").trim() === tgl) {
+                    cocok = lamaArr[j];
+                    usedLama.add(j);
+                    break;
+                }
+            }
+        }
+        const out = { nominal: nom, tgl: tgl };
+        if (cocok && (cocok.by || cocok.at)) {
+            if (cocok.by) out.by = String(cocok.by).trim().slice(0, 60);
+            if (cocok.at) out.at = String(cocok.at).trim().slice(0, 40);
+        } else if (b.by || b.at) {
+            if (b.by) out.by = String(b.by).trim().slice(0, 60);
+            if (b.at) out.at = String(b.at).trim().slice(0, 40);
+        } else if (!cocok) {
+            out.by = adm;
+            out.at = nowIso;
+        }
+        return out;
+    });
+}
+window.hmrGabungMetaBayar = hmrGabungMetaBayar;
+
+function hmrBangunRiwayatDenganAudit(paymentsArr, auditObj, legacyOrderHead) {
+    let basePayments = [];
+    if (Array.isArray(paymentsArr)) {
+        basePayments = paymentsArr
+            .filter(b => b && typeof b === "object" && !hmrIsAuditMeta(b) && Number(b.nominal) > 0)
+            .map(b => {
+                const item = {
+                    nominal: Math.round(Number(b.nominal) || 0),
+                    tgl: String(b.tgl || b.tanggal || "").trim()
+                };
+                if (b.by) item.by = String(b.by).trim().slice(0, 60);
+                if (b.at) item.at = String(b.at).trim().slice(0, 40);
+                return item;
+            });
+    } else if (legacyOrderHead) {
+        // Pengaman Wajib Order Legacy: selalu migrasi cicilan1/2/3 via dapatkanRiwayatAman / hmrAmbilRiwayatBayarMurni
+        basePayments = (typeof window.dapatkanRiwayatAman === "function")
+            ? window.dapatkanRiwayatAman(legacyOrderHead)
+            : hmrAmbilRiwayatBayarMurni(legacyOrderHead);
+    }
+    const cleanAudit = hmrSanitasiAuditObj(auditObj);
+    if (cleanAudit) {
+        return basePayments.concat([cleanAudit]);
+    }
+    return basePayments;
+}
+window.hmrBangunRiwayatDenganAudit = hmrBangunRiwayatDenganAudit;
+
+function hmrSusunAuditOngkirKeRiwayat(rowsOrHead, ongkirLama, ongkirBaru, adminNama, waktuIso) {
+    const rows = Array.isArray(rowsOrHead) ? rowsOrHead.filter(Boolean) : (rowsOrHead ? [rowsOrHead] : []);
+    const head = rows[0] || null;
+    if (!head) return null;
+    const oldVal = Math.max(0, Math.round(Number(ongkirLama) || 0));
+    const newVal = Math.max(0, Math.round(Number(ongkirBaru) || 0));
+    if (oldVal === newVal) return null;
+
+    // Pengaman Order Legacy: selalu ambil riwayat pembayaran nyata (termasuk migrasi cicilan1/2/3)
+    const payList = (typeof window.pilihRiwayatTerlengkap === "function" && rows.length > 0)
+        ? window.pilihRiwayatTerlengkap(rows)
+        : hmrAmbilRiwayatBayarMurni(head);
+    const ex = ekstrakAuditOrder(rows);
+    const curAudit = ex.rawAudit ? JSON.parse(JSON.stringify(ex.rawAudit)) : { _audit: 1 };
+    const adm = String(adminNama || hmrGetNamaAdminAktif()).trim().slice(0, 60);
+    const nowIso = waktuIso || new Date().toISOString();
+
+    if (!curAudit.ong || typeof curAudit.ong !== "object") {
+        curAudit.ong = { by: adm, at: nowIso, hist: [] };
+    }
+    if (!Array.isArray(curAudit.ong.hist)) curAudit.ong.hist = [];
+    curAudit.ong.by = adm;
+    curAudit.ong.at = nowIso;
+    curAudit.ong.hist.push({ from: oldVal, to: newVal, by: adm, at: nowIso });
+    if (curAudit.ong.hist.length > 10) curAudit.ong.hist = curAudit.ong.hist.slice(-10);
+
+    return hmrBangunRiwayatDenganAudit(payList, curAudit, head);
+}
+window.hmrSusunAuditOngkirKeRiwayat = hmrSusunAuditOngkirKeRiwayat;
+
+function hmrHitungPanjangBayar(raw) {
+    return hmrParseRawRiwayat(raw).filter(b => b && !hmrIsAuditMeta(b) && Number(b.nominal) > 0).length;
+}
+function hmrSkorAudit(raw) {
+    const arr = hmrParseRawRiwayat(raw);
+    let score = 0;
+    arr.forEach(b => {
+        if (!b || typeof b !== "object") return;
+        if (hmrIsAuditMeta(b)) {
+            if (b.in && b.in.by) score += 2;
+            if (b.ong && Array.isArray(b.ong.hist)) score += b.ong.hist.length * 2;
+            else if (b.ong && b.ong.by) score += 1;
+            if (Array.isArray(b.ed)) score += b.ed.length * 2;
+        } else if (Number(b.nominal) > 0 && (b.by || b.at)) {
+            score += 1;
+        }
+    });
+    return score;
+}
+function hmrGabungRiwayatSync(cloudRow, localRow) {
+    if (!cloudRow) return localRow ? localRow.riwayat_pembayaran : [];
+    if (!localRow) return cloudRow.riwayat_pembayaran;
+    const rawC = hmrParseRawRiwayat(cloudRow.riwayat_pembayaran);
+    const rawL = hmrParseRawRiwayat(localRow.riwayat_pembayaran);
+    const audC = rawC.find(hmrIsAuditMeta) || null;
+    const audL = rawL.find(hmrIsAuditMeta) || null;
+    const mergedAud = hmrMergeAuditObj(audL, audC);
+    const payC = rawC.filter(b => b && !hmrIsAuditMeta(b) && Number(b.nominal) > 0);
+    const payL = rawL.filter(b => b && !hmrIsAuditMeta(b) && Number(b.nominal) > 0);
+    // Pertahankan by/at dari lokal bila cloud punya nominal/tgl sama tapi tanpa by/at
+    const payFinal = payC.map((p, idx) => {
+        if (p.by || p.at) return p;
+        const m = (payL[idx] && Math.round(Number(payL[idx].nominal)) === Math.round(Number(p.nominal)) && String(payL[idx].tgl || "") === String(p.tgl || ""))
+            ? payL[idx]
+            : payL.find(x => Math.round(Number(x.nominal)) === Math.round(Number(p.nominal)) && String(x.tgl || "") === String(p.tgl || "") && (x.by || x.at));
+        return m ? Object.assign({}, p, m.by ? { by: m.by } : {}, m.at ? { at: m.at } : {}) : p;
+    });
+    if (!mergedAud) return payFinal;
+    // Pastikan migrasi legacy bila payFinal kosong tapi cicilan > 0
+    if (payFinal.length === 0) {
+        return hmrBangunRiwayatDenganAudit(null, mergedAud, cloudRow);
+    }
+    return payFinal.concat([mergedAud]);
+}
+
+function hmrFormatWaktuAuditSingkat(isoStr) {
+    if (!isoStr) return "-";
+    try {
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return String(isoStr).slice(0, 16);
+        const bln = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"][d.getMonth()];
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        return `${d.getDate()} ${bln} ${d.getFullYear()}, ${hh}:${mm}`;
+    } catch (e) {
+        return String(isoStr || "-");
+    }
+}
+window.hmrFormatWaktuAuditSingkat = hmrFormatWaktuAuditSingkat;
+
+async function hmrBacaFallbackLogAuditLokal(idCustomer, namaCust) {
+    const out = { input: null, ongkirHist: [], edits: [], payLogs: [] };
+    try {
+        if (typeof dbLokal === "undefined" || !dbLokal.logs) return out;
+        const idStr = String(idCustomer || "").trim();
+        const namaUp = String(namaCust || "").trim().toUpperCase();
+        if (!idStr && !namaUp) return out;
+        const allLogs = await bacaDbLokalAman(() => dbLokal.logs.orderBy("time").reverse().limit(600).toArray()).catch(() => []);
+        if (!Array.isArray(allLogs) || allLogs.length === 0) return out;
+        const matched = allLogs.filter(lg => {
+            if (!lg || !lg.detail) return false;
+            const det = String(lg.detail);
+            if (idStr && (det.indexOf("[ID: " + idStr + "]") !== -1 || det.indexOf("[ID:" + idStr + "]") !== -1 || det.indexOf(idStr) !== -1)) {
+                return true;
+            }
+            if (namaUp && namaUp.length >= 4 && det.toUpperCase().indexOf(namaUp) !== -1 && (lg.module === "ORDER" || lg.module === "SLIP")) {
+                return true;
+            }
+            return false;
+        }).reverse();
+
+        matched.forEach(lg => {
+            const act = String(lg.action || "").toUpperCase();
+            const det = String(lg.detail || "");
+            const dev = String(lg.device || "ADMIN").trim().toUpperCase();
+            const tm = String(lg.time || "");
+            if (act === "CREATE" && !out.input) {
+                out.input = { by: dev, at: tm, fromLocalLog: true };
+            } else if (/Biaya Ongkir/i.test(det)) {
+                const m = det.match(/Biaya Ongkir\s*\(Rp\s*([0-9.,]+)\s*(?:➔|->)\s*Rp\s*([0-9.,]+)\)/i);
+                const fromV = m ? (parseInt(m[1].replace(/[^\d]/g, ""), 10) || 0) : 0;
+                const toV = m ? (parseInt(m[2].replace(/[^\d]/g, ""), 10) || 0) : 0;
+                out.ongkirHist.push({ from: fromV, to: toV, by: dev, at: tm, fromLocalLog: true });
+            } else if (/Revisi Pesanan/i.test(det)) {
+                const ringkas = det.replace(/^\[LOKAL[^\]]*\]\s*/i, "").replace(/^Revisi Pesanan[^:]*:\s*/i, "").replace(/\s*\[ID:[^\]]+\]\s*$/i, "").trim();
+                out.edits.push({ by: dev, at: tm, msg: ringkas || "Revisi pesanan", fromLocalLog: true });
+            } else if (/Uang Masuk|Pembayaran|Pelunasan/i.test(det)) {
+                out.payLogs.push({ by: dev, at: tm, detail: det.replace(/\s*\[ID:[^\]]+\]\s*$/i, "").trim() });
+            }
+        });
+    } catch (e) {}
+    return out;
+}
+window.hmrBacaFallbackLogAuditLokal = hmrBacaFallbackLogAuditLokal;
+
+function hmrBangunHtmlKartuJejakAdmin(auditData, fallbackLogs, isAndroidVariant) {
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+    const fmtRp = (n) => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
+    const fmtT = hmrFormatWaktuAuditSingkat;
+
+    const inp = (auditData && auditData.input) || (fallbackLogs && fallbackLogs.input) || null;
+    const ongHist = (auditData && auditData.ongkir && Array.isArray(auditData.ongkir.hist) && auditData.ongkir.hist.length > 0)
+        ? auditData.ongkir.hist
+        : ((fallbackLogs && Array.isArray(fallbackLogs.ongkirHist)) ? fallbackLogs.ongkirHist : []);
+    const ongHead = (auditData && auditData.ongkir) || (ongHist.length ? ongHist[ongHist.length - 1] : null);
+    const edits = (auditData && Array.isArray(auditData.edits) && auditData.edits.length > 0)
+        ? auditData.edits
+        : ((fallbackLogs && Array.isArray(fallbackLogs.edits)) ? fallbackLogs.edits : []);
+    const pays = (auditData && Array.isArray(auditData.payments)) ? auditData.payments : [];
+    const payLogs = (fallbackLogs && Array.isArray(fallbackLogs.payLogs)) ? fallbackLogs.payLogs : [];
+
+    // 1. Diinput oleh
+    const htmlInput = inp && inp.by
+        ? `<div class="hmr-audit-row"><span class="hmr-audit-pill hmr-audit-pill-blue">${esc(inp.by)}</span><span class="hmr-audit-time">${esc(fmtT(inp.at))}${inp.fromLocalLog ? ' (log lokal)' : ''}</span></div>`
+        : `<div class="hmr-audit-empty">Belum tercatat (order lama)</div>`;
+
+    // 2. Ongkir & Riwayat Ubah
+    let htmlOngkir = `<div class="hmr-audit-empty">Belum ada input / perubahan ongkir</div>`;
+    if (ongHist.length > 0) {
+        htmlOngkir = ongHist.slice().reverse().map((h, idx) => {
+            const labelAksi = (h.from === 0 && idx === ongHist.length - 1)
+                ? `Input Ongkir: <b>${fmtRp(h.to)}</b>`
+                : `Ubah: ${fmtRp(h.from)} &rarr; <b>${fmtRp(h.to)}</b>`;
+            return `<div class="hmr-audit-item">
+                <div class="hmr-audit-item-top"><span class="hmr-audit-pill hmr-audit-pill-amber">${esc(h.by || 'ADMIN')}</span><span class="hmr-audit-time">${esc(fmtT(h.at))}</span></div>
+                <div class="hmr-audit-desc">${labelAksi}</div>
+            </div>`;
+        }).join("");
+    } else if (ongHead && ongHead.by) {
+        htmlOngkir = `<div class="hmr-audit-row"><span class="hmr-audit-pill hmr-audit-pill-amber">${esc(ongHead.by)}</span><span class="hmr-audit-time">${esc(fmtT(ongHead.at))}</span></div>`;
+    }
+
+    // 3. Edit Order / Data Customer
+    let htmlEdits = `<div class="hmr-audit-empty">Belum pernah diedit</div>`;
+    if (edits.length > 0) {
+        htmlEdits = edits.slice().reverse().map(ed => `
+            <div class="hmr-audit-item">
+                <div class="hmr-audit-item-top"><span class="hmr-audit-pill hmr-audit-pill-violet">${esc(ed.by || 'ADMIN')}</span><span class="hmr-audit-time">${esc(fmtT(ed.at))}</span></div>
+                <div class="hmr-audit-desc">${esc(ed.msg || 'Perubahan data order/customer')}</div>
+            </div>`).join("");
+    }
+
+    // 4. Pembayaran (DP & Cicilan)
+    let htmlBayar = `<div class="hmr-audit-empty">Belum ada pembayaran masuk</div>`;
+    if (pays.length > 0) {
+        htmlBayar = pays.map((p, idx) => {
+            const lbl = idx === 0 ? "DP / Bayar 1" : `Cicilan ${idx + 1}`;
+            let adminBy = p.by || "";
+            let adminAt = p.at || "";
+            if (!adminBy && payLogs[idx]) {
+                adminBy = payLogs[idx].by || "";
+                adminAt = payLogs[idx].at || "";
+            }
+            const badgeAdm = adminBy
+                ? `<span class="hmr-audit-pill hmr-audit-pill-emerald">${esc(adminBy)}</span>`
+                : `<span class="hmr-audit-pill hmr-audit-pill-muted">Belum tercatat</span>`;
+            const wktTxt = adminAt ? fmtT(adminAt) : (p.tgl || "-");
+            return `<div class="hmr-audit-item">
+                <div class="hmr-audit-item-top">
+                    <span class="hmr-audit-pay-lbl">${esc(lbl)} • <b>${fmtRp(p.nominal)}</b></span>
+                    ${badgeAdm}
+                </div>
+                <div class="hmr-audit-time">Tgl Bayar: ${esc(p.tgl || '-')} • Dicatat: ${esc(wktTxt)}</div>
+            </div>`;
+        }).join("");
+    }
+
+    const wrapCls = isAndroidVariant ? "hmr-audit-card hmr-audit-card-android" : "hmr-audit-card";
+    return `
+        <div class="${wrapCls}">
+            <div class="hmr-audit-head">
+                <span class="hmr-audit-head-title"><i class="fa-solid fa-user-clock"></i> Jejak &amp; Riwayat Admin</span>
+                <span class="hmr-audit-head-sub">Lintas Perangkat</span>
+            </div>
+            <div class="hmr-audit-grid">
+                <div class="hmr-audit-sec">
+                    <div class="hmr-audit-sec-lbl">1. Diinput Oleh</div>
+                    ${htmlInput}
+                </div>
+                <div class="hmr-audit-sec">
+                    <div class="hmr-audit-sec-lbl">2. Ongkir &amp; Riwayat Ubah</div>
+                    <div class="hmr-audit-list">${htmlOngkir}</div>
+                </div>
+                <div class="hmr-audit-sec">
+                    <div class="hmr-audit-sec-lbl">3. Edit Order / Data Customer</div>
+                    <div class="hmr-audit-list">${htmlEdits}</div>
+                </div>
+                <div class="hmr-audit-sec">
+                    <div class="hmr-audit-sec-lbl">4. Pembayaran (DP &amp; Cicilan)</div>
+                    <div class="hmr-audit-list">${htmlBayar}</div>
+                </div>
+            </div>
+        </div>`;
+}
+
+function pastikanCssJejakAdmin() {
+    if (typeof document === "undefined" || document.getElementById("hmr-audit-admin-css")) return;
+    const st = document.createElement("style");
+    st.id = "hmr-audit-admin-css";
+    st.textContent = [
+        ".hmr-audit-card { background: rgba(255,255,255,0.82); border: 1px solid rgba(226,232,240,0.9); border-radius: 22px; padding: 14px; box-shadow: 0 4px 14px rgba(15,23,42,0.04); }",
+        ".hmr-audit-card-android { background: #ffffff; border-radius: 24px; padding: 14px; }",
+        ".hmr-audit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 9px; margin-bottom: 10px; border-bottom: 1px solid rgba(226,232,240,0.75); }",
+        ".hmr-audit-head-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #475569; display: inline-flex; align-items: center; gap: 6px; }",
+        ".hmr-audit-head-sub { font-size: 9.5px; font-weight: 700; color: #2563eb; background: #eff6ff; border: 1px solid #dbeafe; border-radius: 9999px; padding: 2px 9px; }",
+        ".hmr-audit-grid { display: grid; grid-template-columns: 1fr; gap: 9px; }",
+        "@media (min-width: 640px) { .hmr-audit-card:not(.hmr-audit-card-android) .hmr-audit-grid { grid-template-columns: 1fr 1fr; } }",
+        ".hmr-audit-sec { background: #f8fafc; border: 1px solid rgba(226,232,240,0.85); border-radius: 16px; padding: 10px 11px; display: flex; flex-direction: column; gap: 6px; }",
+        ".hmr-audit-sec-lbl { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; }",
+        ".hmr-audit-list { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }",
+        ".hmr-audit-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }",
+        ".hmr-audit-item { background: #ffffff; border: 1px solid rgba(226,232,240,0.85); border-radius: 12px; padding: 7px 9px; display: flex; flex-direction: column; gap: 3px; }",
+        ".hmr-audit-item-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }",
+        ".hmr-audit-pill { display: inline-flex; align-items: center; border-radius: 9999px; padding: 2px 8px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.02em; }",
+        ".hmr-audit-pill-blue { background: #dbeafe; color: #1d4ed8; }",
+        ".hmr-audit-pill-amber { background: #fef3c7; color: #b45309; }",
+        ".hmr-audit-pill-violet { background: #ede9fe; color: #6d28d9; }",
+        ".hmr-audit-pill-emerald { background: #d1fae5; color: #047857; }",
+        ".hmr-audit-pill-muted { background: #e2e8f0; color: #64748b; }",
+        ".hmr-audit-time { font-size: 9.5px; font-weight: 600; color: #64748b; font-variant-numeric: tabular-nums; }",
+        ".hmr-audit-desc { font-size: 11px; font-weight: 600; color: #334155; line-height: 1.4; word-break: break-word; }",
+        ".hmr-audit-pay-lbl { font-size: 11px; font-weight: 700; color: #1e293b; font-variant-numeric: tabular-nums; }",
+        ".hmr-audit-empty { font-size: 10.5px; font-weight: 600; color: #94a3b8; font-style: italic; }",
+        "html.theme-dark .hmr-audit-card, body.theme-dark .hmr-audit-card { background: #18181b !important; border-color: rgba(255,255,255,0.12) !important; }",
+        "html.theme-dark .hmr-audit-head, body.theme-dark .hmr-audit-head { border-bottom-color: rgba(255,255,255,0.1) !important; }",
+        "html.theme-dark .hmr-audit-head-title, body.theme-dark .hmr-audit-head-title { color: #cbd5e1 !important; }",
+        "html.theme-dark .hmr-audit-head-sub, body.theme-dark .hmr-audit-head-sub { background: rgba(59,130,246,0.18) !important; border-color: rgba(96,165,250,0.35) !important; color: #93c5fd !important; }",
+        "html.theme-dark .hmr-audit-sec, body.theme-dark .hmr-audit-sec { background: #111216 !important; border-color: rgba(255,255,255,0.09) !important; }",
+        "html.theme-dark .hmr-audit-sec-lbl, body.theme-dark .hmr-audit-sec-lbl { color: #94a3b8 !important; }",
+        "html.theme-dark .hmr-audit-item, body.theme-dark .hmr-audit-item { background: #1f2026 !important; border-color: rgba(255,255,255,0.09) !important; }",
+        "html.theme-dark .hmr-audit-desc, html.theme-dark .hmr-audit-pay-lbl, body.theme-dark .hmr-audit-desc, body.theme-dark .hmr-audit-pay-lbl { color: #f1f5f9 !important; }",
+        "html.theme-dark .hmr-audit-time, body.theme-dark .hmr-audit-time { color: #94a3b8 !important; }",
+        "html.theme-dark .hmr-audit-pill-blue { background: rgba(37,99,235,0.28) !important; color: #93c5fd !important; }",
+        "html.theme-dark .hmr-audit-pill-amber { background: rgba(217,119,6,0.28) !important; color: #fcd34d !important; }",
+        "html.theme-dark .hmr-audit-pill-violet { background: rgba(124,58,237,0.28) !important; color: #c4b5fd !important; }",
+        "html.theme-dark .hmr-audit-pill-emerald { background: rgba(5,150,105,0.28) !important; color: #6ee7b7 !important; }",
+        "html.theme-dark .hmr-audit-pill-muted { background: rgba(148,163,184,0.2) !important; color: #cbd5e1 !important; }"
+    ].join("\n");
+    (document.head || document.documentElement).appendChild(st);
+}
+
+window.hmrRenderJejakAdminKeContainer = function (containerId, idCustomer, items, isAndroidVariant) {
+    pastikanCssJejakAdmin();
+    const auditData = ekstrakAuditOrder(items);
+    const initialHtml = hmrBangunHtmlKartuJejakAdmin(auditData, null, Boolean(isAndroidVariant));
+    const head = Array.isArray(items) && items[0] ? items[0] : null;
+    const namaCust = head ? (head.customer || "") : "";
+
+    const perluFallback = !auditData.input ||
+        !(auditData.ongkir && Array.isArray(auditData.ongkir.hist) && auditData.ongkir.hist.length > 0) ||
+        auditData.edits.length === 0 ||
+        auditData.payments.some(p => !p.by);
+
+    if (perluFallback && containerId) {
+        setTimeout(async () => {
+            try {
+                const el = document.getElementById(containerId);
+                if (!el || el.dataset.auditCust !== String(idCustomer)) return;
+                const fb = await hmrBacaFallbackLogAuditLokal(idCustomer, namaCust);
+                const adaFb = Boolean(fb.input || fb.ongkirHist.length || fb.edits.length || fb.payLogs.length);
+                if (!adaFb) return;
+                const elNow = document.getElementById(containerId);
+                if (!elNow || elNow.dataset.auditCust !== String(idCustomer)) return;
+                elNow.innerHTML = hmrBangunHtmlKartuJejakAdmin(auditData, fb, Boolean(isAndroidVariant));
+            } catch (e) {}
+        }, 30);
+    }
+    return initialHtml;
+};
+
 function hmrNormRiwayatSig(o) {
     if (!o) return "0|0|0|[]";
-    let arr = [];
-    if (Array.isArray(o.riwayat_pembayaran)) arr = o.riwayat_pembayaran;
-    else if (typeof o.riwayat_pembayaran === "string" && o.riwayat_pembayaran.trim()) {
-        try { const p = JSON.parse(o.riwayat_pembayaran); if (Array.isArray(p)) arr = p; } catch (e) {}
-    }
-    const clean = arr.filter(b => b && Number(b.nominal) > 0).map(b => Math.round(Number(b.nominal)) + "@" + String(b.tgl || "").trim());
+    const arr = hmrParseRawRiwayat(o.riwayat_pembayaran);
+    const clean = arr.filter(b => b && !hmrIsAuditMeta(b) && Number(b.nominal) > 0).map(b => Math.round(Number(b.nominal)) + "@" + String(b.tgl || "").trim());
     return [Number(o.cicilan1) || 0, Number(o.cicilan2) || 0, Number(o.cicilan3) || 0, clean.join(",")].join("|");
 }
 function hmrAdaBedaPembayaranOrder(cloudRow, localRow) {
@@ -1529,15 +2112,19 @@ window.DatabaseAPI = {
                                 return false;
                             }
                             if (tCloud > tLokal) return true;
-                            if (tCloud === tLokal && bedaBayar) {
-                                const lenC = Array.isArray(co.riwayat_pembayaran) ? co.riwayat_pembayaran.length : 0;
-                                const lenL = Array.isArray(lo.riwayat_pembayaran) ? lo.riwayat_pembayaran.length : 0;
-                                return lenC > lenL;
+                            if (tCloud === tLokal && (bedaBayar || hmrSkorAudit(co.riwayat_pembayaran) > hmrSkorAudit(lo.riwayat_pembayaran))) {
+                                const lenC = hmrHitungPanjangBayar(co.riwayat_pembayaran);
+                                const lenL = hmrHitungPanjangBayar(lo.riwayat_pembayaran);
+                                return lenC > lenL || (lenC === lenL && hmrSkorAudit(co.riwayat_pembayaran) > hmrSkorAudit(lo.riwayat_pembayaran));
                             }
                             return false;
                         });
                         if (toPutOrders.length > 0) {
-                            const normalizedPut = toPutOrders.map(o => ({ ...o, syncstatus: 1 }));
+                            const normalizedPut = toPutOrders.map(o => {
+                                const lo = mapOrderLokal.get(String(o.id));
+                                const mergedRwy = lo ? hmrGabungRiwayatSync(o, lo) : o.riwayat_pembayaran;
+                                return { ...o, riwayat_pembayaran: mergedRwy, syncstatus: 1 };
+                            });
                             await hmrBersihkanDuplikatIdOrder(normalizedPut);
                             await dbLokal.orders.bulkPut(normalizedPut);
                             if (window.__hmrLastCommittedSyncDelta) window.__hmrLastCommittedSyncDelta.orders += normalizedPut.length;
@@ -2114,7 +2701,7 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
     },
 
     /* HMR_ONGKIR_SAFE_V2 */
-    updateFieldKeSheet: async function(idCustomer, field, nilaiBersih, onSuccess, onFailure) {
+    updateFieldKeSheet: async function(idCustomer, field, nilaiBersih, onSuccess, onFailure, opts) {
         let savedLocal = false;
         try {
             const idStr = String(idCustomer || '').trim();
@@ -2142,12 +2729,13 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                 const ms = Date.parse(o.updated_at);
                 if (Number.isFinite(ms) && ms > prevLocalUpdatedAtMs) prevLocalUpdatedAtMs = ms;
             };
+            let prevRowsFound = [];
             if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
-                orderData.forEach(o => { if (cocokCust(o)) _catatPrevUpdMs(o); });
+                orderData.forEach(o => { if (cocokCust(o)) { _catatPrevUpdMs(o); prevRowsFound.push(o); } });
             }
             if (window.__hmrRecentOrdersMap) {
                 for (const v of window.__hmrRecentOrdersMap.values()) {
-                    if (v && cocokCust(v)) _catatPrevUpdMs(v);
+                    if (v && cocokCust(v)) { _catatPrevUpdMs(v); prevRowsFound.push(v); }
                 }
             }
             if (typeof dbLokal !== 'undefined' && dbLokal.orders) {
@@ -2159,19 +2747,32 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                         ).catch(() => []),
                         new Promise(r => setTimeout(() => r([]), 500))
                     ]);
-                    if (Array.isArray(prevRows)) prevRows.forEach(_catatPrevUpdMs);
+                    if (Array.isArray(prevRows)) {
+                        prevRows.forEach(r => { _catatPrevUpdMs(r); prevRowsFound.push(r); });
+                    }
                 } catch (ePrevUpd) {}
             }
             const now = new Date(Math.max(Date.now(), prevLocalUpdatedAtMs + 1)).toISOString();
+
+            // Patch atomik opsional: saat field === 'ongkir' ikut kirim riwayat_pembayaran (_audit.ong) dalam 1 PATCH
+            const extraFields = (opts && opts.extraFields && typeof opts.extraFields === 'object') ? Object.assign({}, opts.extraFields) : {};
+            if (field === 'ongkir' && !Object.prototype.hasOwnProperty.call(extraFields, 'riwayat_pembayaran') && prevRowsFound.length > 0) {
+                const ongkirSebelum = (opts && opts.oldValue !== undefined)
+                    ? (Number(opts.oldValue) || 0)
+                    : prevRowsFound.reduce((mx, r) => Math.max(mx, Number(r && r.ongkir) || 0), 0);
+                const rwyDenganOngkir = hmrSusunAuditOngkirKeRiwayat(prevRowsFound, ongkirSebelum, nilaiKirim, hmrGetNamaAdminAktif(), now);
+                if (Array.isArray(rwyDenganOngkir)) {
+                    extraFields.riwayat_pembayaran = rwyDenganOngkir;
+                }
+            }
+            const patchFieldsAll = Object.assign({ [field]: nilaiKirim }, extraFields);
 
             /* HMR_FIELD_PATCH_SAFE */
             const targetRowIdSet = new Set();
             if (typeof orderData !== 'undefined' && Array.isArray(orderData)) {
                 orderData.forEach(o => {
                     if (cocokCust(o)) {
-                        o[field] = nilaiKirim;
-                        o.updated_at = now;
-                        o.syncstatus = 0;
+                        Object.assign(o, patchFieldsAll, { updated_at: now, syncstatus: 0 });
                         if (o.id !== undefined && o.id !== null) targetRowIdSet.add(o.id);
                     }
                 });
@@ -2179,7 +2780,7 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
             if (window.__hmrRecentOrdersMap) {
                 for (const [k, v] of window.__hmrRecentOrdersMap.entries()) {
                     if (v && cocokCust(v)) {
-                        window.__hmrRecentOrdersMap.set(k, Object.assign({}, v, { [field]: nilaiKirim, updated_at: now, syncstatus: 0 }));
+                        window.__hmrRecentOrdersMap.set(k, Object.assign({}, v, patchFieldsAll, { updated_at: now, syncstatus: 0 }));
                         if (v.id !== undefined && v.id !== null) targetRowIdSet.add(v.id);
                     }
                 }
@@ -2212,14 +2813,16 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                 (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(fn) : fn()).catch(() => 0),
                 new Promise(r => setTimeout(() => r(0), 2500))
             ]);
-            simpanAntreanFieldPatch(idStr, field, nilaiKirim, now, targetRowIds);
-            perbaruiVaultOrderPembayaran(idStr, { [field]: nilaiKirim, updated_at: now }, false);
+            Object.keys(patchFieldsAll).forEach(fk => {
+                simpanAntreanFieldPatch(idStr, fk, patchFieldsAll[fk], now, targetRowIds);
+            });
+            perbaruiVaultOrderPembayaran(idStr, Object.assign({}, patchFieldsAll, { updated_at: now }), false);
             const _rawModAwal = (typeof bacaDbLokalAman === 'function' ? bacaDbLokalAman(() => _modCustLokal(o => {
-                o[field] = nilaiKirim;
+                Object.assign(o, patchFieldsAll);
                 o.updated_at = now;
                 o.syncstatus = 0;
             })) : _modCustLokal(o => {
-                o[field] = nilaiKirim;
+                Object.assign(o, patchFieldsAll);
                 o.updated_at = now;
                 o.syncstatus = 0;
             })).catch(() => 0);
@@ -2229,8 +2832,7 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
             let synced = false;
             let failErr = null;
             if (navigator.onLine) {
-                const body = { updated_at: now };
-                body[field] = nilaiKirim;
+                const body = Object.assign({ updated_at: now }, patchFieldsAll);
                 const hdrPatch = {
                     'apikey': SUPABASE_KEY,
                     'Authorization': 'Bearer ' + SUPABASE_KEY,
@@ -2263,7 +2865,9 @@ if (onSuccess) onSuccess(`Koleksi ${namaSarimbit} berhasil dihapus permanen!`);
                     }
                 }
                 if (Array.isArray(updatedRows) && updatedRows.length > 0) {
-                    hapusAntreanFieldPatch(idStr, field, now);
+                    Object.keys(patchFieldsAll).forEach(fk => {
+                        hapusAntreanFieldPatch(idStr, fk, now);
+                    });
                     await Promise.race([_rawModAwal, new Promise(r => setTimeout(r, 3000))]);
                     await _modLokalAman(() => _modCustLokal(o => {
                         if (!o.updated_at || o.updated_at === now) o.syncstatus = 1;
@@ -3509,10 +4113,28 @@ window.__autoRetryPendingSync = setInterval(async () => {
       try { const p = JSON.parse(rawRwy); rawRwy = Array.isArray(p) ? p : []; } catch (e) { rawRwy = []; }
     }
     let riwayatBersih = [];
+    let auditBersih = null;
     if (Array.isArray(rawRwy)) {
-      riwayatBersih = rawRwy
-        .filter(b => b && typeof b === 'object')
-        .map(b => ({ nominal: angkaAman(b.nominal), tgl: String(b.tgl || '') }));
+      rawRwy.forEach(b => {
+        if (!b || typeof b !== 'object') return;
+        if (hmrIsAuditMeta(b)) {
+          auditBersih = hmrMergeAuditObj(auditBersih, b);
+          return;
+        }
+        const nom = angkaAman(b.nominal);
+        if (nom <= 0) return;
+        const itemB = { nominal: nom, tgl: String(b.tgl || b.tanggal || '') };
+        if (b.by) itemB.by = String(b.by).trim().slice(0, 60);
+        if (b.at) itemB.at = String(b.at).trim().slice(0, 40);
+        riwayatBersih.push(itemB);
+      });
+    }
+    if (auditBersih) {
+      if (riwayatBersih.length === 0) {
+        const legacyPay = hmrAmbilRiwayatBayarMurni(o);
+        if (legacyPay.length > 0) riwayatBersih = legacyPay;
+      }
+      riwayatBersih.push(auditBersih);
     }
 
     const base = {
@@ -4424,14 +5046,17 @@ window.__autoRetryPendingSync = setInterval(async () => {
           if (lo && isPendingVal(lo.syncstatus)) continue;
           const tCloud = Date.parse(co.updated_at || '') || 0;
           const tLokal = lo ? (Date.parse(lo.updated_at || '') || 0) : 0;
-          const lenCloudRwy = Array.isArray(co.riwayat_pembayaran) ? co.riwayat_pembayaran.length : 0;
-          const lenLokRwy = lo && Array.isArray(lo.riwayat_pembayaran) ? lo.riwayat_pembayaran.length : 0;
-          if (!lo || tCloud > tLokal || (tCloud === tLokal && hmrAdaBedaPembayaranOrder(co, lo) && lenCloudRwy > lenLokRwy)) {
+          const lenCloudRwy = hmrHitungPanjangBayar(co.riwayat_pembayaran);
+          const lenLokRwy = lo ? hmrHitungPanjangBayar(lo.riwayat_pembayaran) : 0;
+          const skorAudCloud = hmrSkorAudit(co.riwayat_pembayaran);
+          const skorAudLok = lo ? hmrSkorAudit(lo.riwayat_pembayaran) : 0;
+          if (!lo || tCloud > tLokal || (tCloud === tLokal && ((hmrAdaBedaPembayaranOrder(co, lo) && lenCloudRwy > lenLokRwy) || skorAudCloud > skorAudLok))) {
             if (loStr && !loNum && typeof loStr.id === 'string' && typeof cleanId === 'number') {
               keysDupHapus.push(loStr.id);
             }
             const cleanRec = Object.assign({}, co, {
               id: cleanId,
+              riwayat_pembayaran: lo ? hmrGabungRiwayatSync(co, lo) : co.riwayat_pembayaran,
               syncstatus: 1,
               _wkt: co.tanggal ? (Date.parse(co.tanggal) || Date.now()) : Date.now()
             });

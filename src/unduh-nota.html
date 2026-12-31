@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <script src="offline-engine.js?v=3"></script>
+  <script>
+    window.__hmrPageTables = { orders: true, master: false, pembukuan: true };
+    window.__hmrSkipSachaAutoLoad = true;
+    (function () {
+      function isAndroidAtauMobileAwal() {
+        try {
+          var sp = new URLSearchParams(location.search || '');
+          if (sp.get('mode') === 'android') return true;
+          if (sp.get('mode') === 'desktop') return false;
+          var ua = (navigator.userAgent || '').toLowerCase();
+          var plat = (navigator.platform || '').toLowerCase();
+          if (/android|iphone|ipad|ipod|mobile/.test(ua) || plat.indexOf('android') !== -1) return true;
+          if ((window.__TAURI__ || window.__TAURI_INTERNALS__) && (plat.indexOf('win') !== -1 || plat.indexOf('mac') !== -1 || ua.indexOf('windows') !== -1 || ua.indexOf('macintosh') !== -1)) return false;
+          return window.innerWidth < 768;
+        } catch (e) {
+          return window.innerWidth < 768;
+        }
+      }
+      if (!isAndroidAtauMobileAwal()) {
+        try {
+          if (window.self !== window.top && window.parent && typeof window.parent.bukaSubpageHmr === 'function') {
+            window.parent.bukaSubpageHmr('order');
+            return;
+          }
+        } catch (e) {}
+        try { location.replace('index.html'); } catch (e2) {}
+      }
+    })();
+  </script>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Unduh Nota — Sarimbit Pro</title>
+  <link rel="icon" type="image/png" href="logo-toko.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
+  <link rel="stylesheet" href="tailwind-built.min.css?v=1">
+  <link rel="stylesheet" href="samsung-dark.css?v=2">
+  <link rel="stylesheet" href="unified-theme.css?v=2">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=64">
+  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
+  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
+  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
+  <script src="dexie.js"></script>
+  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
+  <script src="database.js?v=67"></script>
+  <script src="app-routes.js?v=10"></script>
+  <script src="app-shared.js?v=13"></script>
+  <script src="mobile-spa-keepalive.js?v=24"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f9 !important;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    html.theme-dark, html.theme-dark body, body.theme-dark, html.theme-dark .un-shell {
+      background: #0b1120 !important;
+      color: #f1f5f9 !important;
+    }
+
+    .un-shell {
+      width: 100%;
+      max-width: 560px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background: #f4f6f9;
+      padding: 8px 10px calc(104px + env(safe-area-inset-bottom, 0px)) 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Panel Pencarian & Filter Kapsul Ringkas (Langsung Paling Atas) */
+    .un-filter-panel {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 8px 10px;
+      border: 1px solid rgba(15, 23, 42, 0.06);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .un-search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      height: 36px;
+      border-radius: 9999px;
+      background: #f4f6f9;
+      border: 1px solid rgba(15, 23, 42, 0.07);
+      padding: 0 11px;
+      gap: 7px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .un-search-box:focus-within {
+      background: #ffffff;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2.5px rgba(59, 130, 246, 0.14);
+    }
+    .un-search-box > i {
+      color: #94a3b8;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .un-search-input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #0f172a;
+    }
+    .un-search-input::placeholder { color: #94a3b8; font-weight: 500; }
+    .un-count-mini {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+      user-select: none;
+      padding-left: 2px;
+    }
+    .un-search-clear {
+      display: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      border: none;
+      background: #cbd5e1;
+      color: #334155;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .un-search-clear.show { display: inline-flex; }
+
+    /* 4 Filter dalam 1 Baris Horizontal Scrollable */
+    .un-filter-grid {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 1px;
+    }
+    .un-filter-grid::-webkit-scrollbar { display: none; }
+    .un-pill-select-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex: 0 0 auto;
+      height: 30px;
+      max-width: 150px;
+      border-radius: 9999px;
+      background: #f4f6f9;
+      border: 1px solid rgba(15, 23, 42, 0.07);
+      padding: 0 9px;
+      transition: all 0.18s ease;
+      overflow: hidden;
+    }
+    .un-pill-select-wrap.is-active {
+      background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%) !important;
+      border-color: transparent !important;
+      box-shadow: 0 3px 8px rgba(37, 99, 235, 0.22);
+    }
+    .un-pill-select-wrap.is-active .un-pill-ico,
+    .un-pill-select-wrap.is-active .un-pill-chev {
+      color: #ffffff !important;
+    }
+    .un-pill-select-wrap.is-active .un-pill-select {
+      color: #ffffff !important;
+    }
+    .un-pill-select-wrap.is-active .un-pill-select option {
+      color: #0f172a;
+      background: #ffffff;
+    }
+    .un-pill-ico {
+      font-size: 10px;
+      color: #3b82f6;
+      margin-right: 5px;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+    .un-pill-select {
+      appearance: none;
+      -webkit-appearance: none;
+      min-width: 0;
+      max-width: 116px;
+      height: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #334155;
+      padding-right: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .un-pill-chev {
+      position: absolute;
+      right: 8px;
+      font-size: 8.5px;
+      color: #64748b;
+      pointer-events: none;
+    }
+    .un-reset-row {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 1px;
+    }
+    .un-reset-row.show { display: flex; }
+    .un-reset-info {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #64748b;
+    }
+    .un-btn-reset {
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 9999px;
+      border: 1px solid #fecdd3;
+      background: #ffe4e6;
+      color: #be123c;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Daftar Kartu Modern Fintech / One UI Bersih */
+    .un-card-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .un-card {
+      background: #ffffff;
+      border-radius: 16px;
+      border: 1px solid rgba(15, 23, 42, 0.06);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Zona Atas: Mikro Toko · Sumber + Pil Status Tipis */
+    .un-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+    .un-meta-micro {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #94a3b8;
+      line-height: 1.25;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .un-status-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 19px;
+      padding: 0 8px;
+      border-radius: 9999px;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .un-status-lunas {
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .un-status-dp {
+      background: #fef3c7;
+      color: #b45309;
+    }
+    .un-status-belum {
+      background: #ffe4e6;
+      color: #be123c;
+    }
+
+    /* Zona Tengah: Nama Customer + WA + Sarimbit Ringkas */
+    .un-card-mid {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .un-cust-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      word-break: break-word;
+    }
+    .un-cust-wa {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+    }
+    .un-cust-wa i {
+      color: #16a34a;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .un-cust-srm {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #64748b;
+      line-height: 1.3;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Zona Bawah: 1 Baris Sejajar (Nominal Kiri + Tombol Kapsul Kanan) */
+    .un-card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-top: 1px solid rgba(15, 23, 42, 0.055);
+      padding-top: 8px;
+      margin-top: 1px;
+    }
+    .un-foot-money {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .un-money-tagihan {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #64748b;
+      line-height: 1.25;
+    }
+    .un-money-sisa {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #e11d48;
+      line-height: 1.25;
+    }
+    .un-money-lunas {
+      font-size: 12px;
+      font-weight: 800;
+      color: #15803d;
+      line-height: 1.25;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Tombol Kapsul Elegan Pas Isi */
+    .un-btn-unduh-main {
+      width: auto;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 9999px;
+      border: none;
+      background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .un-btn-unduh-main:active {
+      transform: scale(0.97);
+      filter: brightness(0.95);
+    }
+
+    /* Paginasi Kapsul */
+    .un-pager {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 4px 0 8px;
+    }
+    .un-pager-btn {
+      height: 34px;
+      padding: 0 15px;
+      border-radius: 9999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .un-pager-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .un-pager-info { font-size: 11.5px; font-weight: 700; color: #64748b; font-variant-numeric: tabular-nums; }
+
+    .un-empty {
+      background: #ffffff;
+      border-radius: 16px;
+      border: 1px dashed #cbd5e1;
+      padding: 32px 20px;
+      text-align: center;
+      color: #64748b;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .un-empty i { font-size: 26px; color: #94a3b8; margin-bottom: 8px; display: block; }
+
+    /* Bottom Sheet Samsung One UI (z-index 220 < Toast 99999) */
+    .un-sheet-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 220;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+    .un-sheet-backdrop.open {
+      display: flex;
+      opacity: 1;
+    }
+    .un-sheet-card {
+      width: 100%;
+      max-width: 520px;
+      background: #ffffff;
+      border-radius: 26px 26px 0 0;
+      padding: 12px 18px calc(22px + env(safe-area-inset-bottom, 0px)) 18px;
+      box-shadow: 0 -14px 40px rgba(15, 23, 42, 0.22);
+      border-top: 1px solid rgba(15, 23, 42, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transform: translateY(20px);
+      transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .un-sheet-backdrop.open .un-sheet-card {
+      transform: translateY(0);
+    }
+    .un-sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 9999px;
+      background: #cbd5e1;
+      margin: 0 auto 2px;
+    }
+    .un-sheet-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .un-sheet-title {
+      font-size: 15.5px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .un-sheet-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #64748b;
+      margin-top: 3px;
+    }
+    .un-sheet-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      border: none;
+      background: #f1f5f9;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .un-sheet-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .un-sheet-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 8px 15px;
+      border-radius: 9999px;
+      border: none;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+    .un-sheet-btn:active { transform: scale(0.98); }
+    .un-sheet-btn:disabled { opacity: 0.65; cursor: wait; }
+    .un-sheet-btn-pdf {
+      background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+      box-shadow: 0 5px 14px rgba(37, 99, 235, 0.22);
+    }
+    .un-sheet-btn-png {
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      box-shadow: 0 5px 14px rgba(5, 150, 105, 0.22);
+    }
+    .un-sheet-btn-ico {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.20);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .un-sheet-btn-txt {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .un-sheet-btn-main { font-size: 13.5px; font-weight: 800; line-height: 1.2; }
+    .un-sheet-btn-sub { font-size: 10.5px; font-weight: 500; opacity: 0.90; margin-top: 1px; }
+
+    /* Toast (z-index 99999) */
+    #un-toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      z-index: 99999;
+      background: #0f172a;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 9999px;
+      padding: 10px 18px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      max-width: 92vw;
+      text-align: center;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #un-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Dark Mode Eksplisit Tenang (html.theme-dark) */
+    html.theme-dark .un-filter-panel,
+    html.theme-dark .un-card,
+    html.theme-dark .un-empty,
+    html.theme-dark .un-sheet-card {
+      background: #111827 !important;
+      border-color: rgba(255, 255, 255, 0.07) !important;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.36) !important;
+    }
+    html.theme-dark .un-cust-name,
+    html.theme-dark .un-sheet-title {
+      color: #f8fafc !important;
+    }
+    html.theme-dark .un-cust-wa {
+      color: #cbd5e1 !important;
+    }
+    html.theme-dark .un-cust-wa i {
+      color: #4ade80 !important;
+    }
+    html.theme-dark .un-meta-micro,
+    html.theme-dark .un-cust-srm,
+    html.theme-dark .un-money-tagihan,
+    html.theme-dark .un-count-mini,
+    html.theme-dark .un-sheet-sub,
+    html.theme-dark .un-reset-info,
+    html.theme-dark .un-pager-info {
+      color: #94a3b8 !important;
+    }
+    html.theme-dark .un-search-box,
+    html.theme-dark .un-pill-select-wrap:not(.is-active),
+    html.theme-dark .un-pager-btn {
+      background: #0b1120 !important;
+      border-color: rgba(255, 255, 255, 0.10) !important;
+      color: #e2e8f0 !important;
+    }
+    html.theme-dark .un-card-foot {
+      border-top-color: rgba(255, 255, 255, 0.07) !important;
+    }
+    html.theme-dark .un-search-input,
+    html.theme-dark .un-pill-select {
+      color: #f1f5f9 !important;
+    }
+    html.theme-dark .un-pill-select option {
+      background: #111827;
+      color: #f1f5f9;
+    }
+    html.theme-dark .un-status-lunas {
+      background: rgba(34, 197, 94, 0.16) !important;
+      color: #86efac !important;
+    }
+    html.theme-dark .un-status-dp {
+      background: rgba(245, 158, 11, 0.16) !important;
+      color: #fcd34d !important;
+    }
+    html.theme-dark .un-status-belum,
+    html.theme-dark .un-btn-reset {
+      background: rgba(244, 63, 94, 0.16) !important;
+      border-color: rgba(251, 113, 133, 0.25) !important;
+      color: #fda4af !important;
+    }
+    html.theme-dark .un-money-sisa {
+      color: #fb7185 !important;
+    }
+    html.theme-dark .un-money-lunas {
+      color: #4ade80 !important;
+    }
+    html.theme-dark .un-sheet-close {
+      background: #1f2937 !important;
+      color: #cbd5e1 !important;
+    }
+    html.theme-dark .un-sheet-handle {
+      background: #475569 !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="un-toast" role="status" aria-live="polite"></div>
+
+  <main class="un-shell" id="page-unduhnota">
+    <!-- Panel Pencarian & 4 Filter Kapsul -->
+    <section class="un-filter-panel" aria-label="Pencarian dan Filter Nota">
+      <div class="un-search-box">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" id="un-search" class="un-search-input" placeholder="Cari nama customer atau No. WA (08 / 628)..." autocomplete="off">
+        <span class="un-count-mini" id="un-count-pill">0</span>
+        <button type="button" id="un-search-clear" class="un-search-clear" aria-label="Hapus pencarian"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="un-filter-grid">
+        <div class="un-pill-select-wrap" id="un-wrap-sarimbit">
+          <i class="fa-solid fa-shirt un-pill-ico"></i>
+          <select id="un-filter-sarimbit" class="un-pill-select" aria-label="Filter Nama Sarimbit">
+            <option value="">Semua Sarimbit</option>
+          </select>
+          <i class="fa-solid fa-chevron-down un-pill-chev"></i>
+        </div>
+
+        <div class="un-pill-select-wrap" id="un-wrap-toko">
+          <i class="fa-solid fa-store un-pill-ico"></i>
+          <select id="un-filter-toko" class="un-pill-select" aria-label="Filter Toko">
+            <option value="">Semua Toko</option>
+            <option value="HABIBACOLLECTIONS">HABIBACOLLECTIONS</option>
+            <option value="MASARA.HIJAB">MASARA.HIJAB</option>
+          </select>
+          <i class="fa-solid fa-chevron-down un-pill-chev"></i>
+        </div>
+
+        <div class="un-pill-select-wrap" id="un-wrap-sumber">
+          <i class="fa-solid fa-bullhorn un-pill-ico"></i>
+          <select id="un-filter-sumber" class="un-pill-select" aria-label="Filter Sumber">
+            <option value="">Semua Sumber</option>
+            <option value="WhatsApp">WhatsApp</option>
+            <option value="TikTok">TikTok</option>
+            <option value="Instagram">Instagram</option>
+            <option value="Reseller">Reseller</option>
+          </select>
+          <i class="fa-solid fa-chevron-down un-pill-chev"></i>
+        </div>
+
+        <div class="un-pill-select-wrap" id="un-wrap-jadwal">
+          <i class="fa-solid fa-calendar-check un-pill-ico"></i>
+          <select id="un-filter-jadwal" class="un-pill-select" aria-label="Filter Jadwal Penagihan">
+            <option value="">Semua Jadwal</option>
+            <option value="aktif">Tagihan Aktif!</option>
+          </select>
+          <i class="fa-solid fa-chevron-down un-pill-chev"></i>
+        </div>
+      </div>
+
+      <div class="un-reset-row" id="un-reset-row">
+        <span class="un-reset-info" id="un-reset-info">Filter aktif</span>
+        <button type="button" class="un-btn-reset" id="un-btn-reset"><i class="fa-solid fa-rotate-left"></i> Reset Filter</button>
+      </div>
+    </section>
+
+    <!-- Daftar Kartu Customer -->
+    <section id="un-card-list" class="un-card-list" aria-live="polite">
+      <div class="un-empty"><i class="fa-solid fa-circle-notch fa-spin"></i>Memuat daftar nota lokal...</div>
+    </section>
+
+    <!-- Paginasi -->
+    <div class="un-pager" id="un-pager" style="display:none;">
+      <button type="button" class="un-pager-btn" id="un-btn-prev"><i class="fa-solid fa-chevron-left"></i> Prev</button>
+      <span class="un-pager-info" id="un-pager-info">1 / 1</span>
+      <button type="button" class="un-pager-btn" id="un-btn-next">Next <i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+  </main>
+
+  <!-- Bottom Sheet Pop-up Pilihan Unduh PDF / Gambar PNG -->
+  <div id="un-modal-unduh" class="un-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="un-sheet-nama">
+    <div class="un-sheet-card" id="un-sheet-card">
+      <div class="un-sheet-handle"></div>
+      <div class="un-sheet-head">
+        <div style="min-width:0;">
+          <h2 class="un-sheet-title" id="un-sheet-nama">Pilih Format Nota</h2>
+          <div class="un-sheet-sub" id="un-sheet-sub">-</div>
+        </div>
+        <button type="button" class="un-sheet-close" id="un-sheet-close" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="un-sheet-actions">
+        <button type="button" class="un-sheet-btn un-sheet-btn-pdf" id="un-btn-dl-pdf">
+          <span class="un-sheet-btn-ico"><i class="fa-solid fa-file-pdf"></i></span>
+          <span class="un-sheet-btn-txt">
+            <span class="un-sheet-btn-main">Unduh PDF</span>
+            <span class="un-sheet-btn-sub">Dokumen nota A4 resmi siap cetak &amp; kirim</span>
+          </span>
+        </button>
+        <button type="button" class="un-sheet-btn un-sheet-btn-png" id="un-btn-dl-png">
+          <span class="un-sheet-btn-ico"><i class="fa-regular fa-image"></i></span>
+          <span class="un-sheet-btn-txt">
+            <span class="un-sheet-btn-main">Unduh Gambar (Foto / PNG)</span>
+            <span class="un-sheet-btn-sub">Gambar nota jernih praktis kirim langsung ke WA</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.orderData = [];
+    window.pembukuanData = [];
+    window.appSettings = (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('sarimbitSettings') || 'null');
+        if (s && typeof s === 'object') return s;
+      } catch (e) {}
+      return { nama: 'HABIBACOLLECTIONS', kontak: '08111341234', catatan: 'Terima kasih telah berbelanja.' };
+    })();
+
+    var _unToastTimer = null;
+    window.showToast = function (msg) {
+      var el = document.getElementById('un-toast');
+      if (!el) return;
+      el.textContent = String(msg || '');
+      el.classList.add('show');
+      if (_unToastTimer) clearTimeout(_unToastTimer);
+      _unToastTimer = setTimeout(function () { el.classList.remove('show'); }, 3200);
+    };
+    window.escapeHTML = window.escapeHTML || function (s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+      });
+    };
+    window.formatRp = window.formatRp || function (n) {
+      return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+    };
+  </script>
+
+  <script src="universal-download.js?v=6"></script>
+  <script src="nota-pdf-shared.js?v=2"></script>
+  <script src="wa-nota-png.js?v=7"></script>
+  <script src="akses-dual-slot.js?v=46"></script>
+  <script src="samsung-dark.js?v=2"></script>
+  <script src="ux-upgrade-v2.js?v=62"></script>
+
+  <script>
+    (function () {
+      const PAGE_SIZE = 25;
+      let currentPage = 1;
+      let selectedCustomerId = '';
+      let filteredGroupsCache = [];
+      let mapGroupById = new Map();
+
+      function esc(s) { return window.escapeHTML(s); }
+      function fmtRp(n) { return window.formatRp(n); }
+
+      function normDigitTelp08(raw) {
+        const d = String(raw || '').replace(/\D+/g, '');
+        if (!d) return '';
+        if (d.startsWith('62')) return '0' + d.slice(2);
+        if (d.startsWith('8')) return '0' + d;
+        return d;
+      }
+
+      function parsingTglTunggal(str) {
+        if (!str) return null;
+        const s = String(str).trim();
+        const blnMap = {
+          jan: 0, januari: 0, feb: 1, februari: 1, mar: 2, maret: 2, apr: 3, april: 3,
+          mei: 4, may: 4, jun: 5, juni: 5, jul: 6, juli: 6, ags: 7, agu: 7, agustus: 7, aug: 7,
+          sep: 8, sept: 8, september: 8, okt: 9, oct: 9, oktober: 9, nov: 10, november: 10,
+          des: 11, dec: 11, desember: 11
+        };
+        const ymd = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+        const dmy = s.match(/^(\d{1,2})\s+([a-zA-Z]+)(?:\s+(\d{4}))?/);
+        if (dmy) {
+          const b = blnMap[dmy[2].toLowerCase()];
+          if (b !== undefined) {
+            const yr = dmy[3] ? Number(dmy[3]) : new Date().getFullYear();
+            return new Date(yr, b, Number(dmy[1]));
+          }
+        }
+        const dt = new Date(s);
+        return isNaN(dt.getTime()) ? null : dt;
+      }
+
+      function evaluasiTagihan(tglRaw) {
+        if (!tglRaw || String(tglRaw).trim() === '' || String(tglRaw).trim() === '-') {
+          return { mendesak: false, label: '-' };
+        }
+        const s = String(tglRaw).trim();
+        const parts = s.includes(' to ') ? s.split(' to ') : (s.includes(' - ') ? s.split(' - ') : [s]);
+        const tglStart = parsingTglTunggal(parts[0]);
+        const tglEnd = parts[1] ? parsingTglTunggal(parts[1]) : tglStart;
+        if (!tglStart || !tglEnd) return { mendesak: false, label: s };
+        const sekarang = new Date();
+        sekarang.setHours(0, 0, 0, 0);
+        const selStart = Math.ceil((tglStart - sekarang) / 86400000);
+        const selEnd = Math.ceil((tglEnd - sekarang) / 86400000);
+        if (selEnd < 0) return { mendesak: false, label: s + ' (Lewat)' };
+        if (selStart <= 3 && selEnd >= 0) {
+          return { mendesak: true, label: s + (selStart > 0 ? (' (H-' + selStart + ')') : ' (MASA TAGIHAN!)') };
+        }
+        return { mendesak: false, label: s + ' (' + selStart + ' hari lagi)' };
+      }
+
+      function dapatkanSetSarimbitMendesak() {
+        const setM = new Set();
+        const buku = Array.isArray(window.pembukuanData) ? window.pembukuanData : [];
+        buku.forEach(b => {
+          if (!b || !b.sarimbit) return;
+          if (evaluasiTagihan(b.c1).mendesak || evaluasiTagihan(b.c2).mendesak || evaluasiTagihan(b.Lunas || b.lunas).mendesak) {
+            setM.add(String(b.sarimbit).trim().toLowerCase());
+          }
+        });
+        return setM;
+      }
+
+      function setBottomBarTersembunyi(sembunyi) {
+        const applyDoc = (docRef) => {
+          try {
+            if (!docRef) return;
+            if (docRef.documentElement) docRef.documentElement.classList.toggle('hmr-mobile-overlay-open', Boolean(sembunyi));
+            const bb = docRef.getElementById('hmr-mobile-bottom-bar');
+            if (!bb) return;
+            if (sembunyi) {
+              bb.setAttribute('data-hmr-hidden-by-modal', '1');
+              bb.style.setProperty('display', 'none', 'important');
+              bb.style.setProperty('pointer-events', 'none', 'important');
+            } else {
+              bb.removeAttribute('data-hmr-hidden-by-modal');
+              bb.style.removeProperty('display');
+              bb.style.removeProperty('pointer-events');
+            }
+          } catch (e) {}
+        };
+        applyDoc(document);
+        try {
+          if (window.top && window.top !== window && window.top.document) {
+            applyDoc(window.top.document);
+            if (!sembunyi && typeof window.top.__hmrSinkronOverlayHp === 'function') {
+              setTimeout(() => { try { window.top.__hmrSinkronOverlayHp(); } catch (eS) {} }, 20);
+            }
+          }
+        } catch (e) {}
+      }
+
+      function isiOpsiSelect(selectEl, values, placeholder) {
+        if (!selectEl) return;
+        const cur = selectEl.value;
+        const unik = Array.from(new Set(values.map(v => String(v || '').trim()).filter(Boolean)))
+          .sort((a, b) => a.localeCompare(b, 'id'));
+        let html = '<option value="">' + esc(placeholder) + '</option>';
+        unik.forEach(v => {
+          html += '<option value="' + esc(v) + '">' + esc(v) + '</option>';
+        });
+        selectEl.innerHTML = html;
+        if (cur && unik.includes(cur)) selectEl.value = cur;
+        else selectEl.value = '';
+      }
+
+      function sinkronWarnaFilterAktif() {
+        const pairs = [
+          ['un-filter-sarimbit', 'un-wrap-sarimbit'],
+          ['un-filter-toko', 'un-wrap-toko'],
+          ['un-filter-sumber', 'un-wrap-sumber'],
+          ['un-filter-jadwal', 'un-wrap-jadwal']
+        ];
+        let aktifCount = 0;
+        pairs.forEach(([selId, wrapId]) => {
+          const sel = document.getElementById(selId);
+          const wrap = document.getElementById(wrapId);
+          const on = Boolean(sel && sel.value);
+          if (wrap) wrap.classList.toggle('is-active', on);
+          if (on) aktifCount++;
+        });
+        const qVal = (document.getElementById('un-search')?.value || '').trim();
+        const btnClear = document.getElementById('un-search-clear');
+        if (btnClear) btnClear.classList.toggle('show', qVal.length > 0);
+        if (qVal) aktifCount++;
+
+        const resetRow = document.getElementById('un-reset-row');
+        const resetInfo = document.getElementById('un-reset-info');
+        if (resetRow) resetRow.classList.toggle('show', aktifCount > 0);
+        if (resetInfo) resetInfo.textContent = aktifCount + ' filter aktif';
+      }
+
+      function renderDaftarNota(resetPage) {
+        if (resetPage) currentPage = 1;
+        const orders = Array.isArray(window.orderData) ? window.orderData : [];
+        const qRaw = (document.getElementById('un-search')?.value || '').trim();
+        const qLower = qRaw.toLowerCase();
+        const qDig = qRaw.replace(/\D+/g, '');
+        const qNorm08 = qDig.length >= 4 ? normDigitTelp08(qDig) : '';
+        const fToko = (document.getElementById('un-filter-toko')?.value || '').trim();
+        const fSumber = (document.getElementById('un-filter-sumber')?.value || '').trim();
+        const fJadwal = (document.getElementById('un-filter-jadwal')?.value || '').trim();
+        const selSarimbit = document.getElementById('un-filter-sarimbit');
+        const setMendesak = dapatkanSetSarimbitMendesak();
+
+        // Kumpulkan opsi dinamis Toko, Sumber, dan Sarimbit (tanpa reset pilihan user yang masih valid)
+        const allToko = ['HABIBACOLLECTIONS', 'MASARA.HIJAB'];
+        const allSumber = ['WhatsApp', 'TikTok', 'Instagram', 'Reseller'];
+        const srmTersedia = [];
+        for (let i = 0; i < orders.length; i++) {
+          const o = orders[i];
+          if (!o || o.syncstatus === -1 || String(o.syncstatus) === '-1' || o.isarchived === true || o.isArchived === true) continue;
+          if (o.toko) allToko.push(o.toko);
+          if (o.asal_order) allSumber.push(o.asal_order);
+          if (fToko && String(o.toko || '').trim().toLowerCase() !== fToko.toLowerCase()) continue;
+          if (fSumber && String(o.asal_order || '').trim().toLowerCase() !== fSumber.toLowerCase()) continue;
+          if (fJadwal === 'aktif' && !setMendesak.has(String(o.sarimbit || '').trim().toLowerCase())) continue;
+          if (o.sarimbit) srmTersedia.push(o.sarimbit);
+        }
+        isiOpsiSelect(document.getElementById('un-filter-toko'), allToko, 'Semua Toko');
+        isiOpsiSelect(document.getElementById('un-filter-sumber'), allSumber, 'Semua Sumber');
+        isiOpsiSelect(selSarimbit, srmTersedia, 'Semua Sarimbit');
+        const fSarimbit = (selSarimbit?.value || '').trim();
+
+        sinkronWarnaFilterAktif();
+
+        const groupsMap = new Map();
+        for (let i = 0; i < orders.length; i++) {
+          const o = orders[i];
+          if (!o || o.syncstatus === -1 || String(o.syncstatus) === '-1' || o.isarchived === true || o.isArchived === true) continue;
+
+          if (fToko && String(o.toko || '').trim().toLowerCase() !== fToko.toLowerCase()) continue;
+          if (fSumber && String(o.asal_order || '').trim().toLowerCase() !== fSumber.toLowerCase()) continue;
+          if (fSarimbit && String(o.sarimbit || '').trim().toLowerCase() !== fSarimbit.toLowerCase()) continue;
+          if (fJadwal === 'aktif' && !setMendesak.has(String(o.sarimbit || '').trim().toLowerCase())) continue;
+
+          if (qLower) {
+            const lcNama = String(o.customer || '').toLowerCase();
+            const lcTelp = String(o.telepon || o.telp || '').toLowerCase();
+            const lcId = String(o.idcustomer || o.idCustomer || '').toLowerCase();
+            const lcSrm = String(o.sarimbit || '').toLowerCase();
+            const tNorm = normDigitTelp08(o.telepon || o.telp || '');
+            const cocokTeks = lcNama.includes(qLower) || lcTelp.includes(qLower) || lcId.includes(qLower) || lcSrm.includes(qLower);
+            const cocokTelp = qNorm08 && tNorm && tNorm.includes(qNorm08);
+            if (!cocokTeks && !cocokTelp) continue;
+          }
+
+          const idCust = String(o.idcustomer || o.idCustomer || ('NOID-' + (o.id || i))).trim();
+          if (!groupsMap.has(idCust)) {
+            const ts = o.tanggal ? (Date.parse(o.tanggal) || 0) : 0;
+            groupsMap.set(idCust, {
+              idCustomer: idCust,
+              waktu: ts || Number(o.id) || 0,
+              items: [],
+              adaTagihanMendesak: false
+            });
+          }
+          const g = groupsMap.get(idCust);
+          g.items.push(o);
+          if (setMendesak.has(String(o.sarimbit || '').trim().toLowerCase())) {
+            g.adaTagihanMendesak = true;
+          }
+        }
+
+        const groups = Array.from(groupsMap.values()).sort((a, b) => b.waktu - a.waktu);
+        filteredGroupsCache = groups;
+        mapGroupById = new Map();
+        groups.forEach(g => mapGroupById.set(g.idCustomer, g));
+
+        const countEl = document.getElementById('un-count-pill');
+        if (countEl) countEl.textContent = groups.length.toLocaleString('id-ID');
+
+        const totalPages = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        const startIdx = (currentPage - 1) * PAGE_SIZE;
+        const pageItems = groups.slice(startIdx, startIdx + PAGE_SIZE);
+
+        const listEl = document.getElementById('un-card-list');
+        const pagerEl = document.getElementById('un-pager');
+        if (!listEl) return;
+
+        if (pageItems.length === 0) {
+          listEl.innerHTML = '<div class="un-empty"><i class="fa-regular fa-folder-open"></i>Tidak ada nota customer yang cocok dengan filter.</div>';
+          if (pagerEl) pagerEl.style.display = 'none';
+          return;
+        }
+
+        const html = pageItems.map(g => {
+          const head = g.items[0] || {};
+          const nama = String(head.customer || 'TANPA NAMA').toUpperCase();
+          const telp = String(head.telepon || head.telp || '-').trim();
+          const toko = String(head.toko || 'TOKO').toUpperCase();
+          const sumber = String(head.asal_order || '').trim();
+          const metaMicro = sumber ? (toko + ' · ' + sumber) : toko;
+
+          const mapSrm = new Map();
+          let totalBelanja = 0;
+          let totalPcs = 0;
+          g.items.forEach(it => {
+            const srm = String(it.sarimbit || '-').trim();
+            const qty = Number(it.jumlah) || 0;
+            const hrg = Number(it.harga) || 0;
+            totalPcs += qty;
+            totalBelanja += qty * hrg;
+            const k = srm.toLowerCase();
+            if (!mapSrm.has(k)) mapSrm.set(k, { nama: srm, qty: 0 });
+            mapSrm.get(k).qty += qty;
+          });
+
+          const dTipe = head.diskonTipe || 'none';
+          const dNilai = Number(head.diskonNilai) || 0;
+          const totalDiskon = dTipe === 'persen' ? (totalBelanja * dNilai) / 100 : (dTipe === 'angka' ? dNilai : 0);
+          const ongkir = g.items.reduce((mx, it) => Math.max(mx, Number(it && it.ongkir) || 0), 0);
+          const grandTotal = Math.max(0, totalBelanja - totalDiskon) + ongkir;
+          const riwayat = typeof window.hmrAmbilRiwayatBayarMurni === 'function'
+            ? window.hmrAmbilRiwayatBayarMurni(head)
+            : [];
+          const totalBayar = riwayat.reduce((s, b) => s + (Number(b.nominal) || 0), 0);
+          const sisa = Math.max(0, grandTotal - totalBayar);
+          const isLunas = sisa <= 0 && grandTotal > 0;
+
+          let stCls = 'un-status-belum';
+          let stLbl = 'Belum Bayar';
+          if (isLunas) { stCls = 'un-status-lunas'; stLbl = 'Lunas'; }
+          else if (totalBayar > 0) { stCls = 'un-status-dp'; stLbl = 'DP'; }
+
+          const srmArr = Array.from(mapSrm.values());
+          const srmSummary = srmArr.length === 1
+            ? (srmArr[0].nama + ' · ' + srmArr[0].qty + ' Pcs')
+            : (srmArr.map(s => s.nama + ' (' + s.qty + ')').join(' · ') + ' · ' + totalPcs + ' Pcs');
+
+          return '' +
+            '<article class="un-card" data-idcustomer="' + esc(g.idCustomer) + '">' +
+              '<div class="un-card-top">' +
+                '<span class="un-meta-micro">' + esc(metaMicro) + '</span>' +
+                '<span class="un-status-pill ' + stCls + '">' + stLbl + '</span>' +
+              '</div>' +
+              '<div class="un-card-mid">' +
+                '<div class="un-cust-name">' + esc(nama) + '</div>' +
+                '<div class="un-cust-wa"><i class="fa-brands fa-whatsapp"></i><span>' + esc(telp) + '</span></div>' +
+                '<div class="un-cust-srm">' + esc(srmSummary) + '</div>' +
+              '</div>' +
+              '<div class="un-card-foot">' +
+                '<div class="un-foot-money">' +
+                  '<span class="un-money-tagihan">Tagihan ' + fmtRp(grandTotal) + '</span>' +
+                  (isLunas
+                    ? '<span class="un-money-lunas"><i class="fa-solid fa-circle-check"></i> Lunas</span>'
+                    : '<span class="un-money-sisa">Sisa ' + fmtRp(sisa) + '</span>') +
+                '</div>' +
+                '<button type="button" class="un-btn-unduh-main" data-unduh-id="' + esc(g.idCustomer) + '">' +
+                  '<i class="fa-solid fa-file-invoice"></i> Unduh Nota' +
+                '</button>' +
+              '</div>' +
+            '</article>';
+        }).join('');
+
+        listEl.innerHTML = html;
+
+        if (pagerEl) {
+          pagerEl.style.display = totalPages > 1 ? 'flex' : 'none';
+          const infoEl = document.getElementById('un-pager-info');
+          const btnPrev = document.getElementById('un-btn-prev');
+          const btnNext = document.getElementById('un-btn-next');
+          if (infoEl) infoEl.textContent = currentPage + ' / ' + totalPages;
+          if (btnPrev) btnPrev.disabled = currentPage <= 1;
+          if (btnNext) btnNext.disabled = currentPage >= totalPages;
+        }
+      }
+
+      function bukaSheetUnduh(idCust) {
+        if (typeof window.cekIzinMenu === 'function' && !window.cekIzinMenu('unduhnota')) {
+          window.showToast('⛔ ID Anda tidak memiliki izin membuka menu Unduh Nota.');
+          return;
+        }
+        const g = mapGroupById.get(String(idCust));
+        if (!g || !g.items || g.items.length === 0) {
+          window.showToast('⚠️ Data customer tidak ditemukan.');
+          return;
+        }
+        selectedCustomerId = g.idCustomer;
+        const head = g.items[0];
+        const srmList = Array.from(new Set(g.items.map(x => String(x.sarimbit || '').trim()).filter(Boolean))).join(', ');
+        const elNama = document.getElementById('un-sheet-nama');
+        const elSub = document.getElementById('un-sheet-sub');
+        if (elNama) elNama.textContent = String(head.customer || 'Customer').toUpperCase();
+        if (elSub) elSub.textContent = (head.toko || 'TOKO') + (srmList ? (' • ' + srmList) : '');
+
+        const modal = document.getElementById('un-modal-unduh');
+        if (modal) modal.classList.add('open');
+        setBottomBarTersembunyi(true);
+      }
+
+      function tutupSheetUnduh() {
+        const modal = document.getElementById('un-modal-unduh');
+        if (modal) modal.classList.remove('open');
+        selectedCustomerId = '';
+        setBottomBarTersembunyi(false);
+      }
+
+      async function muatDataLokalNolEgress() {
+        try {
+          let orders = null;
+          let buku = null;
+
+          // 1. Prioritas 1: Shared Cache dari Shell Induk (0ms, 0 egress)
+          try {
+            const topSc = window.top && window.top.__hmrSharedCache;
+            if (topSc) {
+              if (Array.isArray(topSc.orders) && topSc.orders.length > 0) orders = topSc.orders.slice();
+              if (Array.isArray(topSc.pembukuan) && topSc.pembukuan.length > 0) buku = topSc.pembukuan.slice();
+            }
+          } catch (eTop) {}
+
+          // 2. Prioritas 2: dbLokal IndexedDB (0 egress)
+          if ((!orders || !buku) && typeof dbLokal !== 'undefined') {
+            try {
+              if (typeof bacaDbLokalAman === 'function') {
+                if (!orders && dbLokal.orders) orders = await bacaDbLokalAman(() => dbLokal.orders.toArray());
+                if (!buku && dbLokal.pembukuan) buku = await bacaDbLokalAman(() => dbLokal.pembukuan.toArray());
+              } else {
+                if (!dbLokal.isOpen()) await dbLokal.open();
+                if (!orders && dbLokal.orders) orders = await dbLokal.orders.toArray();
+                if (!buku && dbLokal.pembukuan) buku = await dbLokal.pembukuan.toArray();
+              }
+            } catch (eDb) {}
+          }
+
+          window.orderData = Array.isArray(orders) ? orders : [];
+          window.pembukuanData = Array.isArray(buku) ? buku : [];
+          renderDaftarNota(false);
+
+          try {
+            if (window.parent && typeof window.parent.__hmrShellDataProgress === 'function') {
+              window.parent.__hmrShellDataProgress('unduhnota', 100, 'Data nota siap');
+            }
+          } catch (eProg) {}
+        } catch (err) {
+          renderDaftarNota(false);
+        }
+      }
+
+      window.segarkanTampilanSemuaHalaman = function (payload) {
+        if (payload && Array.isArray(payload.orders)) window.orderData = payload.orders.slice();
+        if (payload && Array.isArray(payload.pembukuan)) window.pembukuanData = payload.pembukuan.slice();
+        renderDaftarNota(false);
+      };
+
+      window.renderUnduhNota = renderDaftarNota;
+
+      document.addEventListener('DOMContentLoaded', function () {
+        const inpSearch = document.getElementById('un-search');
+        const btnClear = document.getElementById('un-search-clear');
+        let searchTimer = null;
+        if (inpSearch) {
+          inpSearch.addEventListener('input', function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => renderDaftarNota(true), 120);
+          });
+        }
+        if (btnClear) {
+          btnClear.addEventListener('click', function () {
+            if (inpSearch) inpSearch.value = '';
+            renderDaftarNota(true);
+            if (inpSearch) inpSearch.focus();
+          });
+        }
+
+        ['un-filter-sarimbit', 'un-filter-toko', 'un-filter-sumber', 'un-filter-jadwal'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.addEventListener('change', () => renderDaftarNota(true));
+        });
+
+        const btnReset = document.getElementById('un-btn-reset');
+        if (btnReset) {
+          btnReset.addEventListener('click', function () {
+            if (inpSearch) inpSearch.value = '';
+            ['un-filter-sarimbit', 'un-filter-toko', 'un-filter-sumber', 'un-filter-jadwal'].forEach(id => {
+              const el = document.getElementById(id);
+              if (el) el.value = '';
+            });
+            renderDaftarNota(true);
+          });
+        }
+
+        const listEl = document.getElementById('un-card-list');
+        if (listEl) {
+          listEl.addEventListener('click', function (ev) {
+            const btnU = ev.target && ev.target.closest ? ev.target.closest('[data-unduh-id]') : null;
+            if (btnU) {
+              bukaSheetUnduh(btnU.getAttribute('data-unduh-id'));
+            }
+          });
+        }
+
+        const btnPrev = document.getElementById('un-btn-prev');
+        const btnNext = document.getElementById('un-btn-next');
+        if (btnPrev) btnPrev.addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderDaftarNota(false); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+        if (btnNext) btnNext.addEventListener('click', () => { currentPage++; renderDaftarNota(false); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+        const modalU = document.getElementById('un-modal-unduh');
+        if (modalU) modalU.addEventListener('click', (ev) => { if (ev.target === modalU) tutupSheetUnduh(); });
+        const btnCloseU = document.getElementById('un-sheet-close');
+        if (btnCloseU) btnCloseU.addEventListener('click', tutupSheetUnduh);
+
+        document.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Escape') {
+            tutupSheetUnduh();
+          }
+        });
+
+        const btnPdf = document.getElementById('un-btn-dl-pdf');
+        if (btnPdf) {
+          btnPdf.addEventListener('click', async function () {
+            if (!selectedCustomerId) return;
+            const g = mapGroupById.get(selectedCustomerId);
+            if (!g) return;
+            const headNama = String((g.items && g.items[0] && g.items[0].customer) || 'Customer').trim();
+            btnPdf.disabled = true;
+            try {
+              if (typeof window.printPdfNota === 'function') {
+                const resPdf = await window.printPdfNota(g.idCustomer, g.items, { skipLog: true });
+                if (resPdf && resPdf.ok && typeof window.catatLog === 'function') {
+                  await window.catatLog('UNDUH_NOTA', 'Unduh Nota', 'Unduh Nota PDF — ' + headNama + ' [ID:' + g.idCustomer + ']');
+                }
+              }
+            } finally {
+              btnPdf.disabled = false;
+              tutupSheetUnduh();
+            }
+          });
+        }
+
+        const btnPng = document.getElementById('un-btn-dl-png');
+        if (btnPng) {
+          btnPng.addEventListener('click', async function () {
+            if (!selectedCustomerId) return;
+            const g = mapGroupById.get(selectedCustomerId);
+            if (!g) return;
+            const headNama = String((g.items && g.items[0] && g.items[0].customer) || 'Customer').trim();
+            btnPng.disabled = true;
+            try {
+              if (typeof window.hmrUnduhNotaPngCustomer === 'function') {
+                const resPng = await window.hmrUnduhNotaPngCustomer(g.idCustomer, g.items, { skipLog: true });
+                if (resPng && resPng.ok && typeof window.catatLog === 'function') {
+                  await window.catatLog('UNDUH_NOTA', 'Unduh Nota', 'Unduh Nota Gambar (PNG) — ' + headNama + ' [ID:' + g.idCustomer + ']');
+                }
+              }
+            } finally {
+              btnPng.disabled = false;
+              tutupSheetUnduh();
+            }
+          });
+        }
+
+        window.addEventListener('hmr-local-data-changed', muatDataLokalNolEgress);
+        muatDataLokalNolEgress();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -622,6 +622,10 @@
                     <span class="text-xs font-black tabular-nums ${isLunas ? 'text-slate-800' : 'text-rose-600'}">${isLunas ? 'Rp 0' : fmtRp(sisaTagihan)}</span>
                 </div>
             </div>
+
+            <div id="and-slip-jejak-admin" data-audit-cust="${esc(String(idCustomer))}">
+                ${typeof window.hmrRenderJejakAdminKeContainer === 'function' ? window.hmrRenderJejakAdminKeContainer('and-slip-jejak-admin', idCustomer, items, true) : ''}
+            </div>
         `;
 
         // 4 Tombol Simbol Sejajar 1 Baris Horizontal (Tanpa Tombol Tutup)

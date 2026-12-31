@@ -26,9 +26,9 @@
   <link rel="stylesheet" href="tailwind-built.min.css?v=1">
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=66"></script>
-  <script src="app-routes.js?v=9"></script>
-  <script src="app-shared.js?v=12"></script>
+  <script src="database.js?v=67"></script>
+  <script src="app-routes.js?v=10"></script>
+  <script src="app-shared.js?v=13"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -424,7 +424,7 @@ html.theme-dark body [id^="drop-"] {
 }
 </style>
 
-  <script src="mobile-spa-keepalive.js?v=23"></script>
+  <script src="mobile-spa-keepalive.js?v=24"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -497,6 +497,11 @@ html.theme-dark body [id^="drop-"] {
     <button onclick="switchTab('slip')" class="nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm" id="nav-slip">
         <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-rose-200 to-rose-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-rose-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(244,63,94,0.3)]"><i class="fa-solid fa-users text-[10px] md:text-xs"></i></div>
         <span class="tracking-wide">Rincian Customer</span>
+    </button>
+
+    <button onclick="pindahHalaman('unduh-nota.html')" class="hidden md:hidden nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm" id="nav-unduhnota">
+        <div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-sky-200 to-cyan-300 border-[1.5px] border-white shadow-sm flex items-center justify-center text-sky-700 transition-all duration-300 drop-shadow-[0_2px_4px_rgba(14,165,233,0.3)]"><i class="fa-solid fa-file-invoice text-[10px] md:text-xs"></i></div>
+        <span class="tracking-wide">Unduh Nota</span>
     </button>
 
     <div class="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest px-5 md:px-6 mt-4 md:mt-6 mb-1 md:mb-2">Lainnya</div>
@@ -851,11 +856,11 @@ html.theme-dark body [id^="drop-"] {
     if (titleEl) titleEl.innerText = appSettings.nama || 'HMR.GROUP';
   });
 </script>
-  <script src="akses-dual-slot.js?v=44"></script>
+  <script src="akses-dual-slot.js?v=46"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
   <script src="ota-updater.js?v=48"></script>
   <script src="whats-new-data.js?v=2"></script>
-  <script src="ux-upgrade-v2.js?v=60"></script>
+  <script src="ux-upgrade-v2.js?v=62"></script>
   <script src="silent-sync-bridge.js?v=2"></script>
   <script src="supabase-monitor.js?v=4"></script>
   <script src="sync-progress-modal.js?v=5"></script>

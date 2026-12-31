@@ -19,6 +19,8 @@ const ASSETS = [
   "./dexie.js",
   "./index.html",
   "./rincian-customer.html",
+  "./unduh-nota.html",
+  "./nota-pdf-shared.js",
   "./log-aktivitas.html",
   "./kelola-akses.html",
   "./master-barang.html",

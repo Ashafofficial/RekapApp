@@ -769,6 +769,7 @@ function bikinStylingExcel(ws) {
         { key: 'master', label: 'Master Barang', navId: 'nav-master' },
         { key: 'rekap', label: 'Rekap Barang', navId: 'nav-rekap' },
         { key: 'slip', label: 'Rincian Customer', navId: 'nav-slip' },
+        { key: 'unduhnota', label: 'Unduh Nota', navId: 'nav-unduhnota' },
         { key: 'dashboard', label: 'Dashboard', navId: 'nav-dashboard' },
         { key: 'logistik', label: 'Logistik', navId: 'nav-logistik' },
             { key: 'resimarketplace', label: 'Resi Marketplace', navId: 'nav-resi-marketplace' },
@@ -796,25 +797,25 @@ function bikinStylingExcel(ws) {
         jabatan: 'Mode Baca Saja',
         role: 'readonly',
         aktif: false,
-        izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
+        izin_menu: { order: false, master: true, rekap: true, slip: true, unduhnota: false, dashboard: false, logistik: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
         izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: false, kelola_master: false, setor_rekap: false, ceklis_pabrik: false, unduh: false, arsip: false }
     };
 
     const PRESET_TAMBAH = {
         baca: {
-            izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
+            izin_menu: { order: false, master: true, rekap: true, slip: true, unduhnota: false, dashboard: false, logistik: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
             izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: false, kelola_master: false, setor_rekap: false, ceklis_pabrik: false, unduh: false, arsip: false }
         },
         warehouse: {
-            izin_menu: { order: false, master: true, rekap: true, slip: true, dashboard: false, logistik: true, pembukuan: true, datadouble: true, stoksacha: true, dashboardsumber: true, notif: true, pengaturan: true },
+            izin_menu: { order: false, master: true, rekap: true, slip: true, unduhnota: false, dashboard: false, logistik: true, pembukuan: true, datadouble: true, stoksacha: true, dashboardsumber: true, notif: true, pengaturan: true },
             izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: true, kelola_master: true, setor_rekap: true, ceklis_pabrik: true, unduh: true, arsip: false }
         },
         sales: {
-            izin_menu: { order: true, master: true, rekap: true, slip: true, dashboard: false, logistik: false, pembukuan: true, datadouble: true, stoksacha: true, dashboardsumber: true, notif: true, pengaturan: true },
+            izin_menu: { order: true, master: true, rekap: true, slip: true, unduhnota: false, dashboard: false, logistik: false, pembukuan: true, datadouble: true, stoksacha: true, dashboardsumber: true, notif: true, pengaturan: true },
             izin_aksi: { simpan_order: true, edit_order: true, hapus_data: false, kelola_keuangan: true, kelola_master: false, setor_rekap: false, ceklis_pabrik: false, unduh: true, arsip: false }
         },
         penuh: {
-            izin_menu: { order: true, master: true, rekap: true, slip: true, dashboard: false, logistik: true, pembukuan: true, datadouble: true, stoksacha: true, dashboardsumber: true, notif: true, pengaturan: true },
+            izin_menu: { order: true, master: true, rekap: true, slip: true, unduhnota: false, dashboard: false, logistik: true, pembukuan: true, datadouble: true, stoksacha: true, dashboardsumber: true, notif: true, pengaturan: true },
             izin_aksi: { simpan_order: true, edit_order: true, hapus_data: true, kelola_keuangan: true, kelola_master: true, setor_rekap: true, ceklis_pabrik: true, unduh: true, arsip: true }
         }
     };
@@ -914,17 +915,27 @@ function bikinStylingExcel(ws) {
     window.terapkanHakAksesKeUI = function() {
         const a = window.aksesAktif || PROFIL_BACA_SAJA;
         const isOwner = String(a.role || '').trim().toLowerCase() === 'owner' && a.aktif === true && Boolean(a.kode_akses);
+        const isMobileHpAkses = (function () {
+            try {
+                if (window.innerWidth < 768) return true;
+                if (typeof window.__hmrIsMobileHp === 'function' && window.__hmrIsMobileHp()) return true;
+                return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+            } catch (e) { return window.innerWidth < 768; }
+        })();
         document.body.classList.toggle('aks-is-owner', isOwner);
         document.body.classList.toggle('aks-hide-dashboard', !window.cekIzinMenu('dashboard'));
         document.body.classList.toggle('aks-hide-order', !window.cekIzinMenu('order'));
            document.body.classList.toggle('aks-hide-logistik', !window.cekIzinMenu('logistik'));
         document.body.classList.toggle('aks-hide-resimarketplace', !window.cekIzinMenu('resimarketplace'));
+        document.body.classList.toggle('aks-hide-unduhnota', !(isMobileHpAkses && window.cekIzinMenu('unduhnota')));
 
-        // 1. Tampilkan / sembunyikan menu sidebar (Pengaturan selalu tampil, Kelola Akses khusus Owner)
+        // 1. Tampilkan / sembunyikan menu sidebar (Pengaturan selalu tampil, Kelola Akses khusus Owner, Unduh Nota khusus Android/Mobile)
         DAFTAR_MENU_AKSES.forEach(m => {
             const btn = document.getElementById(m.navId);
             if (!btn) return;
-            const boleh = m.key === 'pengaturan' ? true : window.cekIzinMenu(m.key);
+            const boleh = m.key === 'pengaturan'
+                ? true
+                : (m.key === 'unduhnota' ? (isMobileHpAkses && window.cekIzinMenu('unduhnota')) : window.cekIzinMenu(m.key));
             btn.classList.toggle('hidden', !boleh);
             btn.style.setProperty('display', boleh ? 'flex' : 'none', 'important');
         });
@@ -993,7 +1004,9 @@ function bikinStylingExcel(ws) {
             const tabAktif = tabAktifRaw === 'resi-marketplace' ? 'resimarketplace' : tabAktifRaw;
             const sedangEditOrder = Boolean(document.getElementById('form-order')?.dataset?.editMode && String(document.getElementById('form-order').dataset.editMode).trim());
             if (tabAktif && !(tabAktif === 'order' && sedangEditOrder) && !window.cekIzinMenu(tabAktif)) {
-                const prioritas = ['slip', 'rekap', 'master', 'stoksacha', 'logistik', 'pembukuan', 'dashboardsumber', 'pengaturan'];
+                const prioritas = isMobileHpAkses
+                    ? ['slip', 'unduhnota', 'rekap', 'master', 'stoksacha', 'logistik', 'pembukuan', 'dashboardsumber', 'pengaturan']
+                    : ['slip', 'rekap', 'master', 'stoksacha', 'logistik', 'pembukuan', 'dashboardsumber', 'pengaturan'];
                 const tujuan = prioritas.find(t => window.cekIzinMenu(t)) || 'pengaturan';
                 if (typeof window.switchTab === 'function') window.switchTab(tujuan);
             }
@@ -1534,7 +1547,7 @@ function bikinStylingExcel(ws) {
 
         const asliPindah = window.pindahHalaman;
         if (typeof asliPindah === 'function' && !asliPindah.__guardAkses) {
-            const petaUrl = { 'index.html': 'order', 'master-barang.html': 'master', 'rekap-barang.html': 'rekap', 'rincian-customer.html': 'slip', 'sumber.html': 'dashboardsumber', 'log-aktivitas.html': 'notif', 'pengaturan.html': 'pengaturan', 'kelola-akses.html': 'kelolaakses', 'dashboard.html': 'dashboard', 'logistik.html': 'logistik', 'resi-marketplace.html': 'resimarketplace', 'pembukuan.html': 'pembukuan', 'datadouble.html': 'datadouble', 'stok-sacha.html': 'stoksacha' };
+            const petaUrl = { 'index.html': 'order', 'master-barang.html': 'master', 'rekap-barang.html': 'rekap', 'rincian-customer.html': 'slip', 'unduh-nota.html': 'unduhnota', 'sumber.html': 'dashboardsumber', 'log-aktivitas.html': 'notif', 'pengaturan.html': 'pengaturan', 'kelola-akses.html': 'kelolaakses', 'dashboard.html': 'dashboard', 'logistik.html': 'logistik', 'resi-marketplace.html': 'resimarketplace', 'pembukuan.html': 'pembukuan', 'datadouble.html': 'datadouble', 'stok-sacha.html': 'stoksacha' };
             const baruPindah = function(url) {
                 const key = petaUrl[url];
                 if (key && !window.cekIzinMenu(key)) {
