@@ -93,7 +93,7 @@
         const btnCloseX = document.createElement('button');
         btnCloseX.type = 'button';
         btnCloseX.setAttribute('aria-label', 'Tutup');
-        btnCloseX.className = 'w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shadow-sm active:scale-95 transition-all shrink-0';
+        btnCloseX.className = 'w-11 h-11 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shadow-sm active:scale-95 transition-all shrink-0';
         btnCloseX.innerHTML = '<i class="fa-solid fa-xmark text-sm font-bold"></i>';
         btnCloseX.addEventListener('click', function () {
             window.tutupModalDetailAndroidSlip();
@@ -300,15 +300,15 @@
                         </div>
                         ${alertHtml ? `<div class="inline-flex shrink-0 mt-1">${alertHtml}</div>` : ''}
                     </div>
-                    <button type="button" onclick="bukaModalDetailAndroidSlip('${idCustJs}')" class="mt-2.5 px-3 h-7 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-[10px] font-black tracking-wide shadow-sm active:scale-95 transition-colors flex items-center gap-1.5 shrink-0">
-                        <i class="fa-solid fa-up-right-from-square text-[9px]"></i> Lihat Orderan
+                    <button type="button" onclick="bukaModalDetailAndroidSlip('${idCustJs}')" class="mt-2 px-4 h-10 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-[10px] font-black tracking-wide shadow-sm active:scale-95 transition-colors flex items-center gap-1.5 shrink-0">
+                        <i class="fa-solid fa-up-right-from-square text-[10px]"></i> Lihat Orderan
                     </button>
                 </div>
 
-                <div class="px-3.5 pt-2.5 pb-2 space-y-1">
+                <div class="px-3.5 pt-2.5 pb-2 space-y-1.5">
                     <div class="font-black text-[13.5px] text-slate-800 leading-snug break-words">${esc(namaCust)}</div>
-                    <button type="button" onclick="event.stopPropagation(); hubungiWA('${telpAmanJs}', '${idCustJs}')" class="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full active:scale-95 transition-colors">
-                        <i class="fa-brands fa-whatsapp text-emerald-500 text-xs"></i>
+                    <button type="button" onclick="event.stopPropagation(); hubungiWA('${telpAmanJs}', '${idCustJs}')" class="inline-flex items-center gap-1.5 h-10 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-3 rounded-full active:scale-95 transition-colors">
+                        <i class="fa-brands fa-whatsapp text-emerald-500 text-sm"></i>
                         <span>${esc(telpCust)}</span>
                     </button>
                 </div>
@@ -325,7 +325,7 @@
                         <label class="text-[8.5px] font-black text-orange-600 uppercase tracking-wider flex items-center gap-1 mb-1">
                             <i class="fa-solid fa-truck-fast text-[9px]"></i> Biaya Ongkir
                         </label>
-                        <div class="flex items-center bg-white rounded-full border border-orange-200 px-2.5 h-8 shadow-inner">
+                        <div class="flex items-center bg-white rounded-full border border-orange-200 px-2.5 h-10 shadow-inner">
                             <span class="text-[10px] font-black text-orange-400 mr-1 select-none">Rp</span>
                             <input type="text" inputmode="numeric" enterkeyhint="done" data-id-cust="${esc(String(idCust))}" data-id-aman="${idAman}" data-last-saved="${ongkir}" value="${ongkir>0?Number(ongkir).toLocaleString('id-ID'):'0'}" onfocus="if(this.value==='0')this.value='';" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}" onblur="onBlurOngkirAndroid(this, '${idCustJs}', '${idAman}')" oninput="onInputOngkirAndroid(this, '${idCustJs}', '${idAman}')" onchange="ubahOngkirDariAndroid('${idCustJs}', '${idAman}', this.value, this)" class="input-and-ongkir w-full bg-transparent text-xs font-black text-orange-700 outline-none border-none p-0 tabular-nums" placeholder="0">
                         </div>
@@ -339,8 +339,8 @@
                         <div class="text-[10px] font-black ${isLunas ? 'text-emerald-700' : 'text-slate-700'} tabular-nums truncate leading-none">
                             ${totalBayar > 0 ? fmtRp(totalBayar) : 'Rp 0'}
                         </div>
-                        <button type="button" onclick="bukaModalRiwayatSlip('${idAman}', '${idCustJs}', '${namaAmanJs}')" class="btn-and-bayar w-full h-7 rounded-full bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-[9.5px] font-black uppercase tracking-wider shadow-sm active:scale-95 transition-colors flex items-center justify-center gap-1">
-                            <i class="fa-solid fa-wallet text-[9px]"></i> Pembayaran
+                        <button type="button" onclick="bukaModalRiwayatSlip('${idAman}', '${idCustJs}', '${namaAmanJs}')" class="btn-and-bayar w-full h-10 rounded-full bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-[10px] font-black uppercase tracking-wider shadow-sm active:scale-95 transition-colors flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-wallet text-[10px]"></i> Pembayaran
                         </button>
                     </div>
                 </div>
@@ -380,7 +380,7 @@
             const idAman = btoa(encodeURIComponent(idCust)).replace(/[^a-zA-Z0-9]/g, '');
             const idCustJs = escJsAttr(idCust);
             const alertHtml = c.adaTagihanMendesak
-                ? `<button onclick="bukaModalTagihan('${idCustJs}')" title="Cek Jadwal Penagihan" class="w-6 h-6 flex-shrink-0 inline-flex items-center justify-center rounded-full font-black text-xs bg-rose-500 text-white shadow-[0_0_12px_4px_rgba(244,63,94,0.5)] border-none">!</button>`
+                ? `<button onclick="bukaModalTagihan('${idCustJs}')" title="Cek Jadwal Penagihan" class="w-10 h-10 flex-shrink-0 inline-flex items-center justify-center rounded-full border-none bg-transparent"><span class="w-7 h-7 inline-flex items-center justify-center rounded-full font-black text-xs bg-rose-500 text-white shadow-[0_0_12px_4px_rgba(244,63,94,0.5)]">!</span></button>`
                 : '';
             htmlCards += _bangunHtmlKartuAndroid(idCust, idAman, c.items, alertHtml);
         }
@@ -524,8 +524,8 @@
                         <div class="text-xs font-bold text-slate-800 tabular-nums">${fmtRp(sub)}</div>
                         <div class="text-[9.5px] text-slate-400 tabular-nums">@ ${fmtRp(harga)}</div>
                     </div>
-                    <button type="button" onclick="hapusSatuItem('${idCustJs}', '${escJs(it.sarimbit)}', '${escJs(it.barang)}', '${escJs(it.varian)}', '${escJs(it.size)}')" title="Hapus 1 Item" class="btn-and-hapus-item w-7 h-7 rounded-full bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 flex items-center justify-center active:scale-90">
-                        <i class="fa-solid fa-xmark text-[10px]"></i>
+                    <button type="button" onclick="hapusSatuItem('${idCustJs}', '${escJs(it.sarimbit)}', '${escJs(it.barang)}', '${escJs(it.varian)}', '${escJs(it.size)}')" title="Hapus 1 Item" class="btn-and-hapus-item w-10 h-10 rounded-full bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 flex items-center justify-center active:scale-90 shrink-0">
+                        <i class="fa-solid fa-xmark text-xs"></i>
                     </button>
                 </div>
             </div>`;
@@ -559,7 +559,7 @@
                 <div class="grid grid-cols-2 gap-2 text-xs">
                     <div class="bg-slate-50/90 px-3 py-2 rounded-2xl border border-slate-200/60">
                         <span class="text-[9px] text-slate-400 uppercase block">WhatsApp</span>
-                        <button type="button" onclick="hubungiWA('${telpAmanJs}', '${idCustJs}')" class="font-bold text-slate-800 mt-0.5 inline-flex items-center gap-1.5 text-left">
+                        <button type="button" onclick="hubungiWA('${telpAmanJs}', '${idCustJs}')" class="h-10 w-full font-bold text-slate-800 inline-flex items-center gap-1.5 text-left">
                             <i class="fa-brands fa-whatsapp text-slate-500"></i> ${esc(telpCust)}
                         </button>
                     </div>
@@ -602,7 +602,7 @@
                 <div class="grid grid-cols-2 gap-2">
                     <div class="bg-slate-50/90 px-3 py-2 rounded-2xl border border-slate-200/60">
                         <span class="text-[9px] text-slate-400 uppercase block mb-1">Kurir Ekspedisi</span>
-                        <select onchange="ubahKurirDariAndroid('${idCustJs}', '${idAman}', this.value)" class="select-and-kurir w-full h-8 px-2.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-700 outline-none">
+                        <select onchange="ubahKurirDariAndroid('${idCustJs}', '${idAman}', this.value)" class="select-and-kurir w-full h-10 px-2.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-700 outline-none">
                             <option value="" ${!eksRaw ? 'selected' : ''}>Pilih Kurir...</option>
                             <option value="JNE" ${eksUpper === 'JNE' ? 'selected' : ''}>JNE</option>
                             <option value="JNT" ${eksUpper === 'JNT' ? 'selected' : ''}>JNT</option>

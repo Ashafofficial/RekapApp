@@ -24,7 +24,7 @@
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
   <script src="database.js?v=70"></script>
   <script src="app-routes.js?v=10"></script>
-  <script src="app-shared.js?v=14"></script>
+  <script src="app-shared.js?v=15"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -402,7 +402,7 @@
 </style>
   
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=64">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=65">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -441,8 +441,12 @@ html.theme-dark body [id^="drop-"] {
         background-color: #eff6ff !important;
         color: #1d4ed8 !important;
     }
+    html { overflow-x: hidden; }
+    body.aks-mode-baca-tamu #page-order {
+        display: none !important;
+    }
 </style>
-  <script src="mobile-spa-keepalive.js?v=24"></script>
+  <script src="mobile-spa-keepalive.js?v=26"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -467,7 +471,7 @@ html.theme-dark body [id^="drop-"] {
     </button>
 
     <header class="md:hidden glass-header h-16 flex items-center px-4 relative z-[60] shrink-0 shadow-sm">
-        <button id="btn-header-menu" onclick="toggleSidebar()" class="p-2 text-slate-600 hover:text-blue-600 focus:outline-none cursor-pointer rounded-xl hover:bg-slate-100 transition active:scale-95">
+        <button id="btn-header-menu" onclick="toggleSidebar()" class="w-11 h-11 flex items-center justify-center text-slate-600 hover:text-blue-600 focus:outline-none cursor-pointer rounded-xl hover:bg-slate-100 transition active:scale-95">
           <i class="fa-solid fa-bars text-xl"></i>
         </button>
         <!-- Logo HMR kecil di HP disembunyikan -->
@@ -488,8 +492,8 @@ html.theme-dark body [id^="drop-"] {
             <img src="logo-toko.png" alt="Logo Toko" id="logo-utama" class="-mt-2 md:-mt-3 h-auto max-w-[130px] md:max-w-[160px] w-auto object-contain object-left drop-shadow-sm hover:scale-105 transition-all duration-300">
             <h1 id="app-title-side" class="hidden">SARIMBIT PRO</h1>
         </div>
-        <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-rose-500 cursor-pointer bg-slate-100/80 rounded-full w-7 h-7 flex items-center justify-center shadow-sm border border-slate-200">
-          <i class="fa-solid fa-xmark text-[10px] font-black"></i>
+        <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-rose-500 cursor-pointer bg-slate-100/80 rounded-full w-10 h-10 flex items-center justify-center shadow-sm border border-slate-200">
+          <i class="fa-solid fa-xmark text-xs font-black"></i>
         </button>
       </div>
 
@@ -653,7 +657,7 @@ html.theme-dark body [id^="drop-"] {
                         <option value="LION">LION</option>
                         <option value="Ambil Sendiri">Ambil Sendiri</option>
                     </select>
-                    <button type="button" id="btn-custom-order-ekspedisi" onclick="toggleCustomFilterSlip('order-ekspedisi')" class="w-full pl-2.5 pr-5 md:pl-5 md:pr-10 h-9 md:h-12 ios-glass rounded-full text-[10px] md:text-sm font-bold text-slate-800 transition-all duration-300 outline-none shadow-sm md:shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex items-center justify-center relative z-10">
+                    <button type="button" id="btn-custom-order-ekspedisi" onclick="toggleCustomFilterSlip('order-ekspedisi')" class="w-full pl-2.5 pr-5 md:pl-5 md:pr-10 h-11 md:h-12 ios-glass rounded-full text-[11px] md:text-sm font-bold text-slate-800 transition-all duration-300 outline-none shadow-sm md:shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex items-center justify-center relative z-10">
                         <span id="label-order-ekspedisi" class="truncate w-full text-center pointer-events-none">Ekspedisi</span>
                         <i id="chevron-order-ekspedisi" class="fa-solid fa-chevron-down absolute right-2 md:right-5 top-1/2 -translate-y-1/2 text-[8px] md:text-[10px] text-slate-600 transition-transform duration-300 pointer-events-none"></i>
                     </button>
@@ -672,7 +676,7 @@ html.theme-dark body [id^="drop-"] {
                         <option value="Instagram">📸 Instagram</option>
                         <option value="Reseller">🛍️ Reseller</option>
                     </select>
-                    <button type="button" id="btn-custom-order-sumber" onclick="toggleCustomFilterSlip('order-sumber')" class="w-full pl-2.5 pr-5 md:pl-5 md:pr-10 h-9 md:h-12 ios-glass rounded-full text-[10px] md:text-sm font-bold text-slate-800 transition-all duration-300 outline-none shadow-sm md:shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex items-center justify-center relative z-10">
+                    <button type="button" id="btn-custom-order-sumber" onclick="toggleCustomFilterSlip('order-sumber')" class="w-full pl-2.5 pr-5 md:pl-5 md:pr-10 h-11 md:h-12 ios-glass rounded-full text-[11px] md:text-sm font-bold text-slate-800 transition-all duration-300 outline-none shadow-sm md:shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex items-center justify-center relative z-10">
                         <span id="label-order-sumber" class="truncate w-full text-center pointer-events-none">Sumber</span>
                         <i id="chevron-order-sumber" class="fa-solid fa-chevron-down absolute right-2 md:right-5 top-1/2 -translate-y-1/2 text-[8px] md:text-[10px] text-slate-600 transition-transform duration-300 pointer-events-none"></i>
                     </button>
@@ -689,7 +693,7 @@ html.theme-dark body [id^="drop-"] {
                         <option value="HABIBACOLLECTIONS">HABIBACOLLECTIONS</option>
                         <option value="MASARA.HIJAB">MASARA.HIJAB</option>
                     </select>
-                    <button type="button" id="btn-custom-order-toko" onclick="toggleCustomFilterSlip('order-toko')" class="w-full pl-2.5 pr-5 md:pl-5 md:pr-10 h-9 md:h-12 ios-glass rounded-full text-[10px] md:text-sm font-bold text-slate-800 transition-all duration-300 outline-none shadow-sm md:shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex items-center justify-center relative z-10">
+                    <button type="button" id="btn-custom-order-toko" onclick="toggleCustomFilterSlip('order-toko')" class="w-full pl-2.5 pr-5 md:pl-5 md:pr-10 h-11 md:h-12 ios-glass rounded-full text-[11px] md:text-sm font-bold text-slate-800 transition-all duration-300 outline-none shadow-sm md:shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex items-center justify-center relative z-10">
                         <span id="label-order-toko" class="truncate w-full text-center pointer-events-none">Toko</span>
                         <i id="chevron-order-toko" class="fa-solid fa-chevron-down absolute right-2 md:right-5 top-1/2 -translate-y-1/2 text-[8px] md:text-[10px] text-slate-600 transition-transform duration-300 pointer-events-none"></i>
                     </button>
@@ -702,7 +706,7 @@ html.theme-dark body [id^="drop-"] {
                 <div class="relative" id="wadah-custom-order-tanggal">
                     <label class="text-[9px] md:text-[11px] font-bold text-slate-500 uppercase tracking-wider md:tracking-widest mb-1 md:mb-1.5 ml-1 block truncate">Tanggal</label>
                     <input type="hidden" id="o-tanggal-order">
-                    <button type="button" id="btn-custom-order-tanggal" onclick="toggleDropdownTanggalOrder()" class="w-full pl-2.5 pr-6 md:pl-4 md:pr-9 h-9 md:h-12 ios-glass rounded-full text-[10px] md:text-xs font-bold text-slate-800 transition-all duration-300 outline-none shadow-sm md:shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex items-center justify-center relative z-10">
+                    <button type="button" id="btn-custom-order-tanggal" onclick="toggleDropdownTanggalOrder()" class="w-full pl-2.5 pr-6 md:pl-4 md:pr-9 h-11 md:h-12 ios-glass rounded-full text-[11px] md:text-xs font-bold text-slate-800 transition-all duration-300 outline-none shadow-sm md:shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex items-center justify-center relative z-10">
                         <span id="label-order-tanggal" class="truncate w-full text-center pointer-events-none">Hari Ini</span>
                         <i id="chevron-order-tanggal" class="fa-solid fa-chevron-down absolute right-2 md:right-4 top-1/2 -translate-y-1/2 text-[8px] md:text-[10px] text-slate-600 transition-transform duration-300 pointer-events-none"></i>
                     </button>
@@ -720,7 +724,7 @@ html.theme-dark body [id^="drop-"] {
                         <div class="w-full h-px bg-slate-200/70 my-0.5"></div>
                         <div class="px-1">
                             <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 ml-1 block">Custom Tanggal</label>
-                            <input type="date" id="input-custom-tgl-order" onchange="pilihTanggalOrder('custom', this.value)" class="w-full h-9 px-3 bg-slate-50 hover:bg-white border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 cursor-pointer outline-none focus:border-emerald-600">
+                            <input type="date" id="input-custom-tgl-order" onchange="pilihTanggalOrder('custom', this.value)" class="w-full h-10 px-3 bg-slate-50 hover:bg-white border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 cursor-pointer outline-none focus:border-emerald-600">
                         </div>
                     </div>
                 </div>
@@ -857,7 +861,7 @@ html.theme-dark body [id^="drop-"] {
 <template id="order-row-tmpl">
     <div class="order-row bg-white p-6 rounded-[1.5rem] border border-slate-200 shadow-sm relative mb-4 transition-all hover:border-blue-300">
         <!-- Tombol Hapus -->
-        <button type="button" onclick="this.closest('.order-row').remove(); updateLiveStruk();" class="absolute -top-3 -right-3 w-8 h-8 bg-white text-rose-500 rounded-full flex items-center justify-center shadow-md border border-slate-200 hover:bg-rose-500 hover:text-white transition-all z-10">
+        <button type="button" onclick="this.closest('.order-row').remove(); updateLiveStruk();" class="absolute -top-3 -right-2 w-10 h-10 bg-white text-rose-500 rounded-full flex items-center justify-center shadow-md border border-slate-200 hover:bg-rose-500 hover:text-white transition-all z-10">
             <i class="fa-solid fa-xmark text-sm font-black"></i>
         </button>
         
@@ -911,7 +915,7 @@ html.theme-dark body [id^="drop-"] {
                     <div class="w-8 h-8 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm shadow-md"><i class="fa-solid fa-box-open"></i></div>
                     Katalog Sarimbit
                 </h3>
-                <button type="button" onclick="tutupModalPencarian()" class="w-8 h-8 bg-white/60 hover:bg-rose-100 hover:text-rose-600 rounded-full flex items-center justify-center text-slate-600 transition-all border border-white/60 shadow-sm active:scale-95">
+                <button type="button" onclick="tutupModalPencarian()" class="w-11 h-11 bg-white/60 hover:bg-rose-100 hover:text-rose-600 rounded-full flex items-center justify-center text-slate-600 transition-all border border-white/60 shadow-sm active:scale-95">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
@@ -970,8 +974,8 @@ html.theme-dark body [id^="drop-"] {
 <!-- MODAL VERIFIKASI ID AKSES (KETIK MANUAL - 1 ID = 1 PERANGKAT) -->
 <div id="modalNamaPerangkat" class="hidden fixed inset-0 z-[250] bg-slate-900/65 backdrop-blur-md flex items-center justify-center px-4 transition-opacity">
     <div class="ios-glass bg-white/90 rounded-[2.2rem] w-full max-w-md shadow-[0_25px_60px_rgba(0,0,0,0.35)] border border-white/80 p-7 text-center animate-fade-in-up relative">
-        <button type="button" id="btn-tutup-modal-akses" onclick="tutupModalVerifikasiAkses()" class="hidden absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-all">
-            <i class="fa-solid fa-xmark text-xs font-bold"></i>
+        <button type="button" id="btn-tutup-modal-akses" onclick="tutupModalVerifikasiAkses()" class="hidden absolute top-4 right-4 w-11 h-11 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 flex items-center justify-center transition-all">
+            <i class="fa-solid fa-xmark text-sm font-bold"></i>
         </button>
 
         <div class="w-16 h-16 bg-gradient-to-br from-indigo-500 to-blue-600 text-white rounded-full flex items-center justify-center text-2xl mx-auto mb-4 shadow-lg shadow-indigo-500/30">
@@ -4119,13 +4123,13 @@ window.tambahBarisPembayaranForm = function(nominal = '', tanggal = '') {
   })();
 </script>
   <script src="universal-download.js?v=7"></script>
-  <script src="akses-dual-slot.js?v=48"></script>
+  <script src="akses-dual-slot.js?v=50"></script>
   <script src="perf-fix.js?v=9"></script>
   <script defer src="onboarding-tour.js?v=7"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
-  <script src="ota-updater.js?v=50"></script>
+  <script src="ota-updater.js?v=51"></script>
   <script src="whats-new-data.js?v=2"></script>
-  <script src="ux-upgrade-v2.js?v=63"></script>
+  <script src="ux-upgrade-v2.js?v=64"></script>
   <script src="silent-sync-bridge.js?v=3"></script>
   <script src="supabase-monitor.js?v=5"></script>
   <script src="sync-progress-modal.js?v=5"></script>

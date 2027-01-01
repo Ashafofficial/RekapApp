@@ -791,7 +791,11 @@
       btn.type = 'button';
       btn.id = 'nav-cek-update-ota';
       btn.className = 'nav-btn flex items-center gap-3 md:gap-4 px-4 md:px-5 py-2 md:py-2.5 text-slate-600 font-medium text-[13px] md:text-sm group cursor-pointer border-transparent';
-      btn.style.setProperty('display', 'flex', 'important');
+      var isTamuOta = (typeof window.isSesiBacaSajaTamu === 'function')
+        ? window.isSesiBacaSajaTamu()
+        : !String(localStorage.getItem('sarimbit_akses_kode') || '').trim();
+      btn.classList.toggle('hidden', isTamuOta);
+      btn.style.setProperty('display', isTamuOta ? 'none' : 'flex', 'important');
       btn.innerHTML =
         '<div class="icon-box w-7 h-7 md:w-8 md:h-8 rounded-full bg-gradient-to-br from-emerald-100 to-teal-200 border-[1.5px] border-white shadow-sm flex items-center justify-center text-emerald-700 transition-all duration-300 group-hover:scale-110"><i class="fa-solid fa-cloud-arrow-down text-[10px] md:text-xs"></i></div>' +
         '<span class="tracking-wide">Cek Update</span>';

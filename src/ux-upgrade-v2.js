@@ -69,8 +69,22 @@
     }
   }
 
+  function isModeBacaTamuUx(profil) {
+    try {
+      if (typeof window.isSesiBacaSajaTamu === 'function') return window.isSesiBacaSajaTamu(profil);
+    } catch (e) {}
+    const a = profil || ambilProfilAksesSekarang();
+    if (!a || typeof a !== 'object') return true;
+    const role = String(a.role || '').trim().toLowerCase();
+    const kode = String(a.kode_akses || '').trim();
+    return (!kode || a.aktif !== true || role === 'readonly');
+  }
+
   function bolehTampilDiBar(k, profil) {
     if (!BB_CATALOG[k]) return false;
+    if (isModeBacaTamuUx(profil)) {
+      return k === 'unduhnota' || k === 'pengaturan';
+    }
     if (k === 'unduhnota' && !isMobileUntukBottomBar()) return false;
     if (k === 'pengaturan') return true;
     const isOwner = Boolean(profil && String(profil.role || '').toLowerCase() === 'owner' && profil.aktif !== false);
@@ -85,6 +99,9 @@
 
   function ambilDaftarMenuBarAktif() {
     const profil = ambilProfilAksesSekarang();
+    if (isModeBacaTamuUx(profil)) {
+      return ['unduhnota', 'pengaturan'];
+    }
     const raw = profil && profil.izin_menu && Array.isArray(profil.izin_menu._bottom_bar)
       ? profil.izin_menu._bottom_bar
       : null;
@@ -165,10 +182,11 @@
     const grid = document.getElementById('hmr-subpage-more-grid');
     if (grid) {
       const profil = ambilProfilAksesSekarang();
+      const isTamu = isModeBacaTamuUx(profil);
       const isOwner = Boolean(profil && String(profil.role || '').toLowerCase() === 'owner');
       const isReadonly = !profil || String(profil.role || '').toLowerCase() === 'readonly';
       const izin = (profil && profil.izin_menu) || {};
-      const keys = Object.keys(BB_CATALOG).filter(k => {
+      const keys = isTamu ? ['unduhnota', 'pengaturan'] : Object.keys(BB_CATALOG).filter(k => {
         if (k === 'unduhnota' && !isMobileUntukBottomBar()) return false;
         if (k === 'kelolaakses') return isOwner || (!isReadonly && izin.kelolaakses === true);
         if (isOwner || k === 'pengaturan') return true;
@@ -204,6 +222,7 @@
     }
 
     const shortcuts = ambilDaftarMenuBarAktif();
+    const tamuMode = isModeBacaTamuUx();
     const tombolHTML = shortcuts.map(k => {
       const it = BB_CATALOG[k];
       return `
@@ -212,12 +231,12 @@
           <span>${it.label}</span>
         </button>
       `;
-    }).join('') + `
+    }).join('') + (tamuMode ? '' : `
       <button type="button" class="hmr-bb-item" data-bb-tab="more" onclick="klikBottomBarHmr('more')">
         <i class="fa-solid fa-bars"></i>
         <span>Lainnya</span>
       </button>
-    `;
+    `);
 
     nav.innerHTML = tombolHTML;
     sinkronBottomBarAktif();
@@ -346,7 +365,10 @@
       const origAkses = window.terapkanHakAksesKeUI;
       window.terapkanHakAksesKeUI = function () {
         const res = origAkses.apply(this, arguments);
-        setTimeout(() => window.renderBottomBarHmr(), 30);
+        setTimeout(() => {
+          window.renderBottomBarHmr();
+          if (isModeBacaTamuUx() && typeof window.tutupQuickSearch === 'function') window.tutupQuickSearch();
+        }, 30);
         return res;
       };
       window.terapkanHakAksesKeUI.__bbHooked = true;
@@ -826,6 +848,10 @@
   }
 
   window.bukaQuickSearch = function () {
+    if (isModeBacaTamuUx()) {
+      if (typeof window.tutupQuickSearch === 'function') window.tutupQuickSearch();
+      return;
+    }
     // Jika dipanggil dari dalam iframe, teruskan ke induk
     try {
       if (window.self !== window.top && window.top && typeof window.top.bukaQuickSearch === 'function') {

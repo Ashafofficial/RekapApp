@@ -28,7 +28,7 @@
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
   <script src="database.js?v=70"></script>
   <script src="app-routes.js?v=10"></script>
-  <script src="app-shared.js?v=14"></script>
+  <script src="app-shared.js?v=15"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -406,7 +406,7 @@
 </style>
   
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=64">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=65">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -446,8 +446,11 @@ html.theme-dark body [id^="drop-"] {
   body.mode-silvi-kelola #wadah-list-kelola-akses button[onclick*="hapusIDAkses"] {
     display: none !important;
   }
+  .hmr-ka-search-hidden {
+    display: none !important;
+  }
 </style>
-  <script src="mobile-spa-keepalive.js?v=24"></script>
+  <script src="mobile-spa-keepalive.js?v=26"></script>
 </head>
 <body class="flex flex-col h-screen overflow-hidden text-slate-800">
     
@@ -724,6 +727,37 @@ html.theme-dark body [id^="drop-"] {
       </div>
     </div>
     <!-- END_PANEL_SESI_KELOLA_AKSES -->
+    <!-- TOOLBAR SEARCH, FILTER STATUS & ACCORDION KELOLA AKSES -->
+    <div id="toolbar-filter-kelola-akses" class="bg-white/85 backdrop-blur-md p-3 md:p-4 rounded-[1.5rem] border border-white shadow-[0_6px_24px_rgba(0,0,0,0.04)] flex flex-col gap-2.5">
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div class="relative flex-1 min-w-0">
+          <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input type="text" id="cari-kartu-kelola-akses" oninput="terapkanFilterKelolaAkses()" placeholder="Cari nama, ID akses, atau jabatan..." autocomplete="off" class="w-full h-11 pl-9 pr-4 rounded-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-400 text-xs font-bold text-slate-700 outline-none transition-all">
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <select id="filter-status-kelola-akses" onchange="terapkanFilterKelolaAkses()" style="min-width:130px" class="flex-1 sm:flex-none h-11 px-3 rounded-full bg-slate-50 hover:bg-white border border-slate-200 focus:border-indigo-400 text-xs font-black text-slate-700 outline-none cursor-pointer">
+            <option value="semua">Semua Status</option>
+            <option value="aktif">Aktif</option>
+            <option value="nonaktif">Nonaktif</option>
+            <option value="terikat">Terikat Perangkat</option>
+          </select>
+          <button type="button" id="btn-buka-semua-acc" onclick="hmrSetSemuaAccordionAkses(true)" class="flex-1 sm:flex-none h-11 px-3 rounded-full bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-xs font-black transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-angles-down"></i><span>Buka Semua</span>
+          </button>
+          <button type="button" id="btn-lipat-semua-acc" onclick="hmrSetSemuaAccordionAkses(false)" class="flex-1 sm:flex-none h-11 px-3 rounded-full bg-slate-100 hover:bg-slate-700 text-slate-600 hover:text-white border border-slate-200 text-xs font-black transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-angles-up"></i><span>Lipat Semua</span>
+          </button>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 px-1">
+        <span id="info-hasil-kelola-akses" class="text-[10.5px] font-bold text-slate-500">Menampilkan semua ID akses</span>
+        <span class="text-[10px] font-semibold text-slate-400 hidden sm:inline">Ketuk kartu staf untuk membuka / melipat rincian izin</span>
+      </div>
+    </div>
+    <div id="empty-search-kelola-akses" class="hidden py-10 text-center bg-white/75 rounded-[1.5rem] border border-slate-200/70 text-slate-400 font-bold text-xs">
+      <i class="fa-solid fa-magnifying-glass text-xl mb-2 block text-slate-300"></i>
+      Tidak ada ID staf yang cocok dengan pencarian atau filter.
+    </div>
     <div id="wadah-list-kelola-akses" class="space-y-4">
         <div class="py-16 text-center text-slate-400 font-bold text-sm">Memuat daftar ID akses...</div>
     </div>
@@ -1444,6 +1478,45 @@ html.theme-dark body [id^="drop-"] {
 
 </script>
 <script>
+  window.terapkanFilterKelolaAkses = function () {
+    const wadah = document.getElementById('wadah-list-kelola-akses');
+    if (!wadah) return;
+    const q = String((document.getElementById('cari-kartu-kelola-akses') && document.getElementById('cari-kartu-kelola-akses').value) || '').trim().toLowerCase();
+    const status = String((document.getElementById('filter-status-kelola-akses') && document.getElementById('filter-status-kelola-akses').value) || 'semua');
+    const cards = Array.from(wadah.querySelectorAll('[id^="card-akses-"]'));
+    let totalTersedia = 0;
+    let totalTampil = 0;
+
+    cards.forEach(function (card) {
+      if (card.dataset.silviHidden === '1') {
+        card.classList.add('hmr-ka-search-hidden');
+        return;
+      }
+      totalTersedia++;
+      const teks = String(card.dataset.kaSearch || card.textContent || '').toLowerCase();
+      const isAktif = card.dataset.kaAktif !== '0';
+      const isTerikat = card.dataset.kaTerikat === '1';
+      let cocok = true;
+      if (q && teks.indexOf(q) === -1) cocok = false;
+      if (cocok && status === 'aktif' && !isAktif) cocok = false;
+      if (cocok && status === 'nonaktif' && isAktif) cocok = false;
+      if (cocok && status === 'terikat' && !isTerikat) cocok = false;
+      card.classList.toggle('hmr-ka-search-hidden', !cocok);
+      if (cocok) totalTampil++;
+    });
+
+    const infoEl = document.getElementById('info-hasil-kelola-akses');
+    if (infoEl) {
+      infoEl.textContent = (q || status !== 'semua')
+        ? ('Menampilkan ' + totalTampil + ' dari ' + totalTersedia + ' ID akses')
+        : ('Menampilkan ' + totalTampil + ' ID akses');
+    }
+    const emptyEl = document.getElementById('empty-search-kelola-akses');
+    if (emptyEl) {
+      emptyEl.classList.toggle('hidden', !(cards.length > 0 && totalTampil === 0));
+    }
+  };
+
   window.addEventListener('load', function () {
     setTimeout(function () {
       const bolehAkses = (typeof window.cekIzinMenu === 'function' && window.cekIzinMenu('kelolaakses'))
@@ -1453,11 +1526,11 @@ html.theme-dark body [id^="drop-"] {
     }, 150);
   });
 </script>
-  <script src="akses-dual-slot.js?v=48"></script>
+  <script src="akses-dual-slot.js?v=50"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
-  <script src="ota-updater.js?v=50"></script>
+  <script src="ota-updater.js?v=51"></script>
   <script defer src="ota-rollout.js?v=3"></script>
-  <script src="ux-upgrade-v2.js?v=63"></script>
+  <script src="ux-upgrade-v2.js?v=64"></script>
   <script src="silent-sync-bridge.js?v=3"></script>
   <script src="supabase-monitor.js?v=5"></script>
   <script src="sync-progress-modal.js?v=5"></script>

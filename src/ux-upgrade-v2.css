@@ -3353,3 +3353,13 @@ html.theme-dark .hmr-wn-foot { border-top-color: rgba(255, 255, 255, 0.10); }
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Mode Baca Saja (Tamu): sembunyikan Quick Search, Input Order, dan tombol sidebar selain Unduh Nota & Pengaturan */
+body.aks-mode-baca-tamu #hmr-quick-search-btn,
+body.aks-mode-baca-tamu #modal-quick-search-global,
+body.aks-mode-baca-tamu #page-order,
+body.aks-mode-baca-tamu #main-sidebar .nav-btn:not(#nav-unduhnota):not(#nav-pengaturan) {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

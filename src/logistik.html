@@ -12,11 +12,16 @@
             try {
                 const raw = localStorage.getItem('sarimbit_akses_cache');
                 const akses = raw ? JSON.parse(raw) : null;
+                const isTamu = !akses || !String(akses.kode_akses || '').trim() || akses.aktif !== true || String(akses.role || '').trim().toLowerCase() === 'readonly';
                 const isOwner = akses && String(akses.role || '').trim().toLowerCase() === 'owner' && akses.aktif === true && Boolean(akses.kode_akses);
                 const bolehLogistik = isOwner || Boolean(akses && akses.aktif === true && akses.kode_akses && akses.izin_menu && akses.izin_menu.logistik === true);
                 if (!bolehLogistik) {
-                    alert('⛔ ID Anda tidak memiliki izin untuk mengakses halaman Logistik.');
-                    window.location.replace('index.html');
+                    if (isTamu) {
+                        window.location.replace('index.html#unduhnota');
+                    } else {
+                        alert('⛔ ID Anda tidak memiliki izin untuk mengakses halaman Logistik.');
+                        window.location.replace('index.html');
+                    }
                 }
             } catch (e) {
                 window.location.replace('index.html');
@@ -67,7 +72,7 @@
     </style>
   <link rel="stylesheet" href="logistik-desktop.css?v=13">
   <link rel="stylesheet" href="unified-theme.css?v=1">
-  <link rel="stylesheet" href="ux-upgrade-v2.css?v=64">
+  <link rel="stylesheet" href="ux-upgrade-v2.css?v=65">
   <link rel="stylesheet" href="samsung-dark.css?v=1">
   <script src="samsung-dark.js?v=1"></script>
   <link rel="stylesheet" href="cool-mode.css?v=2">
@@ -209,7 +214,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
     <div class="w-full max-w-md mx-auto px-4 pb-4 pt-2.5">
         <div class="flex items-center justify-between mb-3 w-full gap-2">
             <div class="flex items-center gap-2 min-w-0">
-                <button type="button" onclick="window.location.href='index.html'" title="Kembali ke Menu Utama" class="w-9 h-9 shrink-0 rounded-full bg-white text-slate-600 flex items-center justify-center hover:bg-slate-100 hover:text-indigo-600 transition-all active:scale-95 border border-slate-200/80 shadow-sm cursor-pointer">
+                <button type="button" onclick="window.location.href='index.html'" title="Kembali ke Menu Utama" class="w-10 h-10 shrink-0 rounded-full bg-white text-slate-600 flex items-center justify-center hover:bg-slate-100 hover:text-indigo-600 transition-all active:scale-95 border border-slate-200/80 shadow-sm cursor-pointer">
                     <i class="fa-solid fa-arrow-left text-xs"></i>
                 </button>
                 <h1 class="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-800 to-indigo-900 tracking-tight flex items-center gap-2 truncate">
@@ -276,7 +281,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                 <div class="w-8 h-8 bg-gradient-to-br from-indigo-500 to-blue-600 text-white rounded-full flex items-center justify-center shadow-md"><i class="fa-solid fa-layer-group text-[13px]"></i></div>
                 Keranjang Resi (Otomatis)
             </h3>
-            <button onclick="tutupPanelBatch()" class="w-8 h-8 bg-white/30 text-slate-600 rounded-full flex items-center justify-center hover:bg-white/50 active:scale-95 transition-all border border-white/40 shadow-sm group">
+            <button onclick="tutupPanelBatch()" class="w-11 h-11 bg-white/30 text-slate-600 rounded-full flex items-center justify-center hover:bg-white/50 active:scale-95 transition-all border border-white/40 shadow-sm group">
                 <i class="fa-solid fa-times font-black group-hover:scale-110 transition-transform"></i>
             </button>
         </div>
@@ -310,7 +315,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                         <span id="status-scan-barcode-badge" class="text-[10px] font-bold text-emerald-600">Barcode terbaca</span>
                     </div>
                 </div>
-                <button type="button" onclick="tutupModalKonfirmasiResi()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-xs active:scale-95">
+                <button type="button" onclick="tutupModalKonfirmasiResi()" class="w-11 h-11 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-sm active:scale-95">
                     <i class="fa-solid fa-xmark font-bold"></i>
                 </button>
             </div>
@@ -627,8 +632,8 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                                 <div class="w-4 h-4 rounded-full bg-blue-100 text-blue-500 flex items-center justify-center shadow-inner"><i class="fa-solid fa-shirt text-[7px]"></i></div>
                                 <span class="text-[8.5px] font-black text-slate-500 uppercase tracking-widest">Rincian Orderan (${totalPcsOrder} Pcs)</span>
                             </div>
-                            <button type="button" onclick="bukaPopupRincianOrder('${idEncPopup}')" class="h-6 px-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 text-white text-[9px] font-black uppercase tracking-wider shadow-sm active:scale-95 transition-all flex items-center gap-1 cursor-pointer">
-                                <i class="fa-solid fa-eye text-[8.5px]"></i> Detail
+                            <button type="button" onclick="bukaPopupRincianOrder('${idEncPopup}')" class="h-10 px-4 rounded-full bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 text-white text-[10px] font-black uppercase tracking-wider shadow-sm active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer shrink-0">
+                                <i class="fa-solid fa-eye text-[10px]"></i> Detail
                             </button>
                         </div>
                         <div onclick="bukaPopupRincianOrder('${idEncPopup}')" class="bg-white rounded-xl px-2.5 py-1 border border-slate-200/70 shadow-sm cursor-pointer hover:border-indigo-300 transition-colors">${itemHtml}</div>
@@ -640,9 +645,9 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                                 <p class="text-[9px] font-black text-orange-600 uppercase tracking-widest leading-none mb-0.5">Berat Timbangan</p>
                                 <p class="text-[7px] text-orange-500 font-bold">Ubah jika meleset</p>
                             </div>
-                            <div class="flex items-center bg-white rounded-full border border-orange-200 shadow-inner px-2 py-0.5 focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-500/20 transition-all w-24">
-                                <input type="number" id="berat-aktual-${id}" value="${totalBeratKg}" step="0.01" class="w-full bg-transparent text-right font-black text-orange-700 text-[11px] outline-none border-none p-0 m-0">
-                                <span class="ml-1 text-[8px] font-black text-orange-400 select-none">Kg</span>
+                            <div class="flex items-center bg-white rounded-full border border-orange-200 shadow-inner px-3 h-10 focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-500/20 transition-all w-28">
+                                <input type="number" id="berat-aktual-${id}" value="${totalBeratKg}" step="0.01" class="w-full bg-transparent text-right font-black text-orange-700 text-xs outline-none border-none p-0 m-0">
+                                <span class="ml-1 text-[9px] font-black text-orange-400 select-none">Kg</span>
                             </div>
                         </div>
 
@@ -653,11 +658,11 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                                     <span class="text-[7px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded font-black uppercase tracking-wider border border-blue-200/60">Internal</span>
                                 </div>
                                 <div class="flex gap-1.5">
-                                    <label class="flex-1 py-1.5 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-[9px] font-black text-center rounded-full cursor-pointer shadow-sm hover:from-blue-600 hover:to-indigo-600 active:scale-95 transition-all flex items-center justify-center gap-1 uppercase tracking-wider">
-                                        <i class="fa-solid fa-camera text-[10px]"></i> Kamera <input type="file" accept="image/*" capture="environment" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'CEK_PAKET', this.dataset.eks)">
+                                    <label class="flex-1 h-11 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-[10px] font-black text-center rounded-full cursor-pointer shadow-sm hover:from-blue-600 hover:to-indigo-600 active:scale-95 transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider">
+                                        <i class="fa-solid fa-camera text-xs"></i> Kamera <input type="file" accept="image/*" capture="environment" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'CEK_PAKET', this.dataset.eks)">
                                     </label>
-                                    <label class="flex-1 py-1.5 bg-slate-50 text-slate-600 text-[9px] font-black text-center rounded-full border border-slate-200 cursor-pointer shadow-sm hover:bg-slate-100 hover:text-slate-800 active:scale-95 transition-all flex items-center justify-center gap-1 uppercase tracking-wider">
-                                        <i class="fa-regular fa-image text-slate-400 text-[10px]"></i> Galeri <input type="file" accept="image/*" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'CEK_PAKET', this.dataset.eks)">
+                                    <label class="flex-1 h-11 bg-slate-50 text-slate-600 text-[10px] font-black text-center rounded-full border border-slate-200 cursor-pointer shadow-sm hover:bg-slate-100 hover:text-slate-800 active:scale-95 transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider">
+                                        <i class="fa-regular fa-image text-slate-400 text-xs"></i> Galeri <input type="file" accept="image/*" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'CEK_PAKET', this.dataset.eks)">
                                     </label>
                                 </div>
                             </div>
@@ -668,11 +673,11 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                                     <span class="text-[7px] bg-orange-50 text-orange-600 px-1.5 py-0.5 rounded font-black uppercase tracking-wider border border-orange-200/60">Kurir</span>
                                 </div>
                                 <div class="flex gap-1.5">
-                                    <label class="flex-1 py-1.5 bg-gradient-to-r from-orange-500 to-red-500 text-white text-[9px] font-black text-center rounded-full cursor-pointer shadow-sm hover:from-orange-600 hover:to-red-600 active:scale-95 transition-all flex items-center justify-center gap-1 uppercase tracking-wider">
-                                        <i class="fa-solid fa-camera text-[10px]"></i> Kamera <input type="file" accept="image/*" capture="environment" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'PACKING', this.dataset.eks)">
+                                    <label class="flex-1 h-11 bg-gradient-to-r from-orange-500 to-red-500 text-white text-[10px] font-black text-center rounded-full cursor-pointer shadow-sm hover:from-orange-600 hover:to-red-600 active:scale-95 transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider">
+                                        <i class="fa-solid fa-camera text-xs"></i> Kamera <input type="file" accept="image/*" capture="environment" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'PACKING', this.dataset.eks)">
                                     </label>
-                                    <label class="flex-1 py-1.5 bg-slate-50 text-slate-600 text-[9px] font-black text-center rounded-full border border-slate-200 cursor-pointer shadow-sm hover:bg-slate-100 hover:text-slate-800 active:scale-95 transition-all flex items-center justify-center gap-1 uppercase tracking-wider">
-                                        <i class="fa-regular fa-image text-slate-400 text-[10px]"></i> Galeri <input type="file" accept="image/*" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'PACKING', this.dataset.eks)">
+                                    <label class="flex-1 h-11 bg-slate-50 text-slate-600 text-[10px] font-black text-center rounded-full border border-slate-200 cursor-pointer shadow-sm hover:bg-slate-100 hover:text-slate-800 active:scale-95 transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider">
+                                        <i class="fa-regular fa-image text-slate-400 text-xs"></i> Galeri <input type="file" accept="image/*" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'PACKING', this.dataset.eks)">
                                     </label>
                                 </div>
                             </div>
@@ -683,11 +688,11 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                                     <span class="text-[7px] bg-emerald-50 text-emerald-600 px-1.5 py-0.5 rounded font-black uppercase tracking-wider border border-emerald-200/60">Internal</span>
                                 </div>
                                 <div class="flex gap-1.5">
-                                    <label class="flex-1 py-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[9px] font-black text-center rounded-full cursor-pointer shadow-sm hover:from-emerald-600 hover:to-teal-600 active:scale-95 transition-all flex items-center justify-center gap-1 uppercase tracking-wider">
-                                        <i class="fa-solid fa-camera text-[10px]"></i> Kamera <input type="file" accept="image/*" capture="environment" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'RESI', this.dataset.eks)">
+                                    <label class="flex-1 h-11 bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[10px] font-black text-center rounded-full cursor-pointer shadow-sm hover:from-emerald-600 hover:to-teal-600 active:scale-95 transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider">
+                                        <i class="fa-solid fa-camera text-xs"></i> Kamera <input type="file" accept="image/*" capture="environment" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'RESI', this.dataset.eks)">
                                     </label>
-                                    <label class="flex-1 py-1.5 bg-slate-50 text-slate-600 text-[9px] font-black text-center rounded-full border border-slate-200 cursor-pointer shadow-sm hover:bg-slate-100 hover:text-slate-800 active:scale-95 transition-all flex items-center justify-center gap-1 uppercase tracking-wider">
-                                        <i class="fa-regular fa-image text-slate-400 text-[10px]"></i> Galeri <input type="file" accept="image/*" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'RESI', this.dataset.eks)">
+                                    <label class="flex-1 h-11 bg-slate-50 text-slate-600 text-[10px] font-black text-center rounded-full border border-slate-200 cursor-pointer shadow-sm hover:bg-slate-100 hover:text-slate-800 active:scale-95 transition-all flex items-center justify-center gap-1.5 uppercase tracking-wider">
+                                        <i class="fa-regular fa-image text-slate-400 text-xs"></i> Galeri <input type="file" accept="image/*" class="hidden" data-id="${String(id ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" data-eks="${String(ekspedisi ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}" onchange="prosesKirimTelegram(this, this.dataset.id, 'RESI', this.dataset.eks)">
                                     </label>
                                 </div>
                             </div>
@@ -1045,11 +1050,11 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                             <p class="text-[11.5px] font-black ${item.noResi ? 'text-slate-900' : 'text-rose-500'} leading-tight truncate tracking-wide">${resiTampil}</p>
                             <p class="text-[10px] font-bold text-slate-500 truncate mt-0.5">${custTampil}</p>
                         </div>
-                        <button type="button" onclick="editResiDariBatch(${item.id})" title="Edit Resi/Nama" class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center active:scale-90 transition-all shrink-0 border border-indigo-100">
-                            <i class="fa-solid fa-pen text-[10px]"></i>
+                        <button type="button" onclick="editResiDariBatch(${item.id})" title="Edit Resi/Nama" class="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center active:scale-90 transition-all shrink-0 border border-indigo-100">
+                            <i class="fa-solid fa-pen text-xs"></i>
                         </button>
-                        <button type="button" onclick="hapusDariBatch(${item.id})" title="Hapus" class="w-9 h-9 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center active:scale-90 transition-all shrink-0 border border-rose-100">
-                            <i class="fa-solid fa-trash-can text-[10px]"></i>
+                        <button type="button" onclick="hapusDariBatch(${item.id})" title="Hapus" class="w-10 h-10 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center active:scale-90 transition-all shrink-0 border border-rose-100">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
                         </button>
                     </div>`;
             });
@@ -1171,7 +1176,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
         };
     </script>
     <script src="vendor-loader.js?v=1"></script>
-    <script src="batch-ai-vision.js?v=5"></script>
+    <script src="batch-ai-vision.js?v=6"></script>
     <script src="batch-resi-ocr.js?v=14"></script>
 
     <!-- MODAL DETAIL RINCIAN ORDERAN (BACKGROUND KACA TRANSPARAN) -->
@@ -1185,7 +1190,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
                     </h3>
                     <p id="pop-rincian-sub" class="text-[10px] font-bold text-slate-600 truncate mt-1 pl-9">-</p>
                 </div>
-                <button type="button" onclick="tutupPopupRincianOrder()" class="w-8 h-8 rounded-full bg-white/55 hover:bg-white/85 border border-white/75 text-slate-600 flex items-center justify-center shadow-sm active:scale-95 shrink-0">
+                <button type="button" onclick="tutupPopupRincianOrder()" class="w-11 h-11 rounded-full bg-white/55 hover:bg-white/85 border border-white/75 text-slate-600 flex items-center justify-center shadow-sm active:scale-95 shrink-0">
                     <i class="fa-solid fa-xmark text-xs font-bold"></i>
                 </button>
             </div>
@@ -1257,7 +1262,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
     </script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=50"></script>
+  <script src="ota-updater.js?v=51"></script>
   <script src="logistik-desktop.js?v=3"></script>
   <script src="logistik-filter-ui.js?v=2"></script>
 
@@ -1319,8 +1324,8 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
   window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=63"></script>
-  <script src="mobile-spa-keepalive.js?v=24"></script>
+  <script src="ux-upgrade-v2.js?v=64"></script>
+  <script src="mobile-spa-keepalive.js?v=26"></script>
 
 <!-- HIDE_LOGISTIK_BATCH_BTN_START -->
 <script>

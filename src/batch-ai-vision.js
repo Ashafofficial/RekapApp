@@ -146,8 +146,8 @@
       var btn = document.getElementById(id);
       if (!btn) return;
       btn.className = aktif
-        ? 'h-9 px-3 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10.5px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm'
-        : 'h-9 px-3 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[10.5px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm';
+        ? 'h-10 px-3.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm'
+        : 'h-10 px-3.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all shadow-sm';
       btn.innerHTML = aktif ? '<i class="fa-solid fa-wand-magic-sparkles"></i> AI Aktif' : '<i class="fa-solid fa-key"></i> Kunci AI';
     });
   };
@@ -166,7 +166,7 @@
             '<span class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm"><i class="fa-solid fa-wand-magic-sparkles"></i></span>' +
             '<div><h4 class="font-black text-sm text-slate-800">AI Vision (Gemini Flash)</h4><p class="text-[10px] font-bold text-slate-500">Deteksi penerima otomatis saat kirim banyak foto</p></div>' +
           '</div>' +
-          '<button type="button" id="btn-tutup-ai-key" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-xs cursor-pointer"><i class="fa-solid fa-xmark font-bold"></i></button>' +
+          '<button type="button" id="btn-tutup-ai-key" class="w-11 h-11 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-sm cursor-pointer"><i class="fa-solid fa-xmark font-bold"></i></button>' +
         '</div>' +
         '<div class="space-y-2">' +
           '<label class="text-[10px] font-black text-slate-500 uppercase tracking-wider ml-2 block">Gemini API Key (Google AI Studio)</label>' +

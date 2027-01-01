@@ -27,7 +27,7 @@
         jabatan: "Mode Baca Saja",
         role: "readonly",
         aktif: false,
-        izin_menu: { order: false, master: true, rekap: true, slip: true, unduhnota: false, dashboard: false, logistik: false, resimarketplace: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
+        izin_menu: { order: false, master: false, rekap: false, slip: false, unduhnota: true, dashboard: false, logistik: false, resimarketplace: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: false, notif: false, pengaturan: true },
         izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: false, kelola_master: false, setor_rekap: false, ceklis_pabrik: false, unduh: false, arsip: false }
     };
 
@@ -222,13 +222,83 @@
     /* SILVI_KELOLA_HELPER_END */
 
     function simpanSesi(profil) {
-        window.aksesAktif = profil;
-        localStorage.setItem("sarimbit_akses_cache", JSON.stringify(profil));
-        localStorage.setItem("sarimbit_akses_kode", profil.kode_akses || "");
-        localStorage.setItem("sarimbit_device_id", (profil.nama || "TAMU (BACA SAJA)").toUpperCase());
+        const isTamu = !profil || !String(profil.kode_akses || "").trim() || profil.aktif !== true || String(profil.role || "").trim().toLowerCase() === "readonly";
+        const finalProfil = isTamu ? Object.assign({}, BACA_SAJA) : profil;
+        window.aksesAktif = finalProfil;
+        localStorage.setItem("sarimbit_akses_cache", JSON.stringify(finalProfil));
+        localStorage.setItem("sarimbit_akses_kode", finalProfil.kode_akses || "");
+        localStorage.setItem("sarimbit_device_id", (finalProfil.nama || "TAMU (BACA SAJA)").toUpperCase());
         if (typeof window.terapkanHakAksesKeUI === "function") window.terapkanHakAksesKeUI();
+        try {
+            if (window.self !== window.top && window.top && window.top !== window) {
+                window.top.aksesAktif = finalProfil;
+                if (typeof window.top.terapkanHakAksesKeUI === "function") window.top.terapkanHakAksesKeUI();
+            }
+        } catch (eSyncTop) {}
         /* SILVI_SYNC_IN_SIMPANSESI */ sinkronNavKelolaSilvi(); setTimeout(sinkronNavKelolaSilvi, 150); setTimeout(sinkronNavKelolaSilvi, 500);
     }
+
+    function hmrHitungRingkasanIzinKartu(card) {
+        if (!card || card.dataset.kaOwner === "1") return "Akses Penuh";
+        const menuCbs = card.querySelectorAll("input[data-menu]");
+        const aksiCbs = card.querySelectorAll("input[data-aksi]");
+        let mOn = 0, aOn = 0;
+        menuCbs.forEach(function (c) { if (c.checked) mOn++; });
+        aksiCbs.forEach(function (c) { if (c.checked) aOn++; });
+        return mOn + "/" + (menuCbs.length || MENU_ROWS.length) + " Menu • " + aOn + " Aksi";
+    }
+
+    function hmrTandaiKartuDirtyAkses(card, isDirty) {
+        if (!card || card.dataset.kaOwner === "1") return;
+        const dirty = Boolean(isDirty);
+        card.dataset.dirty = dirty ? "1" : "0";
+        const badge = card.querySelector('[data-dirty-badge="1"]');
+        if (badge) badge.classList.toggle("hidden", !dirty);
+        card.style.boxShadow = dirty ? "0 0 0 2px #f59e0b" : "";
+        const sumEl = card.querySelector('[data-ka-summary="1"]');
+        if (sumEl) sumEl.textContent = hmrHitungRingkasanIzinKartu(card);
+    }
+    window.hmrTandaiKartuDirtyAkses = hmrTandaiKartuDirtyAkses;
+
+    function hmrDaftarKartuDirtyAkses() {
+        const wadah = document.getElementById("wadah-list-kelola-akses");
+        if (!wadah) return [];
+        return Array.from(wadah.querySelectorAll('[id^="card-akses-"][data-dirty="1"]'));
+    }
+
+    function hmrCekDirtySebelumReloadAkses(aksiLabel) {
+        const dirtyCards = hmrDaftarKartuDirtyAkses();
+        if (!dirtyCards.length) return true;
+        const daftarNama = dirtyCards.slice(0, 4).map(function (c) {
+            return c.dataset.kaKode || c.id.replace("card-akses-", "");
+        }).join(", ") + (dirtyCards.length > 4 ? " (+" + (dirtyCards.length - 4) + " lainnya)" : "");
+        return confirm("⚠️ Ada " + dirtyCards.length + " kartu yang memiliki perubahan belum disimpan (" + daftarNama + ").\n\nJika Anda " + (aksiLabel || "memuat ulang daftar") + ", perubahan yang belum disimpan akan hilang. Lanjutkan?");
+    }
+    window.hmrCekDirtySebelumReloadAkses = hmrCekDirtySebelumReloadAkses;
+
+    window.hmrToggleAccordionAkses = function (idSafe, paksaBuka) {
+        const card = document.getElementById("card-akses-" + idSafe);
+        if (!card) return;
+        const body = card.querySelector('[data-acc-body="1"]');
+        const chev = card.querySelector('[data-acc-chev="1"]');
+        const btn = card.querySelector('[data-acc-btn="1"]');
+        if (!body) return;
+        const buka = typeof paksaBuka === "boolean" ? paksaBuka : body.classList.contains("hidden");
+        body.classList.toggle("hidden", !buka);
+        card.dataset.accOpen = buka ? "1" : "0";
+        if (chev) chev.style.transform = buka ? "rotate(180deg)" : "rotate(0deg)";
+        if (btn) btn.setAttribute("aria-expanded", buka ? "true" : "false");
+    };
+
+    window.hmrSetSemuaAccordionAkses = function (buka) {
+        const wadah = document.getElementById("wadah-list-kelola-akses");
+        if (!wadah) return;
+        wadah.querySelectorAll('[id^="card-akses-"]').forEach(function (card) {
+            if (card.dataset.silviHidden === "1" || card.classList.contains("hmr-ka-search-hidden")) return;
+            const idSafe = card.id.replace("card-akses-", "");
+            window.hmrToggleAccordionAkses(idSafe, Boolean(buka));
+        });
+    };
 
     function buatSaklarHTML(attrs, checked, disabled, warnaAktif) {
         const bgOn = warnaAktif === "emerald" ? "peer-checked:bg-emerald-500" : "peer-checked:bg-indigo-600";
@@ -252,14 +322,17 @@
     window.onToggleMenuRowAkses = function (cb) {
         syncLabelSaklar(cb, "indigo");
         const tr = cb.closest("tr");
-        if (!tr) return;
-        const box = tr.querySelector("[data-rincian-box]");
-        if (box) box.classList.toggle("opacity-45", !cb.checked);
-        if (!cb.checked) {
-            tr.querySelectorAll("input[data-aksi]").forEach(function (sub) {
-                if (sub.checked) { sub.checked = false; syncLabelSaklar(sub, "emerald"); }
-            });
+        if (tr) {
+            const box = tr.querySelector("[data-rincian-box]");
+            if (box) box.classList.toggle("opacity-45", !cb.checked);
+            if (!cb.checked) {
+                tr.querySelectorAll("input[data-aksi]").forEach(function (sub) {
+                    if (sub.checked) { sub.checked = false; syncLabelSaklar(sub, "emerald"); }
+                });
+            }
         }
+        const card = cb.closest('[id^="card-akses-"]');
+        if (card) hmrTandaiKartuDirtyAkses(card, true);
     };
 
     window.onToggleAksiRowAkses = function (cb) {
@@ -274,6 +347,14 @@
                 if (box) box.classList.remove("opacity-45");
             }
         }
+        const card = cb.closest('[id^="card-akses-"]');
+        if (card) hmrTandaiKartuDirtyAkses(card, true);
+    };
+
+    window.onToggleAktifCardAkses = function (cb) {
+        syncLabelSaklar(cb, "emerald");
+        const card = cb.closest('[id^="card-akses-"]');
+        if (card) hmrTandaiKartuDirtyAkses(card, true);
     };
 
     const LAST_SEEN_THROTTLE_KEY = "hmr_last_seen_patch_ts_v1";
@@ -409,10 +490,11 @@
         }
     };
 
-    window.renderKelolaAkses = async function (tampilNotif) {
+    window.renderKelolaAkses = async function (tampilNotif, skipDirtyCheck) {
         if (!window.cekIzinMenu("kelolaakses") && !isAdminSilvi()) return;
         const wadah = document.getElementById("wadah-list-kelola-akses");
         if (!wadah) return;
+        if (!skipDirtyCheck && tampilNotif === true && !hmrCekDirtySebelumReloadAkses("menyinkronkan ulang daftar akses")) return;
         if (!navigator.onLine) { wadah.innerHTML = '<div class="py-12 text-center text-rose-500 font-bold text-xs">Anda sedang offline. Sambungkan internet untuk mengelola akses tim.</div>'; return; }
 
         wadah.innerHTML = '<div class="py-16 text-center text-slate-400 font-bold animate-pulse"><i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3 block text-indigo-500"></i>Memuat data akses dari Supabase...</div>';
@@ -462,13 +544,32 @@
             }
 
             wadah.innerHTML = list.map(function (u) {
-                const isOwn = u.role === "owner";
+                const isOwn = String(u.role || "").trim().toLowerCase() === "owner";
                 const idSafe = String(u.kode_akses).replace(/[^a-zA-Z0-9_-]/g, "");
                 const kodeEnc = encodeURIComponent(u.kode_akses).replace(/'/g, "%27");
                 const namaJs = String(u.nama || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r|\n/g, " ");
                 const mObj = u.izin_menu || {};
                 const aObj = u.izin_aksi || {};
                 const s = parseSlots(u);
+                const isTerikat = Boolean(s.win || s.and);
+                const isAktif = u.aktif !== false;
+                const searchTxt = String((u.nama || "") + " " + (u.kode_akses || "") + " " + (u.jabatan || "")).toLowerCase().replace(/"/g, "&quot;");
+
+                let jmlMenuOn = 0;
+                let jmlAksiOn = 0;
+                if (isOwn) {
+                    jmlMenuOn = MENU_ROWS.length;
+                } else {
+                    MENU_ROWS.forEach(function (m) {
+                        if (mObj[m.key] === true || m.locked === true) jmlMenuOn++;
+                        (m.actions || []).forEach(function (ak) {
+                            const v = (ak.key === "ceklis_pabrik" && typeof aObj.ceklis_pabrik === "undefined") ? (aObj.setor_rekap === true) : (aObj[ak.key] === true);
+                            if (v) jmlAksiOn++;
+                        });
+                    });
+                    GLOBAL_ACTIONS.forEach(function (ak) { if (aObj[ak.key] === true) jmlAksiOn++; });
+                }
+                const ringkasIzin = isOwn ? "Akses Penuh" : (jmlMenuOn + "/" + MENU_ROWS.length + " Menu • " + jmlAksiOn + " Aksi");
 
                 const bWin = s.win
                     ? '<span class="px-2.5 py-0.5 rounded-full text-[9.5px] font-black bg-sky-50 text-sky-700 border border-sky-200"><i class="fa-brands fa-windows mr-1"></i>Windows (' + String(s.win.uid).slice(-5) + ")</span>"
@@ -478,16 +579,17 @@
                     : '<span class="px-2.5 py-0.5 rounded-full text-[9.5px] font-bold bg-slate-100 text-slate-400 border border-slate-200"><i class="fa-brands fa-android mr-1"></i>Android: Kosong</span>';
                 const stDev = isOwn ? '<span class="px-2.5 py-0.5 rounded-full text-[9.5px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200">Multi Perangkat</span>' : (bWin + " " + bAnd);
 
-                const btnLepasWin = (!isOwn && s.win) ? '<button type="button" onclick="lepasPerangkatAkses(\'' + kodeEnc + '\', \'' + namaJs + '\', \'win\')" class="h-8 px-3 rounded-full bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200 text-[10px] font-black transition-all flex items-center gap-1"><i class="fa-solid fa-link-slash"></i> Lepas Windows</button>' : "";
-                const btnLepasAnd = (!isOwn && s.and) ? '<button type="button" onclick="lepasPerangkatAkses(\'' + kodeEnc + '\', \'' + namaJs + '\', \'and\')" class="h-8 px-3 rounded-full bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-200 text-[10px] font-black transition-all flex items-center gap-1"><i class="fa-solid fa-link-slash"></i> Lepas Android</button>' : "";
-                const swAktif = !isOwn ? '<div class="inline-flex items-center gap-2 bg-slate-50 px-3 h-8 rounded-full border border-slate-200"><span class="text-[9.5px] font-black text-slate-500 uppercase">Status</span>' + buatSaklarHTML('data-aktif="1" onchange="if(this.closest(\'label\')){var sp=this.closest(\'label\').querySelector(\'[data-sw-lbl]\');if(sp){sp.textContent=this.checked?\'ON\':\'OFF\';sp.className=\'text-[9.5px] font-black uppercase w-6 text-left \'+(this.checked?\'text-emerald-600\':\'text-slate-400\');}}"', u.aktif !== false, false, "emerald") + '</div>' + (modeTerbatasSilvi ? "" : '<button type="button" onclick="hapusIDAkses(\'' + kodeEnc + '\', \'' + namaJs + '\')" title="Hapus ID" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-200 flex items-center justify-center text-xs"><i class="fa-solid fa-trash-can"></i></button>') + '' : "";
+                const btnLepasWin = (!isOwn && s.win) ? '<button type="button" onclick="event.stopPropagation(); lepasPerangkatAkses(\'' + kodeEnc + '\', \'' + namaJs + '\', \'win\')" class="h-10 px-3 rounded-full bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200 text-[10px] font-black transition-all flex items-center gap-1"><i class="fa-solid fa-link-slash"></i> Lepas Windows</button>' : "";
+                const btnLepasAnd = (!isOwn && s.and) ? '<button type="button" onclick="event.stopPropagation(); lepasPerangkatAkses(\'' + kodeEnc + '\', \'' + namaJs + '\', \'and\')" class="h-10 px-3 rounded-full bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-200 text-[10px] font-black transition-all flex items-center gap-1"><i class="fa-solid fa-link-slash"></i> Lepas Android</button>' : "";
+                const swAktif = !isOwn ? '<div onclick="event.stopPropagation()" class="inline-flex items-center gap-2 bg-slate-50 px-3 h-10 rounded-full border border-slate-200"><span class="text-[9.5px] font-black text-slate-500 uppercase">Status</span>' + buatSaklarHTML('data-aktif="1" onchange="onToggleAktifCardAkses(this)"', isAktif, false, "emerald") + '</div>' + (modeTerbatasSilvi ? "" : '<button type="button" onclick="event.stopPropagation(); hapusIDAkses(\'' + kodeEnc + '\', \'' + namaJs + '\')" title="Hapus ID" class="w-10 h-10 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white border border-rose-200 flex items-center justify-center text-xs"><i class="fa-solid fa-trash-can"></i></button>') : "";
 
                 const namaEncEdit = encodeURIComponent(String(u.nama || "")).replace(/'/g, "%27");
                 const jabEncEdit = encodeURIComponent(String(u.jabatan || "")).replace(/'/g, "%27");
                 const ownFlagEdit = isOwn ? "1" : "0";
                 const btnEditId = (!modeTerbatasSilvi && isOwnerAktifAkses())
-                    ? '<button type="button" onclick="bukaModalEditIDAkses(\'' + kodeEnc + '\', \'' + namaEncEdit + '\', \'' + jabEncEdit + '\', \'' + ownFlagEdit + '\')" title="' + (isOwn ? "Edit ID, Nama, atau Jabatan Owner" : "Edit ID, Nama, atau Jabatan Karyawan") + '" class="h-8 px-3 rounded-full bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-transparent text-[10px] font-black transition-all active:scale-95 flex items-center gap-1"><i class="fa-solid fa-pen-to-square"></i> Edit ID</button>'
+                    ? '<button type="button" onclick="event.stopPropagation(); bukaModalEditIDAkses(\'' + kodeEnc + '\', \'' + namaEncEdit + '\', \'' + jabEncEdit + '\', \'' + ownFlagEdit + '\')" title="' + (isOwn ? "Edit ID, Nama, atau Jabatan Owner" : "Edit ID, Nama, atau Jabatan Karyawan") + '" class="h-10 px-3 rounded-full bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-transparent text-[10px] font-black transition-all active:scale-95 flex items-center gap-1"><i class="fa-solid fa-pen-to-square"></i> Edit ID</button>'
                     : "";
+                const btnAccToggle = '<button type="button" data-acc-btn="1" aria-expanded="false" onclick="event.stopPropagation(); hmrToggleAccordionAkses(\'' + idSafe + '\')" title="Buka / Lipat Rincian Izin" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 border border-slate-200 flex items-center justify-center text-xs transition-all active:scale-95 shrink-0"><i data-acc-chev="1" class="fa-solid fa-chevron-down transition-transform duration-200"></i></button>';
 
                 const rowsHTML = MENU_ROWS.map(function (m) {
                     const menuOn = isOwn || mObj[m.key] === true || m.locked === true;
@@ -524,7 +626,7 @@
                     "</tr>";
 
                 const bodyCard = !isOwn
-                    ? '<div class="space-y-3">' +
+                    ? '<div data-acc-body="1" class="hidden space-y-3 pt-3 border-t border-slate-100">' +
                         '<div class="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-sm">' +
                             '<div class="overflow-x-auto">' +
                                 '<table class="w-full text-left border-collapse min-w-[540px]">' +
@@ -537,14 +639,41 @@
                                 "</table>" +
                             "</div>" +
                         "</div>" +
-                        '<div class="flex justify-end pt-1"><button type="button" onclick="simpanIzinKaryawan(\'' + kodeEnc + '\', \'' + idSafe + '\')" class="px-5 h-9 rounded-full bg-slate-800 hover:bg-indigo-600 text-white font-black text-[10.5px] uppercase tracking-wider shadow-sm active:scale-95 transition-all flex items-center gap-1.5"><i class="fa-solid fa-floppy-disk"></i> Simpan Izin</button></div>' +
+                        '<div class="flex justify-end pt-1"><button type="button" onclick="simpanIzinKaryawan(\'' + kodeEnc + '\', \'' + idSafe + '\')" class="px-5 h-10 rounded-full bg-slate-800 hover:bg-indigo-600 text-white font-black text-[10.5px] uppercase tracking-wider shadow-sm active:scale-95 transition-all flex items-center gap-1.5"><i class="fa-solid fa-floppy-disk"></i> Simpan Izin</button></div>' +
                     "</div>"
-                    : '<div class="text-[11px] font-semibold text-indigo-600 bg-indigo-50/70 px-4 py-2.5 rounded-2xl border border-indigo-100"><i class="fa-solid fa-crown mr-1.5"></i> Akun Owner memiliki akses penuh ke seluruh menu serta Kelola Akses Tim.</div>';
+                    : '<div data-acc-body="1" class="hidden space-y-3 pt-3 border-t border-slate-100"><div class="text-[11px] font-semibold text-indigo-600 bg-indigo-50/70 px-4 py-2.5 rounded-2xl border border-indigo-100"><i class="fa-solid fa-crown mr-1.5"></i> Akun Owner memiliki akses penuh ke seluruh menu serta Kelola Akses Tim.</div></div>';
 
-                return '<div id="card-akses-' + idSafe + '" class="bg-white/85 backdrop-blur-md p-4 md:p-5 rounded-[1.8rem] border border-white shadow-[0_6px_24px_rgba(0,0,0,0.04)] space-y-4"><div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3.5"><div class="flex items-start gap-3 min-w-0"><div class="w-10 h-10 rounded-full ' + (isOwn ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600") + ' flex items-center justify-center font-black text-sm shrink-0">' + escapeHTML((u.nama || "?").charAt(0).toUpperCase()) + '</div><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="font-black text-sm md:text-base text-slate-800">' + escapeHTML(u.nama) + '</span><span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200 tracking-wider">' + escapeHTML(u.kode_akses) + "</span>" + (isOwn ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-800 uppercase">Owner</span>' : "") + '</div><div class="flex items-center gap-1.5 flex-wrap mt-1.5"><span class="text-[11px] font-semibold text-slate-500 mr-1">' + escapeHTML(u.jabatan || "-") + "</span>" + stDev + '</div></div></div><div class="flex items-center gap-1.5 flex-wrap">' + btnLepasWin + btnLepasAnd + btnEditId + swAktif + "</div></div>" + bodyCard + "</div>";
+                const badgeDirty = !isOwn ? '<span data-dirty-badge="1" class="hidden px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-800 border border-amber-300 uppercase tracking-wide"><i class="fa-solid fa-circle-exclamation mr-1"></i>Belum Disimpan</span>' : "";
+                const badgeSummary = '<span data-ka-summary="1" class="px-2.5 py-0.5 rounded-full text-[9.5px] font-black ' + (isOwn ? "bg-indigo-50 text-indigo-700 border border-indigo-200" : "bg-slate-100 text-slate-600 border border-slate-200") + '">' + ringkasIzin + "</span>";
+                const badgeNonaktif = (!isOwn && !isAktif) ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase">Nonaktif</span>' : "";
+
+                return '<div id="card-akses-' + idSafe + '" data-ka-search="' + searchTxt + '" data-ka-aktif="' + (isAktif ? "1" : "0") + '" data-ka-terikat="' + (isTerikat ? "1" : "0") + '" data-ka-owner="' + (isOwn ? "1" : "0") + '" data-ka-kode="' + escapeHTML(u.kode_akses || "") + '" data-ka-role="' + escapeHTML(u.role || "staff") + '" data-dirty="0" data-acc-open="0" class="bg-white/85 backdrop-blur-md p-4 md:p-5 rounded-[1.8rem] border border-white shadow-[0_6px_24px_rgba(0,0,0,0.04)] space-y-3 transition-all">' +
+                    '<div onclick="hmrToggleAccordionAkses(\'' + idSafe + '\')" class="flex flex-col md:flex-row md:items-center justify-between gap-3 cursor-pointer select-none">' +
+                        '<div class="flex items-start gap-3 min-w-0">' +
+                            '<div class="w-10 h-10 rounded-full ' + (isOwn ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600") + ' flex items-center justify-center font-black text-sm shrink-0">' + escapeHTML((u.nama || "?").charAt(0).toUpperCase()) + '</div>' +
+                            '<div class="min-w-0">' +
+                                '<div class="flex items-center gap-1.5 flex-wrap">' +
+                                    '<span class="font-black text-sm md:text-base text-slate-800">' + escapeHTML(u.nama) + '</span>' +
+                                    '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200 tracking-wider">' + escapeHTML(u.kode_akses) + '</span>' +
+                                    (isOwn ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-800 uppercase">Owner</span>' : "") +
+                                    badgeNonaktif + badgeDirty +
+                                '</div>' +
+                                '<div class="flex items-center gap-1.5 flex-wrap mt-1.5">' +
+                                    '<span class="text-[11px] font-semibold text-slate-500 mr-0.5">' + escapeHTML(u.jabatan || "-") + '</span>' +
+                                    badgeSummary + stDev +
+                                '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div onclick="event.stopPropagation()" class="flex items-center gap-1.5 flex-wrap">' + btnLepasWin + btnLepasAnd + btnEditId + swAktif + btnAccToggle + '</div>' +
+                    '</div>' +
+                    bodyCard +
+                '</div>';
             }).join("");
 
             /* SILVI_SYNC_AFTER_RENDER */ sinkronNavKelolaSilvi();
+            if (typeof window.terapkanFilterKelolaAkses === "function") {
+                setTimeout(function () { try { window.terapkanFilterKelolaAkses(); } catch (eF) {} }, 20);
+            }
             if (tampilNotif && typeof showToast === "function") showToast("Daftar akses tersinkronisasi.");
         } catch (err) {
             wadah.innerHTML = '<div class="py-12 text-center text-rose-500 font-bold text-xs">Gagal memuat tabel akses_perangkat.</div>';
@@ -873,6 +1002,7 @@
         /* SILVI_GUARD_LEPAS */ if (isAdminSilvi() && !bolehKodeDikelolaSilvi(kode, nama)) { if (typeof showToast === "function") showToast("⚠️ Akses Anda terbatas hanya untuk ID Iman, Zidan, dan Silvi."); return; }
         const slot = targetSlot || "all";
         const lbl = slot === "win" ? "Windows" : (slot === "and" ? "Android" : "semua perangkat");
+        if (!hmrCekDirtySebelumReloadAkses("melepas slot " + lbl + " dan memuat ulang daftar")) return;
         if (!confirm("Lepas ikatan slot " + lbl + " untuk " + nama + " (" + kode + ")?")) return;
 
         try {
@@ -892,7 +1022,7 @@
             });
             if (!res.ok) throw new Error();
             if (typeof showToast === "function") showToast("Slot " + lbl + " untuk " + nama + " berhasil dilepas!");
-            const __m = document.querySelector("main"), __sc = __m ? __m.scrollTop : 0; await window.renderKelolaAkses(false); if (__m) requestAnimationFrame(function () { __m.scrollTop = __sc; });
+            const __m = document.querySelector("main"), __sc = __m ? __m.scrollTop : 0; await window.renderKelolaAkses(false, true); if (__m) requestAnimationFrame(function () { __m.scrollTop = __sc; });
         } catch (e) {
             if (typeof showToast === "function") showToast("Gagal melepas perangkat.");
         }
@@ -957,6 +1087,11 @@
                     cbAktif.checked = saved.aktif !== false;
                     syncLabelSaklar(cbAktif, "emerald");
                 }
+            }
+            card.dataset.kaAktif = aktif ? "1" : "0";
+            hmrTandaiKartuDirtyAkses(card, false);
+            if (typeof window.terapkanFilterKelolaAkses === "function") {
+                try { window.terapkanFilterKelolaAkses(); } catch (eF) {}
             }
 
             const elAktif = document.getElementById("stat-aks-aktif");
@@ -1236,8 +1371,8 @@
         // Tampilkan info jam masuk & jam keluar terakhir pada tabel log masuk di Kelola Akses
         const origRenderKelola = window.renderKelolaAkses;
         if (typeof origRenderKelola === "function" && !origRenderKelola.__wrappedExitTime) {
-            const wrappedRender = async function (tampilNotif) {
-                await origRenderKelola(tampilNotif);
+            const wrappedRender = async function () {
+                await origRenderKelola.apply(this, arguments);
                 try {
                     const rawExit = localStorage.getItem(LAST_EXIT_KEY);
                     const exitInfo = rawExit ? JSON.parse(rawExit) : null;
@@ -1408,7 +1543,34 @@
         let sedangPutusID = false;
 
         function bukaModalInputIDAksesBersih() {
+            try {
+                if (window.self !== window.top && window.top && window.top !== window) {
+                    if (typeof window.top.__hmrBukaModalInputIDAksesBersih === "function") {
+                        window.top.__hmrBukaModalInputIDAksesBersih();
+                        return;
+                    }
+                    const topModal = window.top.document && window.top.document.getElementById("modalNamaPerangkat");
+                    if (topModal) {
+                        const topInp = window.top.document.getElementById("inputNamaPerangkat");
+                        const topTutup = window.top.document.getElementById("btn-tutup-modal-akses");
+                        const topErr = window.top.document.getElementById("pesan-error-akses");
+                        if (topErr) { topErr.textContent = ""; topErr.classList.add("hidden"); }
+                        if (topInp) topInp.value = "";
+                        if (topTutup) topTutup.classList.remove("hidden");
+                        topModal.classList.remove("hidden");
+                        setTimeout(function () { if (topInp) topInp.focus(); }, 100);
+                        return;
+                    }
+                }
+            } catch (eTopM) {}
+
             const modal = document.getElementById("modalNamaPerangkat");
+            if (!modal) {
+                try {
+                    if (window.self === window.top) location.replace("index.html#pengaturan");
+                } catch (eRedir) {}
+                return;
+            }
             const input = document.getElementById("inputNamaPerangkat");
             const btnTutup = document.getElementById("btn-tutup-modal-akses");
             const errBox = document.getElementById("pesan-error-akses");
@@ -1418,11 +1580,64 @@
             }
             if (input) input.value = "";
             if (btnTutup) btnTutup.classList.remove("hidden");
-            if (modal) modal.classList.remove("hidden");
+            modal.classList.remove("hidden");
             setTimeout(function () { if (input) input.focus(); }, 100);
+        }
+        window.__hmrBukaModalInputIDAksesBersih = bukaModalInputIDAksesBersih;
+
+        function tampilkanKonfirmasiKeluarAkses(judul, pesan, teksOk) {
+            return new Promise(function (resolve) {
+                if (!document.body) {
+                    resolve(typeof confirm === "function" ? confirm(pesan) : true);
+                    return;
+                }
+                const lama = document.getElementById("hmr-confirm-logout-overlay");
+                if (lama) lama.remove();
+                const isDark = document.body.classList.contains("theme-dark") || document.documentElement.classList.contains("theme-dark");
+                const ov = document.createElement("div");
+                ov.id = "hmr-confirm-logout-overlay";
+                ov.setAttribute("role", "dialog");
+                ov.setAttribute("aria-modal", "true");
+                ov.style.cssText = "position:fixed;inset:0;z-index:265;background:rgba(15,23,42,0.58);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;";
+                const cardBg = isDark ? "#1e293b" : "#ffffff";
+                const cardBorder = isDark ? "#334155" : "#e2e8f0";
+                const titleColor = isDark ? "#f8fafc" : "#0f172a";
+                const textColor = isDark ? "#cbd5e1" : "#475569";
+                const cancelBg = isDark ? "#334155" : "#f1f5f9";
+                const cancelColor = isDark ? "#e2e8f0" : "#475569";
+                ov.innerHTML =
+                    '<div style="width:100%;max-width:380px;background:' + cardBg + ';border:1px solid ' + cardBorder + ';border-radius:28px;padding:22px 20px;box-shadow:0 24px 60px rgba(15,23,42,0.35);text-align:center;font-family:\'Plus Jakarta Sans\',sans-serif;">' +
+                        '<div style="width:52px;height:52px;border-radius:999px;margin:0 auto 12px auto;background:linear-gradient(135deg,#4f46e5,#2563eb);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 10px 24px rgba(79,70,229,0.3);"><i class="fa-solid fa-right-from-bracket"></i></div>' +
+                        '<h3 style="margin:0 0 8px 0;font-size:16px;font-weight:900;color:' + titleColor + ';">' + escapeHTML(judul) + '</h3>' +
+                        '<p style="margin:0 0 18px 0;font-size:12px;font-weight:600;line-height:1.55;color:' + textColor + ';white-space:pre-line;">' + escapeHTML(pesan) + '</p>' +
+                        '<div style="display:flex;gap:10px;">' +
+                            '<button type="button" id="hmr-btn-logout-batal" style="flex:1;height:44px;border-radius:999px;border:1px solid ' + cardBorder + ';background:' + cancelBg + ';color:' + cancelColor + ';font-size:12px;font-weight:800;cursor:pointer;">Batal</button>' +
+                            '<button type="button" id="hmr-btn-logout-ok" style="flex:1.3;height:44px;border-radius:999px;border:none;background:linear-gradient(135deg,#4f46e5,#2563eb);color:#ffffff;font-size:12px;font-weight:900;cursor:pointer;box-shadow:0 8px 20px rgba(79,70,229,0.3);">' + escapeHTML(teksOk || "Ya, Keluar") + '</button>' +
+                        '</div>' +
+                    '</div>';
+                const selesai = function (hasil) {
+                    try { ov.remove(); } catch (e) {}
+                    document.removeEventListener("keydown", onEsc);
+                    resolve(hasil);
+                };
+                const onEsc = function (ev) { if (ev.key === "Escape") selesai(false); };
+                ov.addEventListener("click", function (ev) { if (ev.target === ov) selesai(false); });
+                document.addEventListener("keydown", onEsc);
+                document.body.appendChild(ov);
+                const btnB = document.getElementById("hmr-btn-logout-batal");
+                const btnO = document.getElementById("hmr-btn-logout-ok");
+                if (btnB) btnB.onclick = function () { selesai(false); };
+                if (btnO) btnO.onclick = function () { selesai(true); };
+            });
         }
 
         async function putuskanDanGantiIDAkses() {
+            try {
+                if (window.self !== window.top && window.top && window.top !== window && typeof window.top.bukaModalGantiIDAkses === "function") {
+                    return await window.top.bukaModalGantiIDAkses();
+                }
+            } catch (eDeleg) {}
+
             if (sedangPutusID) return;
 
             let kodeAktif = "";
@@ -1452,11 +1667,17 @@
 
             const isOwner = roleAktif === "owner";
             const labelNama = namaAktif ? (namaAktif + " (" + kodeAktif + ")") : kodeAktif;
+            const judulKonfirmasi = isOwner ? "Keluar & Ganti ID Akses?" : "Putuskan ID dari Perangkat?";
             const pesanKonfirmasi = isOwner
                 ? "Keluar dari sesi " + labelNama + " pada perangkat ini untuk mengganti ID akses?"
                 : "Putuskan ID " + labelNama + " dari perangkat ini?\n\nSetelah terputus, ID ini bisa langsung dipakai masuk di perangkat lain.";
 
-            if (!confirm(pesanKonfirmasi)) return;
+            const lanjut = await tampilkanKonfirmasiKeluarAkses(
+                judulKonfirmasi,
+                pesanKonfirmasi,
+                isOwner ? "Ya, Keluar" : "Putuskan & Keluar"
+            );
+            if (!lanjut) return;
 
             // Untuk akun staf/admin (terikat slot perangkat), wajib online agar slot benar-benar terlepas di Supabase
             if (!isOwner && (!navigator.onLine || typeof SUPABASE_URL === "undefined")) {
@@ -1674,12 +1895,14 @@
         }
         card.dataset.bottomBar = JSON.stringify(arr);
         renderBoxBB(card, card.dataset.bbKode || "", idSafe, card.dataset.bbOwn === "1", isAdminSilvi());
+        hmrTandaiKartuDirtyAkses(card, true);
       };
       window.resetBottomBarAkses = function (idSafe) {
         const card = document.getElementById("card-akses-" + idSafe);
         if (!card) return;
         card.dataset.bottomBar = JSON.stringify(BB_DEF.slice());
         renderBoxBB(card, card.dataset.bbKode || "", idSafe, card.dataset.bbOwn === "1", isAdminSilvi());
+        hmrTandaiKartuDirtyAkses(card, true);
       };
       window.simpanBottomBarIDAkses = async function (kodeEnc, idSafe) {
         if (!window.cekIzinMenu("kelolaakses") && !isAdminSilvi()) return;
@@ -1709,6 +1932,7 @@
             if (typeof window.renderBottomBarHmr === "function") window.renderBottomBarHmr();
           }
           if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> Tersimpan'; setTimeout(function () { btn.innerHTML = orig; }, 1500); }
+          hmrTandaiKartuDirtyAkses(card, false);
           if (typeof showToast === "function") showToast("✅ Menu Bar HP untuk " + kode + " tersimpan!");
         } catch (e) {
           if (btn) { btn.disabled = false; btn.innerHTML = orig; }
@@ -1824,5 +2048,138 @@
       });
     })();
     /* SILVI_HIDE_KELOLA_PEMBARUAN_END */
+
+    /* HAPUS_ID_KETIK_ULANG_OWNER_GUARD_START */
+    (function () {
+      function tampilkanModalKonfirmasiHapusID(kode, nama) {
+        return new Promise(function (resolve) {
+          if (!document.body) {
+            resolve(false);
+            return;
+          }
+          const lama = document.getElementById("hmr-modal-hapus-id-akses");
+          if (lama) lama.remove();
+          const isDark = document.body.classList.contains("theme-dark") || document.documentElement.classList.contains("theme-dark");
+          const cardBg = isDark ? "#1e293b" : "#ffffff";
+          const cardBorder = isDark ? "#334155" : "#e2e8f0";
+          const titleColor = isDark ? "#f8fafc" : "#0f172a";
+          const textColor = isDark ? "#cbd5e1" : "#475569";
+          const inpBg = isDark ? "#0f172a" : "#f8fafc";
+          const cancelBg = isDark ? "#334155" : "#f1f5f9";
+          const cancelColor = isDark ? "#e2e8f0" : "#475569";
+          const kodeUpper = String(kode || "").trim().toUpperCase();
+
+          const ov = document.createElement("div");
+          ov.id = "hmr-modal-hapus-id-akses";
+          ov.setAttribute("role", "dialog");
+          ov.setAttribute("aria-modal", "true");
+          ov.style.cssText = "position:fixed;inset:0;z-index:265;background:rgba(15,23,42,0.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;";
+          ov.innerHTML =
+            '<div style="width:100%;max-width:400px;background:' + cardBg + ';border:1px solid ' + cardBorder + ';border-radius:28px;padding:22px 20px;box-shadow:0 24px 60px rgba(15,23,42,0.38);text-align:center;font-family:\'Plus Jakarta Sans\',sans-serif;">' +
+              '<div style="width:52px;height:52px;border-radius:999px;margin:0 auto 12px auto;background:#ffe4e6;color:#e11d48;display:flex;align-items:center;justify-content:center;font-size:20px;"><i class="fa-solid fa-triangle-exclamation"></i></div>' +
+              '<h3 style="margin:0 0 6px 0;font-size:16px;font-weight:900;color:' + titleColor + ';">Hapus Permanen ID Staf?</h3>' +
+              '<p style="margin:0 0 12px 0;font-size:12px;font-weight:600;line-height:1.5;color:' + textColor + ';">Anda akan menghapus akun <b>' + escapeHTML(nama || kodeUpper) + '</b> (<code style="font-weight:900;color:#e11d48;">' + escapeHTML(kodeUpper) + '</code>). Tindakan ini tidak dapat dibatalkan.</p>' +
+              '<p style="margin:0 0 8px 0;font-size:11px;font-weight:700;color:' + textColor + ';">Ketik ulang ID <b style="color:#e11d48;">' + escapeHTML(kodeUpper) + '</b> untuk mengaktifkan tombol hapus:</p>' +
+              '<input type="text" id="hmr-inp-konf-hapus-id" autocomplete="off" placeholder="Ketik ' + escapeHTML(kodeUpper) + '" style="width:100%;height:44px;border-radius:999px;border:1.5px solid ' + cardBorder + ';background:' + inpBg + ';color:' + titleColor + ';text-align:center;font-size:13px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;outline:none;margin-bottom:14px;padding:0 16px;box-sizing:border-box;">' +
+              '<div style="display:flex;gap:10px;">' +
+                '<button type="button" id="hmr-btn-hapus-id-batal" style="flex:1;height:44px;border-radius:999px;border:1px solid ' + cardBorder + ';background:' + cancelBg + ';color:' + cancelColor + ';font-size:12px;font-weight:800;cursor:pointer;">Batal</button>' +
+                '<button type="button" id="hmr-btn-hapus-id-ok" disabled style="flex:1.3;height:44px;border-radius:999px;border:none;background:#e11d48;color:#ffffff;font-size:12px;font-weight:900;cursor:not-allowed;opacity:0.45;transition:opacity 0.15s ease;">Hapus Permanen</button>' +
+              '</div>' +
+            '</div>';
+
+          const selesai = function (hasil) {
+            try { ov.remove(); } catch (e) {}
+            document.removeEventListener("keydown", onEsc);
+            resolve(hasil);
+          };
+          const onEsc = function (ev) { if (ev.key === "Escape") selesai(false); };
+          ov.addEventListener("click", function (ev) { if (ev.target === ov) selesai(false); });
+          document.addEventListener("keydown", onEsc);
+          document.body.appendChild(ov);
+
+          const inp = document.getElementById("hmr-inp-konf-hapus-id");
+          const btnB = document.getElementById("hmr-btn-hapus-id-batal");
+          const btnO = document.getElementById("hmr-btn-hapus-id-ok");
+          const syncBtn = function () {
+            const cocok = inp && String(inp.value || "").trim().toUpperCase() === kodeUpper;
+            if (btnO) {
+              btnO.disabled = !cocok;
+              btnO.style.opacity = cocok ? "1" : "0.45";
+              btnO.style.cursor = cocok ? "pointer" : "not-allowed";
+            }
+          };
+          if (inp) {
+            inp.addEventListener("input", syncBtn);
+            inp.addEventListener("keydown", function (ev) {
+              if (ev.key === "Enter" && btnO && !btnO.disabled) { ev.preventDefault(); selesai(true); }
+            });
+            setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+          }
+          if (btnB) btnB.onclick = function () { selesai(false); };
+          if (btnO) btnO.onclick = function () { if (!btnO.disabled) selesai(true); };
+        });
+      }
+
+      window.hapusIDAkses = async function (kodeEnc, nama) {
+        if (!window.cekIzinMenu("kelolaakses") || isAdminSilvi()) {
+          if (typeof showToast === "function") showToast("⛔ Hanya Owner yang dapat menghapus ID akses.");
+          return false;
+        }
+        const kode = decodeURIComponent(String(kodeEnc || "")).trim();
+        if (!kode) return false;
+        const idSafe = kode.replace(/[^a-zA-Z0-9_-]/g, "");
+        const card = document.getElementById("card-akses-" + idSafe);
+        if (card && (card.dataset.kaOwner === "1" || String(card.dataset.kaRole || "").toLowerCase() === "owner")) {
+          if (typeof showToast === "function") showToast("⛔ Akun Owner dilindungi dan tidak dapat dihapus!");
+          return false;
+        }
+        const activeOwnKode = (window.aksesAktif && String(window.aksesAktif.role || "").toLowerCase() === "owner")
+          ? String(window.aksesAktif.kode_akses || "").trim().toUpperCase()
+          : "";
+        if (activeOwnKode && kode.toUpperCase() === activeOwnKode) {
+          if (typeof showToast === "function") showToast("⛔ Akun Owner aktif tidak dapat dihapus!");
+          return false;
+        }
+
+        // Cek server lebih dulu sebelum membuka modal agar role Owner di DB 100% kebal hapus
+        try {
+          if (navigator.onLine && typeof SUPABASE_URL !== "undefined") {
+            const chkRes = await fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode) + "&select=kode_akses,role,nama", { headers: hdr() });
+            if (chkRes.ok) {
+              const rows = await chkRes.json().catch(function () { return []; });
+              if (Array.isArray(rows) && rows[0] && String(rows[0].role || "").trim().toLowerCase() === "owner") {
+                if (typeof showToast === "function") showToast("⛔ Akun Owner dilindungi dan tidak dapat dihapus!");
+                return false;
+              }
+            }
+          }
+        } catch (eChk) {}
+
+        const okHapus = await tampilkanModalKonfirmasiHapusID(kode, nama || kode);
+        if (!okHapus) return false;
+
+        try {
+          const res = await fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode) + "&role=neq.owner", {
+            method: "DELETE",
+            headers: hdr({ Prefer: "return=representation" })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const deleted = await res.json().catch(function () { return []; });
+          if (!Array.isArray(deleted) || deleted.length === 0) {
+            if (typeof showToast === "function") showToast("⛔ Penghapusan ditolak (akun Owner atau ID tidak ditemukan).");
+            return false;
+          }
+          if (typeof showToast === "function") showToast("🗑️ ID " + kode + " berhasil dihapus.");
+          const __m = document.querySelector("main"), __sc = __m ? __m.scrollTop : 0;
+          await window.renderKelolaAkses(false, true);
+          if (__m) requestAnimationFrame(function () { __m.scrollTop = __sc; });
+          return true;
+        } catch (e) {
+          if (typeof showToast === "function") showToast("❌ Gagal menghapus ID.");
+          return false;
+        }
+      };
+    })();
+    /* HAPUS_ID_KETIK_ULANG_OWNER_GUARD_END */
 
 })();

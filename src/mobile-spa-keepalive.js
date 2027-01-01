@@ -150,6 +150,32 @@
     try { return window.self !== window.top; } catch (e) { return true; }
   }
 
+  function isModeBacaTamuShell() {
+    try {
+      if (typeof window.isSesiBacaSajaTamu === "function") return window.isSesiBacaSajaTamu();
+      const kode = String(localStorage.getItem("sarimbit_akses_kode") || "").trim();
+      if (!kode) return true;
+      const a = window.aksesAktif || JSON.parse(localStorage.getItem("sarimbit_akses_cache") || "null");
+      if (!a || typeof a !== "object") return true;
+      const role = String(a.role || "").trim().toLowerCase();
+      return (!String(a.kode_akses || "").trim() || a.aktif !== true || role === "readonly");
+    } catch (e) { return true; }
+  }
+
+  // Proteksi akses langsung halaman operasional saat Mode Baca Saja (hanya izinkan index.html, unduh-nota.html, pengaturan.html)
+  (function () {
+    if (!isModeBacaTamuShell()) return;
+    const baseNow = basename(location.pathname).toLowerCase();
+    if (baseNow === "" || baseNow === "index.html" || baseNow === "unduh-nota.html" || baseNow === "pengaturan.html") return;
+    try {
+      if (isInIframe() && window.parent && typeof window.parent.bukaSubpageHmr === "function") {
+        window.parent.bukaSubpageHmr("unduhnota");
+        return;
+      }
+      location.replace(isInIframe() ? "unduh-nota.html?shell=1" : "index.html#unduhnota");
+    } catch (eRedirTamu) {}
+  })();
+
   function findContentHost() {
     return document.getElementById("hmr-shell-frame-host") || document.querySelector("main");
   }
@@ -560,8 +586,16 @@
 
   function navigateShell(key, queryStr) {
     if (key === "resimarketplace") key = "resi-marketplace";
-    if (key === "unduhnota" && !isMobileDeviceNow()) {
+    const tamuBaca = isModeBacaTamuShell();
+    if (key === "unduhnota" && !isMobileDeviceNow() && !tamuBaca) {
       if (typeof window.showToast === "function") window.showToast("📱 Menu Unduh Nota khusus untuk HP Android.");
+      return;
+    }
+    if (tamuBaca && key !== "unduhnota" && key !== "pengaturan") {
+      if (typeof window.showToast === "function") window.showToast("⛔ Mode Baca Saja hanya dapat mengakses Unduh Nota & Pengaturan.");
+      if (!isInIframe() && document.getElementById("page-order") && activeFrameKey !== "unduhnota" && activeFrameKey !== "pengaturan") {
+        navigateShell("unduhnota");
+      }
       return;
     }
     const map = getPageMap();
@@ -858,6 +892,9 @@
     }
     function bolehPreloadMenu(key, praLogin) {
       if (praLogin) return true;
+      const tamuBaca = isModeBacaTamuShell();
+      if (tamuBaca) return key === "unduhnota" || key === "pengaturan";
+      if (key === "unduhnota" && !isMobileDeviceNow()) return false;
       if (typeof window.cekIzinMenu === "function") {
         const izinKey = key === "resi-marketplace" ? "resimarketplace" : key;
         const bolehSilviKa = izinKey === "kelolaakses" && typeof window.adalahAdminSilvi === "function" && window.adalahAdminSilvi();
@@ -872,7 +909,7 @@
       const el = document.getElementById("hmr-boot-preload-overlay");
       if (el) el.style.display = "none";
       try { window.dispatchEvent(new Event("hmr-boot-preload-done")); } catch (e) {}
-      if (localStorage.getItem("sarimbit_akses_kode") && typeof window.terapkanHakAksesKeUI === "function") {
+      if (typeof window.terapkanHakAksesKeUI === "function") {
         setTimeout(() => { try { window.terapkanHakAksesKeUI(); } catch (e) {} }, 60);
       }
     }
@@ -924,7 +961,7 @@
             cw.aksesAktif = window.aksesAktif;
             if (typeof cw.terapkanHakAksesKeUI === "function") cw.terapkanHakAksesKeUI();
           }
-          const butuhOrderKosong = (key === "slip" || key === "rekap") && hasOrders && (!Array.isArray(cw.orderData) || cw.orderData.length === 0);
+          const butuhOrderKosong = (key === "slip" || key === "rekap" || key === "unduhnota") && hasOrders && (!Array.isArray(cw.orderData) || cw.orderData.length === 0);
           const butuhMasterKosong = (key === "master") && hasMaster && (!Array.isArray(cw.masterData) || cw.masterData.length === 0);
           if ((butuhOrderKosong || butuhMasterKosong) && typeof cw.segarkanTampilanSemuaHalaman === "function") {
             cw.segarkanTampilanSemuaHalaman({
@@ -1029,7 +1066,7 @@
       }, 1500);
     }
 
-    // Hook pasca-login ID: sinkronkan hak akses ke semua iframe & buang menu yang tidak diizinkan ID
+    // Hook pasca-login & pasca-logout ID: sinkronkan hak akses ke semua iframe & buang menu yang tidak diizinkan ID
     let __hmrLastLoginKode = String(localStorage.getItem("sarimbit_akses_kode") || "").trim().toUpperCase();
     function pasangHookPascaLoginAkses() {
       if (typeof window.terapkanHakAksesKeUI !== "function" || window.terapkanHakAksesKeUI.__hmrSpaAksesHooked) return;
@@ -1038,17 +1075,29 @@
         const res = origTerapkan.apply(this, arguments);
         try {
           const kodeNow = String(localStorage.getItem("sarimbit_akses_kode") || "").trim().toUpperCase();
-          if (kodeNow) {
-            Array.from(frameCache.entries()).forEach(([k, rec]) => {
-              if (!bolehPreloadMenu(k, false)) {
-                try { rec.iframe.src = "about:blank"; } catch (e) {}
-                try { rec.iframe.remove(); } catch (e) {}
-                frameCache.delete(k);
+          Array.from(frameCache.entries()).forEach(([k, rec]) => {
+            if (k !== "pengaturan" && !bolehPreloadMenu(k, false)) {
+              try { rec.iframe.src = "about:blank"; } catch (e) {}
+              try { rec.iframe.remove(); } catch (e) {}
+              frameCache.delete(k);
+              if (activeFrameKey === k) {
+                activeFrameKey = "";
               }
-            });
-            sinkronAksesDanDataKeSemuaFrame();
-            if (kodeNow !== __hmrLastLoginKode) {
-              __hmrLastLoginKode = kodeNow;
+            }
+          });
+          sinkronAksesDanDataKeSemuaFrame();
+          if (kodeNow !== __hmrLastLoginKode) {
+            const prevKode = __hmrLastLoginKode;
+            __hmrLastLoginKode = kodeNow;
+            if (kodeNow) {
+              if (isIndexShell()) {
+                const butuhPindahUtama = !prevKode || !activeFrameKey || (activeFrameKey === "unduhnota" && !isMobileDeviceNow()) || !bolehPreloadMenu(activeFrameKey, false);
+                if (butuhPindahUtama) {
+                  const cand = ["order", "slip", "rekap", "master", "unduhnota", "dashboard", "logistik", "pembukuan", "stoksacha", "dashboardsumber", "pengaturan"];
+                  const tujuan = cand.find(k => (k !== "unduhnota" || isMobileDeviceNow()) && (typeof window.cekIzinMenu !== "function" || window.cekIzinMenu(k))) || "pengaturan";
+                  setTimeout(() => { try { navigateShell(tujuan); } catch (eNav) {} }, 40);
+                }
+              }
               (async () => {
                 if (window.DatabaseAPI && typeof window.DatabaseAPI.panaskanCacheLokal === "function") {
                   await window.DatabaseAPI.panaskanCacheLokal();
@@ -1063,6 +1112,11 @@
                   }
                 }
               })();
+            } else {
+              if (isIndexShell() && activeFrameKey !== "unduhnota") {
+                setTimeout(() => { try { if (isModeBacaTamuShell()) navigateShell("unduhnota"); } catch (eNav) {} }, 30);
+              }
+              setTimeout(sinkronAksesDanDataKeSemuaFrame, 120);
             }
           }
         } catch (e) {}
@@ -1090,9 +1144,13 @@
     const pulihkanHalamanShellSetelahRefresh = () => {
       if (!document.getElementById("page-order")) return;
       try {
+        const hashKey = normalizeShellKey(decodeURIComponent((location.hash || "").replace(/^#/, "").trim()));
+        if (isModeBacaTamuShell()) {
+          navigateShell(hashKey === "pengaturan" ? "pengaturan" : "unduhnota");
+          return;
+        }
         const sp = new URLSearchParams(location.search);
         if (sp.get("edit") || sp.get("tab")) return;
-        const hashKey = normalizeShellKey(decodeURIComponent((location.hash || "").replace(/^#/, "").trim()));
         const savedKey = normalizeShellKey((sessionStorage.getItem("hmr_shell_active_key") || "").trim());
         const keyPulih = (hashKey && getPageMap()[hashKey]) ? hashKey : ((savedKey && getPageMap()[savedKey]) ? savedKey : "");
         if (keyPulih && keyPulih !== "order") {
@@ -1131,6 +1189,19 @@
       if (!document.getElementById("page-order")) return;
       let hk = "";
       try { hk = normalizeShellKey(decodeURIComponent((location.hash || "").replace(/^#/, "").trim())); } catch (e) { hk = ""; }
+      if (isModeBacaTamuShell()) {
+        if (hk === "pengaturan") {
+          if (window.__hmrShellActiveKey !== "pengaturan") navigateShell("pengaturan");
+        } else {
+          if (hk && hk !== "unduhnota" && typeof window.showToast === "function") {
+            window.showToast("⛔ Mode Baca Saja hanya dapat mengakses Unduh Nota & Pengaturan.");
+          }
+          if (window.__hmrShellActiveKey !== "unduhnota" || location.hash !== "#unduhnota") {
+            navigateShell("unduhnota");
+          }
+        }
+        return;
+      }
       if (hk && getPageMap()[hk] && hk !== window.__hmrShellActiveKey) navigateShell(hk);
       else if (!hk && window.__hmrShellActiveKey && window.__hmrShellActiveKey !== "order") showNativeOrder("");
     });

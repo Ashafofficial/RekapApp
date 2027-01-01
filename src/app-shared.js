@@ -797,7 +797,7 @@ function bikinStylingExcel(ws) {
         jabatan: 'Mode Baca Saja',
         role: 'readonly',
         aktif: false,
-        izin_menu: { order: false, master: true, rekap: true, slip: true, unduhnota: false, dashboard: false, logistik: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: true, notif: false, pengaturan: true },
+        izin_menu: { order: false, master: false, rekap: false, slip: false, unduhnota: true, dashboard: false, logistik: false, resimarketplace: false, pembukuan: false, datadouble: false, stoksacha: false, dashboardsumber: false, notif: false, pengaturan: true },
         izin_aksi: { simpan_order: false, edit_order: false, hapus_data: false, kelola_keuangan: false, kelola_master: false, setor_rekap: false, ceklis_pabrik: false, unduh: false, arsip: false }
     };
 
@@ -857,11 +857,28 @@ function bikinStylingExcel(ws) {
         };
     }
 
-    window.aksesAktif = JSON.parse(localStorage.getItem('sarimbit_akses_cache') || 'null') || PROFIL_BACA_SAJA;
+    function isSesiBacaSajaTamu(profil) {
+        const a = profil || window.aksesAktif || PROFIL_BACA_SAJA;
+        if (!a || typeof a !== 'object') return true;
+        const role = String(a.role || '').trim().toLowerCase();
+        const kode = String(a.kode_akses || '').trim();
+        return (!kode || a.aktif !== true || role === 'readonly');
+    }
+    window.isSesiBacaSajaTamu = isSesiBacaSajaTamu;
+
+    const _cacheAksesAwal = (function () {
+        try { return JSON.parse(localStorage.getItem('sarimbit_akses_cache') || 'null'); } catch (e) { return null; }
+    })();
+    window.aksesAktif = (_cacheAksesAwal && !isSesiBacaSajaTamu(_cacheAksesAwal))
+        ? _cacheAksesAwal
+        : Object.assign({}, PROFIL_BACA_SAJA);
 
     window.cekIzinMenu = function(menuKey) {
         if (menuKey === 'pengaturan') return true;
         const a = window.aksesAktif || PROFIL_BACA_SAJA;
+        if (isSesiBacaSajaTamu(a)) {
+            return menuKey === 'unduhnota';
+        }
         const isOwn = String(a.role || '').trim().toLowerCase() === 'owner' && a.aktif === true && Boolean(a.kode_akses);
         if (menuKey === 'kelolaakses') return isOwn;
         if (isOwn) return true;
@@ -922,21 +939,25 @@ function bikinStylingExcel(ws) {
                 return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
             } catch (e) { return window.innerWidth < 768; }
         })();
+        const isTamuBaca = isSesiBacaSajaTamu(a);
+        const bolehUnduhNotaPlatform = isTamuBaca || isMobileHpAkses;
         document.body.classList.toggle('aks-is-owner', isOwner);
+        document.body.classList.toggle('aks-mode-baca-tamu', isTamuBaca);
         document.body.classList.toggle('aks-hide-dashboard', !window.cekIzinMenu('dashboard'));
         document.body.classList.toggle('aks-hide-order', !window.cekIzinMenu('order'));
            document.body.classList.toggle('aks-hide-logistik', !window.cekIzinMenu('logistik'));
         document.body.classList.toggle('aks-hide-resimarketplace', !window.cekIzinMenu('resimarketplace'));
-        document.body.classList.toggle('aks-hide-unduhnota', !(isMobileHpAkses && window.cekIzinMenu('unduhnota')));
+        document.body.classList.toggle('aks-hide-unduhnota', !(bolehUnduhNotaPlatform && window.cekIzinMenu('unduhnota')));
 
-        // 1. Tampilkan / sembunyikan menu sidebar (Pengaturan selalu tampil, Kelola Akses khusus Owner, Unduh Nota khusus Android/Mobile)
+        // 1. Tampilkan / sembunyikan menu sidebar (Mode Baca Saja: hanya Unduh Nota + Pengaturan di Android maupun Windows)
         DAFTAR_MENU_AKSES.forEach(m => {
             const btn = document.getElementById(m.navId);
             if (!btn) return;
             const boleh = m.key === 'pengaturan'
                 ? true
-                : (m.key === 'unduhnota' ? (isMobileHpAkses && window.cekIzinMenu('unduhnota')) : window.cekIzinMenu(m.key));
+                : (m.key === 'unduhnota' ? (bolehUnduhNotaPlatform && window.cekIzinMenu('unduhnota')) : window.cekIzinMenu(m.key));
             btn.classList.toggle('hidden', !boleh);
+            if (m.key === 'unduhnota') btn.classList.toggle('md:hidden', !boleh);
             btn.style.setProperty('display', boleh ? 'flex' : 'none', 'important');
         });
 
@@ -950,6 +971,12 @@ function bikinStylingExcel(ws) {
         if (navKelola) {
             navKelola.classList.toggle('hidden', !isOwner);
             navKelola.style.setProperty('display', isOwner ? 'flex' : 'none', 'important');
+        }
+
+        const navOta = document.getElementById('nav-cek-update-ota');
+        if (navOta) {
+            navOta.classList.toggle('hidden', isTamuBaca);
+            navOta.style.setProperty('display', isTamuBaca ? 'none' : 'flex', 'important');
         }
 
         const pageKelola = document.getElementById('page-kelolaakses');
@@ -1003,7 +1030,13 @@ function bikinStylingExcel(ws) {
             const tabAktifRaw = shellKeyAktif || (pageAktif && pageAktif.id ? pageAktif.id.replace('page-', '') : '');
             const tabAktif = tabAktifRaw === 'resi-marketplace' ? 'resimarketplace' : tabAktifRaw;
             const sedangEditOrder = Boolean(document.getElementById('form-order')?.dataset?.editMode && String(document.getElementById('form-order').dataset.editMode).trim());
-            if (tabAktif && !(tabAktif === 'order' && sedangEditOrder) && !window.cekIzinMenu(tabAktif)) {
+            if (isTamuBaca) {
+                if (tabAktif !== 'unduhnota' && tabAktif !== 'pengaturan') {
+                    if (typeof window.bukaSubpageHmr === 'function') window.bukaSubpageHmr('unduhnota');
+                    else if (typeof window.switchTab === 'function') window.switchTab('unduhnota');
+                    else if (!/unduh-nota\.html$/i.test(location.pathname || '')) location.replace('index.html#unduhnota');
+                }
+            } else if (tabAktif && !(tabAktif === 'order' && sedangEditOrder) && !window.cekIzinMenu(tabAktif)) {
                 const prioritas = isMobileHpAkses
                     ? ['slip', 'unduhnota', 'rekap', 'master', 'stoksacha', 'logistik', 'pembukuan', 'dashboardsumber', 'pengaturan']
                     : ['slip', 'rekap', 'master', 'stoksacha', 'logistik', 'pembukuan', 'dashboardsumber', 'pengaturan'];
@@ -1044,9 +1077,18 @@ function bikinStylingExcel(ws) {
     };
 
     window.masukModeBacaSajaManual = function() {
-        simpanSesiAkses(PROFIL_BACA_SAJA);
+        simpanSesiAkses(Object.assign({}, PROFIL_BACA_SAJA));
         window.tutupModalVerifikasiAkses();
-        if (typeof showToast === 'function') showToast('👁️ Masuk dalam Mode Baca Saja.');
+        try {
+            if (window.self !== window.top && window.parent && typeof window.parent.bukaSubpageHmr === 'function') {
+                window.parent.bukaSubpageHmr('unduhnota');
+            } else if (typeof window.bukaSubpageHmr === 'function') {
+                window.bukaSubpageHmr('unduhnota');
+            } else if (!/unduh-nota\.html$/i.test(location.pathname || '')) {
+                location.replace('index.html#unduhnota');
+            }
+        } catch (e) {}
+        if (typeof showToast === 'function') showToast('👁️ Mode Baca Saja aktif — hanya Unduh Nota & Pengaturan yang tersedia.');
     };
 
     window.verifikasiIDAkses = async function(kodeInput, isManualLogin = false) {
