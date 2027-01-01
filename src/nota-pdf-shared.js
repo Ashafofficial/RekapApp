@@ -354,6 +354,9 @@
 
         if (typeof showToast === 'function') showToast('⏳ Sedang memproses PDF Nota...');
         try {
+            if ((!window.jspdf || !window.jspdf.jsPDF) && typeof window.ensureVendor === 'function') {
+                await window.ensureVendor(['jspdf', 'filesaver']);
+            }
             if (!window.jspdf || !window.jspdf.jsPDF) {
                 throw new Error('Library jsPDF belum siap');
             }

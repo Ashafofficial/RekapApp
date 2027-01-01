@@ -1,10 +1,9 @@
-const CACHE_NAME = "rekap-app-0.1.91-v72";
+const CACHE_NAME = "rekap-app-0.1.109-v73";
 const CACHE_PREFIX = "rekap-app-";
 const CHANNEL = "stable";
 const ASSETS = [
   "./",
   "./LOGISTIK.PNG",
-  "./admin.html",
   "./akses-dual-slot.js",
   "./android-slip.css",
   "./android-slip.js",
@@ -24,7 +23,6 @@ const ASSETS = [
   "./log-aktivitas.html",
   "./kelola-akses.html",
   "./master-barang.html",
-  "./master-katalog.json",
   "./rekap-barang.html",
   "./resi-marketplace.html",
   "./app-routes.js",
@@ -55,7 +53,6 @@ const ASSETS = [
   "./samsung-dark.css",
   "./samsung-dark.js",
   "./silent-sync-bridge.js",
-  "./simulasidatabse.html",
   "./stok-sacha.html",
   "./supabase-monitor.js",
   "./swipe-back.js",
@@ -63,10 +60,10 @@ const ASSETS = [
   "./tailwind-built.min.css",
   "./unified-theme.css",
   "./universal-download.js",
+  "./vendor-loader.js",
   "./ux-upgrade-v2.css",
   "./ux-upgrade-v2.js",
   "./wa-nota-png.js",
-  "./vendor/cdn-jsdelivr-net-npm-chart-js-3-7-0-dist-c-1a424ce5.js",
   "./vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js",
   "./vendor/cdn-jsdelivr-net-npm-flatpickr-dist-flatpi-01e5beab.css",
   "./vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js",
@@ -75,37 +72,23 @@ const ASSETS = [
   "./vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js",
   "./vendor/cdnjs-cloudflare-com-ajax-libs-Chart-js-4--a4da8a35.js",
   "./vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js",
-  "./vendor/cdnjs-cloudflare-com-ajax-libs-flatpickr-4-606569e7.js",
   "./vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css",
   "./vendor/cdnjs-cloudflare-com-ajax-libs-html2canvas-d493ecf0.js",
   "./vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js",
   "./vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js",
-  "./vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-e9b2dafb.js",
-  "./vendor/npmcdn-com-flatpickr-dist-l10n-id-js-1ce246be.js",
-  "./vendor/tesseract/eng.traineddata.gz",
-  "./vendor/tesseract/tesseract-core-lstm.wasm",
-  "./vendor/tesseract/tesseract-core-lstm.wasm.js",
-  "./vendor/tesseract/tesseract.min.js",
-  "./vendor/tesseract/worker.min.js",
-  "./vendor/unpkg-com-dexie-dist-dexie-js-b76946ca.js",
   "./vendor/unpkg-com-docx-7-1-0-build-index-js-2826594e.js",
   "./vendor/unpkg-com-html5-qrcode-7b80a98c.js",
   "./vendor/unpkg-com-zxing-library-latest-c2b935b4.js",
-  "./vendor/webfonts/fa-brands-400.ttf",
   "./vendor/webfonts/fa-brands-400.woff2",
-  "./vendor/webfonts/fa-regular-400.ttf",
   "./vendor/webfonts/fa-regular-400.woff2",
-  "./vendor/webfonts/fa-solid-900.ttf",
   "./vendor/webfonts/fa-solid-900.woff2",
-  "./vendor/webfonts/fa-v4compatibility.ttf",
   "./vendor/webfonts/fa-v4compatibility.woff2",
-  "./windows-dock.js",
-  "./widget-kpi.html"
+  "./windows-dock.js"
 ];
 const isLocalHostSW = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(self.location.hostname || "");
 const isStatic = p => /(^\.?\/vendor\/|\.(png|jpe?g|webp|svg|ico|woff2?|ttf|eot)$)/i.test(p);
-self.addEventListener("install", e => { if (isLocalHostSW) { self.skipWaiting(); return; } self.skipWaiting(); e.waitUntil(caches.open(CACHE_NAME).then(async c => { await Promise.allSettled(ASSETS.map(async p => { try { const u = new URL(p, self.location.href).href; if (isStatic(p)) { const ex = await caches.match(u); if (ex) { await c.put(u, ex.clone()); return; } } const r = await fetch(u, { cache: "reload" }); if (r && r.ok) await c.put(u, r); } catch (err) {} })); })); });
+const isApiOrVersion = p => /\/(?:rest\/v1|realtime|auth)\//i.test(p) || p.endsWith("/version.json") || p.endsWith("/sw.js");
+self.addEventListener("install", e => { if (isLocalHostSW) { self.skipWaiting(); return; } self.skipWaiting(); e.waitUntil(caches.open(CACHE_NAME).then(async c => { const queue = ASSETS.slice(); const worker = async () => { while (queue.length) { const p = queue.shift(); try { const u = new URL(p, self.location.href).href; if (isStatic(p)) { const ex = await caches.match(u); if (ex) { await c.put(u, ex.clone()); continue; } } const r = await fetch(u, { cache: "reload" }); if (r && r.ok) await c.put(u, r); } catch (err) {} } }; await Promise.all(Array.from({ length: Math.min(4, queue.length || 1) }, worker)); })); });
 self.addEventListener("message", e => { if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting(); });
 self.addEventListener("activate", e => { if (isLocalHostSW) { e.waitUntil(caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).then(() => self.registration.unregister()).catch(() => {})); return; } e.waitUntil(caches.keys().then(ks => Promise.all(ks.map(k => (k !== CACHE_NAME ? caches.delete(k) : null)))).then(() => self.clients.claim()).then(() => self.clients.matchAll({ includeUncontrolled: true, type: "window" })).then(cls => Promise.all(cls.map(cl => { try { cl.postMessage({ type: "HMR_SW_UPDATED", cacheName: CACHE_NAME }); } catch (err) {} })))); });
-async function fetchTO(req, ms) { const ac = new AbortController(), id = setTimeout(() => ac.abort(), ms); try { return await fetch(req, { cache: "no-cache", signal: ac.signal }); } finally { clearTimeout(id); } }
-self.addEventListener("fetch", e => { if (isLocalHostSW) return; const req = e.request; if (req.method !== "GET") return; const u = new URL(req.url); if (u.origin !== self.location.origin) return; if (u.pathname.endsWith("/sw.js")) return; if (CHANNEL === "stable" && u.pathname.includes("/beta/")) return; if (u.pathname.endsWith("/version.json")) { e.respondWith(fetch(req, { cache: "no-store" })); return; } const isCore = req.mode === "navigate" || (/\.(html|js|css)$/i.test(u.pathname) && !u.pathname.includes("/vendor/")); if (isCore) { e.respondWith(fetchTO(req, 4000).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(async () => (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true })) || (req.mode === "navigate" ? caches.match(new URL("./index.html", self.location.href).href) : Response.error()))); return; } e.respondWith(caches.match(req).then(async hit => hit || (await caches.match(req, { ignoreSearch: true })) || fetch(req).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(() => Response.error()))); });
+self.addEventListener("fetch", e => { if (isLocalHostSW) return; const req = e.request; if (req.method !== "GET") return; const u = new URL(req.url); if (u.origin !== self.location.origin) return; if (CHANNEL === "stable" && u.pathname.includes("/beta/")) return; if (isApiOrVersion(u.pathname)) { e.respondWith(fetch(req, { cache: "no-store" })); return; } e.respondWith(caches.match(req).then(async hit => { if (hit) return hit; const hitNoQ = await caches.match(req, { ignoreSearch: true }); if (hitNoQ) return hitNoQ; const r = await fetch(req); if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(async () => (req.mode === "navigate" ? ((await caches.match(new URL("./index.html", self.location.href).href)) || Response.error()) : Response.error()))); });

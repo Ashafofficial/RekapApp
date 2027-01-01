@@ -1588,8 +1588,8 @@ function bikinStylingExcel(ws) {
                     setTimeout(tampilkanModalLoginAwal, 400);
                 }
             }
-        } else {
-            // Verifikasi diam-diam ke Supabase untuk mengambil perubahan izin terbaru dari Owner
+        } else if (!_dalamIframeBoot) {
+            // Verifikasi diam-diam ke Supabase hanya dari top window (hindari request berulang di setiap iframe / LRU=1)
             const res = await window.verifikasiIDAkses(kodeTersimpan, false);
             if (!res.ok && !res.offline && typeof showToast === 'function') {
                 showToast('⚠️ ' + res.pesan);
@@ -1597,8 +1597,9 @@ function bikinStylingExcel(ws) {
         }
     });
 
-    // Verifikasi ulang otomatis saat internet baru menyala kembali
+    // Verifikasi ulang otomatis saat internet baru menyala kembali (hanya top window)
     window.addEventListener('online', () => {
+        try { if (window.self !== window.top) return; } catch (e) { return; }
         const kode = localStorage.getItem('sarimbit_akses_kode');
         if (kode) window.verifikasiIDAkses(kode, false);
     });

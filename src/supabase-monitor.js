@@ -136,26 +136,33 @@
       }
 
       return origFetch.apply(this, arguments).then(function (res) {
+        var awAktif = typeof AW_ENABLED !== "undefined" && AW_ENABLED === true;
+        var skipStat = isSupa && isAwTable && awAktif;
+        var cloudTag = isAwDirect ? "aw" : "supa";
+        var inSubIframe = (function () { try { return window.self !== window.top && Boolean(window.top && window.top.__hmrSupaMonitorActive); } catch (e) { return false; } })();
+
         if (!isWrite && method === "GET" && ttlMs > 0 && res.ok) {
           try {
             var cr = res.headers ? res.headers.get("content-range") : null;
+            var clHit = res.headers ? Number(res.headers.get("content-length") || 0) : 0;
             res.clone().text().then(function (txt) {
               window.__hmrGetCache[urlStr] = { ts: Date.now(), status: res.status, body: txt, contentRange: cr };
+              if (!skipStat) catatLaluLintas("TARIK", tabel, clHit > 0 ? clHit : (txt ? txt.length : 0), res.ok, cloudTag);
             }).catch(function () {});
           } catch (e) {}
+          return res;
         }
-        // Hanya lewati jika trafik berasal dari Appwrite langsung atau AW_ENABLED aktif
-        var awAktif = typeof AW_ENABLED !== "undefined" && AW_ENABLED === true;
-        if (isSupa && isAwTable && awAktif) return res;
 
-        var cloudTag = isAwDirect ? "aw" : "supa";
+        if (skipStat) return res;
+
         if (isWrite && upBytes > 0) {
           catatLaluLintas("KIRIM", tabel, upBytes, res.ok, cloudTag);
         } else if (!isWrite && method !== "HEAD") {
           var cl = res.headers ? Number(res.headers.get("content-length") || 0) : 0;
           if (cl > 0) {
             catatLaluLintas("TARIK", tabel, cl, res.ok, cloudTag);
-          } else {
+          } else if (!inSubIframe) {
+            // Hanya baca 1x di top window agar tidak mengkloning body respons berulang di dalam iframe
             try {
               res.clone().text().then(function (txt) {
                 catatLaluLintas("TARIK", tabel, txt ? txt.length : 0, res.ok, cloudTag);
@@ -293,7 +300,15 @@
     obsTimer = setTimeout(cobaSuntikKartuStatistik, 300);
   });
 
+  window.__hmrSupaMonitorActive = true;
   document.addEventListener("DOMContentLoaded", function () {
+    // Pasang observer penyuntik kartu monitor HANYA di halaman yang memiliki area pengaturan/penyimpanan (bukan semua iframe)
+    var pathMon = (location.pathname || "").toLowerCase();
+    var bolehObsMon = Boolean(
+      document.getElementById("page-pengaturan") ||
+      /\/pengaturan(?:\.html)?$/i.test(pathMon)
+    );
+    if (!bolehObsMon) return;
     observer.observe(document.body, { childList: true, subtree: true });
     setTimeout(cobaSuntikKartuStatistik, 600);
   });

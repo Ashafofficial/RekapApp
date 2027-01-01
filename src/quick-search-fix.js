@@ -2,6 +2,7 @@
 (function () {
   if (window.__hmrQuickSearchFixLoaded) return;
   window.__hmrQuickSearchFixLoaded = true;
+  try { if (window.self !== window.top) return; } catch (e) { return; }
 
   var style = document.createElement("style");
   style.id = "hmr-qs-overlap-fix-css";
@@ -115,13 +116,40 @@
     }
   }, true);
 
-  document.addEventListener("click", function () {
-    setTimeout(sinkronQs, 50);
-  }, true);
+  // Hook buka/tutup Quick Search agar sinkronQs hanya berjalan saat modal dibuka/ditutup (bukan pada setiap klik global)
+  function pasangHookBukaTutupQs() {
+    var modal = document.getElementById("modal-quick-search-global");
+    if (modal && !modalObs) pasangObserverModal(modal);
+    if (typeof window.bukaQuickSearch === "function" && !window.bukaQuickSearch.__qsFixHooked) {
+      var origBuka = window.bukaQuickSearch;
+      var wrappedBuka = function () {
+        var r = origBuka.apply(this, arguments);
+        setTimeout(sinkronQs, 20);
+        return r;
+      };
+      wrappedBuka.__qsFixHooked = true;
+      window.bukaQuickSearch = wrappedBuka;
+    }
+    if (typeof window.tutupQuickSearch === "function" && !window.tutupQuickSearch.__qsFixHooked) {
+      var origTutup = window.tutupQuickSearch;
+      var wrappedTutup = function () {
+        var r = origTutup.apply(this, arguments);
+        setTimeout(sinkronQs, 20);
+        return r;
+      };
+      wrappedTutup.__qsFixHooked = true;
+      window.tutupQuickSearch = wrappedTutup;
+    }
+  }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { setTimeout(sinkronQs, 250); });
+    document.addEventListener("DOMContentLoaded", function () {
+      setTimeout(function () { pasangHookBukaTutupQs(); sinkronQs(); }, 250);
+    });
   } else {
-    setTimeout(sinkronQs, 250);
+    setTimeout(function () { pasangHookBukaTutupQs(); sinkronQs(); }, 250);
   }
+  window.addEventListener("load", function () {
+    pasangHookBukaTutupQs();
+  });
 })();

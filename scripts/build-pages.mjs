@@ -31,8 +31,8 @@ const lazyAssets = [];
 const checksums = {};
 let totalBytes = 0;
 let lazyBytes = 0;
-// File besar opsional dikeluarkan dari precache wajib SW install (tetap di-cache on-demand saat dipakai)
-const LAZY_ASSET_RE = /^(?:\.\/)?(?:master-katalog\.json|vendor\/tesseract\/)/i;
+// File besar opsional, font .ttf (cukup .woff2), dan halaman orphan dikeluarkan dari precache wajib SW install (tetap bisa diakses on-demand)
+const LAZY_ASSET_RE = /^(?:\.\/)?(?:master-katalog\.json|vendor\/tesseract\/|vendor\/webfonts\/.+\.ttf$|simulasidatabse\.html$|admin\.html$|widget-kpi\.html$)/i;
 
 function sha256File(filePath) {
   try {
@@ -135,12 +135,12 @@ const sw = [
   `const CHANNEL = ${JSON.stringify(channel)};`,
   `const ASSETS = ${JSON.stringify(assets, null, 2)};`,
   'const isStatic = p => /(^\\.?\\/vendor\\/|\\.(png|jpe?g|webp|svg|ico|woff2?|ttf|eot)$)/i.test(p);',
-  'const isLazyRuntime = p => /(?:master-katalog\\.json|\\/vendor\\/tesseract\\/)/i.test(p);',
-  'self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE_NAME).then(async c => { await Promise.allSettled(ASSETS.map(async p => { try { const u = new URL(p, self.location.href).href; if (isStatic(p)) { const ex = await caches.match(u); if (ex) { await c.put(u, ex.clone()); return; } } const r = await fetch(u, { cache: "reload" }); if (r && r.ok) await c.put(u, r); } catch (err) {} })); })); });',
+  'const isLazyRuntime = p => /(?:master-katalog\\.json|\\/vendor\\/tesseract\\/|\\/vendor\\/webfonts\\/.+\\.ttf$|\\/(?:simulasidatabse|admin|widget-kpi)\\.html$)/i.test(p);',
+  'const isApiOrVersion = p => /\\/(?:rest\\/v1|realtime|auth)\\//i.test(p) || p.endsWith("/version.json") || p.endsWith("/sw.js");',
+  'self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE_NAME).then(async c => { const queue = ASSETS.slice(); const worker = async () => { while (queue.length) { const p = queue.shift(); try { const u = new URL(p, self.location.href).href; if (isStatic(p)) { const ex = await caches.match(u); if (ex) { await c.put(u, ex.clone()); continue; } } const r = await fetch(u, { cache: "reload" }); if (r && r.ok) await c.put(u, r); } catch (err) {} } }; await Promise.all(Array.from({ length: Math.min(4, queue.length || 1) }, worker)); })); });',
   'self.addEventListener("message", e => { if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting(); });',
   'self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.map(k => (k !== CACHE_NAME ? caches.delete(k) : null)))).then(() => self.clients.claim()).then(() => self.clients.matchAll({ includeUncontrolled: true, type: "window" })).then(cls => Promise.all(cls.map(cl => { try { cl.postMessage({ type: "HMR_SW_UPDATED", cacheName: CACHE_NAME }); } catch (err) {} })))); });',
-  'async function fetchTO(req, ms) { const ac = new AbortController(), id = setTimeout(() => ac.abort(), ms); try { return await fetch(req, { cache: "no-cache", signal: ac.signal }); } finally { clearTimeout(id); } }',
-  'self.addEventListener("fetch", e => { const req = e.request; if (req.method !== "GET") return; const u = new URL(req.url); if (u.origin !== self.location.origin) return; if (CHANNEL === "stable" && u.pathname.includes("/beta/")) return; if (u.pathname.endsWith("/version.json")) { e.respondWith(fetch(req, { cache: "no-store" })); return; } if (isLazyRuntime(u.pathname)) { e.respondWith(caches.match(req).then(async hit => { if (hit) return hit; const hitNoQ = await caches.match(req, { ignoreSearch: true }); if (hitNoQ) return hitNoQ; const r = await fetch(req); if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(() => Response.error())); return; } const isCore = req.mode === "navigate" || (/\\.(html|js|css)$/i.test(u.pathname) && !u.pathname.includes("/vendor/")); if (isCore) { e.respondWith(fetchTO(req, 4000).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(async () => (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true })) || (req.mode === "navigate" ? caches.match(new URL("./index.html", self.location.href).href) : Response.error()))); return; } e.respondWith(caches.match(req).then(async hit => hit || (await caches.match(req, { ignoreSearch: true })) || fetch(req).then(r => { if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(() => Response.error()))); });'
+  'self.addEventListener("fetch", e => { const req = e.request; if (req.method !== "GET") return; const u = new URL(req.url); if (u.origin !== self.location.origin) return; if (CHANNEL === "stable" && u.pathname.includes("/beta/")) return; if (isApiOrVersion(u.pathname)) { e.respondWith(fetch(req, { cache: "no-store" })); return; } e.respondWith(caches.match(req).then(async hit => { if (hit) return hit; const hitNoQ = await caches.match(req, { ignoreSearch: true }); if (hitNoQ) return hitNoQ; const r = await fetch(req); if (r && r.ok) { const cl = r.clone(); caches.open(CACHE_NAME).then(c => c.put(req, cl)).catch(() => {}); } return r; }).catch(async () => (req.mode === "navigate" ? ((await caches.match(new URL("./index.html", self.location.href).href)) || Response.error()) : Response.error()))); });'
 ].join('\n') + '\n';
 
 fs.writeFileSync(path.join(outDir, 'sw.js'), sw);

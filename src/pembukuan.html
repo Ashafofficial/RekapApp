@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=3"></script>
+  <script src="offline-engine.js?v=4"></script>
   <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -24,16 +24,7 @@
   
   <!-- KEMBALIKAN KE CDN INTERNET (AKAN DI-CACHE OLEH SERVICE WORKER) -->
   <link rel="stylesheet" href="tailwind-built.min.css?v=1">
-  <script src="vendor/unpkg-com-docx-7-1-0-build-index-js-2826594e.js"></script>
-  <script src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
-  <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
-  <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
-  <script src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
-
-  <!-- PLUGIN KALENDER RENTANG TANGGAL (TIKTOK SELLER STYLE) -->
-  <link rel="stylesheet" href="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-flatpi-01e5beab.css">
-  <script src="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js"></script>
-  <script src="vendor/cdnjs-cloudflare-com-ajax-libs-flatpickr-4-606569e7.js"></script>
+  <script src="vendor-loader.js?v=1"></script>
   
   <!-- 1. PANGGIL DEXIE TERLEBIH DAHULU (Pondasi Lokal) -->
   <script src="dexie.js"></script>
@@ -42,7 +33,7 @@
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
   <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-  <script src="database.js?v=67"></script>
+  <script src="database.js?v=70"></script>
 
  <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -1963,9 +1954,14 @@ window.addEventListener('DOMContentLoaded', () => {
         // Muat kalender secara instan "HANYA" saat admin mengklik kolom inputnya saja (Lazy Load).
         if (!window.flatpickrLazyLoader) {
             window.flatpickrLazyLoader = true;
-            document.addEventListener('focusin', function(e) {
-                if (e.target.classList.contains('date-range-picker') && !e.target._flatpickr) {
-                    flatpickr(e.target, {
+            document.addEventListener('focusin', async function(e) {
+                if (e.target && e.target.classList && e.target.classList.contains('date-range-picker') && !e.target._flatpickr) {
+                    const targetInp = e.target;
+                    if (typeof window.flatpickr !== 'function' && typeof window.ensureVendor === 'function') {
+                        try { await window.ensureVendor('flatpickr'); } catch (eFp) { return; }
+                    }
+                    if (targetInp._flatpickr || typeof window.flatpickr !== 'function') return;
+                    flatpickr(targetInp, {
                         mode: "range",
                         dateFormat: "d M Y", 
                         locale: "id", 
@@ -1980,7 +1976,7 @@ window.addEventListener('DOMContentLoaded', () => {
                         }
                     });
                     // Buka kalendernya secara otomatis setelah diaktifkan
-                    e.target._flatpickr.open();
+                    targetInp._flatpickr.open();
                 }
             });
         }
@@ -2242,7 +2238,10 @@ window.addEventListener('DOMContentLoaded', () => {
           }
       }
     }
-    function exportToExcel() {
+    async function exportToExcel() {
+      if (typeof window.ensureVendor === 'function') {
+        try { await window.ensureVendor('xlsx'); } catch (eV) { return alert('Gagal memuat library Excel: ' + eV.message); }
+      }
       const dataForExcel = [["No", "Koleksi Sarimbit", "Nama Pusat", "Total Pcs", "Tgl Close", "Tgl Ready", "Jadwal C1", "Jadwal C2", "Pelunasan", "Nominal DP", "Nominal Pelunasan", "Status Kirim", "Status Alamat", "Sudah Diprint", "Info Lunas"]];
       const listAll = typeof window.__pbkGetFilteredList === 'function' ? window.__pbkGetFilteredList() : null;
       if (Array.isArray(listAll) && listAll.length > 0) {
@@ -2304,8 +2303,9 @@ window.addEventListener('DOMContentLoaded', () => {
       catatLog('DOWNLOAD', 'PEMBUKUAN', `Mengunduh Laporan Excel Dashboard Pembukuan`);
     }
 
-    function exportToPDF() {
+    async function exportToPDF() {
       try {
+        if (typeof window.ensureVendor === 'function') await window.ensureVendor(['jspdf', 'filesaver']);
         const { jsPDF } = window.jspdf; const doc = new jsPDF('l', 'mm', 'a4');
         doc.setFontSize(16); doc.text("LAPORAN PEMBUKUAN PO", 14, 15); doc.setFontSize(10); doc.text(`Tanggal Cetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
         const visibleRows = [];
@@ -2588,13 +2588,14 @@ window.tutupModalStatistikBuku = function() {
 // ==========================================
 // FUNGSI PDF: RINGKASAN TABEL STATISTIK
 // ==========================================
-window.exportStatistikPDF = function() {
+window.exportStatistikPDF = async function() {
     if (!rawSummary || rawSummary.length === 0) {
         if(typeof showToast === 'function') showToast("⚠️ Tidak ada data statistik untuk diekspor!");
         return;
     }
 
     try {
+        if (typeof window.ensureVendor === 'function') await window.ensureVendor(['jspdf', 'filesaver']);
         const { jsPDF } = window.jspdf; 
         const doc = new jsPDF('p', 'mm', 'a4');
 
@@ -2968,10 +2969,10 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
         }
     });
 </script>
-<script src="universal-download.js?v=6"></script>
+<script src="universal-download.js?v=7"></script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=48"></script>
+  <script src="ota-updater.js?v=50"></script>
 <!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH) -->
 <button type="button" id="btn-scroll-top" onclick="window.scrollToTopPembukuan()" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[80] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
     <i class="fa-solid fa-arrow-up text-sm"></i>
@@ -3004,10 +3005,10 @@ window.updateKirimHp = function(idAman, field, value, sarimbit) {
   });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=62"></script>
+  <script src="ux-upgrade-v2.js?v=63"></script>
   <script src="mobile-spa-keepalive.js?v=24"></script>
 
-  <script src="silent-sync-bridge.js?v=2"></script>
+  <script src="silent-sync-bridge.js?v=3"></script>
 <script id="pbk-pagination-script">
 (function () {
   if (window.__pbkPaginationInstalled) return;

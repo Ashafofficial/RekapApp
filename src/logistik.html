@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=3"></script>
+  <script src="offline-engine.js?v=4"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Panel Logistik - Sarimbit Pro</title>
@@ -38,7 +38,7 @@
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
     <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
-    <script src="database.js?v=67"></script>
+    <script src="database.js?v=70"></script>
     
     <!-- 4. PANGGIL SCANNER -->
     <script src="vendor/unpkg-com-zxing-library-latest-c2b935b4.js"></script>
@@ -1170,9 +1170,9 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
             ambilDataSupabase(false); 
         };
     </script>
-    <script src="vendor/tesseract/tesseract.min.js"></script>
+    <script src="vendor-loader.js?v=1"></script>
     <script src="batch-ai-vision.js?v=5"></script>
-    <script src="batch-resi-ocr.js?v=13"></script>
+    <script src="batch-resi-ocr.js?v=14"></script>
 
     <!-- MODAL DETAIL RINCIAN ORDERAN (BACKGROUND KACA TRANSPARAN) -->
     <div id="modalPopupRincianOrder" onclick="if(event.target===this) tutupPopupRincianOrder()" class="fixed inset-0 z-[200] bg-slate-900/35 hidden items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity duration-200 opacity-0 pointer-events-none">
@@ -1257,7 +1257,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
     </script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=48"></script>
+  <script src="ota-updater.js?v=50"></script>
   <script src="logistik-desktop.js?v=3"></script>
   <script src="logistik-filter-ui.js?v=2"></script>
 
@@ -1319,7 +1319,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
   window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=62"></script>
+  <script src="ux-upgrade-v2.js?v=63"></script>
   <script src="mobile-spa-keepalive.js?v=24"></script>
 
 <!-- HIDE_LOGISTIK_BATCH_BTN_START -->
@@ -1351,7 +1351,7 @@ html.theme-dark main .text-slate-500, html.theme-dark main .text-slate-400 { col
 </script>
 <!-- HIDE_LOGISTIK_BATCH_BTN_END -->
 
-  <script src="silent-sync-bridge.js?v=2"></script>
+  <script src="silent-sync-bridge.js?v=3"></script>
 <script src="windows-dock.js?v=18"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=3"></script>
+  <script src="offline-engine.js?v=4"></script>
   <script>
     window.__hmrPageTables = { orders: false, master: true, pembukuan: true };
   </script>
@@ -23,15 +23,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
   <link rel="stylesheet" href="tailwind-built.min.css?v=1">
-  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
-  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
-  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
-  <script defer src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
+  <script src="vendor-loader.js?v=1"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=67"></script>
+  <script src="database.js?v=70"></script>
   <script src="app-routes.js?v=10"></script>
-  <script src="app-shared.js?v=13"></script>
+  <script src="app-shared.js?v=14"></script>
 <style>
     /* PENGAMAN TOTAL: Menghilangkan kotak logo dan garis vertikal di Mode Terang maupun Gelap */
     aside#main-sidebar { border-right: none !important; box-shadow: none !important; }
@@ -1487,6 +1484,7 @@ html.theme-dark body [id^="drop-"] {
         
         reader.onload = async function(e) {
             try {
+                if (typeof window.ensureVendor === 'function') await window.ensureVendor('xlsx');
                 const data = new Uint8Array(e.target.result);
                 const workbook = XLSX.read(data, {type: 'array'});
                 const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
@@ -1814,12 +1812,18 @@ html.theme-dark body [id^="drop-"] {
    // 1. FUNGSI MENGHAPUS KARTU
    
 
-  function downloadMasterTemplate() {
+  async function downloadMasterTemplate() {
+      if (typeof window.ensureVendor === 'function') {
+          try { await window.ensureVendor('xlsx'); } catch (eV) { return showToast('❌ Gagal memuat library Excel.'); }
+      }
       const header = [["Nama Pusat", "Koleksi Sarimbit", "Nama Barang", "Warna", "Size", "Harga Jual", "Berat (gr)"]];
       const ws = XLSX.utils.aoa_to_sheet(header); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Template_Master"); XLSX.writeFile(wb, "Template_Master_Barang.xlsx");
     }
     
-    function exportMasterFilteredExcel() {
+    async function exportMasterFilteredExcel() {
+        if (typeof window.ensureVendor === 'function') {
+            try { await window.ensureVendor('xlsx'); } catch (eV) { return showToast('❌ Gagal memuat library Excel.'); }
+        }
         const filter = document.getElementById('filter-sarimbit-master').value; 
         const search = document.getElementById('search-master').value.toLowerCase();
         const filterBerat = document.getElementById('filter-berat-master') ? document.getElementById('filter-berat-master').value : "";
@@ -2289,17 +2293,17 @@ html.theme-dark body [id^="drop-"] {
     };
   })();
 </script>
-  <script src="universal-download.js?v=6"></script>
-  <script src="akses-dual-slot.js?v=46"></script>
-  <script src="perf-fix.js?v=8"></script>
+  <script src="universal-download.js?v=7"></script>
+  <script src="akses-dual-slot.js?v=48"></script>
+  <script src="perf-fix.js?v=9"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
-  <script src="ota-updater.js?v=48"></script>
-  <script defer src="pdf-stat-master.js"></script>
-  <script src="ux-upgrade-v2.js?v=62"></script>
-  <script src="silent-sync-bridge.js?v=2"></script>
-  <script src="supabase-monitor.js?v=4"></script>
+  <script src="ota-updater.js?v=50"></script>
+  <script defer src="pdf-stat-master.js?v=2"></script>
+  <script src="ux-upgrade-v2.js?v=63"></script>
+  <script src="silent-sync-bridge.js?v=3"></script>
+  <script src="supabase-monitor.js?v=5"></script>
   <script src="sync-progress-modal.js?v=5"></script>
-  <script src="quick-search-fix.js?v=4"></script>
+  <script src="quick-search-fix.js?v=5"></script>
   <script src="windows-dock.js?v=18"></script>
 </body>
 </html>

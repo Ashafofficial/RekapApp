@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=3"></script>
+  <script src="offline-engine.js?v=4"></script>
   <script>
     window.__hmrPageTables = { orders: true, master: false, pembukuan: false };
     window.__hmrSkipSachaAutoLoad = true;
@@ -24,18 +24,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
   <link rel="stylesheet" href="tailwind-built.min.css?v=1">
-  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
-  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
-  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
-  <script defer src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
+  <script src="vendor-loader.js?v=1"></script>
   <link rel="stylesheet" href="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-flatpi-01e5beab.css">
   <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js"></script>
   <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=67"></script>
+  <script src="database.js?v=70"></script>
   <script src="app-routes.js?v=10"></script>
-  <script src="app-shared.js?v=13"></script>
+  <script src="app-shared.js?v=14"></script>
 <style>
     /* DESKTOP_UX_V5_REKAP_EXPLICIT_CSS (>= 768px tampil kolom Setoran Pabrik; HP < 768px tersembunyi) */
     .hmr-rekap-desk-col { display: none; }
@@ -1437,7 +1434,10 @@ html.theme-dark body [id^="drop-"] {
   };
 
   // === START_PDF_STAT_REKAP ===
-  window.unduhPdfStatistikRekap = function() {
+  window.unduhPdfStatistikRekap = async function() {
+      if ((!window.jspdf || !window.jspdf.jsPDF) && typeof window.ensureVendor === 'function') {
+          try { await window.ensureVendor(['jspdf', 'filesaver']); } catch (eV) {}
+      }
       if (!window.jspdf || !window.jspdf.jsPDF) {
           if (typeof showToast === 'function') showToast('⚠️ Library PDF belum siap.');
           return;
@@ -1958,7 +1958,10 @@ const tglCetak = new Date().toLocaleString('id-ID');
 
     
 
-  function exportRekapExcel() {
+  async function exportRekapExcel() {
+        if (typeof window.ensureVendor === 'function') {
+            try { await window.ensureVendor('xlsx'); } catch (eV) { return showToast('❌ Gagal memuat library Excel.'); }
+        }
         if(!orderData.length) return showToast("Data kosong!");
         const fTglMulai = document.getElementById('filter-tgl-mulai-rekap').value; 
         const fTglAkhir = document.getElementById('filter-tgl-akhir-rekap').value;
@@ -2091,7 +2094,10 @@ const tglCetak = new Date().toLocaleString('id-ID');
         
         if (typeof catatLog === 'function') catatLog('DOWNLOAD', 'REKAP', `Mengunduh Laporan Excel Rekap Kuantitas (${fSarimbit || "Semua Koleksi"})`);
     }
-    function exportRekapPDF() {
+    async function exportRekapPDF() {
+        if (typeof window.ensureVendor === 'function') {
+            try { await window.ensureVendor(['jspdf', 'filesaver']); } catch (eV) { return showToast('❌ Gagal memuat library PDF.'); }
+        }
         if (!orderData.length) return showToast("Data kosong!");
         const { jsPDF } = window.jspdf; const doc = new jsPDF();
         const fTglMulai = document.getElementById('filter-tgl-mulai-rekap').value; const fTglAkhir = document.getElementById('filter-tgl-akhir-rekap').value;
@@ -2454,8 +2460,11 @@ window.toggleCeklisPabrik = function(key) {
     if(typeof renderRekap === 'function') renderRekap();
 };
 
-window.exportCeklisPDF = function() {
+window.exportCeklisPDF = async function() {
     if (!orderData.length) return showToast("Data kosong!");
+    if (typeof window.ensureVendor === 'function') {
+        try { await window.ensureVendor(['jspdf', 'filesaver']); } catch (eV) { return showToast('❌ Gagal memuat library PDF.'); }
+    }
     
     const { jsPDF } = window.jspdf; 
     const doc = new jsPDF('p', 'mm', 'a4'); 
@@ -2709,17 +2718,17 @@ window.setorSemuaFilter = function() {
   window.addEventListener('hmr-local-data-changed', function () { loadRekapPageData(); });
   (function __bootRekapInstan(){ const run = () => { try { initKalenderRekapUtama(); } catch(e){} loadRekapPageData(); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run(); })();
 </script>
-  <script src="universal-download.js?v=6"></script>
-  <script src="akses-dual-slot.js?v=46"></script>
+  <script src="universal-download.js?v=7"></script>
+  <script src="akses-dual-slot.js?v=48"></script>
   <script src="audit-ceklis.js?v=2"></script>
-  <script src="perf-fix.js?v=8"></script>
+  <script src="perf-fix.js?v=9"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
-  <script src="ota-updater.js?v=48"></script>
-  <script src="ux-upgrade-v2.js?v=62"></script>
-  <script src="silent-sync-bridge.js?v=2"></script>
-  <script src="supabase-monitor.js?v=4"></script>
+  <script src="ota-updater.js?v=50"></script>
+  <script src="ux-upgrade-v2.js?v=63"></script>
+  <script src="silent-sync-bridge.js?v=3"></script>
+  <script src="supabase-monitor.js?v=5"></script>
   <script src="sync-progress-modal.js?v=5"></script>
-  <script src="quick-search-fix.js?v=4"></script>
+  <script src="quick-search-fix.js?v=5"></script>
   <script src="windows-dock.js?v=18"></script>
 </body>
 </html>

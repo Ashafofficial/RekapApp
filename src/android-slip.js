@@ -684,7 +684,8 @@
         }
 
         const asliRenderSlip = window.renderSlip;
-        if (typeof asliRenderSlip === 'function' && !asliRenderSlip.__andModular) {
+        if (typeof asliRenderSlip === 'function' && !window.__hmrAndroidSlipRenderWrapped && !asliRenderSlip.__andModular) {
+            window.__hmrAndroidSlipRenderWrapped = true;
             const baruRenderSlip = function (...args) {
                 const res = asliRenderSlip.apply(this, args);
                 if (!window.__hmrAndroidDirectRenderActive) sinkronModeAndroid();

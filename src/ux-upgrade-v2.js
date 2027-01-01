@@ -2,6 +2,10 @@
   if (window.__hmrUxUpgradeV2Loaded) return;
   window.__hmrUxUpgradeV2Loaded = true;
 
+  const __hmrInIframe = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+  const __hmrIsMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  const __hmrIsDesktopWide = function () { return window.innerWidth >= 768 && !__hmrIsMobileUa; };
+
   const isIndexPage = /\/$|index\.html$/i.test(location.pathname) || !!document.getElementById('page-order');
   const expandedSlipRows = new Set();
   let slipObserver = null;
@@ -189,6 +193,7 @@
   }
 
   window.renderBottomBarHmr = function () {
+    if (__hmrInIframe) return;
     if (!document.body) return;
     let nav = document.getElementById('hmr-mobile-bottom-bar');
     if (!nav) {
@@ -1747,6 +1752,7 @@
 
   /* QS_KEYBOARD_NAV_START */
   (function () {
+    if (__hmrInIframe) return;
     let qsActiveIdx = -1;
 
     function ambilDaftarTombolQs() {
@@ -1899,6 +1905,7 @@
     if (/android/i.test(navigator.userAgent || "")) {
       document.documentElement.classList.add("hmr-android-device");
     }
+    if (__hmrIsDesktopWide()) return;
 
     const rxJudul = /^(database\s+c[ou]st[ou]mer|formulir\s+pesanan|database\s+master\s+barang|rekapitulasi\s+order|dashboard\s+pembukuan|dashboard\s+sumber\s+orderan)(\b|$)/i;
 
@@ -1957,6 +1964,7 @@
 
   /* FIX_SLIP_MOBILE_SIDEBAR_START */
   (function () {
+    if (window.innerWidth > 900 && !__hmrIsMobileUa) return;
     const EXCLUDE_SEL = '#hmr-mobile-bottom-bar, #hmr-quick-search-btn, #hmr-subpage-host, #main-sidebar, #sidebar-overlay, #modal-quick-search-global, #btn-scroll-top, #wadah-notif-produksi, #hmr-subpage-more-sheet, #hmr-shell-progress-overlay, #hmr-boot-preload-overlay, #modal-unduh-awal-data, #loadingOverlay, #loader, #toast, #toastContainer, #toast-container, #hmr-notif-center, #hmr-notif-panel, #connection-banner, #hmr-mobile-stat-btn, #hmr-ota-visible-banner, #hmr-top-notif-id-absen, #hmr-win-dock, #wadah-simpan-pesanan, header, nav';
     const RX_AKSI = /\b(unduh|download|edit|ubah|hapus|delete|nota|invoice|simpan)\b/i;
     const RX_MODAL_IDENT = /(modal|dialog|sheet|popup|swal2)/i;
@@ -2392,6 +2400,13 @@
 
   /* SUMBER_BRAND_LOGO_START */
   (function () {
+    const _pathSmb = (location.pathname || "").toLowerCase();
+    const _hasSumberUi = Boolean(
+      document.getElementById("page-order") ||
+      document.getElementById("page-dashboardsumber") ||
+      /\/(?:$|index|sumber|unduh-nota)(?:\.html)?$/i.test(_pathSmb)
+    );
+    if (!_hasSumberUi) return;
     const RX_SUMBER = /^(whatsapp|tiktok|instagram|reseller|facebook|shopee|tokopedia)$/i;
 
     function bersihkanNama(teks) {
@@ -2505,6 +2520,10 @@
 
   /* MOBILE_DATE_RESET_START */
   (function () {
+    if (__hmrIsDesktopWide()) return;
+    const _pathDt = (location.pathname || "").toLowerCase();
+    if (/\/(?:kelola-akses|pengaturan|master-barang|unduh-nota)(?:\.html)?$/i.test(_pathDt)) return;
+    if (document.getElementById("page-order") && !document.querySelector('input[type="date"], .flatpickr-input, [id*="tgl-mulai"], [id*="tgl-akhir"], [id*="filter-tgl"]')) return;
     const EXCLUDE_DATE_SEL = '#page-order, #hmr-mobile-bottom-bar, #main-sidebar, #modal-quick-search-global, #wadah-notif-produksi, table, tbody, [id*="bayar"], [id*="Bayar"], [id*="edit-order"], [id*="EditOrder"], [id*="dp-"], [id*="DP"]';
     const NON_FILTER_ID_RX = /(dp|bayar|tempo|lahir|order-tgl|tgl-order|input-tgl|edit-tgl|tanggal-order|tanggal-dp|tgl-bayar)/i;
     const DATE_VAL_RX = /(\d{4}-\d{2}-\d{2}|\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\b\d{1,2}\s+(jan|feb|mar|apr|mei|may|jun|jul|agu|ags|aug|sep|okt|oct|nov|des|dec)\b)/i;
@@ -2816,6 +2835,7 @@
 
   /* SMOOTH_BOTTOM_BAR_SLIDER_START */
   (function () {
+    if (__hmrInIframe || __hmrIsDesktopWide()) return;
     var PREV_KEY = "hmr_bottom_bar_slider_prev_v1";
     var inited = false;
     var rafId = null;
@@ -3038,6 +3058,8 @@
 
   /* OWNER_KELOLA_AKSES_BOTTOM_BAR_START */
   (function () {
+    var _pathKa = (location.pathname || "").toLowerCase();
+    if (!document.getElementById("page-kelolaakses") && !/kelola-akses(?:\.html)?$/i.test(_pathKa)) return;
     var modeTabOwnerKa = "atur-id";
     var sedangSinkronKa = false;
     var abaikanMutasiSampai = 0;
@@ -3587,11 +3609,7 @@
 
   /* PUSAT_NOTIFIKASI_SMART_START */
   (function () {
-    try {
-      if (window.self !== window.top && (location.search.indexOf("hmr_embed=1") !== -1 || (window.parent && window.parent.__hmrSpaHost))) {
-        return;
-      }
-    } catch (e) {}
+    if (__hmrInIframe) return;
 
     window.__HMR_NC_ACTIVE__ = true;
 

@@ -38,7 +38,11 @@
         el.dataset.debounced = "1";
         el.dataset.debouncedV3 = "1";
         el.__hmrDebounced = true;
-        el.removeAttribute("onkeyup");
+        // Lepas kedua atribut inline (oninput & onkeyup) agar #search-customer tidak memicu render ganda
+        if (el.hasAttribute("oninput")) el.removeAttribute("oninput");
+        if (el.hasAttribute("onkeyup")) el.removeAttribute("onkeyup");
+        el.oninput = null;
+        el.onkeyup = null;
         let t = null;
         el.addEventListener("input", function () {
             clearTimeout(t);

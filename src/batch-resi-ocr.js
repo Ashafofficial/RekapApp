@@ -266,6 +266,9 @@
 
     async function getOcrWorker() {
         if (ocrWorkerIdleTimer) { clearTimeout(ocrWorkerIdleTimer); ocrWorkerIdleTimer = null; }
+        if (typeof window.Tesseract === "undefined" && typeof window.ensureVendor === "function") {
+            try { await window.ensureVendor("tesseract"); } catch (eLoadOcr) {}
+        }
         if (typeof window.Tesseract === "undefined") return null;
         if (ocrWorkerPromise) return ocrWorkerPromise;
         ocrWorkerPromise = (async () => {

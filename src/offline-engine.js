@@ -5,6 +5,10 @@
     const DB_NAME = "HMR_Offline_Cache_DB";
     const STORE_CACHE = "http_cache";
     const STORE_QUEUE = "write_queue";
+    const HTTP_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
+    const HTTP_CACHE_MAX_ENTRIES = 150;
+    const LOCK_STORAGE_KEY = "hmr_offline_queue_lock_v1";
+    const LOCK_LEASE_MS = 20000;
     const DEXIE_MANAGED = ["/rest/v1/orders", "/rest/v1/master", "/rest/v1/pembukuan", "/rest/v1/logs", "/rest/v1/setoran_pusat", "/rest/v1/akses_perangkat", "/rest/v1/rpc/get_db_size"];
 
     let dbPromise = null;
@@ -26,13 +30,59 @@
     async function cacheGet(key) {
         try {
             const db = await openDB();
-            return await new Promise(function (resolve) {
+            const hit = await new Promise(function (resolve) {
                 const tx = db.transaction(STORE_CACHE, "readonly");
                 const req = tx.objectStore(STORE_CACHE).get(key);
                 req.onsuccess = function () { resolve(req.result || null); };
                 req.onerror = function () { resolve(null); };
             });
+            if (hit && hit.ts && (Date.now() - Number(hit.ts)) > HTTP_CACHE_TTL_MS) {
+                try {
+                    const txDel = db.transaction(STORE_CACHE, "readwrite");
+                    txDel.objectStore(STORE_CACHE).delete(key);
+                } catch (eDel) {}
+                return null;
+            }
+            return hit;
         } catch (e) { return null; }
+    }
+
+    async function pruneHttpCache() {
+        try {
+            const db = await openDB();
+            const all = await new Promise(function (resolve) {
+                const tx = db.transaction(STORE_CACHE, "readonly");
+                const req = tx.objectStore(STORE_CACHE).getAll();
+                req.onsuccess = function () { resolve(req.result || []); };
+                req.onerror = function () { resolve([]); };
+            });
+            if (!all.length) return;
+            const now = Date.now();
+            const toDelete = [];
+            const valid = [];
+            for (let i = 0; i < all.length; i++) {
+                const r = all[i];
+                if (!r || !r.key || !r.ts || (now - Number(r.ts)) > HTTP_CACHE_TTL_MS) {
+                    if (r && r.key) toDelete.push(r.key);
+                } else {
+                    valid.push(r);
+                }
+            }
+            if (valid.length > HTTP_CACHE_MAX_ENTRIES) {
+                valid.sort(function (a, b) { return Number(a.ts || 0) - Number(b.ts || 0); });
+                const excess = valid.length - HTTP_CACHE_MAX_ENTRIES;
+                for (let j = 0; j < excess; j++) toDelete.push(valid[j].key);
+            }
+            if (toDelete.length > 0) {
+                await new Promise(function (resolve) {
+                    const tx = db.transaction(STORE_CACHE, "readwrite");
+                    const store = tx.objectStore(STORE_CACHE);
+                    toDelete.forEach(function (k) { store.delete(k); });
+                    tx.oncomplete = resolve;
+                    tx.onerror = resolve;
+                });
+            }
+        } catch (e) {}
     }
 
     async function cachePut(key, body, contentType) {
@@ -269,6 +319,37 @@
         else setTimeout(renderFailedQueueBadge, 300);
     }
 
+    async function jalankanDenganLockAntrean(fn) {
+        if (typeof navigator !== "undefined" && navigator.locks && typeof navigator.locks.request === "function") {
+            return await navigator.locks.request("hmr_offline_queue_sync_v1", { ifAvailable: true }, async function (lock) {
+                if (!lock) return { skippedByLock: true };
+                return await fn();
+            });
+        }
+        const myToken = "L-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+        const now = Date.now();
+        try {
+            const raw = localStorage.getItem(LOCK_STORAGE_KEY);
+            if (raw) {
+                const cur = JSON.parse(raw);
+                if (cur && cur.exp && now < Number(cur.exp) && cur.token !== myToken) {
+                    return { skippedByLock: true };
+                }
+            }
+            localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify({ token: myToken, exp: now + LOCK_LEASE_MS }));
+        } catch (e) {}
+        try {
+            return await fn();
+        } finally {
+            try {
+                const rawAfter = localStorage.getItem(LOCK_STORAGE_KEY);
+                if (rawAfter && JSON.parse(rawAfter).token === myToken) {
+                    localStorage.removeItem(LOCK_STORAGE_KEY);
+                }
+            } catch (e) {}
+        }
+    }
+
     let syncingQueue = false;
     window.syncAntreanOfflineUniversal = async function (manual) {
         if (syncingQueue) return;
@@ -278,59 +359,70 @@
             }
             return;
         }
-        const list = await queueAll();
-        if (!list.length) { updateQueueBadge(); renderFailedQueueBadge(); return; }
-        syncingQueue = true;
-        let sukses = 0, gagalPermanen = 0, tertunda = 0, putusJaringan = false, alasan = "";
-        try {
-            for (let i = 0; i < list.length; i++) {
-                const item = list[i];
-                try {
-                    const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
-                    const tm = ac ? setTimeout(function () { ac.abort(); }, 15000) : null;
-                    let r;
+        return await jalankanDenganLockAntrean(async function () {
+            const list = await queueAll();
+            if (!list.length) { updateQueueBadge(); renderFailedQueueBadge(); return { sukses: 0, gagalPermanen: 0, tertunda: 0 }; }
+            syncingQueue = true;
+            let sukses = 0, gagalPermanen = 0, tertunda = 0, putusJaringan = false, alasan = "";
+            try {
+                for (let i = 0; i < list.length; i++) {
+                    const item = list[i];
                     try {
-                        r = await rawFetch(item.url, {
-                            method: item.method, headers: item.headers, body: item.body,
-                            signal: ac ? ac.signal : undefined
-                        });
-                    } finally { if (tm) clearTimeout(tm); }
-                    if (r.ok) {
-                        await queueDelete(item.id);
-                        sukses++;
-                    } else if (r.status === 401 || r.status === 403 || r.status === 408 || r.status === 409 || r.status === 429) {
-                        tertunda++; alasan = "HTTP " + r.status; break;
-                    } else if (r.status >= 400 && r.status < 500) {
-                        const errTxt = await r.text().catch(function () { return ""; });
-                        if (simpanAntreanGagal(item, r.status, errTxt)) {
+                        const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+                        const tm = ac ? setTimeout(function () { ac.abort(); }, 15000) : null;
+                        let r;
+                        try {
+                            r = await rawFetch(item.url, {
+                                method: item.method, headers: item.headers, body: item.body,
+                                signal: ac ? ac.signal : undefined
+                            });
+                        } finally { if (tm) clearTimeout(tm); }
+                        if (r.ok) {
                             await queueDelete(item.id);
-                            gagalPermanen++; alasan = "HTTP " + r.status;
+                            sukses++;
+                        } else if (r.status === 409) {
+                            // Cegah head-of-line blocking: arsipkan konflik 409 lalu lanjutkan item antrean berikutnya!
+                            const errTxt409 = await r.text().catch(function () { return ""; });
+                            simpanAntreanGagal(item, 409, errTxt409 || "Konflik versi server (HTTP 409)");
+                            await queueDelete(item.id);
+                            gagalPermanen++;
+                            alasan = "HTTP 409 (Konflik)";
+                            continue;
+                        } else if (r.status === 401 || r.status === 403 || r.status === 408 || r.status === 429) {
+                            tertunda++; alasan = "HTTP " + r.status; break;
+                        } else if (r.status >= 400 && r.status < 500) {
+                            const errTxt = await r.text().catch(function () { return ""; });
+                            if (simpanAntreanGagal(item, r.status, errTxt)) {
+                                await queueDelete(item.id);
+                                gagalPermanen++; alasan = "HTTP " + r.status;
+                            } else {
+                                tertunda++; alasan = "Arsip penuh HTTP " + r.status; break;
+                            }
                         } else {
-                            tertunda++; alasan = "Arsip penuh HTTP " + r.status; break;
+                            tertunda++; alasan = "HTTP " + r.status; break;
                         }
-                    } else {
-                        tertunda++; alasan = "HTTP " + r.status; break;
+                    } catch (e) {
+                        putusJaringan = true; break;
                     }
-                } catch (e) {
-                    putusJaringan = true; break;
+                }
+            } finally {
+                syncingQueue = false;
+                updateQueueBadge();
+                renderFailedQueueBadge();
+                if (sukses > 0 && typeof window.refreshData === "function") {
+                    setTimeout(function () { window.refreshData(); }, 350);
+                }
+                if (typeof showToast === "function") {
+                    const parts = [];
+                    if (sukses > 0) parts.push(sukses + " terkirim");
+                    if (gagalPermanen > 0) parts.push(gagalPermanen + " ditolak (" + alasan + ", cek tombol merah)");
+                    if (tertunda > 0) parts.push(tertunda + " tertahan (" + alasan + ")");
+                    if (parts.length > 0) showToast("Antrean: " + parts.join(", "), (gagalPermanen || tertunda) ? "danger" : "success");
+                    else if (manual && putusJaringan) showToast("Koneksi macet/offline, antrean tetap aman tersimpan.", "danger");
                 }
             }
-        } finally {
-            syncingQueue = false;
-            updateQueueBadge();
-            renderFailedQueueBadge();
-            if (sukses > 0 && typeof window.refreshData === "function") {
-                setTimeout(function () { window.refreshData(); }, 350);
-            }
-            if (typeof showToast === "function") {
-                const parts = [];
-                if (sukses > 0) parts.push(sukses + " terkirim");
-                if (gagalPermanen > 0) parts.push(gagalPermanen + " ditolak (" + alasan + ", cek tombol merah)");
-                if (tertunda > 0) parts.push(tertunda + " tertahan (" + alasan + ")");
-                if (parts.length > 0) showToast("Antrean: " + parts.join(", "), (gagalPermanen || tertunda) ? "danger" : "success");
-                else if (manual && putusJaringan) showToast("Koneksi macet/offline, antrean tetap aman tersimpan.", "danger");
-            }
-        }
+            return { sukses: sukses, gagalPermanen: gagalPermanen, tertunda: tertunda };
+        });
     };
 
     window.fetch = async function (input, init) {
@@ -355,6 +447,8 @@
         if (method === "GET") {
             const isHealthPing = urlStr.indexOf("select=id&limit=1") !== -1;
             if (isHealthPing) return rawFetch(input, init);
+            // Tabel yang sudah dikelola Dexie (orders/master/pembukuan/logs/setoran) tidak perlu dikloning ke http_cache kedua
+            if (isManagedByDexie(urlStr)) return rawFetch(input, init);
             const isDeltaQuery = urlStr.indexOf("updated_at=gt.") !== -1 || urlStr.indexOf("updated_at=gte.") !== -1 || urlStr.indexOf("syncstatus=neq.-1") !== -1 || urlStr.indexOf("id=in.") !== -1 || urlStr.indexOf("select=id,updated_at") !== -1 || urlStr.indexOf("idcustomer=eq.") !== -1 || urlStr.indexOf("id=eq.") !== -1;
             if (isDeltaQuery) return rawFetch(input, init);
 
@@ -423,11 +517,18 @@
         return rawFetch(input, init);
     };
 
+    window.hmrPruneOfflineHttpCache = pruneHttpCache;
     window.addEventListener("online", function () {
+        try { if (window.self !== window.top) return; } catch (e) {}
         setTimeout(function () { window.syncAntreanOfflineUniversal(false); }, 1000);
     });
     document.addEventListener("DOMContentLoaded", function () {
         updateQueueBadge();
-        if (navigator.onLine) setTimeout(function () { window.syncAntreanOfflineUniversal(false); }, 1500);
+        var isTopWin = false;
+        try { isTopWin = window.self === window.top; } catch (e) {}
+        if (isTopWin) {
+            if (navigator.onLine) setTimeout(function () { window.syncAntreanOfflineUniversal(false); }, 1500);
+            setTimeout(pruneHttpCache, 4000);
+        }
     });
 })();

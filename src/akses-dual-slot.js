@@ -276,9 +276,44 @@
         }
     };
 
+    const LAST_SEEN_THROTTLE_KEY = "hmr_last_seen_patch_ts_v1";
+    const LAST_SEEN_THROTTLE_MS = 5 * 60 * 1000; // Minimal 5 menit antar PATCH last_seen
+
+    function bolehPatchLastSeen(kode, paksa) {
+        if (paksa) return true;
+        try {
+            const raw = localStorage.getItem(LAST_SEEN_THROTTLE_KEY);
+            if (!raw) return true;
+            const obj = JSON.parse(raw);
+            if (obj && obj.kode === kode && (Date.now() - Number(obj.ts || 0)) < LAST_SEEN_THROTTLE_MS) {
+                return false;
+            }
+        } catch (e) {}
+        return true;
+    }
+
+    function catatPatchLastSeen(kode) {
+        try {
+            localStorage.setItem(LAST_SEEN_THROTTLE_KEY, JSON.stringify({ kode: kode, ts: Date.now() }));
+        } catch (e) {}
+    }
+
     window.verifikasiIDAkses = async function (kodeInput, isManualLogin) {
         const kode = String(kodeInput || "").trim().toUpperCase();
         if (!kode) { simpanSesi(BACA_SAJA); return { ok: false, pesan: "Harap ketik ID akses Anda terlebih dahulu." }; }
+
+        const dalamIframeAuth = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+        if (!isManualLogin && dalamIframeAuth) {
+            try {
+                const topProfil = window.top && window.top.aksesAktif && window.top.aksesAktif.kode_akses === kode ? window.top.aksesAktif : null;
+                const cacheProfil = topProfil || JSON.parse(localStorage.getItem("sarimbit_akses_cache") || "null");
+                if (cacheProfil && cacheProfil.kode_akses === kode) {
+                    simpanSesi(cacheProfil);
+                    return { ok: true, profil: cacheProfil, cached: true };
+                }
+            } catch (e) {}
+            return { ok: true, cached: true };
+        }
 
         if (!navigator.onLine || typeof SUPABASE_URL === "undefined") {
             const cache = JSON.parse(localStorage.getItem("sarimbit_akses_cache") || "null");
@@ -333,22 +368,29 @@
                         simpanSesi(BACA_SAJA);
                         return { ok: false, pesan: "Slot " + lbl + ' untuk ID "' + kode + '" baru saja dipakai perangkat lain.' };
                     }
+                    catatPatchLastSeen(kode);
                 } else if (cur && cur.uid === uid) {
-                    cur.last_seen = now;
-                    if (!cur.first_login_at) cur.first_login_at = row.first_login_at || now;
-                    const ser = serSlots(slots);
+                    if (bolehPatchLastSeen(kode, Boolean(isManualLogin) || !cur.first_login_at)) {
+                        cur.last_seen = now;
+                        if (!cur.first_login_at) cur.first_login_at = row.first_login_at || now;
+                        const ser = serSlots(slots);
+                        catatPatchLastSeen(kode);
+                        fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
+                            method: "PATCH",
+                            headers: hdr(),
+                            body: JSON.stringify({ device_uid: ser.device_uid, device_info: ser.device_info, first_login_at: row.first_login_at || now, last_seen: now })
+                        }).catch(function () {});
+                    }
+                }
+            } else if (isOwner) {
+                if (bolehPatchLastSeen(kode, Boolean(isManualLogin) || !row.first_login_at)) {
+                    catatPatchLastSeen(kode);
                     fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
                         method: "PATCH",
                         headers: hdr(),
-                        body: JSON.stringify({ device_uid: ser.device_uid, device_info: ser.device_info, first_login_at: row.first_login_at || now, last_seen: now })
+                        body: JSON.stringify(!row.first_login_at ? { first_login_at: now, device_info: row.device_info || getDevInfo(), last_seen: now } : { last_seen: now })
                     }).catch(function () {});
                 }
-            } else if (isOwner) {
-                fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
-                    method: "PATCH",
-                    headers: hdr(),
-                    body: JSON.stringify(!row.first_login_at ? { first_login_at: now, device_info: row.device_info || getDevInfo(), last_seen: now } : { last_seen: now })
-                }).catch(function () {});
             }
 
             const profil = {
@@ -989,21 +1031,19 @@
             if (!el || el.tagName !== "INPUT") return false;
             if (el.type && ["text", "password", "search"].indexOf(el.type.toLowerCase()) === -1) return false;
             if (el.closest("#page-kelolaakses")) return false;
-            if (el.id && KNOWN_ID_INPUTS.indexOf(el.id) !== -1) return true;
+            if (el.id && (KNOWN_ID_INPUTS.indexOf(el.id) !== -1 || el.id === "inputNamaPerangkat")) return true;
+            if (el.hasAttribute && el.hasAttribute("data-akses-input")) return true;
 
             const idStr = String(el.id || "").toLowerCase();
+            if (/(search|cari|customer|master|sarimbit|barang|harga|berat|ongkir|diskon|telp|alamat|catatan|nama|jumlah|resi|ekspedisi|nominal|cicilan)/i.test(idStr)) return false;
+
             const phStr = String(el.placeholder || "").toLowerCase();
             const nmStr = String(el.name || "").toLowerCase();
             const all = idStr + " " + phStr + " " + nmStr;
-
-            if (/(search|cari|customer|master|sarimbit|barang|harga|berat|ongkir|diskon|telp|alamat|catatan)/i.test(idStr)) return false;
             if (/(akses|login.*id|id.*login|kode.*akses|id[-_ ]?perangkat|masukkan\s*id|ketik\s*id|contoh.*hmr)/i.test(all)) return true;
 
-            const box = el.closest("form, [id*='modal'], [id*='login'], [id*='akses']");
-            if (box && !box.closest("#page-kelolaakses")) {
-                const txt = String(box.innerHTML || "");
-                if (/verifikasiIDAkses|prosesLoginAkses|simpanIDAkses|gantiIDAkses|masukDenganID/i.test(txt)) return true;
-            }
+            // Pengecekan DOM O(1) tanpa serialisasi innerHTML pada setiap ketikan huruf
+            if (el.closest("#modalNamaPerangkat, #modalAksesID, #modal-akses-id, [data-akses-modal]")) return true;
             return false;
         }
 
@@ -1069,7 +1109,9 @@
     (function () {
         const SESSION_ACTIVE_KEY = "sarimbit_app_session_alive";
         const SESSION_CODE_KEY = "sarimbit_session_kode";
+        const SESSION_MASUK_LOGGED_KEY = "sarimbit_masuk_logged_kode_v1";
         const LAST_EXIT_KEY = "sarimbit_last_exit_at";
+        const _inIframeSesi = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
         let exitLogged = false;
 
         function isColdStart() {
@@ -1082,16 +1124,26 @@
             exitLogged = false;
         }
 
-        // Saat aplikasi baru dibuka dari kondisi tertutup total (bukan minimize / bukan pindah halaman)
-        if (isColdStart()) {
-            try {
-                localStorage.removeItem("sarimbit_akses_cache");
-                localStorage.removeItem("sarimbit_akses_kode");
-            } catch (e) {}
-            window.aksesAktif = Object.assign({}, BACA_SAJA);
+        // Saat aplikasi baru dibuka dari kondisi tertutup total (hanya di top window, bukan iframe):
+        // Jika OFFLINE dan ada cache sesi staf valid, pertahankan agar staf tidak terkunci ke BACA_SAJA;
+        // verifikasi ulang ke Supabase otomatis berjalan saat sinyal kembali online.
+        if (!_inIframeSesi && isColdStart()) {
+            const kodeCacheOff = String(localStorage.getItem("sarimbit_akses_kode") || "").trim().toUpperCase();
+            let profCacheOff = null;
+            try { profCacheOff = JSON.parse(localStorage.getItem("sarimbit_akses_cache") || "null"); } catch (e) {}
+            if (!navigator.onLine && kodeCacheOff && profCacheOff && profCacheOff.aktif !== false && String(profCacheOff.kode_akses || "").trim().toUpperCase() === kodeCacheOff) {
+                window.aksesAktif = profCacheOff;
+                markSessionAlive(kodeCacheOff);
+            } else {
+                try {
+                    localStorage.removeItem("sarimbit_akses_cache");
+                    localStorage.removeItem("sarimbit_akses_kode");
+                } catch (e) {}
+                window.aksesAktif = Object.assign({}, BACA_SAJA);
+            }
         }
 
-        // Bungkus simpanSesi agar setiap masuk otomatis menandai sesi aktif & mengirim jam masuk ke Supabase
+        // Bungkus simpanSesi agar setiap masuk otomatis menandai sesi aktif & mengirim jam masuk ke Supabase (hanya top window + throttle last_seen)
         const origSimpanSesi = typeof simpanSesi === "function" ? simpanSesi : null;
         if (origSimpanSesi && !origSimpanSesi.__wrappedColdSession) {
             const wrappedSimpanSesi = function (profil) {
@@ -1101,15 +1153,20 @@
                 }
                 origSimpanSesi(profil);
 
-                if (kode && profil && profil.aktif !== false && profil.role !== "readonly" && !(isMacBookMasterBypass() && String(profil.role || "").trim().toLowerCase() !== "owner") && navigator.onLine && typeof SUPABASE_URL !== "undefined") {
+                if (!_inIframeSesi && kode && profil && profil.aktif !== false && profil.role !== "readonly" && !(isMacBookMasterBypass() && String(profil.role || "").trim().toLowerCase() !== "owner") && navigator.onLine && typeof SUPABASE_URL !== "undefined") {
                     const nowIso = new Date().toISOString();
-                    fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
-                        method: "PATCH",
-                        headers: hdr(),
-                        body: JSON.stringify({ last_seen: nowIso, updated_at: nowIso })
-                    }).catch(function () {});
+                    if (bolehPatchLastSeen(kode, false)) {
+                        catatPatchLastSeen(kode);
+                        fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
+                            method: "PATCH",
+                            headers: hdr(),
+                            body: JSON.stringify({ last_seen: nowIso, updated_at: nowIso })
+                        }).catch(function () {});
+                    }
 
-                    if (typeof window.catatLog === "function") {
+                    const sudahLogMasuk = sessionStorage.getItem(SESSION_MASUK_LOGGED_KEY) === kode;
+                    if (!sudahLogMasuk && typeof window.catatLog === "function") {
+                        sessionStorage.setItem(SESSION_MASUK_LOGGED_KEY, kode);
                         window.catatLog("MASUK", "AKSES", "Masuk aplikasi (" + (profil.nama || kode) + " [" + kode + "]) jam " + fmtWaktu(nowIso));
                     }
                 }
@@ -1118,12 +1175,18 @@
             try { simpanSesi = wrappedSimpanSesi; } catch (e) {}
         }
 
-        // Catat waktu saat aplikasi ditutup (menggunakan keepalive agar tetap terkirim saat window ditutup)
+        // Catat waktu saat aplikasi ditutup (hanya di top window agar eviction iframe LRU=1 tidak menembak Supabase)
         function catatKeluarAplikasi(alasan) {
+            if (_inIframeSesi) return;
             if (exitLogged) return;
             const kode = (window.aksesAktif && window.aksesAktif.kode_akses) || sessionStorage.getItem(SESSION_CODE_KEY) || "";
             if (!kode) return;
             /* MACBOOK_SKIP_EXIT */ if (isMacBookMasterBypass() && (!window.aksesAktif || String(window.aksesAktif.role || "").trim().toLowerCase() !== "owner")) return;
+
+            const isMinimizeOnly = alasan === "hidden";
+            if (isMinimizeOnly && !bolehPatchLastSeen(kode, false)) {
+                return;
+            }
 
             exitLogged = true;
             const nowIso = new Date().toISOString();
@@ -1132,6 +1195,7 @@
             } catch (e) {}
 
             if (typeof SUPABASE_URL !== "undefined" && typeof SUPABASE_KEY !== "undefined") {
+                catatPatchLastSeen(kode);
                 try {
                     fetch(SUPABASE_URL + "/rest/v1/akses_perangkat?kode_akses=eq." + encodeURIComponent(kode), {
                         method: "PATCH",
@@ -1196,19 +1260,21 @@
             window.renderKelolaAkses = wrappedRender;
         }
 
-        window.addEventListener("pagehide", function (ev) {
-            if (!ev.persisted) catatKeluarAplikasi("pagehide");
-        });
-        window.addEventListener("beforeunload", function () {
-            catatKeluarAplikasi("beforeunload");
-        });
-        document.addEventListener("visibilitychange", function () {
-            if (document.visibilityState === "hidden") {
-                catatKeluarAplikasi("hidden");
-            } else if (document.visibilityState === "visible") {
-                exitLogged = false;
-            }
-        });
+        if (!_inIframeSesi) {
+            window.addEventListener("pagehide", function (ev) {
+                if (!ev.persisted) catatKeluarAplikasi("pagehide");
+            });
+            window.addEventListener("beforeunload", function () {
+                catatKeluarAplikasi("beforeunload");
+            });
+            document.addEventListener("visibilitychange", function () {
+                if (document.visibilityState === "hidden") {
+                    catatKeluarAplikasi("hidden");
+                } else if (document.visibilityState === "visible") {
+                    exitLogged = false;
+                }
+            });
+        }
     })();
     /* SESI_NONPERMANEN_END */
 

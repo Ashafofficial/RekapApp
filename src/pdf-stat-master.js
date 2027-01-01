@@ -33,6 +33,9 @@
       if (typeof showToast === 'function') showToast('⚠️ Anda tidak memiliki izin Unduh & Cetak PDF.');
       return;
     }
+    if ((!window.jspdf || !window.jspdf.jsPDF) && typeof window.ensureVendor === 'function') {
+      try { await window.ensureVendor(['jspdf', 'filesaver']); } catch (eLoadPdf) {}
+    }
     if (!window.jspdf || !window.jspdf.jsPDF) {
       if (typeof showToast === 'function') showToast('⚠️ Library PDF belum siap.');
       return;

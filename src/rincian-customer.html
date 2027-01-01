@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=3"></script>
+  <script src="offline-engine.js?v=4"></script>
   <script>
     window.__hmrPageTables = { orders: true, master: false, pembukuan: true };
     window.__hmrSkipSachaAutoLoad = true;
@@ -24,19 +24,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="vendor/cdnjs-cloudflare-com-ajax-libs-font-awesom-50a9bdd3.css">
   <link rel="stylesheet" href="tailwind-built.min.css?v=1">
-  <script defer src="vendor/unpkg-com-docx-7-1-0-build-index-js-2826594e.js"></script>
-  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-FileSaver-j-2b340f29.js"></script>
-  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
-  <script defer src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
-  <script defer src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
+  <script src="vendor-loader.js?v=1"></script>
   <link rel="stylesheet" href="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-flatpi-01e5beab.css">
   <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js"></script>
   <script defer src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
   <script src="dexie.js"></script>
   <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-  <script src="database.js?v=67"></script>
+  <script src="database.js?v=70"></script>
   <script src="app-routes.js?v=10"></script>
-  <script src="app-shared.js?v=13"></script>
+  <script src="app-shared.js?v=14"></script>
 <style>
     /* DESKTOP_UX_V5_EXPLICIT_CSS (>= 768px agar tampil di MacBook/Windows iframe & tersembunyi di HP <768px) */
     .hmr-slip-desk-col { display: none; }
@@ -2429,7 +2425,10 @@ html.theme-dark body #modalInfoTagihan, html.theme-dark body .hmr-penagihan-back
       }, 50);
   }
 
-  function unduhRekapStatistikExcel() {
+  async function unduhRekapStatistikExcel() {
+      if (typeof window.ensureVendor === 'function') {
+          try { await window.ensureVendor('xlsx'); } catch (eV) { return showToast('❌ Gagal memuat library Excel.'); }
+      }
       if (!dataStatistikAktif || dataStatistikAktif.length === 0) dataStatistikAktif = kumpulkanDataPelangganStatistik();
       if (dataStatistikAktif.length === 0) return showToast("⚠️ Tidak ada data pelanggan!");
 
@@ -3558,7 +3557,8 @@ function tutupModalTagihan() {
         const fTglAkhirMs = fTglAkhir ? new Date(fTglAkhir).setHours(23, 59, 59, 999) : 0;
 
         // 2. Cache dropdown Sarimbit agar tidak memindai 15.600+ baris ulang setiap mengetik huruf
-        const kunciDropSlip = orderData.length + "|" + fTglMulai + "|" + fTglAkhir + "|" + filterToko + "|" + filterTagihan + "|" + (window.__hmrSyncVersion || 0);
+        const advKeySlip = advFilter ? JSON.stringify(advFilter) : "";
+        const kunciDropSlip = orderData.length + "|" + fTglMulai + "|" + fTglAkhir + "|" + filterToko + "|" + filterTagihan + "|" + advKeySlip + "|" + (window.__hmrSyncVersion || 0);
         if (filterSarimbitEl && window.__hmrSlipDropCacheKey !== kunciDropSlip) {
             window.__hmrSlipDropCacheKey = kunciDropSlip;
             for (let i = 0; i < orderData.length; i++) {
@@ -3571,6 +3571,7 @@ function tutupModalTagihan() {
                 }
                 if (filterToko && o.toko !== filterToko) continue;
                 if (filterTagihan === "aktif" && !listMendesak.has(o.sarimbit)) continue;
+                if (advFilter && typeof evaluasiFilterLanjutan === 'function' && !evaluasiFilterLanjutan(o, advFilter)) continue;
                 sarimbitTersedia.add(o.sarimbit);
             }
             filterSarimbit = isiOpsiSelectAman(filterSarimbitEl, [...sarimbitTersedia], "Sarimbit", filterSarimbitEl.value);
@@ -3796,7 +3797,7 @@ function tutupModalTagihan() {
             const escIdCust = escapeHTML(c.idCustomer || "");
             const escIdAman = escapeHTML(idAman || "");
             const escNamaCust = escapeHTML(c.nama || "");
-            const escIdWa = escapeHTML(c.idcustomer || c.id || "");
+            const escIdWa = escapeHTML(c.idCustomer || c.idcustomer || c.id || "");
             const telpAmanStr = String(c.telp || "").replace(/['"\r\n]/g, "").trim();
             const escTelpWa = escapeHTML(telpAmanStr);
             const isCheckedBulk = (window.__hmrSlipSelectedIds instanceof Set) && window.__hmrSlipSelectedIds.has(String(c.idCustomer || ""));
@@ -4097,6 +4098,9 @@ function tutupModalTagihan() {
             return;
         }
         if (ids.length > 30 && !confirm(`Unduh ${ids.length} file Nota PDF terpisah (1 customer = 1 PDF)?`)) return;
+        if ((!window.jspdf || !window.jspdf.jsPDF) && typeof window.ensureVendor === 'function') {
+            try { await window.ensureVendor(['jspdf', 'filesaver']); } catch (eV) {}
+        }
         if (!window.jspdf || !window.jspdf.jsPDF) {
             if (typeof showToast === 'function') showToast('❌ Library PDF belum siap, muat ulang halaman.');
             return;
@@ -4249,10 +4253,17 @@ function tutupModalTagihan() {
             if (!rows.length) continue;
             const head = rows[0];
             const subTotal = rows.reduce((s, it) => s + ((Number(it.jumlah) || 0) * (Number(it.harga) || 0)), 0);
-            const ongkir = Number(head.ongkir) || 0;
-            const diskon = Number(head.diskon) || 0;
-            const totalTagihan = Math.max(0, subTotal + ongkir - diskon);
-            let riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(head) : [];
+            const ongkir = rows.reduce((mx, it) => Math.max(mx, Number(it && it.ongkir) || 0), 0);
+            const dTipe = String(head.diskonTipe || 'none').trim().toLowerCase();
+            const dNilai = Number(head.diskonNilai) || 0;
+            let diskon = 0;
+            if (dTipe === 'persen') diskon = (subTotal * dNilai) / 100;
+            else if (dTipe === 'angka') diskon = dNilai;
+            else if (Number(head.diskon) > 0) diskon = Number(head.diskon) || 0;
+            const totalTagihan = Math.max(0, subTotal - diskon) + ongkir;
+            let riwayat = typeof window.pilihRiwayatTerlengkap === 'function'
+                ? window.pilihRiwayatTerlengkap(rows)
+                : (typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(head) : []);
             const exAuditBulk = typeof window.ekstrakAuditOrder === 'function' ? window.ekstrakAuditOrder(rows) : { rawAudit: null };
             const sudahBayar = riwayat.reduce((s, b) => s + (Number(b && b.nominal) || 0), 0);
             const sisa = Math.max(0, totalTagihan - sudahBayar);
@@ -4369,6 +4380,9 @@ function tutupModalTagihan() {
         catatLog('DOWNLOAD', 'SLIP', `Mengunduh Word Invoice Customer: ${namaCust.toUpperCase()} (Sarimbit: ${srmCust})`);
     }
     async function downloadFilteredWord() {
+        if (typeof window.ensureVendor === 'function') {
+            try { await window.ensureVendor(['docx', 'filesaver']); } catch (eV) { return showToast('❌ Gagal memuat library Word.'); }
+        }
         const search = document.getElementById('search-customer').value.toLowerCase();
         const elemenFilterToko = document.getElementById('filter-toko-slip'); const filterToko = elemenFilterToko ? elemenFilterToko.value : "";
         const elemenFilterSarimbit = document.getElementById('filter-sarimbit-slip'); const filterSarimbit = elemenFilterSarimbit ? elemenFilterSarimbit.value : "";
@@ -4581,6 +4595,9 @@ function tutupModalTagihan() {
     }
 
     async function downloadCustomerExcel() {
+        if (typeof window.ensureVendor === 'function') {
+            try { await window.ensureVendor('xlsx'); } catch (eV) { return showToast('❌ Gagal memuat library Excel.'); }
+        }
         if (typeof ensureBeratMasterReady === 'function') await ensureBeratMasterReady();
         const search = document.getElementById('search-customer').value.toLowerCase();
         const filter = document.getElementById('filter-sarimbit-slip').value;
@@ -4737,7 +4754,10 @@ function tutupModalTagihan() {
         }
     }
     // FUNGSI BARU: UNDUH DAFTAR KONTAK (NAMA & WA) SAJA UNTUK BROADCAST
-    function downloadKontakWAExcel() {
+    async function downloadKontakWAExcel() {
+        if (typeof window.ensureVendor === 'function') {
+            try { await window.ensureVendor('xlsx'); } catch (eV) { return showToast('❌ Gagal memuat library Excel.'); }
+        }
         const search = document.getElementById('search-customer').value.toLowerCase();
         const filter = document.getElementById('filter-sarimbit-slip').value;
         const elemenFilterToko = document.getElementById('filter-toko-slip');
@@ -4825,6 +4845,9 @@ const ws = XLSX.utils.aoa_to_sheet(excelData);
         }
     }
     async function downloadCustomerPDF() {
+        if (typeof window.ensureVendor === 'function') {
+            try { await window.ensureVendor(['jspdf', 'filesaver']); } catch (eV) { return showToast('❌ Gagal memuat library PDF.'); }
+        }
         if (typeof ensureBeratMasterReady === 'function') await ensureBeratMasterReady();
         const { jsPDF } = window.jspdf; const doc = new jsPDF('l', 'mm', 'a4'); 
         const search = document.getElementById('search-customer').value.toLowerCase(); const filter = document.getElementById('filter-sarimbit-slip').value;
@@ -4987,24 +5010,44 @@ const ws = XLSX.utils.aoa_to_sheet(excelData);
         
         if (!confirm(`⚠️ PERINGATAN PEMBERSIHAN TOTAL!\n\nKoleksi "${fSarimbit.toUpperCase()}" akan diarsipkan.\n\nSistem akan mengunci Omset ke Pembukuan, lalu menyembunyikan (Soft-Delete) seluruh rincian orderan agar disapu otomatis dalam 7 hari. Lanjutkan?`)) return;
 
-        downloadCustomerExcel(); 
+        await downloadCustomerExcel(); 
         await downloadFilteredWord(); 
 
         showToast("⏳ Mengunci Omset & Qty ke Pembukuan...");
         
         try {
-            const orderTarget = orderData.filter(o => cocokFilterTeks(o.sarimbit, fSarimbit));
+            const orderTarget = orderData.filter(o => o && o.syncstatus !== -1 && cocokFilterTeks(o.sarimbit, fSarimbit));
             const totalQtyTerjual = orderTarget.reduce((sum, o) => sum + Number(o.jumlah || 0), 0);
-            
-            let totalOmsetTerjual = 0;
+
+            // Hitung omset per invoice agar diskon nominal (diskonTipe === 'angka') hanya dipotong 1x per invoice (konsisten dengan pembukuan.html)
+            const totalGrossPerCust = {};
+            const targetCustGroups = {};
             orderTarget.forEach(it => {
-                const gross = (Number(it.jumlah)||0) * (Number(it.harga)||0);
-                const dTipe = it.diskonTipe || 'none';
-                const dNilai = Number(it.diskonNilai) || 0;
-                let diskon = 0;
-                if (dTipe === 'persen') diskon = (gross * dNilai) / 100;
-                else if (dTipe === 'angka') diskon = dNilai;
-                totalOmsetTerjual += (gross - diskon);
+                const idCust = String(it.idcustomer || it.idCustomer || it.customer || it.id || '');
+                if (!targetCustGroups[idCust]) targetCustGroups[idCust] = [];
+                targetCustGroups[idCust].push(it);
+            });
+            orderData.forEach(o => {
+                if (!o || o.syncstatus === -1) return;
+                const idCust = String(o.idcustomer || o.idCustomer || o.customer || o.id || '');
+                if (!Object.prototype.hasOwnProperty.call(targetCustGroups, idCust)) return;
+                totalGrossPerCust[idCust] = (totalGrossPerCust[idCust] || 0) + ((Number(o.jumlah) || 0) * (Number(o.harga) || 0));
+            });
+
+            let totalOmsetTerjual = 0;
+            Object.entries(targetCustGroups).forEach(([idCust, items]) => {
+                const grossInvoice = items.reduce((s, it) => s + ((Number(it.jumlah) || 0) * (Number(it.harga) || 0)), 0);
+                const head = items[0] || {};
+                const dTipe = String(head.diskonTipe || 'none').trim().toLowerCase();
+                const dNilai = Number(head.diskonNilai) || 0;
+                let diskonInvoice = 0;
+                if (dTipe === 'persen') {
+                    diskonInvoice = (grossInvoice * dNilai) / 100;
+                } else if (dTipe === 'angka') {
+                    const totalGrossCust = totalGrossPerCust[idCust] || grossInvoice;
+                    diskonInvoice = totalGrossCust > 0 ? Math.round((grossInvoice / totalGrossCust) * dNilai) : dNilai;
+                }
+                totalOmsetTerjual += Math.max(0, grossInvoice - diskonInvoice);
             });
 
             const archivePayload = { 
@@ -5324,76 +5367,8 @@ async function prosesKirimResi(inputElement, idCustomer) {
         if (labelNomor) labelNomor.innerText = nomorDisplay;
         modal.classList.remove('hidden');
     };
-        window.renderSlip = function() {
-            // A. EKSEKUSI FUNGSI RENDER UTAMA
-            if (typeof fungsiAsliRenderSlip === 'function') {
-                fungsiAsliRenderSlip();
-            }
-
-            // B. REVISI UX DROPDOWN SARIMBIT (TETAP MENAMPILKAN OPSI MESKI DIFILTER)
-            const search = document.getElementById('search-customer')?.value.toLowerCase() || "";
-            const filterToko = document.getElementById('filter-toko-slip')?.value || "";
-            const filterTagihan = document.getElementById('filter-tagihan-slip')?.value || "";
-            const fTglMulai = document.getElementById('filter-tgl-mulai-slip')?.value || "";
-            const fTglAkhir = document.getElementById('filter-tgl-akhir-slip')?.value || "";
-            const advFilter = typeof dapatkanKondisiFilterLanjutan === 'function' ? dapatkanKondisiFilterLanjutan() : null;
-            const filterSarimbitEl = document.getElementById('filter-sarimbit-slip');
-            
-            let sarimbitTersedia = new Set();
-            let listMendesak = new Set();
-
-            if (filterTagihan === "aktif" && typeof pembukuanData !== 'undefined') {
-                pembukuanData.forEach(b => {
-                    if (evaluasiTagihan(b.c1).mendesak || evaluasiTagihan(b.c2).mendesak || evaluasiTagihan(b.Lunas || b.lunas).mendesak) listMendesak.add(b.sarimbit);
-                });
-            }
-
-            // Kumpulkan daftar sarimbit yang lolos filter KECUALI filter sarimbit itu sendiri
-            if (typeof orderData !== 'undefined') {
-                orderData.forEach(o => {
-                    if (o.isArchived === true || o.isarchived === true) return; 
-                    if (fTglMulai || fTglAkhir) {
-                        const tglOrder = new Date(o.tanggal); 
-                        if (fTglMulai && tglOrder < new Date(fTglMulai).setHours(0,0,0,0)) return; 
-                        if (fTglAkhir && tglOrder > new Date(fTglAkhir).setHours(23,59,59,999)) return; 
-                    }
-                    if (filterToko && o.toko !== filterToko) return;
-                    if (filterTagihan === "aktif" && !listMendesak.has(o.sarimbit)) return;
-                    
-                    // Filter Lanjutan Tetap Berlaku
-                    if (advFilter && !evaluasiFilterLanjutan(o, advFilter)) return;
-                    
-                    sarimbitTersedia.add(o.sarimbit);
-                });
-            }
-
-          // Susun ulang pilihan Dropdown Sarimbit secara mandiri (kebal spasi/karakter khusus)
-          if (filterSarimbitEl) {
-              isiOpsiSelectAman(filterSarimbitEl, [...sarimbitTersedia], "Sarimbit", filterSarimbitEl.value);
-          }
-            
-            // C. LOGIKA PEWARNAAN GAYA SAMSUNG ONE UI
-            const warnaMati = ['bg-slate-100', 'text-slate-700', 'hover:bg-slate-200'];
-            const warnaHidupBiru = ['bg-blue-100', 'text-blue-700', 'hover:bg-blue-200'];
-            const warnaHidupMerah = ['bg-rose-100', 'text-rose-700', 'hover:bg-rose-200'];
-    
-            const cekDanWarnai = (idElemen, warnaAktif) => {
-                const el = document.getElementById(idElemen);
-                if (el) {
-                    if (el.value !== "") {
-                        el.classList.remove(...warnaMati);
-                        el.classList.add(...warnaAktif);
-                    } else {
-                        el.classList.remove(...warnaAktif);
-                        el.classList.add(...warnaMati);
-                    }
-                }
-            };
-    
-            cekDanWarnai('filter-toko-slip', warnaHidupBiru);
-            cekDanWarnai('filter-sarimbit-slip', warnaHidupBiru);
-            cekDanWarnai('filter-tagihan-slip', warnaHidupMerah); 
-        };
+        // Wrapper duplikat dropdown & warna lama dihapus: dropdown sarimbit kini ter-cache penuh di renderSlip inti,
+        // sedangkan pewarnaan gradasi OneUI ditangani 1x pada blok berikutnya.
     });
 
 </script>
@@ -5401,14 +5376,16 @@ async function prosesKirimResi(inputElement, idCustomer) {
 
     // SCRIPT: REAKSI WARNA FILTER OTOMATIS SAAT DIGUNAKAN (GAYA SAMSUNG ONE UI)
     document.addEventListener("DOMContentLoaded", () => {
+        if (window.__hmrOneUiFilterColorWrapped) return;
+        window.__hmrOneUiFilterColorWrapped = true;
         
-        // Tembak fungsi ini ke dalam fungsi asli renderSlip()
+        // Tembak fungsi ini ke dalam fungsi asli renderSlip() sambil menjaga flag __andModular
         const fungsiAsliRenderSlip = window.renderSlip;
         
-        window.renderSlip = function() {
+        const wrappedOneUiSlip = function() {
             // Jalankan fungsi aslinya dulu
             if (typeof fungsiAsliRenderSlip === 'function') {
-                fungsiAsliRenderSlip();
+                fungsiAsliRenderSlip.apply(this, arguments);
             }
             
            // --- LOGIKA PEWARNAAN GAYA GRADASI MENYALA ---
@@ -5444,6 +5421,10 @@ async function prosesKirimResi(inputElement, idCustomer) {
             cekDanWarnai('filter-sarimbit-slip', null, warnaHidupBiru);
             cekDanWarnai('filter-tagihan-slip', null, warnaHidupMerah);
         };
+        if (fungsiAsliRenderSlip && fungsiAsliRenderSlip.__andModular) {
+            wrappedOneUiSlip.__andModular = true;
+        }
+        window.renderSlip = wrappedOneUiSlip;
     });
 
 </script>
@@ -6674,7 +6655,7 @@ async function prosesKirimResi(inputElement, idCustomer) {
     if (typeof window.renderSlip === "function" && !window.__hmrRenderSlipWrapped) {
       window.__hmrRenderSlipWrapped = true;
       var asliSlip = window.renderSlip;
-      window.renderSlip = function () {
+      var wrappedSlipNotif = function () {
         var fSet = window.__hmrFilterPesananTerbaruIds;
         if (fSet && fSet.size > 0 && typeof orderData !== "undefined" && Array.isArray(orderData)) {
           var backup = orderData;
@@ -6689,6 +6670,8 @@ async function prosesKirimResi(inputElement, idCustomer) {
         }
         return asliSlip.apply(this, arguments);
       };
+      if (asliSlip.__andModular) wrappedSlipNotif.__andModular = true;
+      window.renderSlip = wrappedSlipNotif;
     }
     if (typeof window.renderMaster === "function" && !window.__hmrRenderMasterWrapped) {
       window.__hmrRenderMasterWrapped = true;
@@ -6984,19 +6967,19 @@ async function prosesKirimResi(inputElement, idCustomer) {
     } catch (e) {}
   });
 </script>
-  <script src="nota-pdf-shared.js?v=2"></script>
-  <script src="android-slip.js?v=14"></script>
-  <script src="universal-download.js?v=6"></script>
-  <script src="akses-dual-slot.js?v=46"></script>
-  <script src="perf-fix.js?v=8"></script>
+  <script src="nota-pdf-shared.js?v=3"></script>
+  <script src="android-slip.js?v=15"></script>
+  <script src="universal-download.js?v=7"></script>
+  <script src="akses-dual-slot.js?v=48"></script>
+  <script src="perf-fix.js?v=9"></script>
   <script defer src="cloud-storage-modal.js?v=3"></script>
-  <script src="ota-updater.js?v=48"></script>
-  <script defer src="wa-nota-png.js?v=7"></script>
-  <script src="ux-upgrade-v2.js?v=62"></script>
-  <script src="silent-sync-bridge.js?v=2"></script>
-  <script src="supabase-monitor.js?v=4"></script>
+  <script src="ota-updater.js?v=50"></script>
+  <script defer src="wa-nota-png.js?v=8"></script>
+  <script src="ux-upgrade-v2.js?v=63"></script>
+  <script src="silent-sync-bridge.js?v=3"></script>
+  <script src="supabase-monitor.js?v=5"></script>
   <script src="sync-progress-modal.js?v=5"></script>
-  <script src="quick-search-fix.js?v=4"></script>
+  <script src="quick-search-fix.js?v=5"></script>
   <script src="windows-dock.js?v=18"></script>
 </body>
 </html>

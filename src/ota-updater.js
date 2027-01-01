@@ -11,7 +11,7 @@
       return;
     }
   } catch (e) { return; }
-  var KV = 'sarimbit_ota_version', KC = 'sarimbit_ota_channel', KA = 'sarimbit_ota_beta_allowed', KT = 'sarimbit_ota_dismissed', KAK = 'sarimbit_ota_beta_kode', KCLEAN = 'sarimbit_last_clean_ver';
+  var KV = 'sarimbit_ota_version', KC = 'sarimbit_ota_channel', KA = 'sarimbit_ota_beta_allowed', KT = 'sarimbit_ota_dismissed', KAK = 'sarimbit_ota_beta_kode', KCLEAN = 'sarimbit_last_clean_ver', KSHA = 'sarimbit_ota_checksums_v1';
   var S_RELOAD_VER = 'hmr_ota_reloaded_ver', S_RELOAD_TS = 'hmr_ota_reloaded_ts', S_RELOAD_CNT = 'hmr_ota_reload_cnt';
   function releaseKey(v, obj) {
     if (obj && obj.appVersion && obj.commit) return String(obj.appVersion) + '-' + String(obj.commit);
@@ -172,31 +172,49 @@
   function getProfilLokal() {
     var kode = String(localStorage.getItem('sarimbit_akses_kode') || '').trim().toUpperCase();
     var prof = null;
-    try { prof = JSON.parse(localStorage.getItem('sarimbit_akses_cache') || 'null'); } catch (e) {}
+    if (window.aksesAktif && typeof window.aksesAktif === 'object' && window.aksesAktif.kode_akses) {
+      prof = window.aksesAktif;
+    }
+    if (!prof) {
+      try { prof = JSON.parse(localStorage.getItem('sarimbit_akses_cache') || 'null'); } catch (e) {}
+    }
     if (!kode && prof && prof.kode_akses) kode = String(prof.kode_akses).trim().toUpperCase();
-    var isOwner = /^hmr01rahman$/i.test(kode) || (prof && String(prof.role || '').trim().toLowerCase() === 'owner');
+    var isOwner = /^hmr01rahman$/i.test(kode) || (prof && prof.aktif !== false && String(prof.role || '').trim().toLowerCase() === 'owner');
     return { kode: kode, prof: prof, isOwner: !!isOwner };
   }
 
   async function cekIzinBeta() {
+    // Baca langsung dari cache lokal (aksesAktif / sarimbit_akses_cache) — 0 query Supabase berulang tiap balik ke aplikasi
     var p = getProfilLokal();
-    if (p.isOwner) { localStorage.setItem(KA, '1'); localStorage.setItem(KAK, p.kode || 'OWNER'); return { allowed: true, isOwner: true }; }
-    if (!p.kode) { localStorage.setItem(KA, '0'); localStorage.removeItem(KAK); return { allowed: false, isOwner: false }; }
-    try {
-      var rows = await xhrJson(SUPA_URL + '/rest/v1/akses_perangkat?kode_akses=eq.' + encodeURIComponent(p.kode) + '&select=kode_akses,role,aktif,izin_aksi', {
-        apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY
-      });
-      var r = Array.isArray(rows) ? rows[0] : null;
-      if (!r || r.aktif === false) { localStorage.setItem(KA, '0'); localStorage.removeItem(KAK); return { allowed: false, isOwner: false }; }
-      if (String(r.role || '').trim().toLowerCase() === 'owner') { localStorage.setItem(KA, '1'); localStorage.setItem(KAK, p.kode); return { allowed: true, isOwner: true }; }
+    if (p.isOwner) {
+      localStorage.setItem(KA, '1');
+      localStorage.setItem(KAK, p.kode || 'OWNER');
+      return { allowed: true, isOwner: true };
+    }
+    if (!p.kode) {
+      localStorage.setItem(KA, '0');
+      localStorage.removeItem(KAK);
+      return { allowed: false, isOwner: false };
+    }
+    var r = p.prof;
+    if (r && typeof r === 'object') {
+      if (r.aktif === false) {
+        localStorage.setItem(KA, '0');
+        localStorage.removeItem(KAK);
+        return { allowed: false, isOwner: false };
+      }
+      if (String(r.role || '').trim().toLowerCase() === 'owner') {
+        localStorage.setItem(KA, '1');
+        localStorage.setItem(KAK, p.kode);
+        return { allowed: true, isOwner: true };
+      }
       var ia = r.izin_aksi;
       var ok = Array.isArray(ia) ? ia.indexOf('ota_beta') !== -1 : !!(ia && typeof ia === 'object' && ia.ota_beta === true);
       localStorage.setItem(KA, ok ? '1' : '0');
       if (ok) localStorage.setItem(KAK, p.kode); else localStorage.removeItem(KAK);
       return { allowed: ok, isOwner: false };
-    } catch (e) {
-      return { allowed: localStorage.getItem(KA) === '1' && localStorage.getItem(KAK) === p.kode, isOwner: false };
     }
+    return { allowed: localStorage.getItem(KA) === '1' && localStorage.getItem(KAK) === p.kode, isOwner: false };
   }
 
         var __hmrOtaManualPaksa = false;
@@ -311,6 +329,7 @@
     document.getElementById('btn-ota-perbarui').onclick = terapkan;
     return m;
   }
+  window.__hmrTerapkanDeltaOta = terapkan;
 
   function setOtaProgres(pct, label, detail, isError, isDone) {
     var wrap = document.getElementById('ota-progress-wrap');
@@ -401,76 +420,133 @@
       var totalBytes = daftarAset.reduce(function (s, a) { return s + (Number(a.size) || 0); }, 0);
       var selesaiFile = 0;
       var selesaiBytes = 0;
+      var disalinCache = 0;
+      var diunduhDelta = 0;
       var gagalInti = [];
       var gagalHash = [];
       var petaChecksum = (r && r.checksums && typeof r.checksums === 'object') ? r.checksums : null;
+      var prevChecksums = {};
+      try {
+        var rawPrevSha = localStorage.getItem(KSHA);
+        if (rawPrevSha) {
+          var parsedPrev = JSON.parse(rawPrevSha);
+          if (parsedPrev && typeof parsedPrev === 'object') prevChecksums = parsedPrev;
+        }
+      } catch (ePrevSha) {}
+      var newChecksums = {};
 
       var newCacheName = (targetCh === 'beta' ? 'rekap-app-beta-' : 'rekap-app-') + r.version;
       var newCache = ('caches' in window) ? await caches.open(newCacheName) : null;
+      var LAZY_SKIP_RE = /^(?:master-katalog\.json|vendor\/tesseract\/|vendor\/webfonts\/.+\.ttf$|simulasidatabse\.html$|admin\.html$|widget-kpi\.html$)/i;
 
+      // FASE 1: Bandingkan SHA-256 & salin semua aset (inti + vendor) yang hash-nya sama dari cache lama tanpa unduh ulang
+      var antreanUnduh = [];
+      var updateProgUi = function (labelNow) {
+        var pctNow = Math.min(96, 5 + Math.round((selesaiFile / Math.max(1, totalFile)) * 90));
+        var infoUkuran = totalBytes > 0 ? (' • ' + formatUkuran(selesaiBytes) + ' / ' + formatUkuran(totalBytes)) : '';
+        var infoDelta = 'File ' + Math.min(totalFile, selesaiFile + 1) + ' dari ' + totalFile + infoUkuran + (disalinCache > 0 ? (' (' + disalinCache + ' dari cache)') : '');
+        setOtaProgres(pctNow, labelNow, infoDelta, false, false);
+      };
+
+      setOtaProgres(4, 'Memeriksa delta pembaruan...', 'Membandingkan checksum lokal dengan versi terbaru...', false, false);
       for (var i = 0; i < daftarAset.length; i++) {
         var item = daftarAset[i];
         var relPath = String(item.path || '').replace(/^\.\//, '');
-        if (/^(?:master-katalog\.json|vendor\/tesseract\/)/i.test(relPath)) {
+        if (LAZY_SKIP_RE.test(relPath)) {
           selesaiFile++;
           continue;
         }
         var namaSingkat = relPath.split('/').pop() || relPath;
         var fullUrl = location.origin + basePath + relPath;
         var isStatic = isStaticAsset(item.path);
-        var expectedSha = String(item.sha256 || (petaChecksum && (petaChecksum[item.path] || petaChecksum['./' + relPath])) || '').trim().toLowerCase();
+        var expectedSha = String(item.sha256 || (petaChecksum && (petaChecksum[item.path] || petaChecksum['./' + relPath] || petaChecksum[relPath])) || '').trim().toLowerCase();
 
-        var pctNow = Math.min(96, 5 + Math.round((selesaiFile / Math.max(1, totalFile)) * 90));
-        var infoUkuran = totalBytes > 0 ? (' • ' + formatUkuran(selesaiBytes) + ' / ' + formatUkuran(totalBytes)) : '';
-        setOtaProgres(
-          pctNow,
-          'Mengunduh: ' + namaSingkat,
-          'File ' + (selesaiFile + 1) + ' dari ' + totalFile + infoUkuran,
-          false,
-          false
-        );
-
-        try {
-          var cachedHit = (isStatic && 'caches' in window) ? await caches.match(fullUrl) : null;
-          if (cachedHit && newCache) {
-            var cacheCocokHash = true;
-            if (expectedSha) {
-              var bufCache = await cachedHit.clone().arrayBuffer();
-              var shaCache = await hitungSha256Hex(bufCache);
-              if (shaCache && shaCache !== expectedSha) cacheCocokHash = false;
+        var reused = false;
+        if ('caches' in window && newCache) {
+          try {
+            var cachedHit = (await caches.match(fullUrl)) || (await caches.match(fullUrl, { ignoreSearch: true }));
+            if (cachedHit) {
+              var prevSha = String(prevChecksums[relPath] || prevChecksums['./' + relPath] || '').trim().toLowerCase();
+              var cocok = false;
+              if (expectedSha && prevSha && prevSha === expectedSha) {
+                cocok = true;
+              } else if (expectedSha) {
+                var bufCache = await cachedHit.clone().arrayBuffer();
+                var shaCache = await hitungSha256Hex(bufCache);
+                if (shaCache && shaCache === expectedSha) cocok = true;
+              } else if (isStatic) {
+                cocok = true;
+              }
+              if (cocok) {
+                if (relPath === 'index.html') await newCache.put(location.origin + basePath, cachedHit.clone());
+                await newCache.put(fullUrl, cachedHit.clone());
+                if (expectedSha) newChecksums[relPath] = expectedSha;
+                reused = true;
+                disalinCache++;
+                selesaiFile++;
+                selesaiBytes += (Number(item.size) || 0);
+              }
             }
-            if (cacheCocokHash) {
-              await newCache.put(fullUrl, cachedHit.clone());
-              selesaiFile++;
-              selesaiBytes += (Number(item.size) || 0);
-              continue;
-            }
-          }
-
-          var res = await fetchFileDenganTimeout(fullUrl, 15000);
-          if (!res || !res.ok) {
-            throw new Error('HTTP ' + (res ? res.status : 'Error'));
-          }
-          var arrBuf = await res.clone().arrayBuffer();
-          if (expectedSha) {
-            var actualSha = await hitungSha256Hex(arrBuf);
-            if (actualSha && actualSha !== expectedSha) {
-              gagalHash.push(namaSingkat);
-              throw new Error('SHA-256 tidak cocok (file korup)');
-            }
-          }
-          if (newCache) {
-            if (relPath === 'index.html') await newCache.put(location.origin + basePath, res.clone());
-            await newCache.put(fullUrl, res);
-          }
-          selesaiFile++;
-          selesaiBytes += (Number(item.size) || arrBuf.byteLength || 0);
-        } catch (errFile) {
-          if (!isStatic || (errFile && /SHA-256/i.test(String(errFile.message || '')))) {
-            gagalInti.push(namaSingkat + ' (' + (errFile.message || 'gagal') + ')');
-          }
-          selesaiFile++;
+          } catch (eCopy) {}
         }
+        if (!reused) {
+          antreanUnduh.push({
+            relPath: relPath,
+            namaSingkat: namaSingkat,
+            fullUrl: fullUrl,
+            isStatic: isStatic,
+            expectedSha: expectedSha,
+            size: Number(item.size) || 0
+          });
+        }
+      }
+
+      // FASE 2: Unduh HANYA file yang berubah hash-nya secara paralel (maks 4 koneksi)
+      var MAX_CONC = 4;
+      var cursorUnduh = 0;
+      var jalankanWorkerDelta = async function () {
+        while (cursorUnduh < antreanUnduh.length) {
+          var idxNow = cursorUnduh++;
+          var job = antreanUnduh[idxNow];
+          if (!job) continue;
+          updateProgUi('Mengunduh perubahan: ' + job.namaSingkat);
+          try {
+            var res = await fetchFileDenganTimeout(job.fullUrl, 15000);
+            if (!res || !res.ok) {
+              throw new Error('HTTP ' + (res ? res.status : 'Error'));
+            }
+            var arrBuf = await res.clone().arrayBuffer();
+            if (job.expectedSha) {
+              var actualSha = await hitungSha256Hex(arrBuf);
+              if (actualSha && actualSha !== job.expectedSha) {
+                gagalHash.push(job.namaSingkat);
+                throw new Error('SHA-256 tidak cocok (file korup)');
+              }
+            }
+            if (newCache) {
+              if (job.relPath === 'index.html') await newCache.put(location.origin + basePath, res.clone());
+              await newCache.put(job.fullUrl, res);
+            }
+            if (job.expectedSha) newChecksums[job.relPath] = job.expectedSha;
+            diunduhDelta++;
+            selesaiFile++;
+            selesaiBytes += (job.size || arrBuf.byteLength || 0);
+            updateProgUi('Mengunduh perubahan: ' + job.namaSingkat);
+          } catch (errFile) {
+            if (!job.isStatic || (errFile && /SHA-256/i.test(String(errFile.message || '')))) {
+              gagalInti.push(job.namaSingkat + ' (' + (errFile.message || 'gagal') + ')');
+            }
+            selesaiFile++;
+          }
+        }
+      };
+
+      if (antreanUnduh.length > 0) {
+        var workers = [];
+        for (var w = 0; w < Math.min(MAX_CONC, antreanUnduh.length); w++) {
+          workers.push(jalankanWorkerDelta());
+        }
+        await Promise.all(workers);
       }
 
       if (gagalHash.length > 0 || gagalInti.length > 0) {
@@ -483,7 +559,7 @@
         throw new Error('Gagal mengunduh file inti: ' + gagalInti.slice(0, 2).join(', '));
       }
 
-      setOtaProgres(98, 'Membersihkan cache versi lama...', 'Menyiapkan tampilan versi terbaru...', false, false);
+      setOtaProgres(98, 'Menyelesaikan aktivasi cache versi baru...', diunduhDelta + ' file diunduh, ' + disalinCache + ' file disalin dari cache.', false, false);
       await bersihkanSemuaCacheLama(newCacheName);
       await segarkanServiceWorker(false);
 
@@ -491,6 +567,8 @@
       localStorage.setItem(KC, targetCh);
       localStorage.setItem(KV, appliedKey);
       localStorage.setItem(KCLEAN, appliedKey);
+      try { localStorage.setItem(KSHA, JSON.stringify(newChecksums)); } catch (eSaveSha) {}
+      window.__hmrLastOtaDeltaStats = { version: r.version, downloaded: diunduhDelta, reusedFromCache: disalinCache, total: totalFile };
       try {
         var devSave = deteksiPerangkatOta();
         if (r && r.deviceTargets && typeof r.deviceTargets[devSave] === 'number') {
@@ -617,21 +695,9 @@
       } catch (eSw) {}
       var buildKey = buildTertanam ? releaseKey(buildTertanam) : '';
       // Jika HTML tertanam (__HMR_BUILD_VERSION__) lebih lama dari version.json (remoteKey):
-      // bersihkan seluruh Cache Storage lama, segarkan/unregister SW macet, simpan penanda versi baru, lalu hard reload 1x (anti-loop)
+      // JANGAN hapus seluruh Cache Storage (vendor tetap aman); biarkan jalur Delta OTA di bawah memproses update hanya file yang berubah.
       if (buildKey && buildKey !== remoteKey && jalurCocok) {
-        if (bolehHardReloadSekali(remoteKey)) {
-          await bersihkanSemuaCacheLama(null);
-          await segarkanServiceWorker(true);
-          localStorage.setItem(KC, ch);
-          localStorage.setItem(KV, remoteKey);
-          localStorage.setItem(KCLEAN, remoteKey);
-          if (remoteDevVer !== null) localStorage.setItem(KTV, String(remoteDevVer));
-          var baseAuto = ch === 'beta' ? BETA_PATH : ROOT_PATH;
-          var fnameAuto = /\.html?$/i.test(location.pathname) ? location.pathname.split('/').pop() : '';
-          if (typeof showToast === 'function') showToast('🔄 Membersihkan cache lama & memuat versi terbaru...');
-          tandaiDanHardReload(location.origin + baseAuto + fnameAuto + '?ota=' + Date.now(), remoteKey);
-          return;
-        }
+        lokalKey = buildKey;
       }
       var detectedLokalVer = buildTertanam || swCacheVer;
       var detectedLokalKey = detectedLokalVer ? releaseKey(detectedLokalVer) : '';

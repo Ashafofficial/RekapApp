@@ -301,21 +301,25 @@
     }
 
     function pasangHookUniversal() {
-        if (window.__hmrUniversalDlInstalled) return;
         window.__hmrUniversalDlInstalled = true;
 
-        window.simpanKeTauriData = async function (dataOrBlob, filename) {
-            const nama = bersihkanNama(filename, "Dokumen_HMR.pdf");
-            return await prosesUnduhUniversal(toBlob(dataOrBlob, nama), nama);
-        };
+        if (!window.simpanKeTauriData || !window.simpanKeTauriData.__hmrUniversal) {
+            window.simpanKeTauriData = async function (dataOrBlob, filename) {
+                const nama = bersihkanNama(filename, "Dokumen_HMR.pdf");
+                return await prosesUnduhUniversal(toBlob(dataOrBlob, nama), nama);
+            };
+            window.simpanKeTauriData.__hmrUniversal = true;
+        }
 
-        if (rawSaveAs || typeof window.saveAs === "function") {
-            const fnSaveAs = rawSaveAs || window.saveAs;
-            window.saveAs = async function (data, filename) {
+        if ((rawSaveAs || typeof window.saveAs === "function") && !(window.saveAs && window.saveAs.__hmrWrapped)) {
+            const fnSaveAs = (typeof window.saveAs === "function" ? window.saveAs : rawSaveAs);
+            const wrappedSaveAs = async function (data, filename) {
                 const nama = bersihkanNama(filename, "Dokumen_HMR.docx");
                 const blob = toBlob(data, nama);
                 await prosesUnduhUniversal(blob, nama, (n) => fnSaveAs(blob, n));
             };
+            wrappedSaveAs.__hmrWrapped = true;
+            window.saveAs = wrappedSaveAs;
         }
 
         if (window.jspdf && window.jspdf.jsPDF && !window.jspdf.jsPDF.__hmrWrapped) {
@@ -341,16 +345,21 @@
             window.jspdf.jsPDF = WrappedJsPDF;
         }
 
-        if (window.XLSX && typeof window.XLSX.writeFile === "function") {
-            const fnXlsx = rawXlsxWrite || window.XLSX.writeFile;
-            window.XLSX.writeFile = async function (wb, filename) {
+        if (window.XLSX && typeof window.XLSX.writeFile === "function" && !window.XLSX.writeFile.__hmrWrapped) {
+            const fnXlsx = window.XLSX.writeFile || rawXlsxWrite;
+            const wrappedXlsx = async function (wb, filename) {
                 const nama = bersihkanNama(filename, "Laporan_HMR.xlsx");
                 const arr = window.XLSX.write(wb, { bookType: "xlsx", type: "array" });
                 const blob = new Blob([arr], { type: getMime(nama) });
                 await prosesUnduhUniversal(blob, nama, (n) => fnXlsx.call(window.XLSX, wb, n));
             };
+            wrappedXlsx.__hmrWrapped = true;
+            window.XLSX.writeFile = wrappedXlsx;
         }
+        return true;
     }
+
+    window.hmrReattachDownloadHooks = pasangHookUniversal;
 
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", () => setTimeout(pasangHookUniversal, 120));

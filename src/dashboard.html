@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=3"></script>
+  <script src="offline-engine.js?v=4"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Sarimbit Pro - Dashboard Analitik & Grafik Omset</title>
@@ -28,17 +28,17 @@
     <!-- Flatpickr untuk Filter Rentang Tanggal -->
     <link rel="stylesheet" href="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-flatpi-01e5beab.css">
     <script src="vendor/cdn-jsdelivr-net-npm-flatpickr-4fcdbf4c.js"></script>
-    <script src="vendor/npmcdn-com-flatpickr-dist-l10n-id-js-1ce246be.js"></script>
+    <script src="vendor/cdn-jsdelivr-net-npm-flatpickr-dist-l10n-i-2c3baf7c.js"></script>
 
     <!-- Chart.js & jsPDF -->
     <script src="vendor/cdnjs-cloudflare-com-ajax-libs-Chart-js-4--a4da8a35.js"></script>
     <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-2-5-1-56d48944.js"></script>
-    <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-e9b2dafb.js"></script>
+    <script src="vendor/cdnjs-cloudflare-com-ajax-libs-jspdf-autot-068054cc.js"></script>
     
     <!-- Pondasi Database Lokal & Cloud -->
     <script src="dexie.js"></script>
     <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
-    <script src="database.js?v=67"></script>
+    <script src="database.js?v=70"></script>
 
     <style>
         body { 
@@ -1379,8 +1379,8 @@
         // ==============================================================
         // PERFORMA SARIMBIT
         // ==============================================================
-        function updateSarimbitChart() {
-            const dataSemesta = filterItemByWaktuDanToko([...rawData, ...rawArsip]);
+        function updateSarimbitChart(preDataSemesta) {
+            const dataSemesta = Array.isArray(preDataSemesta) ? preDataSemesta : filterItemByWaktuDanToko([...rawData, ...rawArsip]);
             const jG = document.getElementById('jenisGrafik').value;
             const fSrm = document.getElementById('filterSarimbitGrafik').value;
             const filtered = dataSemesta.filter(d => !fSrm || d.sarimbit === fSrm);
@@ -1660,8 +1660,8 @@
         // ==============================================================
         // TABEL RANKING SARIMBIT
         // ==============================================================
-        function renderTabelGrafik2() {
-            const dataSemesta = filterItemByWaktuDanToko([...rawData, ...rawArsip]);
+        function renderTabelGrafik2(preDataSemesta) {
+            const dataSemesta = Array.isArray(preDataSemesta) ? preDataSemesta : filterItemByWaktuDanToko([...rawData, ...rawArsip]);
             const rkp = {};
             let gtO = 0, gtP = 0, gtPcs = 0;
 
@@ -1844,12 +1844,12 @@
                     document.getElementById('target-omset-lack').innerText = 'Kurang: ' + formatSingkatResponsive(kekurangan);
                 }
 
-                // GRAFIK & TABEL
+                // GRAFIK & TABEL (gunakan 1x hasil filterItemByWaktuDanToko untuk seluruh sub-grafik & tabel)
                 updateChartGlobal(dataSemesta);
-                updateSarimbitChart();
+                updateSarimbitChart(dataSemesta);
                 renderAnalitikPembukuan();
-                renderTabelGabunganSarimbit();
-                renderTabelGrafik2();
+                renderTabelGabunganSarimbit(dataSemesta);
+                renderTabelGrafik2(dataSemesta);
 
                 const dataPlatformMurni = dataSemesta.filter(d => d.toko === 'Habibacollections' || d.toko === 'Masara.hijab');
                 const tokoNames = [...new Set(dataPlatformMurni.map(d => d.toko))];
@@ -1860,12 +1860,11 @@
 
                 const bulanFilter = document.getElementById('filterBulan').value;
                 let trendLabels = [], trendOmset = [], trendQty = [];
-                const sortedSemesta = [...dataSemesta].sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal));
 
                 if (bulanFilter === 'Semua') {
                     document.getElementById('judul-trend').innerText = "Tren Bulanan (Omset & PCS)";
                     const groupBulan = {};
-                    sortedSemesta.forEach(d => {
+                    dataSemesta.forEach(d => {
                         if (!d.tanggal) return;
                         const bln = d.tanggal.substring(0, 7);
                         if (!groupBulan[bln]) groupBulan[bln] = { omset: 0, qty: 0 };
@@ -1881,7 +1880,7 @@
                 } else {
                     document.getElementById('judul-trend').innerText = "Tren Harian (Omset & PCS)";
                     const groupHari = {};
-                    sortedSemesta.forEach(d => {
+                    dataSemesta.forEach(d => {
                         if (!d.tanggal) return;
                         const tgl = d.tanggal.substring(0, 10);
                         if (!groupHari[tgl]) groupHari[tgl] = { omset: 0, qty: 0 };
@@ -2246,9 +2245,15 @@
         // ==============================================================
         let isTableGabunganExpanded = false;
 
+        const __memoIndukSarimbit = new Map();
         function getNamaIndukSarimbit(namaAsli) {
-            let s = String(namaAsli || '').replace(/\s+/g, ' ').trim();
-            if (!s || s === '-') return 'TANPA SARIMBIT';
+            const rawKey = String(namaAsli || '');
+            if (__memoIndukSarimbit.has(rawKey)) return __memoIndukSarimbit.get(rawKey);
+            let s = rawKey.replace(/\s+/g, ' ').trim();
+            if (!s || s === '-') {
+                __memoIndukSarimbit.set(rawKey, 'TANPA SARIMBIT');
+                return 'TANPA SARIMBIT';
+            }
             let prev = '';
             while (s !== prev) {
                 prev = s;
@@ -2258,12 +2263,14 @@
                 s = s.replace(/(?:[\s\-_.:\/]+)(?:final|susulan|tambahan|extend|extended|extra|reopen|re-open|restock|lanjutan|terakhir|closing|last)\s*$/i, '');
                 s = s.replace(/[\s\-_.:\/(]+$/g, '').trim();
             }
-            return (s || String(namaAsli || '').trim()).toUpperCase();
+            const hasil = (s || rawKey.trim()).toUpperCase();
+            __memoIndukSarimbit.set(rawKey, hasil);
+            return hasil;
         }
 
-        function kumpulkanDataGabunganSarimbit(searchQuery) {
+        function kumpulkanDataGabunganSarimbit(searchQuery, preDataSemesta) {
             const q = String(searchQuery || '').trim().toLowerCase();
-            const dataSemesta = filterItemByWaktuDanToko([...rawData, ...rawArsip]);
+            const dataSemesta = Array.isArray(preDataSemesta) ? preDataSemesta : filterItemByWaktuDanToko([...rawData, ...rawArsip]);
             const mapGrup = {};
 
             dataSemesta.forEach(d => {
@@ -2324,12 +2331,12 @@
             renderTabelGabunganSarimbit();
         }
 
-        function renderTabelGabunganSarimbit() {
+        function renderTabelGabunganSarimbit(preDataSemesta) {
             const tbody = document.getElementById('bodyTabelGabungan');
             const tfoot = document.getElementById('footTabelGabungan');
             if (!tbody) return;
             const q = document.getElementById('searchInputGabungan')?.value || '';
-            const list = kumpulkanDataGabunganSarimbit(q);
+            const list = kumpulkanDataGabunganSarimbit(q, preDataSemesta);
 
             let gtPcs = 0, gtOmset = 0, gtMasuk = 0, gtPiutang = 0, gtProvite = 0;
             list.forEach(it => {
@@ -2539,9 +2546,12 @@
                     const items = filteredStatus.filter(d => d.sarimbit === nama);
                     const tPcs = items.reduce((s, x) => s + x.pcs, 0);
                     const tOrder = items.reduce((s, x) => s + x.netTotal, 0);
-                    const uCust = new Map();
-                    items.forEach(it => { if (!uCust.has(it.idcustomer)) uCust.set(it.idcustomer, it.danaMasukInvoice || 0); });
-                    let tMasuk = 0; uCust.forEach(v => tMasuk += v);
+                    const tMasuk = Math.round(items.reduce((s, x) => {
+                        const prop = (x && x.danaMasukProporsi !== undefined && x.danaMasukProporsi !== null)
+                            ? (Number(x.danaMasukProporsi) || 0)
+                            : (Number(x && x.danaMasukInvoice) || 0);
+                        return s + prop;
+                    }, 0));
                     const tSisa = isArchivedTable ? 0 : Math.max(0, tOrder - tMasuk);
                     gtPcs += tPcs; gtOrder += tOrder; gtMasuk += tMasuk; gtSisa += tSisa;
                     return [i + 1, nama, formatTitik(tPcs) + ' Pcs', formatRp(tOrder), formatRp(tMasuk), isArchivedTable ? '-' : formatRp(tSisa)];
@@ -2570,10 +2580,10 @@
         }
 
     </script>
-<script src="universal-download.js?v=6"></script>
+<script src="universal-download.js?v=7"></script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=48"></script>
+  <script src="ota-updater.js?v=50"></script>
 
 <!-- TOMBOL SCROLL TO TOP MELAYANG (TENGAH BAWAH, MUNCUL SAAT SCROLL) -->
 <button type="button" id="btn-scroll-top" onclick="window.scrollToTopUniversal ? window.scrollToTopUniversal() : (document.querySelector('main') || window).scrollTo({ top: 0, behavior: 'smooth' })" title="Kembali ke Atas" class="fixed bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 z-[80] w-10 h-10 bg-white/85 backdrop-blur-md text-slate-600 rounded-full shadow-md border border-slate-200/90 hover:bg-white hover:text-blue-600 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 flex items-center justify-center active:scale-90 cursor-pointer">
@@ -2633,10 +2643,10 @@
   window.addEventListener('scroll', function () { scheduleScrollBtn(window); }, { passive: true });
 })();
 </script>
-  <script src="ux-upgrade-v2.js?v=62"></script>
+  <script src="ux-upgrade-v2.js?v=63"></script>
   <script src="mobile-spa-keepalive.js?v=24"></script>
 
-  <script src="silent-sync-bridge.js?v=2"></script>
+  <script src="silent-sync-bridge.js?v=3"></script>
 <script src="windows-dock.js?v=18"></script>
 </body>
 </html>

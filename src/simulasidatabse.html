@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <script src="offline-engine.js?v=3"></script>
+  <script src="offline-engine.js?v=4"></script>
   <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -31,13 +31,13 @@
  <script src="vendor/cdn-jsdelivr-net-npm-xlsx-js-style-1-2-0-d-f9b40e46.js"></script>
  
  <!-- 1. PANGGIL DEXIE TERLEBIH DAHULU (Pondasi Lokal) -->
- <script src="vendor/unpkg-com-dexie-dist-dexie-js-b76946ca.js"></script>
+ <script src="dexie.js"></script>
  
  <!-- 2. PANGGIL SUPABASE (Pondasi Awan) -->
  <script src="vendor/cdn-jsdelivr-net-npm-supabase-supabase-js--d220ebb7.js"></script>
 
  <!-- 3. BARU PANGGIL DATABASE.JS (Mesin Anda) -->
- <script src="database.js?v=67"></script>
+ <script src="database.js?v=70"></script>
 
 <!-- SCRIPT PENYELAMAT DOWNLOAD UNIVERSAL (TAURI V2 - FINAL) -->
 <script>
@@ -5054,9 +5054,9 @@ function unduhPdfSumber(tipe) {
 </script>
   <script src="swipe-back.js?v=2"></script>
   <script src="onboarding-tour.js?v=7"></script>
-  <script src="ota-updater.js?v=48"></script>
+  <script src="ota-updater.js?v=50"></script>
   <script src="mobile-spa-keepalive.js?v=24"></script>
 
-  <script src="silent-sync-bridge.js?v=2"></script>
+  <script src="silent-sync-bridge.js?v=3"></script>
 </body>
 </html>

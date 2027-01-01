@@ -365,7 +365,8 @@
   const teksCatatan = '"Barang PO (Pre-Order) akan dikirimkan sesuai estimasi jadwal ready. ' + catatanUser + '"';
   const rekText = formatTeksRekening(inv.toko);
 
-  const tmp = document.createElement('canvas').getContext('2d');
+  const tmpCanvas = document.createElement('canvas');
+  const tmp = tmpCanvas.getContext('2d');
   tmp.font = '500 13.5px "Plus Jakarta Sans", -apple-system, sans-serif';
   const alamatLines = wrapTeksCanvas(tmp, inv.alamat || '-', INNER - 36);
 
@@ -384,6 +385,9 @@
 
   tmp.font = 'italic 500 12px "Plus Jakarta Sans", -apple-system, sans-serif';
   const catatanLines = wrapTeksCanvas(tmp, teksCatatan, INNER - 60);
+  // Bebaskan memori canvas bantu pengukuran segera setelah tidak dipakai
+  tmpCanvas.width = 0;
+  tmpCanvas.height = 0;
   const daftarBayar = inv.riwayat.length > 0 ? inv.riwayat : [{ label: 'Pembayaran Masuk (DP/Cicilan 1)', nominal: 0 }];
 
   const headerH = 92, custBoxH = 78 + alamatLines.length * 19, tableHeadH = 38;
@@ -549,9 +553,15 @@
   catatanLines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + i * 17));
   ctx.textAlign = 'left';
 
-  return await new Promise((resolve, reject) => {
-    canvas.toBlob(b => b ? resolve(b) : reject(new Error('Gagal membuat PNG')), 'image/png', 1.0);
-  });
+  try {
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob(b => b ? resolve(b) : reject(new Error('Gagal membuat PNG')), 'image/png', 1.0);
+    });
+  } finally {
+    // Bebaskan backing store canvas besar (hingga ~49MB RGBA) agar RAM WebView Android tidak bocor
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 
@@ -715,6 +725,16 @@
   window.tutupModalWaNota = function () {
     const m = document.getElementById('modal-wa-nota-png');
     if (m) m.classList.add('hidden');
+    if (stateAktif.pngUrl) {
+      try { URL.revokeObjectURL(stateAktif.pngUrl); } catch (e) {}
+      stateAktif.pngUrl = '';
+    }
+    stateAktif.pngBlob = null;
+    const elImg = document.getElementById('wanota-preview-img');
+    if (elImg) {
+      elImg.removeAttribute('src');
+      elImg.classList.add('hidden');
+    }
   };
 
   window.pilihTemplateWaNota = function (mode) {

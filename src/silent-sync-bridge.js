@@ -138,7 +138,8 @@
     window.fetch = function (input, init) {
       var url = typeof input === "string" ? input : (input && input.url ? input.url : "");
       var method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
-      var isMutasiCloud = /supabase.co/i.test(url) && (method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE");
+      var isIgnoredTable = /\/rest\/v1\/(?:logs|akses_perangkat)(?:[/?#]|$)/i.test(url);
+      var isMutasiCloud = /supabase\.co/i.test(url) && !isIgnoredTable && (method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE");
       return origFetch(input, init).then(function (res) {
         if (isMutasiCloud && res && res.ok) {
           setTimeout(function () { siarkanPerubahan(method); }, 250);
