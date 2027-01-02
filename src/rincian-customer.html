@@ -2689,6 +2689,7 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
     // OTAK CACHE: MENCEGAH LAG SAAT LIVE LOOKUP
     // ==========================================
     window.cacheBeratMaster = null;
+    window.cachePusatMaster = null;
     window.__hmrBeratLazyLoading = false;
     window.__hmrBeratLazyLoaded = false;
 
@@ -2696,11 +2697,42 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
         try { return window.top || window; } catch (e) { return window; }
     }
 
-    function _isiMapBeratDariSumber(mapTarget, list) {
+    function _normKunciMasterStr(val) {
+        return String(val || "").replace(/\s+/g, " ").trim().toLowerCase();
+    }
+
+    function _normPusatMasterVal(val) {
+        const clean = String(val || "").replace(/\s+/g, " ").trim();
+        if (!clean || clean === "-" || clean === ".") return "";
+        return clean;
+    }
+
+    function _catatPusatKeMap(mapPusat, m) {
+        if (!mapPusat || !m) return;
+        const pusat = _normPusatMasterVal(m.pusat || m.brand);
+        if (!pusat) return;
+        const srm = _normKunciMasterStr(m.sarimbit);
+        const brg = _normKunciMasterStr(m.barang);
+        if (srm && brg) {
+            const kExact = `${srm}|${brg}`;
+            if (!mapPusat.has(kExact)) mapPusat.set(kExact, pusat);
+        }
+        if (srm) {
+            const kSrm = `s:${srm}`;
+            if (!mapPusat.has(kSrm)) mapPusat.set(kSrm, pusat);
+        }
+        if (brg) {
+            const kBrg = `b:${brg}`;
+            if (!mapPusat.has(kBrg)) mapPusat.set(kBrg, pusat);
+        }
+    }
+
+    function _isiMapBeratDariSumber(mapTarget, list, mapPusatTarget) {
         const bersihkanStr = (val) => String(val || "").trim().toLowerCase();
         for (let i = 0; i < list.length; i++) {
             const m = list[i];
             if (!m) continue;
+            if (mapPusatTarget) _catatPusatKeMap(mapPusatTarget, m);
             const berat = Number(m.berat || m.Berat || 0);
             if (berat > 0) {
                 const srm = bersihkanStr(m.sarimbit);
@@ -2727,13 +2759,18 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
                     window.cacheBeratMaster = mp;
                     window.__hmrBeratVersionBuilt = Number(topWin.__hmrMasterDataVersion || 0);
                 }
+                if (topWin.__hmrPusatMapCache && topWin.__hmrPusatMapCache.size > 0) {
+                    window.cachePusatMaster = topWin.__hmrPusatMapCache;
+                }
             }).catch(() => { window.__hmrBeratLazyLoading = false; });
             return;
         }
         const bersihkanStr = (val) => String(val || "").trim().toLowerCase();
         const mp = new Map();
+        const mpPusat = new Map();
         const prom = dbLokal.master.each((m) => {
             if (!m) return;
+            _catatPusatKeMap(mpPusat, m);
             const berat = Number(m.berat || m.Berat || 0);
             if (berat > 0) {
                 const srm = bersihkanStr(m.sarimbit);
@@ -2747,6 +2784,10 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
                 topWin.__hmrBeratMapCache = mp;
                 window.cacheBeratMaster = mp;
                 window.__hmrBeratVersionBuilt = verNow;
+            }
+            if (mpPusat.size > 0) {
+                topWin.__hmrPusatMapCache = mpPusat;
+                window.cachePusatMaster = mpPusat;
             }
             return mp;
         }).catch(() => mp).finally(() => {
@@ -2769,15 +2810,25 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
         const verNow = Number(topWin.__hmrMasterDataVersion || 0);
         if (topWin.__hmrBeratMapCache === null || (window.__hmrBeratVersionBuilt !== undefined && window.__hmrBeratVersionBuilt !== verNow)) {
             window.cacheBeratMaster = null;
+            window.cachePusatMaster = null;
             window.__hmrBeratLazyLoaded = false;
             window.__hmrBeratVersionBuilt = verNow;
             if (topWin.__hmrBeratMapCache === null) {
                 try { delete topWin.__hmrBeratMapCache; } catch (e) {}
+                try { delete topWin.__hmrPusatMapCache; } catch (e) {}
             }
         }
-        if (window.cacheBeratMaster && window.cacheBeratMaster.size > 0) return;
+        if (window.cacheBeratMaster && window.cacheBeratMaster.size > 0) {
+            if ((!window.cachePusatMaster || window.cachePusatMaster.size === 0) && topWin.__hmrPusatMapCache && topWin.__hmrPusatMapCache.size > 0) {
+                window.cachePusatMaster = topWin.__hmrPusatMapCache;
+            }
+            return;
+        }
         if (topWin.__hmrBeratMapCache && topWin.__hmrBeratMapCache.size > 0) {
             window.cacheBeratMaster = topWin.__hmrBeratMapCache;
+            if (topWin.__hmrPusatMapCache && topWin.__hmrPusatMapCache.size > 0) {
+                window.cachePusatMaster = topWin.__hmrPusatMapCache;
+            }
             window.__hmrBeratLazyLoaded = true;
             window.__hmrBeratVersionBuilt = verNow;
             return;
@@ -2787,9 +2838,14 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
             : ((typeof masterData !== 'undefined' && Array.isArray(masterData) && masterData.length > 0) ? masterData : null);
         if (sharedMaster) {
             const mp = new Map();
-            _isiMapBeratDariSumber(mp, sharedMaster);
+            const mpPusat = new Map();
+            _isiMapBeratDariSumber(mp, sharedMaster, mpPusat);
             topWin.__hmrBeratMapCache = mp;
             window.cacheBeratMaster = mp;
+            if (mpPusat.size > 0) {
+                topWin.__hmrPusatMapCache = mpPusat;
+                window.cachePusatMaster = mpPusat;
+            }
             window.__hmrBeratLazyLoaded = true;
             window.__hmrBeratVersionBuilt = verNow;
             return;
@@ -2812,11 +2868,72 @@ case "eks_lain": dataTersaring = dataStatistikAktif.filter(d => d.kategoriEksped
                     window.cacheBeratMaster = mp;
                     window.__hmrBeratVersionBuilt = Number(topWin.__hmrMasterDataVersion || 0);
                 }
+                if (topWin.__hmrPusatMapCache && topWin.__hmrPusatMapCache.size > 0) {
+                    window.cachePusatMaster = topWin.__hmrPusatMapCache;
+                }
             }
         } catch (e) {}
         return window.cacheBeratMaster || null;
     }
     window.ensureBeratMasterReady = ensureBeratMasterReady;
+
+    async function ensurePusatMasterReady(timeoutMs = 6000) {
+        try {
+            bangunCacheMaster();
+            const topWin = _getTopWinAman();
+            if (window.cachePusatMaster && window.cachePusatMaster.size > 0) return window.cachePusatMaster;
+            if (topWin.__hmrPusatMapCache && topWin.__hmrPusatMapCache.size > 0) {
+                window.cachePusatMaster = topWin.__hmrPusatMapCache;
+                return window.cachePusatMaster;
+            }
+            const sharedMaster = (topWin.__hmrSharedCache && Array.isArray(topWin.__hmrSharedCache.master) && topWin.__hmrSharedCache.master.length > 0)
+                ? topWin.__hmrSharedCache.master
+                : ((typeof masterData !== 'undefined' && Array.isArray(masterData) && masterData.length > 0) ? masterData : null);
+            if (sharedMaster) {
+                const mpPusat = new Map();
+                for (let i = 0; i < sharedMaster.length; i++) _catatPusatKeMap(mpPusat, sharedMaster[i]);
+                if (mpPusat.size > 0) {
+                    topWin.__hmrPusatMapCache = mpPusat;
+                    window.cachePusatMaster = mpPusat;
+                }
+                return window.cachePusatMaster || null;
+            }
+            if (typeof dbLokal !== 'undefined' && dbLokal && dbLokal.master && typeof dbLokal.master.each === 'function') {
+                const mpPusat = new Map();
+                await Promise.race([
+                    dbLokal.master.each((m) => _catatPusatKeMap(mpPusat, m)).catch(() => null),
+                    new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs))
+                ]);
+                if (mpPusat.size > 0) {
+                    topWin.__hmrPusatMapCache = mpPusat;
+                    window.cachePusatMaster = mpPusat;
+                }
+            }
+        } catch (e) {}
+        return window.cachePusatMaster || null;
+    }
+    window.ensurePusatMasterReady = ensurePusatMasterReady;
+
+    function dapatkanPusatLive(srm, brg) {
+        bangunCacheMaster();
+        const mp = window.cachePusatMaster || (_getTopWinAman().__hmrPusatMapCache || null);
+        if (!mp || mp.size === 0) return "";
+        const srmNorm = _normKunciMasterStr(srm);
+        const brgNorm = _normKunciMasterStr(brg);
+        if (srmNorm && brgNorm) {
+            const pExact = mp.get(`${srmNorm}|${brgNorm}`);
+            if (pExact) return pExact;
+        }
+        if (srmNorm) {
+            const pSrm = mp.get(`s:${srmNorm}`);
+            if (pSrm) return pSrm;
+        }
+        if (brgNorm) {
+            const pBrg = mp.get(`b:${brgNorm}`);
+            if (pBrg) return pBrg;
+        }
+        return "";
+    }
 
     function dapatkanBeratLive(srm, brg, varn, sz) {
         bangunCacheMaster();
@@ -4594,163 +4711,581 @@ function tutupModalTagihan() {
         return `${namaHari[d.getDay()]}, ${d.getDate()} ${namaBulan[d.getMonth()]} ${d.getFullYear()}`;
     }
 
+    // =========================================================================
+    // HELPER BERSAMA EKSPOR A4 LANDSCAPE 8 KOLOM (EXCEL & PDF DAFTAR CUSTOMER)
+    // =========================================================================
+    function _hmrNormTeksEkspor(val) {
+        return String(val == null ? '' : val).replace(/\s+/g, ' ').trim();
+    }
+
+    function _hmrFormatTeleponEkspor(rawTelp) {
+        let s = _hmrNormTeksEkspor(rawTelp);
+        if (!s || s === '-') return '-';
+        const digits = s.replace(/\D+/g, '');
+        if (!digits) return '-';
+        if (!s.startsWith('0') && !s.startsWith('62') && !s.startsWith('+')) {
+            s = '0' + s;
+        }
+        return s;
+    }
+
+    function _hmrFormatItemPesananEkspor(it) {
+        const srm = _hmrNormTeksEkspor(it && it.sarimbit);
+        const brg = _hmrNormTeksEkspor(it && it.barang);
+        const vrn = _hmrNormTeksEkspor(it && it.varian);
+        const sz = _hmrNormTeksEkspor(it && it.size);
+
+        const srmLow = srm.toLowerCase();
+        const brgLow = brg.toLowerCase();
+        let namaUtama = '';
+        if (!srm || (brgLow && (brgLow === srmLow || brgLow.includes(srmLow)))) {
+            namaUtama = brg || srm || '-';
+        } else if (!brg) {
+            namaUtama = srm;
+        } else {
+            namaUtama = `${srm} - ${brg}`;
+        }
+
+        const bagianWarna = vrn ? ` - ${vrn}` : '';
+        const bagianSize = sz ? ` (Size ${sz})` : '';
+        return `${namaUtama}${bagianWarna}${bagianSize}`;
+    }
+
+    function _hmrFormatRingkasBayarEkspor(riwayat) {
+        const valid = Array.isArray(riwayat)
+            ? riwayat.filter(b => b && Number(b.nominal) > 0)
+            : [];
+        if (valid.length === 0) return 'Belum Bayar';
+        return valid
+            .map((b, idx) => `${idx === 0 ? 'DP' : 'C' + (idx + 1)}: ${formatRp(Number(b.nominal) || 0)}`)
+            .join('\n');
+    }
+
+    function _hmrEstimasiBarisWrap(teks, lebarKolom) {
+        const str = String(teks == null ? '' : teks);
+        if (!str) return 1;
+        const maxChars = Math.max(4, Math.floor((Number(lebarKolom) || 12) - 2));
+        return str.split('\n').reduce((total, baris) => {
+            const len = baris.trim().length;
+            return total + Math.max(1, Math.ceil(len / maxChars));
+        }, 0);
+    }
+
+    function _hmrKumpulkanDataEksporCustomerA4() {
+        const searchEl = document.getElementById('search-customer');
+        const search = searchEl ? String(searchEl.value || '').toLowerCase() : '';
+        const filterToko = document.getElementById('filter-toko-slip') ? document.getElementById('filter-toko-slip').value : '';
+        const filterSarimbit = document.getElementById('filter-sarimbit-slip') ? document.getElementById('filter-sarimbit-slip').value : '';
+        const filterTagihan = document.getElementById('filter-tagihan-slip') ? document.getElementById('filter-tagihan-slip').value : '';
+        const fTglMulai = document.getElementById('filter-tgl-mulai-slip') ? document.getElementById('filter-tgl-mulai-slip').value : '';
+        const fTglAkhir = document.getElementById('filter-tgl-akhir-slip') ? document.getElementById('filter-tgl-akhir-slip').value : '';
+        const advFilter = typeof dapatkanKondisiFilterLanjutan === 'function' ? dapatkanKondisiFilterLanjutan() : null;
+
+        const listMendesak = new Set();
+        if (filterTagihan === 'aktif' && Array.isArray(pembukuanData) && typeof evaluasiTagihan === 'function') {
+            pembukuanData.forEach(b => {
+                if (!b) return;
+                if (evaluasiTagihan(b.c1).mendesak || evaluasiTagihan(b.c2).mendesak || evaluasiTagihan(b.Lunas || b.lunas).mendesak) {
+                    listMendesak.add(b.sarimbit);
+                }
+            });
+        }
+
+        const fTglMulaiMs = fTglMulai ? new Date(fTglMulai).setHours(0, 0, 0, 0) : 0;
+        const fTglAkhirMs = fTglAkhir ? new Date(fTglAkhir).setHours(23, 59, 59, 999) : 0;
+        const groupFilterAktif = (window.__hmrSlipGroupFilter && window.__hmrSlipGroupFilter.ids instanceof Set && window.__hmrSlipGroupFilter.ids.size > 0)
+            ? window.__hmrSlipGroupFilter
+            : null;
+
+        const groups = {};
+        const arrOrders = Array.isArray(orderData) ? orderData : [];
+        const qDig = search ? search.replace(/\D+/g, '') : '';
+        const qNorm08 = qDig.length >= 4
+            ? (qDig.startsWith('62') ? ('0' + qDig.slice(2)) : (qDig.startsWith('8') ? ('0' + qDig) : qDig))
+            : '';
+
+        for (let i = 0; i < arrOrders.length; i++) {
+            const o = arrOrders[i];
+            if (!o || o.syncstatus === -1 || o.isArchived === true || o.isarchived === true) continue;
+
+            if (groupFilterAktif) {
+                const oidCheck = String(o.idcustomer || o.idCustomer || '').trim();
+                if (!groupFilterAktif.ids.has(oidCheck)) continue;
+            } else {
+                if (fTglMulaiMs || fTglAkhirMs) {
+                    if (o._tsTgl === undefined) {
+                        const _tp = o.tanggal ? new Date(o.tanggal).getTime() : 0;
+                        o._tsTgl = Number.isFinite(_tp) ? _tp : 0;
+                    }
+                    if (fTglMulaiMs && o._tsTgl < fTglMulaiMs) continue;
+                    if (fTglAkhirMs && o._tsTgl > fTglAkhirMs) continue;
+                }
+
+                if (search) {
+                    if (o._lcCust === undefined) {
+                        o._lcCust = String(o.customer || '').toLowerCase();
+                        o._lcSar = String(o.sarimbit || '').toLowerCase();
+                        o._lcTelp = String(o.telepon || '').toLowerCase();
+                        o._lcResi = String(o.resi || o.no_resi || o.noResi || '').toLowerCase();
+                        o._lcIdc = String(o.idcustomer || o.idCustomer || '').toLowerCase();
+                        const _dTelp = String(o.telepon || '').replace(/\D+/g, '');
+                        o._telpNorm08 = _dTelp.startsWith('62') ? ('0' + _dTelp.slice(2)) : (_dTelp.startsWith('8') ? ('0' + _dTelp) : _dTelp);
+                    }
+                    const cocokTeks = o._lcCust.includes(search) || o._lcSar.includes(search) || o._lcTelp.includes(search) || o._lcResi.includes(search) || o._lcIdc.includes(search);
+                    const cocokTelpNorm = qNorm08 && o._telpNorm08 && o._telpNorm08.includes(qNorm08);
+                    if (!cocokTeks && !cocokTelpNorm) continue;
+                }
+
+                if (filterSarimbit && filterSarimbit !== 'Semua' && !cocokFilterTeks(o.sarimbit, filterSarimbit)) continue;
+                if (filterToko && filterToko !== 'Semua' && o.toko !== filterToko) continue;
+                if (filterTagihan === 'aktif' && !listMendesak.has(o.sarimbit)) continue;
+                if (advFilter && typeof evaluasiFilterLanjutan === 'function' && !evaluasiFilterLanjutan(o, advFilter)) continue;
+            }
+
+            const idUnik = String(o.idcustomer || o.idCustomer || ('NOID-' + (o.id || i))).trim();
+            if (o._tsTgl === undefined) {
+                const _tp2 = o.tanggal ? new Date(o.tanggal).getTime() : 0;
+                o._tsTgl = Number.isFinite(_tp2) ? _tp2 : 0;
+            }
+            const tglBarang = Number.isFinite(o._tsTgl) ? o._tsTgl : 0;
+            const numIdBaris = Number(o.id) || 0;
+            const tsDariId = (Number.isFinite(numIdBaris) && numIdBaris >= 1000000000000) ? numIdBaris : 0;
+
+            if (!groups[idUnik]) {
+                const matchAngka = idUnik.match(/(?:^|[^\d])(1[5-9]\d{11})(?:[^\d]|$)/) || idUnik.match(/\d{13}/);
+                const punyaTsId = !!matchAngka;
+                const tsCustId = punyaTsId ? parseInt(matchAngka[1] || matchAngka[0], 10) : 0;
+                const waktuAwal = (Number.isFinite(tsCustId) && tsCustId > 0)
+                    ? tsCustId
+                    : (tsDariId > 0 ? tsDariId : tglBarang);
+                groups[idUnik] = {
+                    idCustomer: o.idcustomer || o.idCustomer || idUnik,
+                    tanggal: Number.isFinite(waktuAwal) ? waktuAwal : 0,
+                    tanggalRaw: o.tanggal || '',
+                    _punyaTsId: punyaTsId,
+                    _maxId: numIdBaris,
+                    toko: _hmrNormTeksEkspor(o.toko) || '-',
+                    nama: _hmrNormTeksEkspor(o.customer) || 'Tanpa Nama',
+                    alamat: _hmrNormTeksEkspor(o.alamat) || '-',
+                    telp: o.telepon || o.telp || '',
+                    items: []
+                };
+            } else {
+                const gNow = groups[idUnik];
+                if (numIdBaris > gNow._maxId) gNow._maxId = numIdBaris;
+                if (!gNow.tanggalRaw && o.tanggal) gNow.tanggalRaw = o.tanggal;
+                if ((!gNow.toko || gNow.toko === '-') && _hmrNormTeksEkspor(o.toko)) gNow.toko = _hmrNormTeksEkspor(o.toko);
+                if ((!gNow.alamat || gNow.alamat === '-') && _hmrNormTeksEkspor(o.alamat)) gNow.alamat = _hmrNormTeksEkspor(o.alamat);
+                if (!gNow.telp && (o.telepon || o.telp)) gNow.telp = o.telepon || o.telp;
+                if (!gNow._punyaTsId) {
+                    const kandidatTs = tsDariId > 0 ? tsDariId : tglBarang;
+                    if (kandidatTs > 0 && (gNow.tanggal === 0 || kandidatTs < gNow.tanggal)) gNow.tanggal = kandidatTs;
+                }
+            }
+            groups[idUnik].items.push(o);
+        }
+
+        const sortedKeys = Object.keys(groups).sort((a, b) => {
+            const wa = Number.isFinite(groups[a].tanggal) ? groups[a].tanggal : 0;
+            const wb = Number.isFinite(groups[b].tanggal) ? groups[b].tanggal : 0;
+            if (wb !== wa) return wb - wa;
+            const ida = Number.isFinite(groups[a]._maxId) ? groups[a]._maxId : 0;
+            const idb = Number.isFinite(groups[b]._maxId) ? groups[b]._maxId : 0;
+            if (idb !== ida) return idb - ida;
+            return String(groups[a].nama || '').localeCompare(String(groups[b].nama || ''));
+        });
+
+        const brandMap = new Map();
+        const sarimbitMap = new Map();
+        const arrBuku = Array.isArray(pembukuanData) ? pembukuanData : [];
+        const bersihkanNamaBrand = (val) => {
+            const clean = _hmrNormTeksEkspor(val);
+            if (!clean || clean === '-' || clean === '.') return '';
+            return clean;
+        };
+        const cariBrandDariBuku = (namaSrm) => {
+            if (!namaSrm || arrBuku.length === 0) return '';
+            for (let k = 0; k < arrBuku.length; k++) {
+                const b = arrBuku[k];
+                if (!b || !b.sarimbit) continue;
+                if (cocokFilterTeks(b.sarimbit, namaSrm)) {
+                    const br = bersihkanNamaBrand(b.brand || b.pusat);
+                    if (br) return br;
+                }
+            }
+            return '';
+        };
+        const cariBrandDariMaster = (namaSrm, namaBrg) => {
+            if (typeof dapatkanPusatLive !== 'function') return '';
+            return bersihkanNamaBrand(dapatkanPusatLive(namaSrm, namaBrg));
+        };
+
+        const customers = sortedKeys.map((key, idx) => {
+            const c = groups[key];
+            const riwayat = typeof window.pilihRiwayatTerlengkap === 'function'
+                ? window.pilihRiwayatTerlengkap(c.items)
+                : (typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(c.items[0]) : []);
+
+            const ongkir = c.items.reduce((mx, it) => Math.max(mx, Number(it.ongkir || 0)), 0);
+            const totalBelanja = c.items.reduce((sum, it) => sum + ((Number(it.harga) || 0) * (Number(it.jumlah) || 0)), 0);
+
+            const itemDiskon = c.items.find(it => it && it.diskonTipe && it.diskonTipe !== 'none' && Number(it.diskonNilai) > 0) || c.items[0] || {};
+            const dTipe = itemDiskon.diskonTipe || 'none';
+            const dNilai = Number(itemDiskon.diskonNilai) || 0;
+            let totalDiskon = 0;
+            if (dTipe === 'persen') totalDiskon = (totalBelanja * dNilai) / 100;
+            else if (dTipe === 'angka') totalDiskon = dNilai;
+
+            const totalMasuk = riwayat.reduce((s, b) => s + (Number(b && b.nominal) || 0), 0);
+            const sisaTagihan = (totalBelanja - totalDiskon + ongkir) - totalMasuk;
+            const isLunas = sisaTagihan <= 0;
+            const statusTeks = isLunas ? 'LUNAS' : 'BELUM LUNAS';
+
+            const totalBeratGram = Math.round(c.items.reduce((sum, it) => {
+                let gramItem = Number(it.berat || it.Berat || 0);
+                if (gramItem === 0 && typeof dapatkanBeratLive === 'function') {
+                    const liveWeight = Number(dapatkanBeratLive(it.sarimbit, it.barang, it.varian, it.size) || 0);
+                    if (liveWeight > 0) gramItem = liveWeight;
+                }
+                return sum + (gramItem * (Number(it.jumlah) || 0));
+            }, 0));
+
+            const itemEks = c.items.find(it => _hmrNormTeksEkspor(it && it.ekspedisi));
+            const ekspedisi = itemEks ? _hmrNormTeksEkspor(itemEks.ekspedisi) : '-';
+
+            c.items.forEach(it => {
+                const srmNorm = _hmrNormTeksEkspor(it.sarimbit);
+                const brgNorm = _hmrNormTeksEkspor(it.barang);
+                if (srmNorm) {
+                    const srmUp = srmNorm.toUpperCase();
+                    if (!sarimbitMap.has(srmUp)) sarimbitMap.set(srmUp, srmUp);
+                }
+                // Prioritas 1: o.pusat || o.brand -> Prioritas 2: pembukuanData -> Prioritas 3: master lokal (dbLokal.master)
+                // TANPA fallback ke o.toko / filterToko!
+                let br = bersihkanNamaBrand(it.pusat || it.brand);
+                if (!br && srmNorm) br = cariBrandDariBuku(srmNorm);
+                if (!br && (srmNorm || brgNorm)) br = cariBrandDariMaster(srmNorm, brgNorm);
+                if (br) {
+                    const brUp = br.toUpperCase();
+                    if (!brandMap.has(brUp)) brandMap.set(brUp, brUp);
+                }
+            });
+
+            const tglLengkap = formatTanggalLengkapIndo(c.tanggalRaw || (c.tanggal ? new Date(c.tanggal).toISOString() : ''), c.idCustomer);
+            const telpStr = _hmrFormatTeleponEkspor(c.telp);
+            const pembayaranStr = _hmrFormatRingkasBayarEkspor(riwayat);
+            const gramStr = `${totalBeratGram.toLocaleString('id-ID')} gr`;
+
+            return {
+                nomor: idx + 1,
+                idCustomer: c.idCustomer,
+                nama: c.nama,
+                toko: c.toko,
+                telp: telpStr,
+                alamat: c.alamat,
+                tglTokoText: `${tglLengkap}\n${c.toko}`,
+                customerText: `${c.nama.toUpperCase()}\n${telpStr}\n${c.alamat}`,
+                pembayaranText: pembayaranStr,
+                ongkirGramText: `${formatRp(ongkir)}\n${gramStr}`,
+                ekspedisiStatusText: `${ekspedisi}\n${statusTeks}`,
+                isLunas,
+                statusTeks,
+                ongkir,
+                totalBeratGram,
+                ekspedisi,
+                items: c.items,
+                itemRows: c.items.map(it => ({
+                    pesananText: _hmrFormatItemPesananEkspor(it),
+                    qtyText: `${Number(it.jumlah) || 0} Pcs`
+                }))
+            };
+        });
+
+        // Resolusi Sarimbit untuk judul (deduplikasi case-insensitive & spasi rapi)
+        let sarimbitJudul = '';
+        if (filterSarimbit && filterSarimbit !== 'Semua') {
+            sarimbitJudul = _hmrNormTeksEkspor(filterSarimbit).toUpperCase();
+        } else {
+            const listSrm = Array.from(sarimbitMap.values());
+            sarimbitJudul = listSrm.length === 0 || listSrm.length > 3
+                ? 'SEMUA SARIMBIT'
+                : listSrm.join(', ');
+        }
+
+        // Resolusi Brand / Pusat (TANPA fallback ke nama toko; Prioritas 4 = hanya <SARIMBIT>)
+        const listBrands = Array.from(brandMap.values());
+        let judulDokumen = sarimbitJudul;
+        if (listBrands.length >= 1 && listBrands.length <= 3) {
+            judulDokumen = `${listBrands.join(', ')} — ${sarimbitJudul}`;
+        } else if (listBrands.length > 3) {
+            judulDokumen = `SEMUA BRAND — ${sarimbitJudul}`;
+        }
+
+        return { customers, judulDokumen, filterToko, filterSarimbit, search };
+    }
+
+    function _hmrPatchExcelPageSetupA4Landscape(rawArray) {
+        if (!window.XLSX || !window.XLSX.CFB) return rawArray;
+        const inputBytes = rawArray instanceof ArrayBuffer
+            ? new Uint8Array(rawArray)
+            : (rawArray instanceof Uint8Array ? rawArray : new Uint8Array(rawArray));
+        const cfb = window.XLSX.CFB.read(inputBytes, { type: 'array' });
+        let entry = window.XLSX.CFB.find(cfb, '/xl/worksheets/sheet1.xml');
+        if (!entry && Array.isArray(cfb.FullPaths) && Array.isArray(cfb.FileIndex)) {
+            const idxSheet = cfb.FullPaths.findIndex(p => /(?:^|\/)xl\/worksheets\/sheet1\.xml$/i.test(String(p || '')));
+            if (idxSheet !== -1) entry = cfb.FileIndex[idxSheet];
+        }
+        if (!entry || !entry.content) return rawArray;
+
+        const decoder = new TextDecoder('utf-8');
+        const encoder = new TextEncoder();
+        const rawBytes = entry.content instanceof Uint8Array ? entry.content : new Uint8Array(entry.content);
+        let xml = decoder.decode(rawBytes);
+
+        // 1. Sisipkan <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr> tepat SEBELUM <dimension (urutan skema ECMA-376)
+        if (/<sheetPr\b[^>]*\/>/.test(xml)) {
+            xml = xml.replace(/<sheetPr\b([^>]*)\/>/, '<sheetPr$1><pageSetUpPr fitToPage="1"/></sheetPr>');
+        } else if (/<sheetPr\b[^>]*>/.test(xml)) {
+            if (/<pageSetUpPr\b/.test(xml)) {
+                xml = xml.replace(/<pageSetUpPr\b[^>]*\/>/, '<pageSetUpPr fitToPage="1"/>');
+            } else {
+                xml = xml.replace(/<\/sheetPr>/, '<pageSetUpPr fitToPage="1"/></sheetPr>');
+            }
+        } else if (/<dimension\b/.test(xml)) {
+            xml = xml.replace(/<dimension\b/, '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension');
+        } else {
+            xml = xml.replace(/(<worksheet\b[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+        }
+
+        // 2. Sisipkan <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+        //    tepat SESUDAH <pageMargins .../> dan SEBELUM <ignoredErrors / </worksheet>
+        const pageSetupTag = '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
+        if (/<pageSetup\b[^>]*\/>/.test(xml)) {
+            xml = xml.replace(/<pageSetup\b[^>]*\/>/, pageSetupTag);
+        } else if (/<pageMargins\b[^>]*\/>/.test(xml)) {
+            xml = xml.replace(/(<pageMargins\b[^>]*\/>)/, '$1' + pageSetupTag);
+        } else if (/<ignoredErrors\b/.test(xml)) {
+            xml = xml.replace(/<ignoredErrors\b/, pageSetupTag + '<ignoredErrors');
+        } else {
+            xml = xml.replace(/<\/worksheet>/, pageSetupTag + '</worksheet>');
+        }
+
+        const patchedBytes = encoder.encode(xml);
+        entry.content = patchedBytes;
+        entry.size = patchedBytes.length;
+
+        return window.XLSX.CFB.write(cfb, { fileType: 'zip', type: 'array', compression: true });
+    }
+
     async function downloadCustomerExcel() {
         if (typeof window.ensureVendor === 'function') {
             try { await window.ensureVendor('xlsx'); } catch (eV) { return showToast('❌ Gagal memuat library Excel.'); }
         }
         if (typeof ensureBeratMasterReady === 'function') await ensureBeratMasterReady();
-        const search = document.getElementById('search-customer').value.toLowerCase();
-        const filter = document.getElementById('filter-sarimbit-slip').value;
-        const elemenFilterToko = document.getElementById('filter-toko-slip');
-        const filterToko = elemenFilterToko ? elemenFilterToko.value : "";
-        const advFilter = typeof dapatkanKondisiFilterLanjutan === 'function' ? dapatkanKondisiFilterLanjutan() : null;
-        const groups = {};
+        if (typeof ensurePusatMasterReady === 'function') await ensurePusatMasterReady();
 
-        orderData.forEach(o => {
-            const cocokNama = (o.customer || "").toLowerCase().includes(search); 
-            const cocokSarimbit = (o.sarimbit || "").toLowerCase().includes(search);
-            const cocokTelp = (o.telepon || "").includes(search);
-            if (search && !cocokNama && !cocokSarimbit && !cocokTelp) return;
-            
-            if (filterToko && o.toko !== filterToko) return; 
-            if (filter && !cocokFilterTeks(o.sarimbit, filter)) return;
-            if (advFilter && !evaluasiFilterLanjutan(o, advFilter)) return;
-            
-            const rawId = (o.idcustomer || o.idCustomer || "").toString().trim(); 
-            const cleanName = (o.customer || "Tanpa Nama").toString().toLowerCase().replace(/\s+/g, ' ').trim(); 
-            const idUnik = rawId !== "" ? rawId : "ID_LAMA_" + cleanName;
-            
-            if (!groups[idUnik]) { 
-                groups[idUnik] = { 
-                    idCustomer: idUnik,
-                    tanggal: o.tanggal || "",
-                    toko: o.toko || "-", nama: o.customer, alamat: o.alamat, telp: o.telepon, items: [], 
-                    cicilan1: Number(o.cicilan1 || 0), cicilan2: Number(o.cicilan2 || 0), cicilan3: Number(o.cicilan3 || 0), ongkir: Number(o.ongkir || 0) 
-                }; 
-            } else if (!groups[idUnik].tanggal && o.tanggal) {
-                groups[idUnik].tanggal = o.tanggal;
+        const { customers, judulDokumen, filterToko, filterSarimbit, search } = _hmrKumpulkanDataEksporCustomerA4();
+        if (customers.length === 0) return showToast("⚠️ Tidak ada data customer untuk diunduh!");
+
+        const headRow = [
+            "No",
+            "Tgl & Nama Toko",
+            "Data Customer",
+            "Pesanan\n(Barang · Warna · Size)",
+            "Qty",
+            "Pembayaran",
+            "Ongkir & Gram",
+            "Ekspedisi & Status"
+        ];
+        const colWidths = [4.5, 25.0, 33.5, 34.5, 7.0, 13.0, 12.0, 14.5];
+
+        const dataExcel = [
+            [judulDokumen, "", "", "", "", "", "", ""],
+            headRow
+        ];
+        const merges = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
+        const rowMeta = [
+            { kind: 'title' },
+            { kind: 'header' }
+        ];
+        const rowsHeight = [
+            { hpt: 28 },
+            { hpt: 32 }
+        ];
+
+        customers.forEach(c => {
+            const startRow = dataExcel.length;
+            const nItems = c.itemRows.length;
+            const endRow = startRow + nItems - 1;
+
+            const mergedLines = Math.max(
+                _hmrEstimasiBarisWrap(c.tglTokoText, colWidths[1]),
+                _hmrEstimasiBarisWrap(c.customerText, colWidths[2]),
+                _hmrEstimasiBarisWrap(c.pembayaranText, colWidths[5]),
+                _hmrEstimasiBarisWrap(c.ongkirGramText, colWidths[6]),
+                _hmrEstimasiBarisWrap(c.ekspedisiStatusText, colWidths[7])
+            );
+            const minBlockHpt = mergedLines * 15.5 + 8;
+            const itemHeights = c.itemRows.map(ir => {
+                const lines = _hmrEstimasiBarisWrap(ir.pesananText, colWidths[3]);
+                return Math.max(22, lines * 15.5 + 6);
+            });
+            const sumItemHpt = itemHeights.reduce((a, b) => a + b, 0);
+            if (sumItemHpt < minBlockHpt && nItems > 0) {
+                const extraPerRow = (minBlockHpt - sumItemHpt) / nItems;
+                for (let idxH = 0; idxH < nItems; idxH++) itemHeights[idxH] += extraPerRow;
             }
-            groups[idUnik].items.push(o);
-        });
 
-        let maxBayar = 0;
-        Object.keys(groups).forEach(name => {
-            const c = groups[name];
-            const riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(c.items[0]) : [];
-            if (riwayat.length > maxBayar) maxBayar = riwayat.length;
-        });
-        if (maxBayar < 1) maxBayar = 1;
-
-        const headRow = [ "No", "Tanggal Order", "Toko", "Nama", "Alamat", "Telepon", "Sarimbit", "Nama Barang", "Varian", "Size", "Qty" ];
-        for (let i = 0; i < maxBayar; i++) headRow.push(i === 0 ? "DP Awal" : `Pembayaran ${i+1}`);
-        headRow.push("Ongkir & Berat", "Ekspedisi", "Status");
-
-        const dataExcel = [];
-        dataExcel.push(headRow);
-
-        let nomor = 1; const merges = []; 
-        Object.keys(groups).forEach(name => {
-            const c = groups[name]; const startRow = dataExcel.length; 
-            const riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(c.items[0]) : [];
-            const tglLengkap = formatTanggalLengkapIndo(c.tanggal, c.idCustomer);
-            
-            const totalBelanja = c.items.reduce((sum, it) => sum + ((Number(it.harga) || 0) * (Number(it.jumlah) || 0)), 0);
-            const dTipe = c.items[0].diskonTipe || 'none';
-            const dNilai = Number(c.items[0].diskonNilai) || 0;
-            let totalDiskon = 0;
-            if (dTipe === 'persen') totalDiskon = (totalBelanja * dNilai) / 100;
-            else if (dTipe === 'angka') totalDiskon = dNilai;
-            
-            let totalMasuk = 0;
-            riwayat.forEach(b => totalMasuk += Number(b.nominal) || 0);
-            const sisaTagihan = (totalBelanja - totalDiskon + c.ongkir) - totalMasuk;
-            const statusLunas = sisaTagihan <= 0 ? "Lunas" : "Belum Lunas";
-
-            const totalBeratGram = c.items.reduce((sum, it) => {
-                let gramItem = Number(it.berat || it.Berat || 0);
-                if (gramItem === 0) {
-                    const liveWeight = typeof dapatkanBeratLive === 'function' ? dapatkanBeratLive(it.sarimbit, it.barang, it.varian, it.size) : 0;
-                    if (liveWeight > 0) gramItem = liveWeight;
-                }
-                return sum + (gramItem * (Number(it.jumlah) || 0));
-            }, 0);
-            const infoOngkirBerat = `${formatRp(c.ongkir)} \n(${(totalBeratGram/1000).toFixed(2)} kg)`;
-
-            c.items.forEach((it, i) => {
-                const row = [ 
-                    i === 0 ? nomor : "", 
-                    i === 0 ? tglLengkap : "",
-                    i === 0 ? c.toko : "", 
-                    i === 0 ? c.nama.toUpperCase() : "", 
-                    i === 0 ? c.alamat : "", 
-                    i === 0 ? c.telp : "", 
-                    it.sarimbit, 
-                    it.barang, 
-                    it.varian, 
-                    it.size, 
-                    `${it.jumlah} Pcs`
-                ];
-                
-                for (let k = 0; k < maxBayar; k++) {
-                    if (i === 0) {
-                        row.push(riwayat[k] ? Number(riwayat[k].nominal) : "");
-                    } else {
-                        row.push("");
-                    }
-                }
-                
-                row.push(
-                    i === 0 ? infoOngkirBerat : "", 
-                    i === 0 ? (c.items[0].ekspedisi || "-") : "", 
-                    i === 0 ? statusLunas : ""
-                );
-                dataExcel.push(row);
+            c.itemRows.forEach((ir, i) => {
+                dataExcel.push([
+                    i === 0 ? c.nomor : "",
+                    i === 0 ? c.tglTokoText : "",
+                    i === 0 ? c.customerText : "",
+                    ir.pesananText,
+                    ir.qtyText,
+                    i === 0 ? c.pembayaranText : "",
+                    i === 0 ? c.ongkirGramText : "",
+                    i === 0 ? c.ekspedisiStatusText : ""
+                ]);
+                rowMeta.push({
+                    kind: 'data',
+                    isFirst: i === 0,
+                    isLast: i === nItems - 1,
+                    isLunas: c.isLunas
+                });
+                rowsHeight.push({ hpt: Math.ceil(itemHeights[i]) });
             });
 
-            if (c.items.length > 1) {
-                const endRow = startRow + c.items.length - 1;
-                for (let col = 0; col <= 5; col++) merges.push({ s: { r: startRow, c: col }, e: { r: endRow, c: col } });
-                for (let col = 11; col < 11 + maxBayar + 3; col++) merges.push({ s: { r: startRow, c: col }, e: { r: endRow, c: col } });
+            if (nItems > 1) {
+                [0, 1, 2, 5, 6, 7].forEach(col => {
+                    merges.push({ s: { r: startRow, c: col }, e: { r: endRow, c: col } });
+                });
             }
-            nomor++;
         });
 
-        const wb = XLSX.utils.book_new(); 
+        const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet(dataExcel);
-        
-        for (let i in ws) {
-            if (i[0] === '!') continue; 
-            ws[i].s = { alignment: { horizontal: "center", vertical: "center", wrapText: true }, font: { name: "Arial", sz: 10 } };
-            if (i.replace(/[A-Z]/g, '') === "1") { ws[i].s.font.bold = true; ws[i].s.fill = { fgColor: { rgb: "E2E8F0" } }; }
+        const lastRow = dataExcel.length - 1;
+        const borderThin = { style: "thin", color: { rgb: "64748B" } };
+        const borderMed = { style: "medium", color: { rgb: "0F172A" } };
+
+        // Baris 1 (Judul A1:H1): Bold 13 pt rata tengah #0F172A
+        for (let C = 0; C <= 7; C++) {
+            const addr = XLSX.utils.encode_cell({ r: 0, c: C });
+            if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+            ws[addr].s = {
+                font: { name: "Arial", sz: 13, bold: true, color: { rgb: "0F172A" } },
+                alignment: { horizontal: "center", vertical: "center", wrapText: false }
+            };
+        }
+
+        // Baris 2 (Header A2:H2) & Baris Data (R = 2..lastRow): All Borders lengkap termasuk sel dalam merge
+        const colAlignData = [
+            { horizontal: "center", vertical: "center", wrapText: true },
+            { horizontal: "left", vertical: "top", wrapText: true },
+            { horizontal: "left", vertical: "top", wrapText: true },
+            { horizontal: "left", vertical: "center", wrapText: true },
+            { horizontal: "center", vertical: "center", wrapText: true },
+            { horizontal: "right", vertical: "top", wrapText: true },
+            { horizontal: "right", vertical: "top", wrapText: true },
+            { horizontal: "center", vertical: "center", wrapText: true }
+        ];
+
+        for (let R = 1; R <= lastRow; R++) {
+            const meta = rowMeta[R];
+            for (let C = 0; C <= 7; C++) {
+                const addr = XLSX.utils.encode_cell({ r: R, c: C });
+                if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+
+                if (meta.kind === 'header') {
+                    ws[addr].t = 's';
+                    ws[addr].z = '@';
+                    ws[addr].s = {
+                        font: { name: "Arial", sz: 10.5, bold: true, color: { rgb: "FFFFFF" } },
+                        fill: { patternType: "solid", fgColor: { rgb: "1E293B" } },
+                        alignment: { horizontal: "center", vertical: "center", wrapText: true },
+                        border: { top: borderMed, bottom: borderMed, left: borderThin, right: borderThin }
+                    };
+                } else {
+                    if (C !== 0 || !meta.isFirst) {
+                        ws[addr].t = 's';
+                        ws[addr].v = String(ws[addr].v == null ? '' : ws[addr].v);
+                        ws[addr].z = '@';
+                    }
+                    const isStatusCol = C === 7;
+                    const styleObj = {
+                        font: {
+                            name: "Arial",
+                            sz: 11,
+                            bold: false,
+                            color: { rgb: isStatusCol ? (meta.isLunas ? "166534" : "991B1B") : "0F172A" }
+                        },
+                        alignment: colAlignData[C],
+                        border: {
+                            top: meta.isFirst ? borderMed : borderThin,
+                            bottom: meta.isLast ? borderMed : borderThin,
+                            left: borderThin,
+                            right: borderThin
+                        }
+                    };
+                    if (isStatusCol) {
+                        styleObj.fill = {
+                            patternType: "solid",
+                            fgColor: { rgb: meta.isLunas ? "F0FDF4" : "FEF2F2" }
+                        };
+                    }
+                    ws[addr].s = styleObj;
+                }
+            }
         }
 
         ws['!merges'] = merges;
-        
-        const colsStyles = [ 
-            { wch: 5 }, { wch: 26 }, { wch: 18 }, { wch: 25 }, { wch: 40 }, { wch: 16 }, 
-            { wch: 20 }, { wch: 25 }, { wch: 15 }, { wch: 10 }, { wch: 12 } 
-        ]; 
-        for (let i = 0; i < maxBayar; i++) colsStyles.push({ wch: 15 });
-        colsStyles.push({ wch: 22 }, { wch: 15 }, { wch: 12 });
-        ws['!cols'] = colsStyles;
-        
-        XLSX.utils.book_append_sheet(wb, ws, "Data Customer");
-        
+        ws['!cols'] = colWidths.map(w => ({ wch: w }));
+        ws['!rows'] = rowsHeight;
+        ws['!margins'] = { left: 0.2, right: 0.2, top: 0.3, bottom: 0.3, header: 0.15, footer: 0.15 };
+
+        const sheetName = "Data Customer";
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+        wb.Workbook = {
+            Names: [{ Name: "_xlnm.Print_Titles", Sheet: 0, Ref: `'${sheetName}'!$1:$2` }]
+        };
+
         let fileNameParts = ["DATA_CUSTOMER"];
-        if(filterToko && filterToko !== "Semua") fileNameParts.push(filterToko);
-        if(filter && filter !== "Semua") fileNameParts.push(filter);
-        if(search) fileNameParts.push(search);
-        
+        if (filterToko && filterToko !== "Semua") fileNameParts.push(filterToko);
+        if (filterSarimbit && filterSarimbit !== "Semua") fileNameParts.push(filterSarimbit);
+        if (search) fileNameParts.push(search);
         const finalFileName = fileNameParts.join('_').replace(/[^a-zA-Z0-9]/g, '_') + ".xlsx";
-        XLSX.writeFile(wb, finalFileName); 
-        showToast("Excel Berhasil Diunduh!");
-        const listCustExcel = Object.values(groups);
-        if (listCustExcel.length === 1) {
-            const cSatu = listCustExcel[0];
-            const srmSatu = [...new Set(cSatu.items.map(o => o.sarimbit).filter(Boolean))].join(', ') || '-';
-            catatLog('DOWNLOAD', 'SLIP', `Mengunduh Excel Customer: ${(cSatu.nama || "Tanpa Nama").toUpperCase()} (Sarimbit: ${srmSatu})`);
+
+        const rawArr = XLSX.write(wb, { bookType: "xlsx", type: "array", compression: true });
+        const patchedArr = _hmrPatchExcelPageSetupA4Landscape(rawArr);
+        const excelBlob = new Blob([new Uint8Array(patchedArr)], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        });
+
+        if (typeof window.simpanKeTauriData === 'function') {
+            await window.simpanKeTauriData(excelBlob, finalFileName);
+        } else if (typeof window.saveAs === 'function') {
+            await Promise.resolve(window.saveAs(excelBlob, finalFileName));
         } else {
-            catatLog('DOWNLOAD', 'SLIP', `Mengunduh Excel Pelanggan (${listCustExcel.length} Cust • Sarimbit: ${filter || "Semua Sarimbit"} • Toko: ${filterToko || "Semua Toko"})`);
+            const u = URL.createObjectURL(excelBlob);
+            const a = document.createElement('a');
+            a.href = u;
+            a.download = finalFileName;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { a.remove(); URL.revokeObjectURL(u); }, 4000);
+        }
+
+        showToast("Excel Berhasil Diunduh!");
+        if (typeof catatLog === 'function') {
+            if (customers.length === 1) {
+                const cSatu = customers[0];
+                const srmSatu = [...new Set(cSatu.items.map(o => o.sarimbit).filter(Boolean))].join(', ') || '-';
+                catatLog('DOWNLOAD', 'SLIP', `Mengunduh Excel Customer: ${(cSatu.nama || "Tanpa Nama").toUpperCase()} (Sarimbit: ${srmSatu})`);
+            } else {
+                catatLog('DOWNLOAD', 'SLIP', `Mengunduh Excel Pelanggan (${customers.length} Cust • Sarimbit: ${filterSarimbit || "Semua Sarimbit"} • Toko: ${filterToko || "Semua Toko"})`);
+            }
         }
     }
     // FUNGSI BARU: UNDUH DAFTAR KONTAK (NAMA & WA) SAJA UNTUK BROADCAST
@@ -4849,155 +5384,130 @@ const ws = XLSX.utils.aoa_to_sheet(excelData);
             try { await window.ensureVendor(['jspdf', 'filesaver']); } catch (eV) { return showToast('❌ Gagal memuat library PDF.'); }
         }
         if (typeof ensureBeratMasterReady === 'function') await ensureBeratMasterReady();
-        const { jsPDF } = window.jspdf; const doc = new jsPDF('l', 'mm', 'a4'); 
-        const search = document.getElementById('search-customer').value.toLowerCase(); const filter = document.getElementById('filter-sarimbit-slip').value;
-        const elemenFilterToko = document.getElementById('filter-toko-slip'); const filterToko = elemenFilterToko ? elemenFilterToko.value : "";
-        const advFilter = typeof dapatkanKondisiFilterLanjutan === 'function' ? dapatkanKondisiFilterLanjutan() : null;
-        const groups = {};
-        
-        orderData.forEach(o => {
-            const cocokNama = (o.customer || "").toLowerCase().includes(search); const cocokSarimbit = (o.sarimbit || "").toLowerCase().includes(search);
-            const cocokTelp = (o.telepon || "").includes(search);
-            if (search && !cocokNama && !cocokSarimbit && !cocokTelp) return;
-            if (filterToko && o.toko !== filterToko) return; 
-            if (filter && !cocokFilterTeks(o.sarimbit, filter)) return;
-            if (advFilter && !evaluasiFilterLanjutan(o, advFilter)) return;
-            const rawId = (o.idcustomer || o.idCustomer || "").toString().trim(); const cleanName = (o.customer || "Tanpa Nama").toString().toLowerCase().replace(/\s+/g, ' ').trim(); const idUnik = rawId !== "" ? rawId : "ID_LAMA_" + cleanName;
-            if (!groups[idUnik]) {
-                groups[idUnik] = {
-                    idCustomer: idUnik,
-                    tanggal: o.tanggal || "",
-                    toko: o.toko || "-", nama: o.customer, alamat: o.alamat, telp: o.telepon, ongkir: Number(o.ongkir || 0), items: []
-                };
-            } else if (!groups[idUnik].tanggal && o.tanggal) {
-                groups[idUnik].tanggal = o.tanggal;
-            }
-            groups[idUnik].items.push(o);
-        });
+        if (typeof ensurePusatMasterReady === 'function') await ensurePusatMasterReady();
 
-        let maxBayar = 0;
-        Object.keys(groups).forEach(name => {
-            const c = groups[name];
-            const riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(c.items[0]) : [];
-            if (riwayat.length > maxBayar) maxBayar = riwayat.length;
-        });
-        if (maxBayar < 1) maxBayar = 1;
-        if (maxBayar > 4) maxBayar = 4;
+        const { customers, judulDokumen, filterToko, filterSarimbit } = _hmrKumpulkanDataEksporCustomerA4();
+        if (customers.length === 0) return showToast("⚠️ Tidak ada data customer untuk diunduh!");
 
-        const headRow = ['No', 'Tanggal', 'Toko', 'Pelanggan', 'Alamat', 'Koleksi & Barang', 'Varian/Sz', 'Qty'];
-        for (let i = 0; i < maxBayar; i++) headRow.push(i === 0 ? "DP Awal" : `Bayar ${i+1}`);
-        headRow.push('Logistik', 'Status');
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+        const headRow = [
+            'No',
+            'Tgl & Nama Toko',
+            'Data Customer',
+            'Pesanan\n(Barang · Warna · Size)',
+            'Qty',
+            'Pembayaran',
+            'Ongkir & Gram',
+            'Ekspedisi & Status'
+        ];
 
         const bodyData = [];
-        let nomor = 1;
-
-        Object.keys(groups).reverse().forEach((name) => {
-            const c = groups[name];
-            const riwayat = typeof window.dapatkanRiwayatAman === 'function' ? window.dapatkanRiwayatAman(c.items[0]) : [];
-            const rowCount = c.items.length;
-            const tglLengkap = formatTanggalLengkapIndo(c.tanggal, c.idCustomer);
-
-            const totalBelanja = c.items.reduce((sum, it) => sum + ((Number(it.harga) || 0) * (Number(it.jumlah) || 0)), 0);
-            const dTipe = c.items[0].diskonTipe || 'none';
-            const dNilai = Number(c.items[0].diskonNilai) || 0;
-            let totalDiskon = 0;
-            if (dTipe === 'persen') totalDiskon = (totalBelanja * dNilai) / 100;
-            else if (dTipe === 'angka') totalDiskon = dNilai;
-            
-            let totalMasuk = 0;
-            riwayat.forEach(b => totalMasuk += Number(b.nominal) || 0);
-            const sisaTagihan = (totalBelanja - totalDiskon + c.ongkir) - totalMasuk;
-            const statusLunas = sisaTagihan <= 0 ? "LUNAS" : "NYICIL";
-
-            const totalBeratGram = c.items.reduce((sum, it) => {
-                let gramItem = Number(it.berat || it.Berat || 0);
-                if (gramItem === 0) {
-                    const liveWeight = typeof dapatkanBeratLive === 'function' ? dapatkanBeratLive(it.sarimbit, it.barang, it.varian, it.size) : 0;
-                    if (liveWeight > 0) gramItem = liveWeight;
-                }
-                return sum + (gramItem * (Number(it.jumlah) || 0));
-            }, 0);
-            
-            const eks = c.items[0].ekspedisi || "-";
-            const infoLogistik = `${formatRp(c.ongkir)}\n${(totalBeratGram/1000).toFixed(2)} kg\nKurir: ${eks}`;
-
-            c.items.forEach((it, i) => {
+        customers.forEach(c => {
+            const rowCount = c.itemRows.length;
+            c.itemRows.forEach((ir, i) => {
                 const row = [];
                 if (i === 0) {
-                    row.push({ content: nomor, rowSpan: rowCount, styles: { halign: 'center', valign: 'middle' } });
-                    row.push({ content: tglLengkap, rowSpan: rowCount, styles: { halign: 'center', valign: 'middle' } });
-                    row.push({ content: c.toko, rowSpan: rowCount, styles: { valign: 'middle' } });
-                    row.push({ content: `${(c.nama || "").toUpperCase()}\n${c.telp || "-"}`, rowSpan: rowCount, styles: { valign: 'middle' } });
-                    row.push({ content: c.alamat || "-", rowSpan: rowCount, styles: { valign: 'middle' } });
+                    row.push({ content: String(c.nomor), rowSpan: rowCount, styles: { halign: 'center', valign: 'middle', fontStyle: 'normal' } });
+                    row.push({ content: c.tglTokoText, rowSpan: rowCount, styles: { halign: 'left', valign: 'top', fontStyle: 'normal' } });
+                    row.push({ content: c.customerText, rowSpan: rowCount, styles: { halign: 'left', valign: 'top', fontStyle: 'normal' } });
                 }
-                
-                row.push(`${it.sarimbit}\n${it.barang}`);
-                row.push(`${it.varian}\nSz: ${it.size}`);
-                row.push({ content: `${it.jumlah}`, styles: { halign: 'center', valign: 'middle' } });
+
+                row.push({ content: ir.pesananText, styles: { halign: 'left', valign: 'middle', fontStyle: 'normal' } });
+                row.push({ content: ir.qtyText, styles: { halign: 'center', valign: 'middle', fontStyle: 'normal' } });
 
                 if (i === 0) {
-                    for (let k = 0; k < maxBayar; k++) {
-                        if (k === maxBayar - 1 && riwayat.length > maxBayar) {
-                            let sumRest = 0;
-                            for (let j = k; j < riwayat.length; j++) sumRest += Number(riwayat[j].nominal);
-                            row.push({ content: formatRp(sumRest), rowSpan: rowCount, styles: { halign: 'right', valign: 'middle' } });
-                        } else {
-                            row.push({ content: formatRp(riwayat[k] ? riwayat[k].nominal : 0), rowSpan: rowCount, styles: { halign: 'right', valign: 'middle' } });
+                    row.push({ content: c.pembayaranText, rowSpan: rowCount, styles: { halign: 'right', valign: 'top', fontStyle: 'normal' } });
+                    row.push({ content: c.ongkirGramText, rowSpan: rowCount, styles: { halign: 'right', valign: 'top', fontStyle: 'normal' } });
+                    row.push({
+                        content: c.ekspedisiStatusText,
+                        rowSpan: rowCount,
+                        styles: {
+                            halign: 'center',
+                            valign: 'middle',
+                            fontStyle: 'normal',
+                            textColor: c.isLunas ? [22, 101, 52] : [153, 27, 27],
+                            fillColor: c.isLunas ? [240, 253, 244] : [254, 242, 242]
                         }
-                    }
-                    row.push({ content: infoLogistik, rowSpan: rowCount, styles: { halign: 'right', valign: 'middle' } });
-                    row.push({ content: statusLunas, rowSpan: rowCount, styles: { halign: 'center', valign: 'middle', fontStyle: 'bold', textColor: sisaTagihan <= 0 ? [16, 185, 129] : [225, 29, 72] } });
+                    });
                 }
                 bodyData.push(row);
             });
-            nomor++;
         });
 
-        if(bodyData.length === 0) return showToast("Tidak ada data!");
-        doc.setFontSize(14); doc.text(`Rincian Order Customer ${filter ? '- ' + filter : ''} ${filterToko ? '- ' + filterToko : ''}`, 14, 15); doc.setFontSize(10);
-        
-        // KALIBRASI LEBAR KOLOM A4 LANDSCAPE (Termasuk kolom Tanggal Lengkap)
-        const colStyles = { 
-            0: { cellWidth: 7, halign: 'center' }, 
-            1: { cellWidth: 24, halign: 'center' }, 
-            2: { cellWidth: 15 }, 
-            3: { cellWidth: 25 }, 
-            4: { cellWidth: 34 }, 
-            5: { cellWidth: 31 }, 
-            6: { cellWidth: 16 },
-            7: { cellWidth: 7, halign: 'center' }
+        // Area cetak A4 Landscape: 297 mm - (6 mm kiri + 6 mm kanan) = 285 mm
+        const colStyles = {
+            0: { cellWidth: 8.84, halign: 'center' },  // 3.1%
+            1: { cellWidth: 49.59, halign: 'left' },   // 17.4%
+            2: { cellWidth: 66.40, halign: 'left' },   // 23.3%
+            3: { cellWidth: 68.40, halign: 'left' },   // 24.0%
+            4: { cellWidth: 13.97, halign: 'center' }, // 4.9%
+            5: { cellWidth: 25.65, halign: 'right' },  // 9.0%
+            6: { cellWidth: 23.65, halign: 'right' },  // 8.3%
+            7: { cellWidth: 28.50, halign: 'center' }  // 10.0%
         };
-        for (let i = 0; i < maxBayar; i++) colStyles[8 + i] = { cellWidth: 16, halign: 'right' };
-        colStyles[8 + maxBayar] = { cellWidth: 18, halign: 'right' }; // Logistik
-        colStyles[9 + maxBayar] = { cellWidth: 14, halign: 'center' }; // Status
 
-        doc.autoTable({ 
-            startY: 20, 
-            head: [headRow], 
-            body: bodyData, 
-            theme: 'grid', 
-            headStyles: { fillColor: [30, 41, 59], halign: 'center' }, 
-            styles: { fontSize: 7.5, cellPadding: 2, overflow: 'linebreak' }, 
-            columnStyles: colStyles
+        doc.autoTable({
+            startY: 20,
+            margin: { top: 20, right: 6, bottom: 8, left: 6 },
+            head: [headRow],
+            body: bodyData,
+            theme: 'grid',
+            showHead: 'everyPage',
+            rowPageBreak: 'avoid',
+            headStyles: {
+                fillColor: [30, 41, 59],
+                textColor: [255, 255, 255],
+                font: 'helvetica',
+                fontStyle: 'bold',
+                fontSize: 9.5,
+                halign: 'center',
+                valign: 'middle',
+                lineWidth: 0.2,
+                lineColor: [100, 116, 139],
+                cellPadding: 2
+            },
+            styles: {
+                font: 'helvetica',
+                fontStyle: 'normal',
+                fontSize: 9.5,
+                textColor: [0, 0, 0],
+                lineWidth: 0.2,
+                lineColor: [100, 116, 139],
+                overflow: 'linebreak',
+                cellPadding: 2
+            },
+            columnStyles: colStyles,
+            didDrawPage: function (data) {
+                const pageW = doc.internal.pageSize.getWidth();
+                const pageH = doc.internal.pageSize.getHeight();
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(13);
+                doc.setTextColor(15, 23, 42);
+                doc.text(judulDokumen, pageW / 2, 13, { align: 'center' });
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8);
+                doc.setTextColor(100, 116, 139);
+                doc.text(`Hal. ${data.pageNumber}`, pageW - 6, pageH - 3, { align: 'right' });
+            }
         });
-        
-        const namaFileRincian = getDynamicFilename('RINCIAN_CUSTOMER') + '.pdf';
-        
-        if (window.__TAURI__) {
-            window.simpanKeTauriData(doc.output('blob'), namaFileRincian);
+
+        const namaFilePdf = getDynamicFilename('RINCIAN_CUSTOMER') + '.pdf';
+        if (typeof window.simpanKeTauriData === 'function') {
+            await window.simpanKeTauriData(doc.output('blob'), namaFilePdf);
         } else {
-            doc.save(namaFileRincian); 
-            showToast("PDF Berhasil Diunduh!");
+            await doc.save(namaFilePdf);
         }
-        
+        showToast("PDF Berhasil Diunduh!");
+
         if (typeof catatLog === 'function') {
-            const listCustPdf = Object.values(groups);
-            if (listCustPdf.length === 1) {
-                const cSatuPdf = listCustPdf[0];
+            if (customers.length === 1) {
+                const cSatuPdf = customers[0];
                 const srmSatuPdf = [...new Set(cSatuPdf.items.map(o => o.sarimbit).filter(Boolean))].join(', ') || '-';
                 catatLog('DOWNLOAD', 'SLIP', `Mengunduh PDF Customer: ${(cSatuPdf.nama || "Tanpa Nama").toUpperCase()} (Sarimbit: ${srmSatuPdf})`);
             } else {
-                catatLog('DOWNLOAD', 'SLIP', `Mengunduh PDF Rincian Pelanggan (${listCustPdf.length} Cust • Sarimbit: ${filter || "Semua Sarimbit"} • Toko: ${filterToko || "Semua Toko"})`);
+                catatLog('DOWNLOAD', 'SLIP', `Mengunduh PDF Rincian Pelanggan (${customers.length} Cust • Sarimbit: ${filterSarimbit || "Semua Sarimbit"} • Toko: ${filterToko || "Semua Toko"})`);
             }
         }
     }
